@@ -92,13 +92,16 @@ früher. Verteilung folgt später. Die Abtrünnigen (Verderbten) zählen bewusst
 | Fahrende Händler | an Handelswegen, oft Ruvaner, Tamareth, Azhur |
 | Weitere (Vorschlag) | Söldnerkompanien, Schmuggler, Pilger, Gaukler, Schatzsucher, Flüchtlingszüge |
 
-### Zwerge
+### Zwerge (Nutzer 2026-12-27; Namen sind Vorschläge)
 
-| Fraktion | Beschreibung | Lebensraum |
-|---|---|---|
-| Zwerge A (lebend) | Vorschlag: Bergbau und Handel, traditioneller Partner des gemäßigten Volks. | Gebirge, Untergrund |
-| Zwerge B (lebend) | Vorschlag: abgeschottet, tiefer, eigensinniger. | tiefer Untergrund |
-| Zwerge C, D (ausgelöscht) | Ursache offen. Hinterlassen Hallen, Stollen, Ruinen. | Gebirge, Untergrund |
+Bild: `docs/img/factions/zwerge.png`.
+
+| Volk | Lebensraum | Beschreibung (Entwurf) | Aussehen |
+|---|---|---|---|
+| **Torvarn** (vorherrschend) | Gebirge: Hallen im Berg, Handelsorte am Bergfuß | Zahlreichstes Zwergenvolk; Bergbau, Schmiede, Handel mit Haldingern, Skarren, Aldren. Im großen Krieg Verbündete des Bündnisses, schwere Verluste. Sippenräte und Zünfte; geordnet, mäßig offen, rein; Glaube an Ahnen und Stein. | rot, langer Bart mit zwei Zöpfen und Messingringen, Kettenhemd, Lederschürze |
+| **Orlen** (klein) | Vorgebirge, Hügelland, oft bei Menschen | Klein an Zahl und Wuchs (≈ 1,2 m); Handwerker, Tüftler, Brauer, leichte Mechanik; leben teils in Menschenstädten; offen, wenig kriegerisch; von den Torvarn als „weich“ belächelt. | gestutzter Gabelbart, Lederkappe mit Messingbrille, Senfweste, Werkzeugschürze, Ringelstrümpfe |
+| **Vaskar** (Tiefe) | tiefe Regionen bis an den Lavagürtel (D-H9) | Abgeschottet, kühl, misstrauisch; Kristallkunde, dunkles Eisen; kaum Kontakt nach oben. Vorschlag: bauen das Magiemineral ab und hüten es – Gefahr, in Richtung Verderbtheit abzudriften. | dunkle Platte, geschlossene Maske mit Sehschlitz, Kristallbesatz, heller Bart unter der Maske |
+| **Aurdun** (verloren geglaubt) | eine versiegelte Feste (Lage offen) | Galten seit dem großen Krieg als ausgelöscht; ihre Ruinen und Standbilder findet man überall. Vorschlag: Sie versiegelten sich mit Relikten der Schreinbauer, als der Krieg begann; Reste leben noch – Entdeckung als großer Fund. | altertümliche Bronzerüstung mit Grünspan, leuchtende Runen, goldene Halbmaske, hoher Kammhelm, sehr langer weißer Bart mit Goldringen |
 
 ### Pilzwesen
 

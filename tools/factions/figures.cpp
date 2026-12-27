@@ -632,7 +632,7 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
     { // Zwerge A: short, very broad, big head and nose, long braided beard with rings, mail under a leather apron
-        Figure f{"dwarf_a", "Zwerge A"};
+        Figure f{"dwarf_a", "Torvarn"};
         Body b; b.H = 1.38f; b.heads = 4.6f; b.legShare = 0.36f; b.shoulder = 0.62f; b.hip = 0.48f; b.depth = 0.36f; b.limb = 1.6f; b.belly = 0.75f; b.armOut = 0.16f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#d49c7a"); fc.hair = f.col("#7a3e1f"); fc.eyes = f.col("#20262a"); fc.brows = fc.hair; fc.mouth = fc.hair;
         fc.nose = 2.0f; fc.noseWidth = 1.5f; fc.browHeavy = 1.0f; fc.faceWidth = 1.1f; fc.jaw = 1.1f;
@@ -664,7 +664,7 @@ std::vector<Figure> makeFigures() {
         out.push_back(f);
     }
     { // Zwerge B: even more massive, dark plate, closed face mask with eye slit and crystal studs, pale beard below
-        Figure f{"dwarf_b", "Zwerge B"};
+        Figure f{"dwarf_b", "Vaskar"};
         Body b; b.H = 1.32f; b.heads = 4.4f; b.legShare = 0.35f; b.shoulder = 0.64f; b.hip = 0.50f; b.depth = 0.38f; b.limb = 1.65f; b.belly = 0.6f; b.armOut = 0.2f; vary(b); b.build(); setHead(f, b);
         Face fc; fc.skin = f.col("#b89a8a"); fc.hair = f.col("#c8c4bc"); fc.eyes = f.col("#20262a"); fc.brows = fc.hair; fc.mouth = fc.hair;
         fc.nose = 1.2f; fc.faceWidth = 1.1f;
@@ -691,6 +691,90 @@ std::vector<Figure> makeFigures() {
         f.add(box(b.headC + vec3(0, 0.06f * b.h, 0.52f * b.h), vec3(0.32f * b.h, 0.035f * b.h, 0.1f)), dark, PAINT);
         f.add(box(b.headC + vec3(0, 0.25f * b.h, 0.5f * b.h), vec3(0.4f * V, 0.12f * b.h, 0.1f)), plateL, PAINT);
         f.add(ell(b.headC + vec3(0, 0.62f * b.h, 0.15f * b.h), vec3(0.02f, 0.02f, 0.02f)), crystal);
+        out.push_back(f);
+    }
+    { // Orlen: the smaller dwarf people of the foothills, living close to humans: shorter, rounder, trimmed forked beard,
+      // leather cap with brass goggles, mustard waistcoat over a green shirt with rolled sleeves, tool apron, striped stockings
+        Figure f{"orlen", "Orlen"};
+        Body b; b.H = 1.22f; b.heads = 4.4f; b.legShare = 0.37f; b.shoulder = 0.50f; b.hip = 0.42f; b.depth = 0.31f; b.limb = 1.35f; b.belly = 0.6f; b.armOut = 0.18f;
+        vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#e0a888"); fc.hair = f.col("#4a2e1a"); fc.eyes = f.col("#2a3a2a"); fc.brows = fc.hair; fc.mouth = fc.hair;
+        fc.nose = 1.8f; fc.noseWidth = 1.5f; fc.browHeavy = 0.6f; fc.faceWidth = 1.1f; fc.jaw = 1.05f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.28f, -0.4f, 0.06f);
+        beard(f, b, fc.hair, 1.2f, 0.0f, 1.2f);
+        for (int s = -1; s <= 1; s += 2) // forked beard
+            f.add(cone(b.headC + vec3(s * 0.12f * b.h, -0.5f * b.h, 0.3f * b.h), b.headC + vec3(s * 0.2f * b.h, -1.05f * b.h, 0.42f * b.h), 0.09f * b.h, 0.03f), fc.hair);
+        const int shirtC = f.col("#3a6a3a"), vest = f.col("#c89a30"), apron = f.col("#6a4a2e"), brass = f.col("#c9a13a"), glass = f.col("#6ab0c0"), cap = f.col("#5a3a22"),
+                  trous = f.col("#5a4a6a"), stock = f.col("#d8cfb5"), stockD = f.col("#a83a2a"), boot = f.col("#3a2a1e"), iron = f.col("#7a7a78"), wood = f.col("#8a6a40");
+        trousers(f, b, trous, 0.6f);
+        for (int s = 0; s < 2; ++s) {
+            const vec3 kn = s ? b.knR : b.knL, an = s ? b.anR : b.anL;
+            f.add(cone(an, glm::mix(an, kn, 0.85f), 0.045f * b.limb, 0.055f * b.limb), stock);
+            for (float t = 0.1f; t < 0.85f; t += 0.16f) f.add(ell(glm::mix(an, kn, t), vec3(0.08f * b.limb, 0.5f * V, 0.08f * b.limb)), stockD, PAINT);
+        }
+        shirt(f, b, shirtC, 0.7f);
+        shirt(f, b, vest, 0.0f, 0.025f);
+        f.add(box(vec3(0, (b.waistY + b.shoulderY) * 0.5f, 0.3f), vec3(0.03f, (b.shoulderY - b.waistY) * 0.5f, 0.3f)), shirtC, PAINT);
+        for (int k = 0; k < 3; ++k) f.add(box(vec3(0.045f, b.waistY + 0.05f + k * 0.06f, b.depth * (0.5f + 0.25f * b.belly) + 0.04f), vec3(0.5f * V, 0.5f * V, 0.5f * V)), brass);
+        f.add(box(vec3(0, (b.knL.y + b.waistY) * 0.5f + 0.02f, b.depth * (0.5f + 0.25f * b.belly) + 0.03f), vec3(0.15f, (b.waistY - b.knL.y) * 0.5f, 0.018f), 0.01f), apron);
+        // tools in the apron pocket: hammer and tongs
+        f.add(cone(vec3(0.08f, b.waistY - 0.12f, 0.29f), vec3(0.09f, b.waistY + 0.02f, 0.29f), 0.008f, 0.008f), wood);
+        f.add(box(vec3(0.09f, b.waistY + 0.03f, 0.29f), vec3(0.03f, 0.012f, 0.012f)), iron);
+        f.add(cone(vec3(-0.07f, b.waistY - 0.12f, 0.29f), vec3(-0.09f, b.waistY + 0.01f, 0.29f), 0.005f, 0.005f), iron);
+        belt(f, b, apron, b.waistY - 0.02f, 0.025f, 0.03f);
+        boots(f, b, boot, 0.2f, 0.025f);
+        // leather cap with brass goggles pushed up
+        f.add(ell(b.headC + vec3(0, 0.16f * b.h, -0.04f * b.h), vec3(0.42f * b.h, 0.44f * b.h, 0.50f * b.h)), cap).clips = {above(b.headC.y + 0.24f * b.h)};
+        f.add(frust(b.headC.y + 0.30f * b.h, b.headC.y + 0.36f * b.h, 0.44f * b.h, 0.44f * b.h, 1.12f, vec3(0, 0, -0.04f * b.h)), brass);
+        for (int s = -1; s <= 1; s += 2) {
+            f.add(frust(b.headC.y + 0.26f * b.h, b.headC.y + 0.40f * b.h, 0.075f * b.h + 0.01f, 0.075f * b.h + 0.01f, 1.0f, vec3(s * 0.16f * b.h, 0, b.headC.z + 0.42f * b.h)), brass);
+            f.add(ell(vec3(s * 0.16f * b.h, b.headC.y + 0.33f * b.h, b.headC.z + 0.47f * b.h), vec3(0.07f * b.h, 0.07f * b.h, 0.02f)), glass);
+        }
+        out.push_back(f);
+    }
+    { // Aurdun: the dwarf people believed lost; archaic bronze armour with verdigris, faintly glowing runes, a gold half mask,
+      // tall crested helm, very long white beard braided with gold rings, faded teal cloak
+        Figure f{"aurdun", "Aurdun (verloren geglaubt)"};
+        Body b; b.H = 1.42f; b.heads = 4.6f; b.legShare = 0.36f; b.shoulder = 0.60f; b.hip = 0.47f; b.depth = 0.35f; b.limb = 1.55f; b.belly = 0.5f; b.armOut = 0.17f;
+        vary(b); b.build(); setHead(f, b);
+        f.hi.y = b.H + 0.45f;
+        Face fc; fc.skin = f.col("#d8c4b4"); fc.hair = f.col("#e8e4dc"); fc.eyes = f.col("#7ad8d0", true); fc.brows = fc.hair; fc.mouth = fc.hair;
+        fc.nose = 1.2f; fc.browHeavy = 0.0f; fc.faceWidth = 1.1f; fc.jaw = 1.1f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        const int bronze = f.col("#9a7a3a"), bronzeD = f.col("#6a5228"), verd = f.col("#5a9a80"), gold = f.col("#dab448"), rune = f.col("#8fe8d8", true), cloak = f.col("#2a5a5a"),
+                  cloakD = f.col("#1e4040"), trous = f.col("#3a3a3a");
+        trousers(f, b, trous);
+        shirt(f, b, bronze, 1.0f, 0.04f);
+        skirt(f, b, bronze, b.hipY - 0.12f, 0.05f, 0.045f);
+        stripes(f, bronzeD, b.hipY - 0.12f, b.hipY + 0.06f, 2.5f * V, vec3(-0.5f, 0, -0.5f), vec3(0.5f, 0, 0.5f));
+        for (vec3 p : {vec3(-0.2f, b.waistY + 0.1f, 0.25f), vec3(0.22f, b.waistY - 0.05f, 0.2f), vec3(0.1f, b.hipY - 0.05f, 0.25f), vec3(-0.25f, b.shoulderY - 0.05f, 0.0f)})
+            f.add(ell(p, vec3(0.06f, 0.05f, 0.4f)), verd, PAINT);
+        for (float y = b.waistY + 0.02f; y < b.shoulderY - 0.05f; y += 0.07f) // rune lines on the breastplate
+            f.add(box(vec3(0, y, 0.3f), vec3(0.09f, 0.4f * V, 0.15f)), rune, PAINT);
+        for (int s = -1; s <= 1; s += 2) {
+            f.add(ell(vec3(s * (b.shoulder * 0.5f - 0.02f), b.shoulderY - 0.02f, 0), vec3(0.15f, 0.10f, 0.17f)), bronze);
+            f.add(ell(vec3(s * (b.shoulder * 0.5f + 0.01f), b.shoulderY - 0.09f, 0), vec3(0.14f, 0.06f, 0.16f)), gold);
+        }
+        belt(f, b, gold, b.waistY - 0.02f, 0.035f, 0.06f);
+        gloves(f, b, bronze, 0.5f);
+        boots(f, b, bronze, 0.5f, 0.04f);
+        f.add(frust(b.knL.y, b.shoulderY + 0.04f, b.hip * 0.5f + 0.14f, b.shoulder * 0.5f + 0.02f, 0.95f), cloak).clips = {behind(-0.04f)};
+        stripes(f, cloakD, b.knL.y, b.shoulderY, 4 * V, vec3(-0.6f, 0, -0.6f), vec3(0.6f, 0, 0.0f));
+        beard(f, b, fc.hair, 1.8f, 0.42f, 1.45f);
+        for (int s = -1; s <= 1; s += 2) {
+            const vec3 a0 = b.headC + vec3(s * 0.22f * b.h, -0.6f * b.h, 0.35f * b.h), a1 = vec3(s * 0.12f, b.hipY - 0.12f, b.depth * 0.5f + 0.2f);
+            f.add(cone(a0, a1, 0.04f, 0.025f), fc.hair);
+            for (float t : {0.35f, 0.6f, 0.85f}) f.add(ell(glm::mix(a0, a1, t), vec3(0.035f, 0.018f, 0.035f)), gold);
+        }
+        // helm with a tall crest, gold half mask with eye holes
+        f.add(ell(b.headC + vec3(0, 0.18f * b.h, -0.03f * b.h), vec3(0.47f * b.h, 0.45f * b.h, 0.53f * b.h)), bronze).clips = {above(b.headC.y + 0.0f)};
+        f.add(box(b.headC + vec3(0, 0.75f * b.h, -0.12f * b.h), vec3(0.03f, 0.28f * b.h, 0.45f * b.h), 0.03f), gold);
+        f.add(ell(b.headC + vec3(0, -0.02f * b.h, 0.20f * b.h), vec3(0.44f * b.h, 0.24f * b.h, 0.46f * b.h)), gold).clips = {front(b.headC.z + 0.1f * b.h)};
+        for (int s = -1; s <= 1; s += 2) f.add(ell(vec3(s * 0.15f * b.h, b.headC.y + 0.06f * b.h, b.headC.z + 0.5f * b.h), vec3(0.06f * b.h, 0.04f * b.h, 0.15f * b.h)), 0, CUT);
+        for (int s = -1; s <= 1; s += 2) f.add(ell(vec3(s * 0.15f * b.h, b.headC.y + 0.06f * b.h, b.headC.z + 0.36f * b.h), vec3(0.03f * b.h, 0.025f * b.h, 0.03f * b.h)), fc.eyes);
         out.push_back(f);
     }
     { // Kobold: small, big head, big pointed ears, long nose, red pointed cap, smock, bare big feet
