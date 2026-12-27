@@ -1000,13 +1000,14 @@
    "density": 0.08
   },
   {
-   "//": "Brackwasser vor Flussmündungen (D-U23): Muschelbänke, Seegras, Blasentang, Laichkraut, Treibholz, mal ein versunkener Kahn.",
-   "structure": "uw_mussel_bed", "in": ["brackwasser"], "depth": [0.5, 12], "density": 0.25, "cluster": 14, "clump": 0.9
+   "//": "Brackwasser vor Flussmündungen (D-U23): Muschelbänke, Seegras, Blasentang, Laichkraut, Treibholz, mal ein versunkener Kahn. Die Fahne liegt meist auf 8–22 m Grund (steile Küsten): Muschelbänke bis 20 m wie in der Ostsee, Seegras im trüben Wasser bis 7 m, darunter Rotalgen auf Steinen.",
+   "structure": "uw_mussel_bed", "in": ["brackwasser"], "depth": [0.5, 20], "density": 0.25, "cluster": 14, "clump": 0.9
   },
-  { "structure": "uw_seagrass", "in": ["brackwasser"], "depth": [0.8, 5], "density": 0.35, "cluster": 16, "clump": 0.85 },
+  { "structure": "uw_seagrass", "in": ["brackwasser"], "depth": [0.8, 7], "density": 0.35, "cluster": 16, "clump": 0.85 },
   { "structure": "uw_wrack", "in": ["brackwasser"], "depth": [0.3, 3], "density": 0.12, "cluster": 8 },
   { "structure": "uw_pondweed", "in": ["brackwasser"], "depth": [0.5, 3], "density": 0.1, "cluster": 10 },
-  { "structure": "uw_mussels", "in": ["brackwasser"], "depth": [0.4, 6], "density": 0.05, "cluster": 10 },
+  { "structure": "uw_mussels", "in": ["brackwasser"], "depth": [0.4, 20], "density": 0.06, "cluster": 10 },
+  { "structure": "uw_red_algae", "in": ["brackwasser"], "depth": [4, 18], "density": 0.06, "cluster": 8 },
   { "structure": "uw_sunken_log", "in": ["brackwasser"], "depth": [0.8, 15], "density": 0.03, "layer": "small", "emerge": true },
   { "structure": "uw_branches", "in": ["brackwasser"], "depth": [0.4, 10], "density": 0.04, "layer": "small", "emerge": true },
   { "structure": "uw_rowboat", "in": ["brackwasser"], "depth": [1.5, 15], "density": 0.0004, "layer": "large", "find": "Versunkener Kahn" },
