@@ -205,6 +205,12 @@
     {"name": "eibenhain", "pos": [-3415.0, 474.6, -545.0], "look": [110.0, -1.0], "hour": 10.0, "note": "Eibenhain, selten (D-G50)"},
     {"name": "zitterpappeln", "pos": [2510.0, 334.8, -2690.0], "look": [300.0, 0.0], "hour": 10.0, "note": "Zitterpappelhain, selten (D-G50)"},
     {"name": "schluchtwald", "pos": [-4040.0, 341.4, -1240.0], "look": [60.0, 1.0], "hour": 10.0, "note": "Schluchtwald mit Bärlauch am Hangfuß (D-G50)"},
-    {"name": "duenenkamm", "pos": [79774.0, 292.0, 423840.0], "look": [10.0, -4.0], "hour": 17.0, "note": "Dünenkamm mit Sandfahnen ab etwa 6 m/s Wind (D-G52)"}
+    {"name": "duenenkamm", "pos": [79774.0, 292.0, 423840.0], "look": [10.0, -4.0], "hour": 17.0, "note": "Dünenkamm mit Sandfahnen ab etwa 6 m/s Wind (D-G52)"},
+    {"name": "gipsduenen", "pos": [57520.0, 602.7, 350992.0], "look": [174.0, -6.0], "hour": 10.0, "note": "Weiße Gipsdünen (D-G53)"},
+    {"name": "feenkreise", "pos": [30248.0, 723.8, 364938.0], "look": [128.0, -22.0], "hour": 9.0, "note": "Feenkreise (D-G53)"},
+    {"name": "tal_der_wale", "pos": [51984.0, 391.4, 357480.0], "look": [127.0, -14.0], "hour": 9.0, "note": "Tal der Wale: Walskelette in der Wüste (D-G53)"},
+    {"name": "drachenbaeume", "pos": [62395.0, 625.8, 342695.0], "look": [341.0, -14.0], "hour": 10.0, "note": "Drachenbaumhain (D-G53)"},
+    {"name": "schlauchpflanzenmoor", "pos": [9000.0, 457.5, -116318.0], "look": [45.0, -20.0], "hour": 10.0, "note": "Schlauchpflanzenmoor, 116 km nördlich (D-G53)"},
+    {"name": "lupinenmeer", "pos": [83891.0, 457.1, 222064.0], "look": [32.0, -6.0], "hour": 10.0, "note": "Lupinenmeer auf schwarzem Sand (D-G53)"}
   ]
 }

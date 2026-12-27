@@ -66,7 +66,7 @@ CaveEntrance WorldGenerator::buildEntrance(i64 cellX, i64 cellZ) const {
     const bool nearSea = c.rawHeight < seaLevel_ + 4.0f * toVox && c.water <= seaLevel_;
     if (c.rawHeight < waterTop + 0.5f * toVox && !nearSea) return e;
 
-    if (planet_ && c.biome == dunes_.biome && dunes_.enabled) return e; // drifting sand keeps no mouth open (D-G43)
+    if (planet_ && rootBiome(c.biome) == dunes_.biome && dunes_.enabled) return e; // drifting sand keeps no mouth open (D-G43)
 
     // Type by terrain, weighted (caves.entrances.weights).
     using T = CaveEntrance::Type;

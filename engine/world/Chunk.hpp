@@ -11,6 +11,7 @@
 namespace vox {
 
 using MaterialId = u16;
+using BiomeId = u16; // surface biome or micro-biome (D-G53)
 constexpr MaterialId AIR = 0;
 
 constexpr int CHUNK_SIZE = 32;

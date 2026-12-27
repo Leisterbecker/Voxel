@@ -183,6 +183,8 @@ public:
     int moleShows() const { return moleShows_; }
     int moleWalks() const { return moleWalks_; }       // moles that came up to walk above ground
     int seaLeaps() const { return seaLeaps_; }
+    int seaRushes() const { return seaRushes_; }
+    int baitBalls() const { return baitBalls_; }
     // Roaming packs (D-C37): the packs known around the player, for tests and the console.
     struct Pack {
         u64 id = 0;            // group key of its animals
@@ -395,6 +397,7 @@ private:
     float songTop_ = 0.0f;
     int hoverSpots_ = 0, hoverDrops_ = 0;     // D-C39
     int breaths_ = 0, seaLeaps_ = 0;          // surfacings and leaps of whales and dolphins (D-C30)
+    int seaRushes_ = 0, baitBalls_ = 0;       // sea hunters rushing a school or a seal, schools balling up (D-C47)
     // Open water (ducks) or nest (herons) of the group spawned last: families share it instead of searching once per chick.
     u64 waterGroup_ = 0;
     dvec3 groupWater_{0};
@@ -429,7 +432,7 @@ private:
     HomeStats homeStats_;
     int leaps_ = 0, leapCatches_ = 0, sparFights_ = 0;
     void senseCreatures(entt::registry& reg, const CreatureContext& ctx, entt::entity e, float light);
-    void catchPrey(entt::registry& reg, entt::entity hunter, entt::entity prey);
+    void catchPrey(entt::registry& reg, entt::entity hunter, entt::entity prey, const dvec3* at = nullptr); // at: where the hunter strikes (a fish of a school: the one closest to it)
 
     // Population bookkeeping: cells (and layer) filled around the player -> cell coords. Forgotten once the cell
     // is out of range, so it refills (deterministically) when the player returns.

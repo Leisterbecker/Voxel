@@ -30,10 +30,10 @@ int main(int argc, char** argv) {
     // Share of cave space in the belt filled with lava.
     long air = 0, lava = 0; std::map<int, long> levels;
     {
-        std::vector<double> x, y, z; std::vector<float> h; std::vector<u8> b;
+        std::vector<double> x, y, z; std::vector<float> h; std::vector<BiomeId> b;
         for (double j = -half; j < half; j += 60) for (double i = -half; i < half; i += 60) {
             const auto c = gen.climateAt(X + i, Z + j); const vec2 t = gen.beltAt(X + i, Z + j);
-            for (double d = t.x; d < t.x + t.y; d += 1.5) x.push_back(X + i), z.push_back(Z + j), y.push_back(c.height - d * 10), h.push_back(c.height), b.push_back(u8(c.surfaceBiome));
+            for (double d = t.x; d < t.x + t.y; d += 1.5) x.push_back(X + i), z.push_back(Z + j), y.push_back(c.height - d * 10), h.push_back(c.height), b.push_back(BiomeId(c.surfaceBiome));
         }
         std::vector<CaveSample> s(x.size()); std::atomic<size_t> next{0}; std::vector<std::thread> pool;
         for (int t = 0; t < 4; ++t) pool.emplace_back([&] { for (size_t k; (k = next.fetch_add(400)) < x.size();) { const int n = int(std::min<size_t>(400, x.size() - k)); gen.sampleCaves(n, &x[k], &y[k], &z[k], &h[k], &b[k], &s[k]); } });

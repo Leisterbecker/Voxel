@@ -100,6 +100,7 @@ struct DietDef {
     float eatSeconds = 20.0f;  // s: eating after a catch
     float satiety = 0.7f;      // hunger removed by one catch
     float stealth = 1.0f;      // how easily prey notices this hunter (heron: stands still like a reed)
+    float dive = 2.5f;         // m: swimmers (seals) catch fish of a school this far below them (D-C47)
     // Pack hunting (wolves, D-C29): the group shares one prey; drivers rush it, flankers circle to the far side first,
     // all rush together and the pack eats at the kill.
     bool pack = false;
@@ -251,6 +252,9 @@ struct SpeciesDef {
         // (`leap` chance, `leapHeight` m). Spawns only where the sea is `minDepth` m deep.
         vec2 breathe{0.0f, 0.0f};
         float arcTime = 1.5f, crest = -0.1f, leap = 0.0f, leapHeight = 1.0f, minDepth = 0.0f;
+        // Under attack (D-C47): `ball` schools (herring, mackerel) crowd into a tight, milling bait ball and rise; the
+        // others flash apart. Either way the fish closest to the hunter dart away from it.
+        bool ball = false;
         bool bottom = false; // bottom dwellers (octopus, D-C32): `depth` is the height above the sea floor; resting hides in a crevice
     } school;
     bool lake = true;

@@ -2,6 +2,7 @@
 
 #include "world/Orography.hpp"
 #include "world/Planet.hpp"
+#include "world/WaterStage.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -135,6 +136,13 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         pheno_.load(j.at("phenology"));
         droughtHours_ = std::max(j.at("phenology").value("droughtHours", droughtHours_), 1.0f);
     }
+    if (j.contains("rivers")) { // D-W51
+        const auto& r = j.at("rivers");
+        quickHours_ = std::max(r.value("quickHours", quickHours_), 0.5f), slowHours_ = std::max(r.value("slowHours", slowHours_), 1.0f), springHours_ = std::max(r.value("springHours", springHours_), 1.0f);
+        markDays_ = std::max(r.value("siltDays", markDays_), 0.1f);
+        if (r.contains("flood")) floodFlow_ = {r.at("flood")[0].get<float>(), r.at("flood")[1].get<float>()};
+        if (r.contains("low")) lowFlow_ = {r.at("low")[0].get<float>(), r.at("low")[1].get<float>()};
+    }
     pheno_.meanTemp = defaultClimate_.meanTemp;
     pheno_.seasonAmp = defaultClimate_.seasonAmp;
     pheno_.lapse = lapse_;
@@ -179,6 +187,7 @@ void WeatherSim::setClimate(const LocalClimate& c) {
     pheno_.meanTemp = c.meanTemp; // vegetation follows the local climate too (D-W20)
     pheno_.seasonAmp = c.seasonAmp;
     if (changed) {
+        usualWater_ = -1.0f;
         segments_.clear(); // the timeline depends on the climate: rebuild it lazily from day 0
         time_ = -1e9;      // and spin the ground state up again
     }
@@ -523,6 +532,7 @@ void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
     treeSnow_ = std::clamp(treeSnow_, 0.0f, 1.0f);
     const float drying = dryRate_ * dt * (1.0f + std::max(temp, 0.0f) / 10.0f + a.windSpeed / 8.0f) *
                          (1.2f - a.humidity) * (1.0f - 0.5f * a.cloudCover);
+    stepRivers(dt, a, meltDepth);
     wet_ = std::clamp(wet_ + a.rain * wetRate_ * dt + melt * 2.0f - drying * (1.0f - 0.8f * snow_),
                       0.0f, 1.0f);
     // Hailstones whiten the ground within minutes and melt within an hour or two.
@@ -533,6 +543,35 @@ void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
     drought_ += (dryness - drought_) * (1.0f - std::exp(-dt / (dryness > drought_ ? droughtHours_ : 0.25f * droughtHours_)));
     // Above the freezing level every precipitation is snow; it fades slowly (thaw from below, wind, sun).
     highSnow_ = std::clamp(highSnow_ * std::exp(-dt / (4.0f * memoryHours_)) + (a.rain + a.snow) * snowRate_ * dt, 0.0f, 1.0f);
+}
+
+// Rain and snow that fall here per hour, mean of a few years of this climate's weather.
+float WeatherSim::usualWater() {
+    if (usualWater_ < 0.0f) {
+        double sum = 0.0;
+        const int hours = static_cast<int>(3.0f * daysPerYear_) * 24;
+        for (int h = 0; h < hours; h += 2) {
+            const AtmosphereState a = air(h, 0.0);
+            sum += a.rain + a.snow;
+        }
+        usualWater_ = std::max(static_cast<float>(2.0 * sum / hours), 0.004f);
+    }
+    return usualWater_;
+}
+
+float WeatherSim::stageOf(float flow) const {
+    if (flow >= lowFlow_.x) return WaterStage::HIGH * smoothstepf(floodFlow_.x, floodFlow_.y, flow);
+    return WaterStage::LOW * smoothstepf(lowFlow_.x, lowFlow_.y, flow);
+}
+
+void WeatherSim::stepRivers(float dt, const AtmosphereState& a, float melt) {
+    // Dry, warm ground and plants keep most of the water; snow counts once it melts.
+    const float in = (a.rain * dt + melt / std::max(snowDepthRate_, 1e-4f)) * (1.15f - 0.75f * drought_) / usualWater();
+    quick_ = quick_ * std::exp(-dt / quickHours_) + in / quickHours_;
+    slow_ = slow_ * std::exp(-dt / slowHours_) + in / slowHours_;
+    springs_ += (1.0f - smoothstepf(0.1f, 0.65f, drought_) - springs_) * (1.0f - std::exp(-dt / springHours_));
+    const float stage = stageOf(riverFlow());
+    mark_ = std::max(mark_ - dt / 24.0f * WaterStage::HIGH / markDays_ * 0.5f, std::max(stage, 0.0f));
 }
 
 void WeatherSim::advance(double t, float groundAltitude) {
@@ -548,6 +587,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
         treeSnow_ = 0.0f;
         highSnow_ = 0.0f;
         drought_ = 0.0f;
+        quick_ = slow_ = springs_ = 1.0f, mark_ = 0.0f;
         tAvg_ = air(std::max(t - spin, 0.0), frontShiftHours(observer_)).temperature;
         frost_.fill(0.0f, 0.0f, 0.0f);
         for (int i = 0; i < FrostProfile::SIZE; ++i)
@@ -576,6 +616,8 @@ void WeatherSim::advance(double t, float groundAltitude) {
     state_.icicles = frost_.at(frost_.icicles, groundAltitude);
     state_.seaIce = sea_.ice;
     state_.seaIceOpen = sea_.open;
+    state_.waterStage = stageOf(riverFlow());
+    state_.waterMark = mark_;
     // Freezing level of the last days: above it the ground keeps snow (mountains white while the valley is green).
     state_.snowLine = tAvg_ > 0.0f ? tAvg_ / std::max(lapse_, 1e-4f) : -1000.0f;
     state_.snowLineCover = highSnow_;

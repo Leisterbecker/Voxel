@@ -447,3 +447,26 @@ ab 6 m) in großen Schwärmen im freien Wasser; ihr Ort hängt nur an Tiefe und 
 bisher eine Kreatur mit bis zu 40 Mitgliedern (Obergrenze der Schwärme); wirklich große Heringsschwärme bräuchten eine höhere Grenze oder mehrere
 Schwärme dicht beieinander (offen).
 Beide sind weitere Formen des Fischmodells (`herring`, `mackerel`). Als Beute der Meeresjäger kommen sie in einem eigenen Schritt dazu.
+
+## D-C47 – Meeresjagd: Robben, Wale und Haie jagen die Schwärme
+Die Meeresjäger bekommen Beutelisten (`diet`) und eine Aktion `hunt`: Schweinswal (Hering, Pollack, Kalmar), Großer Tümmler (Makrele, Hering,
+Pollack, Kalmar, Tintenfisch), Orca (Robben, Makrele, Hering, Schweinswal), Seehund und Kegelrobbe (Hering, Pollack, Lippfisch, Makrele, Kalmar),
+Weißer Hai (Robben, Schweinswal, Makrele) und Blauhai (Makrele, Hering, Kalmar). Die Fluchtregeln der Beute ergeben sich wie bisher aus `diet`.
+Ein Jäger, der selbst ein Schwarm ist (`locomotion: fish`, alle Wale und Haie), jagt als Gruppe: Der Mittelpunkt zieht mit 1,6-fachem Tempo zur
+Beute, ab `pounce` m mit 2,4-fachem, und das Mitglied, das ihr am nächsten ist, stößt allein auf den nächsten Fisch (oder die Robbe) zu; erreicht
+es ihn auf `catch` m, ist er gefangen (`catchPrey` mit dem Ort des Stoßes). Danach schluckt die Gruppe `eat` s und zieht langsam weiter. Schwarm-
+jäger sehen nur Beute im Wasser (`Motion::Mode::Water`): Robben auf der Sandbank oder abgetaucht (`Hidden`) sind sicher. Robben jagen wie der
+Otter an der Oberfläche, fangen aber Fische bis `diet.dive` m unter sich (Seehund 20 m, Kegelrobbe 25 m).
+Die Beute wehrt sich als Schwarm: Fische nahe dem Jäger schießen von ihm weg (Blitzflucht, alle Schwärme); Hering und Makrele (`school.ball`)
+drängen sich dabei zu einem engen, kreisenden Köderball zusammen und steigen nach oben, statt wie die anderen auseinanderzustieben und
+abzutauchen. `--creature-test` meldet „Meeresjagd: n Angriffe, m× Köderball“ und die Fänge je Paar.
+Offen: Robben fliehen vor dem Orca noch ins Wasser statt an Land, Robben tauchen beim Jagen nicht sichtbar ab, Schwärme höchstens 40 Fische.
+
+## D-C48 – Fische des kühlen Meers und des Brackwassers
+Neue Arten: Kabeljau (Grundtrupps an Fels, Tang, Muschelbänken und im Eismeer), Scholle (Sand, Seegras, Maërl) und Flunder (Brackwasser,
+Mündung, Sand) als Plattfische, Meeräsche (Schwärme im Brackwasser, in Mündungen, Lagunen und auf Seegraswiesen) und Roter Thun (seltene, schnelle
+Trupps im offenen Meer ab 15 m, jagt Hering, Makrele und Kalmar mit der Meeresjagd aus D-C47). Alle sind Formen des Fischmodells (`cod`, `flat`,
+`mullet`, `tuna`). Plattfische liegen auf der Seite: Das Modell ist flach und breit, beide Augen liegen oben, ein Flossensaum läuft rundum, und der
+Schwanz ist ein eigenes Teil `tail_flat`, das auf und ab schlägt statt seitlich. Sie leben am Grund (`school.bottom`) wenige Zentimeter darüber und
+liegen lange still. Robben fressen Kabeljau und Plattfische, Schweinswal und Tümmler Kabeljau, der Tümmler Meeräschen; der Orca jagt den Thun.
+Der Thun ist 2,2 m lang; damit kein Teil länger als 64 Voxel wird, hat er Voxel zu 4 cm.

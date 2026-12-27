@@ -107,7 +107,7 @@ double WorldGenerator::caveFloorAt(dvec3 p, int up, int down, int room) const {
     for (int i = 0; i < n; ++i) ys[static_cast<size_t>(i)] = y0 - i;
     const std::vector<double> xs(ys.size(), x), zs(ys.size(), z);
     const std::vector<float> ground(ys.size(), c.rawHeight);
-    const std::vector<u8> top(ys.size(), static_cast<u8>(c.biome));
+    const std::vector<BiomeId> top(ys.size(), static_cast<BiomeId>(c.biome));
     std::vector<CaveSample> got(ys.size());
     sampleCaves(n, xs.data(), ys.data(), zs.data(), ground.data(), top.data(), got.data());
     int open = 0;
@@ -129,7 +129,7 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
 
     std::vector<double> xs, ys, zs;
     std::vector<float> ground;
-    std::vector<u8> top;
+    std::vector<BiomeId> top;
     std::vector<CaveSample> got;
     auto ask = [&](const std::vector<dvec3>& p) {
         xs.clear(), ys.clear(), zs.clear(), ground.clear(), top.clear();
@@ -137,7 +137,7 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
         Composed c;
         for (const dvec3& q : p) {
             if (q.x != cx || q.z != cz) cx = q.x, cz = q.z, c = compose(sampleRaw(cx, cz), cx, cz, false);
-            xs.push_back(q.x), ys.push_back(q.y), zs.push_back(q.z), ground.push_back(c.rawHeight), top.push_back(static_cast<u8>(c.biome));
+            xs.push_back(q.x), ys.push_back(q.y), zs.push_back(q.z), ground.push_back(c.rawHeight), top.push_back(static_cast<BiomeId>(c.biome));
         }
         got.resize(p.size());
         sampleCaves(static_cast<int>(p.size()), xs.data(), ys.data(), zs.data(), ground.data(), top.data(), got.data());

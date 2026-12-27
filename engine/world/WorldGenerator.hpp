@@ -121,6 +121,7 @@ struct SurfaceBiome {
     };
     std::vector<Patch> patches;
     int parent = -1;
+    int variantOf = -1;      // biome or micro-biome it was derived from (D-G53)
     // "wetland" / "shore": never chosen by climate; set from hydrology (silted basins, water edges) where the
     // climate biome is listed in `from`.
     std::string special;
@@ -281,7 +282,7 @@ struct MapSample {
     float water = 0;       // water surface (voxels): sea level or a river/lake above it
     float temperature = 0; // 0..1
     float humidity = 0;    // 0..1
-    u8 biome = 0;
+    BiomeId biome = 0;
     u8 flags = 0;
     u8 ground = 0;         // ground feature bits (WorldGenerator column flags: trail 4, old path 16, cobble 32, mud 64, wallow 128)
     // Site conditions (D-G5)
@@ -312,6 +313,8 @@ struct Placement {
     bool dry = false;   // in the desert: nothing green grows on it (D-G43)
     u8 moss = 0;        // 0..255 moss strength on bark/stone facing north (D-G6), from the site moisture
     std::array<u8, 3> hang{}; // 0..255 share of each kind of hanging growth (D-H12, worldgen.json "hanging")
+    WaterStage stage;   // floats: moves with the water (D-W51)
+    float afloat = 0.0f; // m of water below it, 0 = stands on the ground
 };
 
 // Trace or small place in a cave (CavePlaces.cpp, D-H13), caves.json "places".
@@ -443,6 +446,8 @@ public:
         // Wandering dunes (D-G51): how far (voxels) the dunes had moved when the chunk was made, and how far above or below
         // their surface it lies; < 0 = no dunes here, the chunk never changes.
         float sandShift = 0.0f, sandGap = -1.0f;
+        float waterStage = 0.0f, waterMark = 0.0f; // stage and flood mark (m) it was made with (D-W51)
+        bool waterMoves = false; // it shows water, or ground a flood can reach
     };
     Result generate(int level, i64vec3 chunkCoord) const;
 
@@ -451,6 +456,15 @@ public:
     // Thread-safe. World::sandMoved() refreshes the loaded chunks.
     void setSandShift(float meters) { sandShift_ = dunes_.enabled ? meters / voxelSize_ : 0.0f; }
     float sandShift() const { return sandShift_.load() * voxelSize_; }
+    // High and low water (D-W51, WaterStage.hpp): m above the normal level of the rivers. Everything else stays a pure
+    // function of seed and place. Thread-safe. World::waterMoved() refreshes the loaded chunks.
+    // `mark`: how high the last flood stood; up to there silt lies on the ground until it is 0 again.
+    void setWaterStage(float meters, float mark = 0.0f) {
+        waterStage_ = std::clamp(meters, WaterStage::LOW, WaterStage::HIGH), waterMark_ = std::clamp(mark, 0.0f, WaterStage::HIGH);
+    }
+    float waterStage() const { return waterStage_.load(); }
+    float waterMark() const { return waterMark_.load(); }
+    WaterStage waterStageAt(double x, double z) const;
     // 0..1: share of dunes that move at a position (0 outside sand seas and around places), a hint for the game.
     float movingSand(double x, double z) const;
     bool movesDunes() const { return dunes_.enabled; }
@@ -618,7 +632,7 @@ public:
     // Classifies `count` points (level-0 voxel coords) whose column has the given surface height and biome.
     // Cave noise is sampled exactly here, while chunks interpolate it, so borders can differ by a voxel or two.
     void sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
-                     const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const;
+                     const BiomeId* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const;
     int surfaceBiomeCount() const { return static_cast<int>(surface_.size()); }
     const SurfaceBiome& surfaceBiome(int i) const { return surface_[i]; }
     int undergroundBiomeCount() const { return static_cast<int>(underground_.size()); }
@@ -758,6 +772,7 @@ private:
         float river;     // 0..1 river influence
         float strata;
         float water = -1e30f; // river/lake surface (voxels) at this column, -inf if none (sea is separate)
+        WaterStage stage;     // D-W51
         float lift = 0.0f;    // voxels a table mountain raises this column (D-G11): biomes see the height without it
         float regional = 0.0f; // part of lift from the planet map's regional rise (D-G19); height windows of places
                                // (pointsOfInterest min/maxHeight) are measured above it
@@ -942,7 +957,7 @@ private:
         float slope[CHUNK_SIZE * CHUNK_SIZE];
         float strata[CHUNK_SIZE * CHUNK_SIZE]; // noise; with rock provinces the vertical offset of the layers (voxels)
         u8 rock[CHUNK_SIZE * CHUNK_SIZE];      // rock type (D-G32), 255 = the biome's own strata
-        u8 biome[CHUNK_SIZE * CHUNK_SIZE];
+        BiomeId biome[CHUNK_SIZE * CHUNK_SIZE];
         u8 flags[CHUNK_SIZE * CHUNK_SIZE];
         float water[CHUNK_SIZE * CHUNK_SIZE]; // water surface (voxels), at least sea level
         u8 waterKind[CHUNK_SIZE * CHUNK_SIZE];
@@ -950,6 +965,9 @@ private:
         u8 grassFactor[CHUNK_SIZE * CHUNK_SIZE]; // grass density factor * 100 (patches, canopy, verges)
         u8 moisture[CHUNK_SIZE * CHUNK_SIZE];    // site moisture * 255 (D-G5)
         u8 soil[CHUNK_SIZE * CHUNK_SIZE];        // Soil (D-G5)
+        // Water stage (D-W51): null where no river or lake is near. `stageLow` .. `stageHigh`: heights (voxels) it can change.
+        std::unique_ptr<std::array<WaterStage, CHUNK_SIZE * CHUNK_SIZE>> stage;
+        float stageLow = 1e30f, stageHigh = -1e30f;
         float curtain[CHUNK_SIZE * CHUNK_SIZE];  // waterfall curtain up to this height (voxels), -inf if none (D-G13)
         u8 foam[CHUNK_SIZE * CHUNK_SIZE];        // foam on the plunge pool * 255 (D-G13)
         u8 spring[CHUNK_SIZE * CHUNK_SIZE];      // karst spring pot and rim * 255 (D-G14)
@@ -1524,7 +1542,7 @@ private:
     void oresNear(dvec3 lo, dvec3 hi, std::vector<const OreDeposit*>& out) const;
     void drawOres(MaterialId* ws, int level, i64vec3 origin) const;
     void sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
-                         const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
+                         const BiomeId* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
     // Weighted pick by the region's hash. Surface affinity uses whole metres (depthStep = floor(depth m), -1 below
     // every affinityDepth), so the pick only changes at metre steps and can be memoised per chunk.
@@ -1943,6 +1961,8 @@ private:
     static float scopeShift();
     float sandFree(double x, double z) const; // 0 at places, 1 where the dunes move freely
     std::atomic<float> sandShift_{0.0f}; // voxels
+    std::atomic<float> waterStage_{0.0f}, waterMark_{0.0f}; // m (D-W51)
+    MaterialId dryBed(MaterialId bed, bool mud, double x, double z, int step, bool& crack) const; // bed of a lake or brook that fell dry
     float sandDrift(int biome, i64 x, i64 z) const; // voxels of sand against a place there, 0 outside the desert
     // Sand on dry ground: thins out towards streams and lakes (waterDist in voxels).
     float dunesAt(const Raw& r, double x, double z, float waterDist, float* still = nullptr) const {
@@ -1953,7 +1973,7 @@ private:
     }
     // `still`: the height where the dunes began.
     float dunesNow(double x, double z, float sea, float* still) const;
-    Result makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col) const;
+    Result makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col, vec2& made) const; // `made`: stage and mark of the water in it (D-W51)
     float sinkholes(double x, double z, float amount) const;
     float rockCity(double x, double z, float amount) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
@@ -2137,6 +2157,8 @@ private:
     MaterialId turfOf_ = 0; // replaced by the surface of the biome in "localGround" structures (D-G35)
     // Same look, different ice (D-W25): rivers and the sea freeze late, springs and caves never.
     MaterialId waterFlow_, waterWarm_;
+    MaterialId floodSilt_ = AIR, mudDry_ = AIR, mudDryLight_ = AIR; // D-W51
+    std::vector<u8> muddy_; // per material: a bed that cracks when it dries
     MaterialId waterOf(const Column& c, int ci) const {
         return c.spring[ci] > 90 ? waterWarm_ : c.waterKind[ci] == 2 ? water_ : waterFlow_;
     }
@@ -2169,6 +2191,7 @@ private:
     WaterMedium mediumByKind_[3];           // sea, river, lake
     std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice
     std::vector<std::optional<WaterMedium>> mediumBySea_;       // of the sea characters (D-U7)
+    std::optional<WaterMedium> flood_;                          // rivers in flood (D-W51)
     std::optional<WaterMedium> abyss_;                          // deep sea medium, blended in by bed depth (D-U10)
     float abyssFrom_ = 0.0f, abyssTo_ = 1.0f;                   // voxels
     std::vector<std::optional<WaterMedium>> mediumByBiome_; // of the surface biomes, overrides the kind (not at sea)

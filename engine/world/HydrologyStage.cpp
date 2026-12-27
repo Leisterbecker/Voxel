@@ -1,0 +1,134 @@
+// Which water a place belongs to when it rises (D-W51, WaterStage.hpp): level and share of the stage per cell of a tile.
+#include "world/Hydrology.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <queue>
+
+namespace vox {
+
+namespace {
+constexpr int DX[8] = {1, -1, 0, 0, 1, 1, -1, -1}, DZ[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+constexpr float NONE = -1e30f;
+float smooth(float a, float b, float x) {
+    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+} // namespace
+
+void Hydrology::buildStage(Tile& t, const std::vector<float>& h, const std::vector<float>& level, const std::vector<float>& area, const std::vector<int>& recv,
+                           const std::vector<u8>& isRiver, const std::vector<float>& outlet, const std::vector<float>& great, std::vector<float>& gain,
+                           std::vector<float>& low) const {
+    const int n = t.n;
+    const size_t N = h.size();
+    const float cell = static_cast<float>(cellVox_) * voxelSize_, m = 1.0f / voxelSize_; // m per cell, voxels per m
+    std::vector<float> dist(N, 1e9f), reach(N, 0.0f);
+    std::vector<int> src(N, -1);
+    gain.assign(N, 1.0f), low.assign(N, 1.0f);
+    t.stage.assign(N, NONE);
+    using Item = std::pair<float, int>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+    bool any = false;
+    for (size_t k = 0; k < N; ++k) {
+        float own = NONE;
+        if (t.lake[k] != NONE) {
+            const bool stream = !great.empty() && t.lake[k] == great[k];
+            own = t.lake[k], reach[k] = stream ? 260.0f : 60.0f;
+            gain[k] = stream ? 0.8f : 0.35f, low[k] = 0.8f;
+        } else if (h[k] < outlet[k]) {
+            gain[k] = low[k] = 0.0f; // the sea keeps its level
+        } else if (isRiver[k]) {
+            // Wide rivers rise most; a brook in a steep bed runs faster instead.
+            const float u = std::sqrt(std::clamp((area[k] - streamArea_) / std::max(riverArea_ - streamArea_, 1.0f), 0.0f, 1.0f));
+            int q = static_cast<int>(k), steps = 0;
+            for (; steps < 6 && recv[q] >= 0; ++steps) q = recv[q];
+            const float slope = steps > 0 ? (level[k] - level[q]) / (static_cast<float>(steps) * cellVox_) : 0.0f;
+            own = level[k], reach[k] = 24.0f + 170.0f * u;
+            gain[k] = (0.45f + 0.55f * u) * (1.0f - smooth(0.015f, 0.07f, slope));
+        }
+        if (own == NONE) continue;
+        t.stage[k] = own, dist[k] = 0.0f, src[k] = static_cast<int>(k), any = true;
+        open.push({0.0f, static_cast<int>(k)});
+    }
+    if (!any) {
+        t.stage.clear();
+        return;
+    }
+    // Outwards from the water over all ground a flood can reach, and two cells beyond, so that it is known at its edge.
+    while (!open.empty()) {
+        const auto [d, k] = open.top();
+        open.pop();
+        if (d > dist[k]) continue;
+        const int i = k % n, j = k / n, s = src[k];
+        const float far = std::max(d * cell - reach[s], 0.0f) + (h[k] > t.stage[s] + (WaterStage::HIGH + 0.8f) * m ? 9.0f : 0.0f);
+        if (far > 0.0f && far > 2.0f * cell) continue;
+        const bool edge = far > 0.0f;
+        for (int e = 0; e < 8; ++e) {
+            const int ni = i + DX[e], nj = j + DZ[e];
+            if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+            const int q = ni + nj * n;
+            const float nd = d + (e < 4 ? 1.0f : 1.4142f) + (edge ? 0.5f * reach[s] / cell : 0.0f); // past the edge soon at its end
+            if (nd >= dist[q] || h[q] < outlet[q]) continue;
+            dist[q] = nd, src[q] = s;
+            open.push({nd, q});
+        }
+    }
+    for (size_t k = 0; k < N; ++k) {
+        if (src[k] < 0) { // no water near: well below the ground around, so that every cell has a level
+            const int i = static_cast<int>(k) % n, j = static_cast<int>(k) / n;
+            float ground = h[k];
+            for (int dj = -1; dj <= 1; ++dj)
+                for (int di = -1; di <= 1; ++di)
+                    if (i + di >= 0 && j + dj >= 0 && i + di < n && j + dj < n) ground = std::min(ground, h[k + di + dj * n]);
+            t.stage[k] = ground - 4.0f * m;
+        }
+        if (src[k] < 0 || src[k] == static_cast<int>(k)) continue;
+        const float far = dist[k] * cell / reach[src[k]];
+        t.stage[k] = t.stage[src[k]] - 4.0f * m * smooth(0.7f, 1.0f, far); // dives into the ground where a flood ends
+    }
+}
+
+void Hydrology::finishStage(Tile& t, std::vector<float>& gain, std::vector<float>& low) const {
+    if (t.stage.empty()) return;
+    const int n = t.n;
+    const size_t N = gain.size();
+    const float cell = static_cast<float>(cellVox_) * voxelSize_, m = 1.0f / voxelSize_;
+    // Where a brook falls or shoots down a step the level stays: water would stand above the lip or beside the pool.
+    for (const Segment& s : t.segs) {
+        const float len = std::max(glm::length(s.b - s.a), 0.5f * m);
+        const float calm = s.step ? 0.0f : 1.0f - smooth(0.05f, 0.16f, (s.wa - s.wb) / len);
+        if (calm >= 1.0f) continue;
+        for (const vec2 p : {s.a, s.b}) {
+            const int i = static_cast<int>(std::lround((p.x - static_cast<float>(t.x0)) / cellVox_)), j = static_cast<int>(std::lround((p.y - static_cast<float>(t.z0)) / cellVox_));
+            for (int dj = -1; dj <= 1; ++dj)
+                for (int di = -1; di <= 1; ++di)
+                    if (i + di >= 0 && j + dj >= 0 && i + di < n && j + dj < n) {
+                        const int k = i + di + (j + dj) * n;
+                        gain[k] = std::min(gain[k], calm), low[k] = std::min(low[k], calm);
+                    }
+        }
+    }
+    // Neighbouring places never differ much: 1 m of rise takes at least 70 m of way to vanish.
+    const auto even = [&](std::vector<float>& f) {
+        const float c = cell / 70.0f;
+        const auto relax = [&](int k, int i, int j, int di, int dj, float w) {
+            const int ni = i + di, nj = j + dj;
+            if (ni >= 0 && nj >= 0 && ni < n && nj < n) f[k] = std::min(f[k], f[ni + nj * n] + w);
+        };
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) {
+                const int k = i + j * n;
+                relax(k, i, j, -1, 0, c), relax(k, i, j, 0, -1, c), relax(k, i, j, -1, -1, 1.4142f * c), relax(k, i, j, 1, -1, 1.4142f * c);
+            }
+        for (int j = n - 1; j >= 0; --j)
+            for (int i = n - 1; i >= 0; --i) {
+                const int k = i + j * n;
+                relax(k, i, j, 1, 0, c), relax(k, i, j, 0, 1, c), relax(k, i, j, 1, 1, 1.4142f * c), relax(k, i, j, -1, 1, 1.4142f * c);
+            }
+    };
+    even(gain), even(low);
+    t.stageGain.resize(N), t.stageLow.resize(N);
+    for (size_t k = 0; k < N; ++k) t.stageGain[k] = static_cast<u8>(gain[k] * 255.0f), t.stageLow[k] = static_cast<u8>(low[k] * 255.0f);
+}
+
+} // namespace vox

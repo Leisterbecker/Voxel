@@ -18,6 +18,7 @@
 // column is water wherever its ground lies below the water level, so the shore follows the fine terrain. Outside
 // the zone the ground is raised to a rim (water level + bankHeight, falling off with `shoreSlope`) wherever it would
 // otherwise lie below it. Near tile borders the neighbouring tiles are blended (`seamBlend`).
+#include "world/WaterStage.hpp"
 #include "core/Types.hpp"
 #include "world/RegionalWater.hpp"
 
@@ -71,6 +72,7 @@ public:
         float foam = 0.0f;         // 0..1 foam on the plunge pool
         float spring = 0.0f;       // 0..1 inside a karst spring pool and its rock rim (D-G14)
         float flood = 0.0f;        // 0..1 floodplain of a river (D-G28)
+        WaterStage stage;          // how high and low water shows here (D-W51)
     };
     // Waterfall (D-G13): a step in a river. Lip = centre of the edge the water falls over (voxels, x/z).
     struct Fall {
@@ -149,6 +151,10 @@ private:
         std::vector<u8> scree;        // 0..255 foot of a steep slope (D-G8)
         std::vector<i8> position;     // place on the hill * 127 (D-G50)
         std::vector<u8> waterDist;    // distance (grid cells * 16) to the nearest river or lake cell, 255 = beyond cap
+        // Water stage (D-W51, HydrologyStage.cpp): level (voxels) of the water a cell belongs to, -inf if none is near;
+        // share of a rise and of a fall that arrives there (0..255). Empty without rivers and lakes.
+        std::vector<float> stage;
+        std::vector<u8> stageGain, stageLow;
         std::vector<Segment> segs;
         std::vector<Fall> falls; // lips in the tile core only (D-G13)
         std::vector<Mouth> mouths; // river mouths in the tile core only (D-U23)
@@ -175,9 +181,23 @@ private:
     struct Shore {
         float water = -1e30f; // highest water level of the zones containing the column
         float rim = -1e30f;   // highest rim floor of water bodies whose zone does not contain the column
+        // Water nearby (D-W51): voxels to the nearest zone (< 0 inside); levels weighted by closeness, so that nothing jumps
+        // between two waters. `range`: how far away one counts (voxels).
+        float edge = 1e9f, range = 1.0f, levels = 0.0f, weights = 0.0f;
+        void near(float e, float l, float share = 1.0f) { // `share`: of the tile, at a seam
+            e += (1.0f - share) * range;
+            edge = std::min(edge, e);
+            if (e >= range) return;
+            const float w = 1.0f / std::max(e, 0.004f * range) - 1.0f / range;
+            levels += w * w * l, weights += w * w;
+        }
     };
     void sampleRivers(const Tile& t, double x, double z, float weight, Sample& out, Shore& shore) const;
     std::shared_ptr<Tile> buildTile(i64 tx, i64 tz) const;
+    void buildStage(Tile& t, const std::vector<float>& h, const std::vector<float>& level, const std::vector<float>& area, const std::vector<int>& recv,
+                    const std::vector<u8>& isRiver, const std::vector<float>& outlet, const std::vector<float>& great, std::vector<float>& gain,
+                    std::vector<float>& low) const;
+    void finishStage(Tile& t, std::vector<float>& gain, std::vector<float>& low) const; // once the rivers and falls are known
 
     bool enabled_ = false;
     float voxelSize_, sea_;

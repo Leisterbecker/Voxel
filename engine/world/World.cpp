@@ -193,12 +193,13 @@ void World::update(dvec3 camera) {
         e.stale = false;
         e.sandShift = c.result.sandShift * generator_.voxelSize();
         e.sandGap = c.result.sandGap;
+        e.waterStage = c.result.waterStage, e.waterMark = c.result.waterMark, e.waterMoves = c.result.waterMoves; // D-W51
         e.uniform = c.result.uniform;
         if (!unchanged) e.chunk = std::shared_ptr<Chunk>(std::move(c.result.chunk));
         if (c.level > 0) applyModifications(c.level, c.key, e);
         else if (modified_.count(c.key)) keepEdits(c.key, e, e.chunk, e.uniform);
         ensureGpu(c.level, c.key, e);
-        if (behindSand(c.level, e)) late |= 1u << c.level; // they went on while the job ran
+        if (behind(c.level, e)) late |= 1u << c.level; // they went on while the job ran
         if (inCommitted) {
             level.slots[slotIndex(c.key)] = slotValue(e);
             level.gridDirty = true;
@@ -240,6 +241,7 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                         e.ready = true;
                         e.chunk = m->second.chunk;
                         e.sandShift = m->second.sandShift, e.sandGap = m->second.sandGap;
+                        e.waterStage = m->second.waterStage, e.waterMark = m->second.waterMark, e.waterMoves = m->second.waterMoves;
                         ensureGpu(l, key, e);
                         continue;
                     }
@@ -263,10 +265,25 @@ bool World::behindSand(int l, const Entry& e) const {
 }
 
 bool World::sandSettled() const {
-    if (sandMoves_)
+    if (sandMoves_ || waterMoves_)
         for (const Level& level : levels_)
             if (std::any_of(level.queue.begin(), level.queue.end(), [](const Queued& q) { return q.priority >= STALE; })) return false;
     return true;
+}
+
+// A step of the water is one voxel of the level (D-W51).
+bool World::behindWater(int l, const Entry& e) const {
+    if (!e.waterMoves) return false;
+    const float step = 0.95f * generator_.voxelSize() * static_cast<float>(1 << std::min(l, 3));
+    if (std::abs(generator_.waterStage() - e.waterStage) >= step) return true;
+    // Silt shows where the water has gone again.
+    const float now = std::max(generator_.waterMark(), generator_.waterStage()), then = std::max(e.waterMark, e.waterStage);
+    return std::abs(now - then) >= 2.0f * step || (now - generator_.waterStage() < 0.05f) != (then - e.waterStage < 0.05f);
+}
+
+void World::waterMoved() {
+    waterMoves_ = true;
+    for (int l = 0; l < settings_.levels; ++l) queueStale(l, camera_);
 }
 
 void World::sandMoved() {
@@ -278,11 +295,11 @@ void World::sandMoved() {
 void World::queueStale(int l, dvec3 camera) {
     Level& level = levels_[l];
     const double chunkVoxels = static_cast<double>(static_cast<i64>(CHUNK_SIZE) << l);
-    if (sandMoves_) {
+    if (sandMoves_ || waterMoves_) {
         level.queue.erase(std::remove_if(level.queue.begin(), level.queue.end(), [](const Queued& q) { return q.priority >= STALE; }), level.queue.end());
         for (auto& [key, e] : level.chunks) {
             if (!e.ready || e.submitted) continue; // a running job is looked at when it is done
-            e.stale = behindSand(l, e);
+            e.stale = behind(l, e);
             if (!e.stale) continue;
             const double dist = glm::length((dvec3(key) + 0.5) * chunkVoxels - camera);
             level.queue.push_back({STALE + static_cast<float>(dist / (1.0 + 0.6 * l)), key});
@@ -296,16 +313,23 @@ void World::queueStale(int l, dvec3 camera) {
 void World::keepEdits(const i64vec3& key, Entry& e, std::shared_ptr<Chunk> fresh, MaterialId uniform) {
     Modified& m = modified_[key];
     auto merged = std::make_shared<Chunk>();
+    const auto over = e.waterMoves ? levels_[0].chunks.find(key + i64vec3(0, 1, 0)) : levels_[0].chunks.end();
+    const Entry* above = over != levels_[0].chunks.end() && over->second.ready ? &over->second : nullptr;
     for (int z = 0; z < CHUNK_SIZE; ++z)
-        for (int y = 0; y < CHUNK_SIZE; ++y)
-            for (int x = 0; x < CHUNK_SIZE; ++x) {
+        for (int x = 0; x < CHUNK_SIZE; ++x) {
+            MaterialId top = above ? above->chunk ? above->chunk->get(x, 0, z) : above->uniform : AIR;
+            for (int y = CHUNK_SIZE - 1; y >= 0; --y) {
                 const MaterialId now = m.chunk->get(x, y, z), was = m.base ? m.base->get(x, y, z) : m.baseUniform;
-                merged->set(x, y, z, now != was ? now : fresh ? fresh->get(x, y, z) : uniform);
+                MaterialId v = now != was ? now : fresh ? fresh->get(x, y, z) : uniform;
+                if (v == AIR && e.waterMoves && materials_.isWater(top)) v = top; // a flood runs into pits (D-W51), and stays there
+                merged->set(x, y, z, top = v);
             }
+        }
     merged->optimize();
     m.chunk = merged;
     m.base = std::move(fresh), m.baseUniform = uniform;
     m.sandShift = e.sandShift, m.sandGap = e.sandGap;
+    m.waterStage = e.waterStage, m.waterMark = e.waterMark, m.waterMoves = e.waterMoves;
     e.chunk = std::move(merged);
 }
 
@@ -600,8 +624,8 @@ void World::editSphere(dvec3 center, float radius, MaterialId material) {
                 if (it == level0.chunks.end() || !it->second.ready) continue;
                 Entry& e = it->second;
                 Modified before; // the ground without the player's work, where dunes will move it (D-G51)
-                const bool keep = e.sandGap >= 0.0f && !modified_.count(key);
-                if (keep) before = {nullptr, e.chunk ? std::shared_ptr<const Chunk>(e.chunk->clone()) : nullptr, e.uniform, e.sandShift, e.sandGap};
+                const bool keep = (e.sandGap >= 0.0f || e.waterMoves) && !modified_.count(key);
+                if (keep) before = {nullptr, e.chunk ? std::shared_ptr<const Chunk>(e.chunk->clone()) : nullptr, e.uniform, e.sandShift, e.sandGap, e.waterStage, e.waterMark, e.waterMoves};
                 if (!e.chunk) {
                     e.chunk = std::make_shared<Chunk>();
                     if (e.uniform != AIR)
@@ -673,7 +697,7 @@ World::Stats World::stats() const {
     s.chunkJobs = static_cast<size_t>(std::max(inFlight_->load(), 0));
     s.pendingJobs = jobs_.pending() + s.queuedChunks;
     s.modifiedChunks = modified_.size();
-    if (sandMoves_)
+    if (sandMoves_ || waterMoves_)
         for (const Level& level : levels_)
             for (const auto& [key, e] : level.chunks) s.staleChunks += e.stale;
     return s;

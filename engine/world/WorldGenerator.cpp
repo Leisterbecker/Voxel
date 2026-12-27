@@ -380,6 +380,12 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
 
     water_ = mats_.id("water");
     waterFlow_ = mats_.id("water_flow");
+    floodSilt_ = mats_.id("flood_silt"), mudDry_ = mats_.id("mud_dry"), mudDryLight_ = mats_.id("mud_dry_light"); // D-W51
+    for (const char* name : {"mud", "mud_wet", "clay", "lakebed", "lake_mud", "lake_mud_dark", "lake_marl", "lake_marl_grey", "peat_mud", "river_silt", "tide_mud", "algae_coat", "chara_bed"}) {
+        const MaterialId m = mats_.id(name);
+        if (muddy_.size() <= m) muddy_.resize(m + 1u, 0);
+        muddy_[m] = 1;
+    }
     waterWarm_ = mats_.id("water_warm");
     timberMat_ = mats_.id("timber_dark");
     rimMat_ = mats_.id("stone");
@@ -582,8 +588,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     for (const auto& b : biomes.at("surface")) surface_.push_back(parseBiome(b));
     // Micro-biomes (D-G4): each patch is a variant of its biome (the biome's JSON with the patch's keys merged in),
     // chosen where its own noise field exceeds the threshold for its share of the area.
-    for (size_t bi = 0, count = surface_.size(); bi < count; ++bi) {
-        const auto& b = biomes.at("surface")[bi];
+    // Patches may have rare patches of their own (D-G53): the kinds of mire are micro-biomes themselves.
+    std::vector<nlohmann::json> defs(biomes.at("surface").begin(), biomes.at("surface").end());
+    for (size_t bi = 0; bi < surface_.size(); ++bi) {
+        const nlohmann::json b = defs[bi];
         if (!b.contains("patches")) continue;
         for (const auto& p : b["patches"]) {
             if (p.value("planetOnly", false) && !planet_) continue; // the world without the planet map stays as it was
@@ -596,8 +604,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             for (const char* k : {"scale", "share", "steep", "flat", "place", "rare", "planetOnly"}) patch.erase(k);
             merged.merge_patch(patch);
             if (!p.contains("mapColor")) merged.erase("mapColor");
+            defs.push_back(merged);
             SurfaceBiome v = parseBiome(merged);
-            v.parent = static_cast<int>(bi);
+            v.parent = rootBiome(static_cast<int>(bi));
+            v.variantOf = static_cast<int>(bi);
             v.priority = surface_[bi].priority;
             if (!p.contains("mapColor")) v.mapColor = glm::mix(surface_[bi].mapColor, v.mapColor, 0.5f);
             SurfaceBiome::Patch sp;
@@ -621,7 +631,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             surface_.push_back(std::move(v));
         }
     }
-    if (surface_.size() > 255) throw std::runtime_error("Too many surface biomes (incl. patches): max 255");
+    if (surface_.size() > 65535) throw std::runtime_error("Too many surface biomes (incl. patches): max 65535"); // BiomeId
     // Climate selection only sees normal biomes; special ones are assigned from hydrology.
     for (size_t i = 0; i < surface_.size(); ++i)
         if (surface_[i].special.empty() && surface_[i].parent < 0) biomeOrder_.push_back(static_cast<int>(i));
@@ -935,7 +945,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                         const int bi = biomeIdx(b.get<std::string>());
                         fx.add[bi].push_back(veg);
                         // Micro-biome variants of the biome get it too.
-                        for (const auto& pt : surface_[bi].patches) fx.add[pt.biome].push_back(veg);
+                        for (const auto& pt : surface_[bi].patches) {
+                            fx.add[pt.biome].push_back(veg);
+                            for (const auto& rare : surface_[pt.biome].patches) fx.add[rare.biome].push_back(veg);
+                        }
                     }
                 }
             fx.changesVegetation = e.contains("vegetation") || e.contains("cover") || e.contains("add");
@@ -1443,6 +1456,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         river = hs.river;
         water = hs.water;
         Composed c;
+        c.stage = hs.stage; // D-W51
         DryPart part = DryPart::None; // of the badlands (D-G49)
         if (water <= -1e29f && river <= 0.0f) { // sinkholes and rock cities on dry ground (D-G33)
             c.crag = crags(x, z, h, r.rock, hs.waterDist) + dryForm(r, x, z, h, hs.waterDist, part) + lavaForm(r, x, z, h, hs.waterDist);
@@ -1489,8 +1503,9 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             BogForm bog;
             const bool formed = c.biome == wetlandBiome_ && bogForm(r, x, z, hs, h, bog); // mires of the cooler climates (D-G48)
             if (formed) {
-                c.biome = bog.biome, c.lift += std::max(bog.height - h, 0.0f), h = bog.height;
-                if (bog.water > -1e29f) water = bog.water, c.waterKind = 2;
+                c.biome = patchBiome(bog.biome, x, z, r.land, hs.gradient, hs.position); // rare variants of the mire (D-G53)
+                c.lift += std::max(bog.height - h, 0.0f), h = bog.height;
+                if (bog.water > -1e29f) water = bog.water, c.waterKind = 2, c.stage.own = false;
             }
             // Bog pools: small open water spots in the wettest parts. Their surface follows the ground, so only where
             // no neighbour (1 m) lies lower (D-G3): on a slope or a hump the water would end in a step.
@@ -1505,6 +1520,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
                 water = h - 0.05f / voxelSize_;
                 h -= bogPoolDepth_ * std::min(1.0f, (-0.3f - r.detail) * 5.0f + 0.4f);
                 c.waterKind = 2;
+                c.stage.own = false;
             }
         } else if (water > -1e29f && h >= water - 0.1f / voxelSize_ && h < water + shoreHeight_ && allowed(shoreBiome_)) {
             c.biome = special(shoreBiome_);
@@ -2511,6 +2527,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<u8, N * N> foams;
     std::array<u8, N * N> springs;
     std::array<SpotHit, N * N> spots;
+    std::array<WaterStage, N * N> stages; // D-W51
     const float curtainThick = std::max(curtainThick_, static_cast<float>(step));
     const float shift = sandShift_;
     bool dunes = false;
@@ -2542,6 +2559,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 curtains[o] = c.fallDist < curtainThick ? c.fallTop : -1e30f;
                 foams[o] = static_cast<u8>(std::clamp(c.foam, 0.0f, 1.0f) * 255.0f);
                 springs[o] = static_cast<u8>(std::clamp(c.spring, 0.0f, 1.0f) * 255.0f);
+                stages[o] = c.stage;
             }
         }
 
@@ -2608,7 +2626,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             const int o = i + j * N;
             const float h = heights[k];
             col->height[o] = h;
-            col->biome[o] = static_cast<u8>(biomes[k]);
+            col->biome[o] = static_cast<BiomeId>(biomes[k]);
             col->strata[o] = strata[k];
             const float dx = (heights[k + 1] - heights[k - 1]) * 0.5f;
             const float dz = (heights[k + NP] - heights[k - NP]) * 0.5f;
@@ -2711,6 +2729,19 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
         col->still.assign(still.begin(), still.end());
         for (int o = 0; o < N * N; ++o)
             if (still[o] > 1e29f) col->still[o] = col->height[o];
+    }
+    if (std::any_of(stages.begin(), stages.end(), [](const WaterStage& s) { return s.base > -1e29f && s.gain + s.low > 0.01f; })) { // D-W51
+        for (int o = 0; o < N * N; ++o) {
+            const WaterStage& s = stages[o];
+            const float high = s.surface(col->water[o], col->height[o], WaterStage::HIGH, voxelSize_), low = s.surface(col->water[o], col->height[o], WaterStage::LOW, voxelSize_);
+            if (high == col->water[o] && low == col->water[o]) continue;
+            if (high <= col->height[o]) continue; // a bank that stays dry
+            col->stageLow = std::min(col->stageLow, std::max(std::min(low, col->water[o]), col->height[o])), col->stageHigh = std::max(col->stageHigh, high);
+        }
+        if (col->stageHigh > col->stageLow) {
+            col->stage = std::make_unique<std::array<WaterStage, CHUNK_SIZE * CHUNK_SIZE>>();
+            std::copy(stages.begin(), stages.end(), col->stage->begin());
+        }
     }
     rockColumns(*col, x0, z0, step); // rock type and folds of the layers (D-G32)
     entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
@@ -2947,6 +2978,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
                                          : static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink;
                 p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
+                if (s.onWater) p.stage = c.stage, p.afloat = (waterTop - c.rawHeight) * voxelSize_; // rises and falls with it (D-W51)
                 p.dry = s.localRock && dunes_.enabled && sandDrift(c.biome, 0, 0) > 0.0f; // bare rock in the desert
                 if (mossOn_ != AIR) {
                     if (!haveSite) si = site(raw, c, x, z), haveSite = true;
@@ -3211,7 +3243,13 @@ void WorldGenerator::addCompanions(Column& col, const Placement& host, int level
 
 WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
     std::shared_ptr<const Column> col;
-    Result r = makeChunk(level, cc, col);
+    vec2 made(0.0f);
+    Result r = makeChunk(level, cc, col, made);
+    r.waterStage = made.x, r.waterMark = made.y;
+    if (col && col->stage) { // D-W51: does it show the water, or ground a flood can reach?
+        const float y0 = static_cast<float>(cc.y * (static_cast<i64>(CHUNK_SIZE) << level)), y1 = y0 + static_cast<float>(static_cast<i64>(CHUNK_SIZE) << level);
+        r.waterMoves = y1 >= col->stageLow - 4.0f && y0 <= col->stageHigh + 8.0f;
+    }
     if (!col || !col->dunes) return r;
     // Dunes wander (D-G51): which chunks change with them? Those at the surface and what stands on it; below it the layers
     // and the roofs of caves follow the ground for some meters.
@@ -3228,7 +3266,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
     return r;
 }
 
-WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col) const {
+WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col, vec2& made) const {
     constexpr int N = CHUNK_SIZE;
     const int step = 1 << level;
     const i64vec3 origin = cc * static_cast<i64>(N * step); // level-0 voxel coords
@@ -3271,8 +3309,24 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     const float yMax = yMin + static_cast<float>(N * step);
 
     // Which structures reach into this chunk vertically?
+    const float stage = waterStage_, mark = waterMark_; // D-W51
+    made = {stage, mark};
+    std::array<u8, N * N> silted{};
     std::vector<const Placement*> placements;
-    for (const Placement& p : col->placements) {
+    std::vector<std::unique_ptr<Placement>> floats; // lily pads and the like where the water carries them now
+    for (const Placement& still : col->placements) {
+        const Placement* at = &still;
+        if (still.afloat > 0.0f && stage != 0.0f && still.stage.base > -1e29f) {
+            // On the surface as the columns see it, never below the bed.
+            const float now = still.stage.base + std::max(still.stage.moves(stage), -still.afloat) / voxelSize_;
+            const int dy = static_cast<int>(static_cast<i64>(std::ceil(now - 0.5f)) - still.anchor.y);
+            if (dy != 0) {
+                floats.push_back(std::make_unique<Placement>(still));
+                floats.back()->anchor.y += dy;
+                at = floats.back().get();
+            }
+        }
+        const Placement& p = *at;
         const Structure& s = structures_.get(p.structure);
         const VoxelModel& m = s.variants[p.variant].mips[0];
         const float py0 = static_cast<float>(p.anchor.y - m.anchor().y);
@@ -3285,7 +3339,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     bool entranceHere = false;
     for (const CaveEntrance* e : col->entrances)
         if (e->hi.y >= yMin && e->lo.y < yMax) entranceHere = true;
-    const float top = std::max(col->maxHeight, col->maxWater) + static_cast<float>(8 * step);
+    const float top = std::max({col->maxHeight, col->maxWater, stage > 0.0f ? col->stageHigh : -1e30f}) + static_cast<float>(8 * step);
     if (yMin >= top && placements.empty()) {
         // Where the ground dips below the chasm's rim, its path still needs rock to stand on (D-H11).
         const Chasms::Site* site = hole == Chasms::Fill::Wall ? chasms_.near(static_cast<double>(origin.x), static_cast<double>(origin.z), 4.0 * N * step) : nullptr;
@@ -3336,6 +3390,22 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
             else if (col->slope[ci] > biome.cliffSlope * (rock ? rock->cliffSlope : 1.0f)) surfaceMat = subMat = biome.cliff, cliff = true;
             else if (rock && !rock->beach.empty() && akinBiome(col->biome[ci]) == beachBiome_) // sand or shingle of the local rock (D-G34)
                 surfaceMat = subMat = rock->beach[hash2(static_cast<i64>(std::floor((vnoise(origin.x + x * step, origin.z + z * step, 9.0f / voxelSize_, 0xC0B4) + 1.0f) * 2.5f)), 0, 0xC0B5) % rock->beach.size()];
+            const float surf = col->stage ? (*col->stage)[ci].surface(col->water[ci], h, stage, voxelSize_) : col->water[ci]; // D-W51
+            bool crack = false;
+            if (surf <= h && col->stage && !cliff) {
+                if (h < col->water[ci] - 1.0f) { // the water has gone; it leaves mud on level ground, much of it in a lake
+                    const double wx = static_cast<double>(origin.x + x * step), wz = static_cast<double>(origin.z + z * step);
+                    const bool mud = col->slope[ci] < 0.3f && vnoise(wx, wz, 7.0f / voxelSize_, 0xC7AD) + 0.3f * vnoise(wx, wz, 0.9f / voxelSize_, 0xC7AE) > (col->waterKind[ci] == 2 ? -0.15f : 0.4f);
+                    surfaceMat = dryBed(surfaceMat, mud, wx, wz, step, crack);
+                }
+                else if (mark > stage && h >= col->water[ci] && !(flags & (COL_PATH | COL_COBBLE))) {
+                    // A flood leaves silt, thick in the hollows and thin where it was shallow.
+                    const float deep = ((*col->stage)[ci].surface(col->water[ci], h, mark, voxelSize_) - h) * voxelSize_;
+                    const float n = vnoise(origin.x + x * step, origin.z + z * step, 5.0f / voxelSize_, 0x51F7) + 0.6f * vnoise(origin.x + x * step, origin.z + z * step, 1.1f / voxelSize_, 0x51F8);
+                    if (deep > 0.02f && n + 0.35f * (hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x51F9)) - 0.5f) < 2.2f * std::min(deep, 0.6f) - 0.45f)
+                        surfaceMat = floodSilt_, silted[ci] = 1;
+                }
+            }
             Bedding bedding{rock, static_cast<double>(origin.x + x * step), static_cast<double>(origin.z + z * step), step};
             if (const MaterialId sm = col->spotMat[ci]; sm != AIR && !cliff && col->spring[ci] <= 90) { // small spot (D-G44)
                 if (sm != SPOT_ROCK) surfaceMat = sm;
@@ -3362,13 +3432,13 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
             // show, the layers lie flat and thick, thicker still on the coarse levels.
             const float foldDepth = rock ? std::max(4.0f / voxelSize_, (2.0f + 2.0f * col->slope[ci]) * static_cast<float>(step)) : 1e30f;
             const float deepThickness = rock ? std::max({4.0f / voxelSize_, 16.0f * static_cast<float>(step), rock->thickness}) : 1.0f;
-            const MaterialId water = waterOf(*col, ci);
+            const MaterialId water = surf > col->water[ci] && h >= col->water[ci] ? waterFlow_ : waterOf(*col, ci);
             for (int y = 0; y < N; ++y) {
                 const float wy = yMin + (static_cast<float>(y) + 0.5f) * step;
                 MaterialId m;
                 if (wy >= h) {
-                    m = wy < col->water[ci] ? water : AIR;
-                    if (m == water && col->foam[ci] > 0 && wy + step >= col->water[ci] &&
+                    m = wy < surf ? water : AIR;
+                    if (m == water && col->foam[ci] > 0 && wy + step >= surf &&
                         (hash3(origin.x + x * step, static_cast<i64>(wy), origin.z + z * step, 0xF0A3) & 255) < col->foam[ci])
                         m = foamMat_; // foam on the plunge pool (D-G13)
                     else if (m == AIR && wy < col->curtain[ci] && fallMat_ != AIR) {
@@ -3386,7 +3456,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
                         return strata[hash2(static_cast<i64>(std::floor(k)), 0, 0x57A7A) % strata.size()];
                     };
                     if (cliff && rock) m = layer();
-                    else if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
+                    else if (depth <= std::max(static_cast<float>(step), 1.0f)) m = crack ? AIR : surfaceMat;
                     else if (depth < biome.subsurfaceDepth + step) m = subMat;
                     else m = layer();
                     if (caves && depth > caveMinDepth_ && depth + below > caveMinDepth_) m = carveCave(caveNoise, x, y, z, depth + below, wy, col->biome[ci], m, ug);
@@ -3422,6 +3492,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
                     if (y >= 0 && y < N && ws[voxelIndex(x, y, z)] == AIR) ws[voxelIndex(x, y, z)] = (sh & 1) ? stone_ : pebbleMat_;
                 }
                 if (biome.grassDensity <= 0.0f || biome.grass.empty() || (gf & (COL_PATH | COL_RIVERBED | COL_BARE | COL_MUD))) continue;
+                if (silted[ci] && hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x51FA)) < 0.75f) continue; // buried (D-W51)
                 const float density = biome.grassDensity * static_cast<float>(col->grassFactor[ci]) * 0.01f;
                 // Worn ground: only a few blades on footpath edges, more on overgrown old paths.
                 if ((gf & COL_TRAIL) && hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x7121)) < 0.8f) continue;
@@ -3711,6 +3782,30 @@ WorldGenerator::SurfaceInfo WorldGenerator::surfaceAt(double x, double z, bool w
     return info;
 }
 
+// Mud that dries shrinks into plates with cracks between them (D-W51); sand and pebbles stay what they are.
+MaterialId WorldGenerator::dryBed(MaterialId bed, bool mud, double x, double z, int step, bool& crack) const {
+    if (!mud && (bed >= muddy_.size() || !muddy_[bed])) return bed;
+    const float size = 0.8f / voxelSize_; // of a plate (voxels)
+    const double gx = x / size, gz = z / size;
+    const i64 ix = static_cast<i64>(std::floor(gx)), iz = static_cast<i64>(std::floor(gz));
+    float first = 1e9f, second = 1e9f;
+    u64 plate = 0;
+    for (i64 j = iz - 1; j <= iz + 1; ++j)
+        for (i64 i = ix - 1; i <= ix + 1; ++i) {
+            const u64 hc = hash2(i, j, 0xC7AC);
+            const float d = static_cast<float>(glm::length(dvec2(static_cast<double>(i) + 0.15 + 0.7 * hashToFloat(hc) - gx, static_cast<double>(j) + 0.15 + 0.7 * hashToFloat(hashCombine(hc, 1)) - gz)));
+            if (d < first) second = first, first = d, plate = hc;
+            else second = std::min(second, d);
+        }
+    crack = step == 1 && (second - first) * size < 1.1f;
+    return hashToFloat(hashCombine(plate, 2)) < 0.4f ? mudDryLight_ : mudDry_;
+}
+
+WaterStage WorldGenerator::waterStageAt(double x, double z) const {
+    const SandScope sand(sandShift_);
+    return compose(sampleRaw(x, z), x, z, false).stage;
+}
+
 WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z, bool withSpots) const {
     const SandScope sand(sandShift_); // D-G51
     const Raw raw = sampleRaw(x, z);
@@ -3724,6 +3819,10 @@ WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z, bool w
     info.caveGround = c.dunes ? c.still : info.height;
     info.water = std::max(seaLevel_, c.water);
     info.waterKind = c.water > seaLevel_ ? c.waterKind : 0;
+    if (const float w = c.stage.surface(info.water, info.height, waterStage_, voxelSize_); w != info.water) { // D-W51
+        if (info.height >= info.water && w > info.height) info.waterKind = 1;
+        info.water = std::max(seaLevel_, w);
+    }
     info.biome = climateBiome(selectBiome(seenHeight(info.height, c.lift), info.temperature, info.humidity, raw.detail * 0.03f), raw,
                               info.height, raw.detail * 0.03f);
     info.surfaceBiome = rootBiome(c.biome); // animals and sounds know the main biomes; a beech hall or primeval forest is forest
@@ -3849,7 +3948,7 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
                                   : (s.height == c.rawHeight ? c.biome
                                                              : climateBiome(selectBiome(seenHeight(s.height, c.lift), s.temperature, s.humidity, r.detail * 0.03f),
                                                                             r, s.height, r.detail * 0.03f));
-            s.biome = static_cast<u8>(biome);
+            s.biome = static_cast<BiomeId>(biome);
             {
                 const SiteInfo si = site(r, c, x, z);
                 s.moisture = si.moisture;

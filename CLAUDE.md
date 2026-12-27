@@ -238,7 +238,9 @@ assets/          JSON-Daten (siehe README)
   `planet.biomes.zones`, große Vulkane des Planeten (`greatVolcano`, ohne Sperren, Teil von `landforms()`).
 * **Hanglagen, seltene Mikrobiome** (D-G50): `Sample::position`/`SiteInfo::position` (1 Kuppe … −1 Hangfuß), Mikrobiome mit `"place"` (Fenster `position`, `north`, `slope`) und `"rare"`
   (`scale`, `share` der Gegenden); auch `site.position` für Pflanzen. Bäume in `HillPlants.cpp`. Karte `--map-layer position`, Werkzeuge `tools/slopeview.cpp`, `tools/patchsites.cpp`,
-  Szene `scenes/slopes.json`. Höchstens 255 Biome samt Mikrobiomen.
+  Szene `scenes/slopes.json`.
+* **Seltene Orte in Wüste, Lava, Mooren** (D-G53): 33 Mikrobiome mit `"rare"`, auch Mikrobiome von Mikrobiomen (Moortypen; `variantOf`), Modelle `RarePlants.cpp`. Biom-Nummern sind `BiomeId` (16 Bit), nie `u8`.
+  Fundorte auf dem ganzen Planeten: `docs/history/worldgen/tools/raresites.cpp`, Szene `scenes/rare.json`.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome
@@ -484,6 +486,9 @@ assets/          JSON-Daten (siehe README)
   Ankunftszeit, alles andere folgt aus dem Alter (Wolke im Composite, Spuren `avalancheAlbedo`, Schneehaufen im Schnee-Höhenfeld). Im Überleben reißt sie mit (`gripAt`) und verletzt
   (`survival.json`). `avalanche [now | hold <s> | end]`, `avalanche.strength|perHour`. Test: `--pos -69558.1,2874.8,-319626.1 --look -119,3 --hour 10`, `weather clear`,
   `weather.snowDepth 0.4`, `weather.snowCover 1`, `weather.temperature -6`, `avalanche hold 25`, `waitframes 60`; Szene `scenes/avalanche.json`, weitere Plätze `docs/history/weather/tools/avalanches.cpp`.
+* Hochwasser und Niedrigwasser (D-W51, `engine/world/WaterStage.hpp`, `HydrologyStage.cpp`, `weather.json` → `simulation.rivers`): Pegel als eine Zahl am Generator
+  (`setWaterStage(stage, mark)`, `World::waterMoved` erzeugt betroffene Chunks neu), Felder `weather.waterStage` (m, −0,9 … 2) und `weather.waterMark` (Schlamm der letzten Flut).
+  `climateAt`/`waterAt` nennen den Wasserspiegel von jetzt, `surfaceAt` und die Karte den gewöhnlichen. In Skripten 0. Prüfung `docs/history/weather/tools/stagetest.cpp`, Szene `scenes/flood.json`.
 
 ### ECS
 
