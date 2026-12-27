@@ -97,7 +97,7 @@ scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (over
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
-                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl,
+                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, surf.glsl, surfspray.glsl, nightsky.glsl,
                  sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl
 assets/          JSON-Daten (siehe README)
 ```
@@ -293,6 +293,8 @@ assets/          JSON-Daten (siehe README)
   `"sway"` (< 0 = starr, hält Kronen daneben fest); `renderer.treeSway.strength 0` = aus.
 * Büsche weichen Körpern aus (D-R32): Laub höchstens 2 m über Boden ist durchlässig (`World::isBrush`, bremst und raschelt; `blocks` statt `isSolid`
   für Kollision nehmen), `brushPush`/`brushGap` in trace.glsl öffnen eine Lücke um die Körper (`A.pushers`, `pusherVel.z` = Höhe, `.w` = am Boden). Szene `scenes/bushes.json`.
+* Brandung (D-R33, `engine/world/Surf.*`, `shaders/surf.glsl`, `surfspray.glsl`, `weather.json` → `surf`): Karte (Binding 38) mit Ankunftszeit, Höhe und Schaum der Kämme aus der
+  Meerestiefe (`seaDepths`); Kämme als Höhenfeld im Primärstrahl, Schaum in `waterFace`. `waves.surf` (0 = aus), `waves.swell`, Befehl `waves`, Szene `scenes/surf.json`.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;

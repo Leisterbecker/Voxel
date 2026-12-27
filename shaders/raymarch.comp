@@ -323,10 +323,17 @@ void main() {
     gTreeWarp = false;
     gIcicles = false;
     gThinGrass = true;
+    bool breaker = false; // hit a crest of the surf (D-R33)
     // Snow lies over the voxel tops as a height field (D-R6): in front of the voxel hit it wins.
     if (!diving) {
         SnowHit snow = snowTrace(ro, rd, h.hit ? h.t : 1e7);
         if (snow.hit) h = snowAsHit(snow, ro, rd);
+        float crest = surfTrace(ro, rd, h.hit ? h.t : 1e7); // breakers stand above the flat water (D-R33)
+        if (crest >= 0.0) {
+            breaker = true;
+            h.hit = true, h.t = crest, h.level = 0, h.normal = ivec3(0, 1, 0), h.mat = uint(surfHead[1].z);
+            h.voxel = ivec3(floor(ro + rd * crest)), h.shift = ivec3(0), h.blade = -1.0, h.bend = vec2(0.0), h.motion = vec2(0.0);
+        }
     }
     const vec4 noPos = vec4(0.0, 0.0, 0.0, -1.0);
     if (gate.hit && gate.t > (h.hit ? h.t : tSurface)) gate.hit = false;
@@ -417,9 +424,9 @@ void main() {
         bool window = false;
         float surfaceShare = 1.0; // of the light that crosses the surface
         float ice = 0.0, iceDepth = 50.0;
-        bool underIce = false, sea = seaWater(waterM.y, opticalFlags(h.mat));
+        bool underIce = false, sea = breaker || seaWater(waterM.y, opticalFlags(h.mat)); // breakers count as well
         vec3 mirrored = vec3(0.0);
-        WaterFace face = WaterFace(n, 0.0, 0.0);
+        WaterFace face = WaterFace(n, 0.0, 0.0, vec3(0.0, 1.0, 0.0), 0.0);
         if (fromBelow) {
             // The surface from below (D-R19): inside a cone of 97 degrees the world above, bent (Snell's window); outside of
             // it the surface mirrors the water and its bottom. composite.comp adds the water in front.
@@ -496,6 +503,12 @@ void main() {
             through = vec3(1.0 - fresnel);
             over = waterFog(vec3(0.0), 0.0, reflect(rd, n), 200.0) * fresnel;
             if (!solid) over += skyColor(dir, 1.0) * through;
+            if (sea && !underIce && surfHead[0].w > 0.0) { // white water from below lets little light through (D-R33)
+                vec2 slope;
+                float high, foam = surfFoam(surfAt(surf.xz * U.camPos.w), surf.xz * U.camPos.w, waterPlane(surf.xz), h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y), slope, high);
+                over = mix(over, waterFoamLight(1.0) * vec3(0.3, 0.42, 0.45), foam);
+                through *= 1.0 - foam;
+            }
         } else {
             gWaterTop = surf.y;
             // The water as a medium: daylight fades on its way down, the view on its way back.
@@ -530,11 +543,22 @@ void main() {
                 float sunHere = face.rough > 0.0 ? cloudShadow(waterM) : 1.0;
                 over += U.sunColor.rgb * waterGlint(rd, face) * U.sunDir.w * sunHere * (gWaterDay < 0.0 ? 1.0 : gWaterDay); // glint
                 if (gWaterDay != 0.0) over += waterStars(rd, face);
+                if (sea && surfHead[0].w > 0.0 && h.t * U.camPos.w < 250.0) { // breakers: wall of water, shadow at their foot (D-R33)
+                    vec2 relM = surf.xz * U.camPos.w;
+                    SurfPoint there = surfAt(relM);
+                    if (there.high > 0.15) {
+                        float lit = surfShadow(relM, face.high);
+                        vec4 wall = surfWall(waterPlane(surf.xz), rd, sunHere * mix(1.0, lit, 0.6), face, there.high * surfCrest(there, waterM.xz).z);
+                        over = mix(over, wall.rgb + skyColor(waterMirror(rd, face), 0.0) * fresnel, wall.a);
+                        through *= (1.0 - wall.a) * mix(0.6, 1.0, lit);
+                        sunHere *= lit;
+                    }
+                }
                 if (face.foam > 0.0) {
                     float far = smoothstep(20.0, 60.0, h.t * U.camPos.w); // the shadow map is coarse: a point well above the water, and only close by
                     if (far < 1.0 && A.volume.x > 0.5 && (features & FEATURE_SHADOWS) != 0u) sunHere *= mix(sunShadowMapVisibility(waterM + vec3(0.0, 0.8, 0.0)), 1.0, far);
                     if (far > 0.0) sunHere *= mix(1.0, landShadow(surf.xyz, U.sunDir.xyz), far);
-                    over = mix(over, waterFoamLight(sunHere), face.foam);
+                    over = mix(over, surfFoamLight(sunHere, face), face.foam);
                     through *= 1.0 - face.foam;
                 }
                 if (sea && ice > 0.0) { // D-W45: the foot of the floes shines through the water beside them, slush between young ice is dull

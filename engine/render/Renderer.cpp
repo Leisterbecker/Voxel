@@ -55,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 38;
+constexpr uint32_t BINDING_COUNT = 39;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -111,6 +111,8 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         f.atmosphere = vk.createBuffer(sizeof(AtmosphereUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, "frame.atmosphere");
         f.plumes = vk.createBuffer(sizeof(vec4) * 3 + sizeof(u32) * SandPlumes::WORDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.plumes");
         std::memset(f.plumes.mapped, 0, sizeof(vec4) * 3);
+        f.surf = vk.createBuffer(sizeof(vec4) * 2 + sizeof(u32) * Surf::WORDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.surf");
+        std::memset(f.surf.mapped, 0, sizeof(vec4) * 2);
         f.trees = vk.createBuffer(sizeof(vec4) * TreeWind::MAP_VALUES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.trees");
         f.portal = vk.createBuffer(sizeof(u32) * 2 * (FarView::NEAR * FarView::NEAR + FarView::FAR * FarView::FAR),
                                    VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.portal");
@@ -168,6 +170,7 @@ void Renderer::shutdown() {
         vk_->destroyBuffer(f.atmosphere);
         vk_->destroyBuffer(f.trees);
         vk_->destroyBuffer(f.plumes);
+        vk_->destroyBuffer(f.surf);
         vk_->destroyBuffer(f.portal);
         vk_->destroyBuffer(f.farStaging);
         vk_->destroyBuffer(f.lights);
@@ -410,6 +413,7 @@ void Renderer::createPipelines() {
     bindings[35] = {35, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // far field (D-R27)
     bindings[36] = {36, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // snowdrifts (D-W48)
     bindings[37] = {37, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // sand on the crests of dunes (D-G52)
+    bindings[38] = {38, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // surf (D-R33)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -764,6 +768,9 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo plumeBuf{f.plumes.buffer, 0, VK_WHOLE_SIZE};
         writes[37].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[37].pBufferInfo = &plumeBuf;
+        VkDescriptorBufferInfo surfBuf{f.surf.buffer, 0, VK_WHOLE_SIZE};
+        writes[38].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[38].pBufferInfo = &surfBuf;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -992,6 +999,21 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             head[2] = vec4(sandPlumes->params.density, sandPlumes->params.range, head[0].z + map->lowest - 6.0f, head[0].z + map->highest + 6.0f);
         }
         std::memcpy(f.plumes.mapped, head, sizeof(head));
+    }
+    // Surf (D-R33): likewise.
+    {
+        vec4 head[2] = {};
+        if (const auto map = surf ? surf->map() : nullptr; map && surf->params.strength > 0.0f) {
+            if (f.surfShown != map) {
+                std::memcpy(static_cast<char*>(f.surf.mapped) + sizeof(head), map->words.data(), map->words.size() * sizeof(u32));
+                f.surfShown = map;
+            }
+            const double period = surf->params.period, vs = u.camPos.w;
+            const double phase = (map->start - static_cast<double>(u.swayTime.x)) / period;
+            head[0] = vec4(vec2(map->corner - dvec2(u.origin.x, u.origin.z) * vs), static_cast<float>(phase - 1024.0 * std::floor(phase / 1024.0)), surf->params.strength);
+            head[1] = vec4(static_cast<float>(period), 1.25f * map->highest * surf->params.strength, static_cast<float>(surfWater), 0.0f);
+        }
+        std::memcpy(f.surf.mapped, head, sizeof(head));
     }
     // Land beyond the voxels (D-R27): at most one new ring per frame; the uniforms describe what this frame finds there.
     int farUpload = -1;

@@ -164,6 +164,31 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
     for (size_t k = 0; k < count; ++k) out[k].height += out[k].trees / voxelSize_;
 }
 
+void WorldGenerator::seaDepths(float* out, i64 x0, i64 z0, int n, int step) const {
+    const size_t count = static_cast<size_t>(n) * n;
+    std::array<std::vector<float>, 8> raw;
+    const NoiseField* fields[8] = {&nCont_, &nHills_, &nMountMask_, &nMount_, &nTemp_, &nHumid_, &nDetail_, &nStrata_};
+    for (int i = 0; i < 8; ++i) {
+        raw[i].resize(count);
+        fields[i]->grid2D(raw[i].data(), x0, z0, n, n, step);
+    }
+    std::vector<PlanetSample> ps(count);
+    planetGrid(ps.data(), x0, z0, n, n, step);
+    tlPlainSea = true;
+    for (size_t k = 0; k < count; ++k) {
+        const double x = static_cast<double>(x0 + static_cast<i64>(k % n) * step), z = static_cast<double>(z0 + static_cast<i64>(k / n) * step);
+        Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], 0.0f, raw[4][k], raw[5][k], raw[6][k], raw[7][k]};
+        applyPlanet(r, ps[k]);
+        float mm;
+        float h = baseHeight(r, mm);
+        if (mesaParams_.enabled) h = mesaHeight(x, z, h);
+        if (rockMap_) h = landforms(x, z, h, r);
+        if (h < seaLevel_) h = shapeSea(h, x, z);
+        out[k] = (seaLevel_ - h) * voxelSize_;
+    }
+    tlPlainSea = false;
+}
+
 std::shared_ptr<const FarRing> FarRing::build(const WorldGenerator& gen, i64vec2 corner, int step) {
     VOX_PROFILE_SCOPE("Fernfeld");
     auto r = std::make_shared<FarRing>();
