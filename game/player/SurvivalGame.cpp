@@ -250,6 +250,9 @@ void Game::updateSurvival(float dt) {
     if (ground && !v.wasOnGround && !body.inLiquid && !climbing) in.impact = static_cast<float>(std::max(0.0, -v.lastVy));
     v.wasOnGround = ground || body.inLiquid || climbing;
     v.lastVy = body.velocity.y * vs;
+    in.avalanche = std::min(survival_.avalanche * avalancheGrip_ * dt, std::max(survival_.avalancheMost - carriedHarm_, 0.0f)); // D-W50
+    carriedHarm_ += in.avalanche;
+    if (avalancheGrip_ > 0.05f) in.impact = 0.0f; // tumbling down in the snow, not falling
     std::string warn;
     const bool died = player::updateVitals(v, survival_, in, warn);
     if (!warn.empty()) interaction_.notify(warn, 4.0f);

@@ -226,6 +226,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     heat_.reset();
     sandStorm_.reset();
     tornado_.reset();
+    avalanche_.reset();               // waits for its job that reads the old generator
     sky_.wind().vortex = {};
     sky_.wind().terrain.reset();
     sky_.setStrikeFinder({});

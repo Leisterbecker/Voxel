@@ -271,6 +271,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("sandstorm")) sandStorm_.params.load(wj.at("sandstorm"));
         if (wj.contains("tornado")) tornado_.params.load(wj.at("tornado"));
         sky_.tornado = &tornado_;
+        if (wj.contains("avalanche")) avalanche_.params.load(wj.at("avalanche"));
         if (wj.contains("body")) bodyClimate_.params.load(wj.at("body"));
         weather_.setSandStorm(&sandStorm_);
         if (const auto& d = assetJson_.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]); // D-G51
@@ -616,6 +617,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         u.seaIceOpen = vec4(f.open + glm::dot(f.openAcross, at), f.openAcross, std::max(std::round(f.floeSize / voxelSize_), 1.0f));
         const float thaw = weather_.state().temperature; // melt ponds
         const AtmosphereState& w = weather_.state(); // snowdrifts (D-W48)
+        avalancheUniforms(u, origin);
         renderer_.snowDrift = vec4(vec2(w.driftX, w.driftZ) * snowDrifts_, w.snowDepth > 0.004f && snowDrifts_ * glm::length(vec2(w.driftX, w.driftZ)) > 0.02f ? 1.0f : 0.0f, 0.0f);
         const float load = std::clamp(w.treeSnow, 0.0f, 1.0f) * treeSnowShown_; // snow on branches (D-W49)
         u.treeSnow = vec4(load, 0.6f * treeSnowShown_, snowSlides_ * load * (0.012f + 0.25f * glm::smoothstep(-0.5f, 3.0f, placeAir_.temperature)), snowSlides_ * load * 0.35f);
@@ -1313,6 +1315,7 @@ int Game::run() {
         players_->control(tr, pc, registry_.get<Locomotion>(player_), act, time);
         applySkillBonuses(); // practice: faster walking and swimming (D-P8)
         applySurvivalEffects(); // freezing or overheated: slower; dying: still (D-P10)
+        applyAvalanche();       // carried along by flowing snow (D-W50)
         updateClimbing(dt);  // walls and ladders (D-P9)
         auto& rig = registry_.get<player::CameraRig>(player_);
         if (act.hit(player::Action::ToggleView)) rig.thirdPerson = !rig.thirdPerson;
@@ -1327,11 +1330,13 @@ int Game::run() {
             for (auto [entity, body, loco] : registry_.view<CharacterBody, Locomotion>().each()) {
                 float depth = sky_.snowDepthAt(body.position * vs);
                 if (entity == player_ && depth > 0.0f) depth *= playerSnowDrift(body.position);
+                const Avalanche::Snow left = avalanche_.snowAt(dvec2(body.position.x, body.position.z) * vs); // D-W50
+                depth = depth * left.share + left.heap;
                 const float knee = static_cast<float>(body.height * vs) * 0.3f;
-                loco.groundSpeed = 1.0f - 0.55f * glm::smoothstep(0.0f, std::max(knee, 0.05f), depth);
+                loco.groundSpeed = 1.0f - 0.55f * (entity == player_ ? 1.0f - avalancheGrip_ : 1.0f) * glm::smoothstep(0.0f, std::max(knee, 0.05f), depth);
                 // Pushing through bushes is slower too (D-R32).
                 const dvec3 side(body.halfWidth, 0.0, body.halfWidth);
-                loco.groundSpeed *= 1.0f - 0.5f * world_->brushShare(body.position - side, body.position + side + dvec3(0.0, body.height, 0.0));
+                loco.groundSpeed *= 1.0f - 0.5f * (entity == player_ ? 1.0f - avalancheGrip_ : 1.0f) * world_->brushShare(body.position - side, body.position + side + dvec3(0.0, body.height, 0.0));
                 loco.iceGrip = glm::mix(0.12f, 0.8f, glm::smoothstep(0.005f, 0.04f, depth)); // bare ice is slippery (D-W25)
             }
         }
@@ -1634,6 +1639,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     // Tornadoes and waterspouts (D-W43).
     tornado_.update(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f), w, tornadoPlace(), p, sky_.wind().mean(), [this](dvec2 xz) { return tornadoGround(xz); });
     sky_.wind().vortex = tornado_.vortex();
+    updateAvalanche(dt, dt / 60.0f * (timeRuns_ ? timeSpeed_ : 1.0f));
     updateBodyClimate(dt);
 }
 

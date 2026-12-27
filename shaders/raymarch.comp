@@ -18,6 +18,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "instances.glsl"
 #include "snow.glsl"
 #include "treesnow.glsl"
+#include "avalanche.glsl"
 #include "water.glsl"
 #include "waterfx.glsl"
 #include "waves.glsl"
@@ -141,9 +142,12 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
         // Snow height field (D-R6): the column is snow all over (sides too); pressed snow keeps its tint.
         sw = SurfaceWeather(0.0, 1.0, 0.0, A.snow.x > 1e-3 ? clamp(snowTrackAt(worldMeters) / A.snow.x, -1.0, 1.0) : 0.0, 0.0);
     }
+    float plain = sw.snow;
     o.bare = 1.0 - max(sw.snow, 0.7 * sw.frost);
     o.solid = mix(1.0, o.solid, o.bare);
+    vec3 bareGround = o.albedo;
     o.albedo = weatherAlbedo(o.albedo, sw, flags);
+    if (under <= 0.0 && (flags & (MAT_FOLIAGE | MAT_BARK)) == 0u) o.albedo = avalancheAlbedo(o.albedo, bareGround, worldMeters.xz, pos.xz * U.camPos.w, footprint, plain); // D-W50
     if (under <= 0.0) o.albedo = hailGround(o.albedo, worldMeters, n, flags, footprint, sw.snow); // D-W35
     o.light = sun + indirect;
     vec3 dewGlint = vec3(0.0);

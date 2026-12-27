@@ -51,6 +51,10 @@ vox::audio::EnvironmentState WeatherEnvironment::environmentAt(vox::dvec3 positi
         e.hasLocalWind = true;
         e.windSpeed = glm::length(wind_->localMean(position * static_cast<double>(voxelSize_))); // ridge, lee, valley (D-W34)
     }
+    e.avalanche = avalancheRoar_;
+    e.avalancheCracks = avalancheCracks_;
+    e.avalancheFront = avalancheFront_ / static_cast<double>(voxelSize_);
+    e.avalancheStart = avalancheStart_ / static_cast<double>(voxelSize_);
     // The strike's place (D-W6): distance from this position (the channel's lower part), direction horizontal.
     e.lightningCount = strike_.count;
     if (strike_.count > 0) {

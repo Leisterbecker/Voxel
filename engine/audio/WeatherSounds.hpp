@@ -133,6 +133,22 @@ private:
     int played_ = 0;
 };
 
+class AvalancheSounds : public SoundCauseProvider { // D-W50
+public:
+    AvalancheSounds(const SoundBank& bank, const nlohmann::json& cfg);
+    const char* name() const override { return "Lawine"; }
+    void update(const CauseContext& ctx, AudioSystem& audio) override;
+    std::string status() const override;
+
+private:
+    SmoothLoop roar_;
+    EventId crack_ = NO_EVENT;
+    u32 seen_ = 0;
+    bool initialized_ = false;
+    float reach_ = 2500.0f, distance_ = 0.0f;
+    std::vector<std::pair<double, dvec3>> pending_; // cracks on their way to the listener
+};
+
 // Registers the weather causes (configured from sounds.json "wind", "rain", "thunder").
 void addWeatherSoundCauses(AudioSystem& audio);
 
