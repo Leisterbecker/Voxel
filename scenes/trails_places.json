@@ -1,0 +1,25 @@
+{
+  "//": "Spuren zu Bergwerken, Katakomben und Schmugglern (D-H31). Mit scenes/headless.json rendern.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {"name": "bergwerk_gleis", "pos": [2859.71, 693.85, 792.74], "look": [34.8, -15.8]},
+    {"name": "bergwerk_stempel", "pos": [3044.15, 691.95, 777.47], "look": [-82.7, -16.1]},
+    {"name": "bergwerk_abraum", "pos": [2818.09, 696.45, 798.01], "look": [122.8, -15.8]},
+    {"name": "bergwerk_kluft", "pos": [2887.13, 694.35, 779.58], "look": [70.9, -16.1]},
+    {"name": "katakomben_kerzen", "pos": [704.97, 316.25, 1089.46], "look": [-162.0, -16.1]},
+    {"name": "katakomben_schaedel", "pos": [728.14, 299.75, 1042.85], "look": [0.1, -15.8]},
+    {"name": "katakomben_grabplatte", "pos": [701.71, 327.05, 1083.01], "look": [-48.5, -22.6]},
+    {"name": "katakomben_grabplatte_moos", "pos": [647.78, 348.85, 1108.34], "look": [90.4, -16.1]},
+    {"name": "schmuggler_steinhaufen", "pos": [29073.52, 19.05, -13056.19], "look": [-111.4, -15.8], "hour": 17.5},
+    {"name": "schmuggler_laterne", "pos": [29016.85, 20.25, -13030.74], "look": [47.3, -15.8], "hour": 17.5},
+    {"name": "schmuggler_fass", "pos": [29062.69, 20.15, -13044.69], "look": [-48.4, -15.8], "hour": 17.5},
+    {"name": "schmuggler_kiste", "pos": [29046.82, 20.05, -13048.3], "look": [-104.3, -16.1], "hour": 17.5}
+  ]
+}

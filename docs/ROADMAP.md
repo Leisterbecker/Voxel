@@ -73,6 +73,8 @@
 - [x] Portalschreine: Live-Ansicht des Ziels als Voxel, auch in Höhlen (D-R26)
 - [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
+- [x] Brandung an Riffen und Stränden: Dünung biegt sich zum Flachen, bricht, rollt als Walze weiter; Gischt, Sturm (D-R33)
+- [ ] Brandung: Klang (sound), Wellen heben und schieben Schwimmer (player)
 - [x] Büsche: durchlaufen, Blätter weichen aus und federn nach; Wind auch für Brombeere, Ginster, Palmen, Bambus … (D-R32)
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
 - [x] `AtmosphereState` als einzige Quelle für Dunst, Nebel, Wolken, Wind, Niederschlag; Voreinstellungen und
@@ -487,6 +489,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Erze IV: Obsidian am Lavagürtel, Mithril im Unterreich (D-H28, Wunsch des Nutzers)
 - [x] Orte im Wandel: kleine Höhlenorte frisch verlassen, überwachsen, verschüttet, überflutet oder eingefroren (D-H29, Wunsch des Nutzers)
 - [x] Vorzeichen und Spurenketten: Zeichen in den Gängen führen zu jedem Wunder (D-H30, Wunsch des Nutzers)
+- [x] Spuren auch zu Bergwerken und Katakomben, Zeichen der Schmuggler an Land (D-H31, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
@@ -509,5 +512,5 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Maërl-Grund (Rotalgenkies) als zweite Auflage auf Sand- und Mischgrund (D-U28)
 - [x] Schwammgärten am Kontinentalhang (D-U29)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
-- [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
+- [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht (rendering), Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

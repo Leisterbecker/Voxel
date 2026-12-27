@@ -49,6 +49,7 @@
 #include "world/DuneMotion.hpp"
 #include "world/RiverFlow.hpp"
 #include "world/SandPlumes.hpp"
+#include "world/Surf.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
 #include "world/WorldMap.hpp"
@@ -243,6 +244,7 @@ private:
     Heat::Soil dustSoil(dvec2 xz) const;
     SandStorm sandStorm_; // in dry country (D-W42)
     DuneMotion duneMotion_; // wandering dunes (D-G51)
+    Surf surf_; // breakers on reefs and beaches (D-R33)
     SandPlumes sandPlumes_; // sand blowing off their crests (D-G52)
     double duneClock_ = -1.0; // game days at the last update
     void updateDunes(float dt);

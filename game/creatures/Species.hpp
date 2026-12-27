@@ -79,6 +79,7 @@ struct ActionDef {
     bool nest = false;    // wading birds with a nest site: do it standing on the nest (clattering, roosting)
     vec2 hover{0, 0};     // birds, wander in flight: hover (Rüttelflug) this many m above open ground, spot after spot (kestrel, D-C39)
     vec2 ascend{0, 0};    // birds, call: song flight up to this height above the ground (m), singing while it hovers (skylark)
+    vec2 seaFlight{0, 0}; // swimming birds, wander in flight: cruise this many m above the open sea, looking for schools (gannet, D-C51)
     std::vector<std::pair<Input, Curve>> considerations;
 };
 
@@ -100,7 +101,9 @@ struct DietDef {
     float eatSeconds = 20.0f;  // s: eating after a catch
     float satiety = 0.7f;      // hunger removed by one catch
     float stealth = 1.0f;      // how easily prey notices this hunter (heron: stands still like a reed)
-    float dive = 2.5f;         // m: swimmers (seals) catch fish of a school this far below them (D-C47)
+    float dive = 2.5f;         // m: swimmers (seals) catch fish of a school this far below them (D-C47); plunge divers: how deep they reach
+    vec2 plunge{0, 0};         // m above the water where plunge divers (gannet, D-C51) fold their wings and dive; 0 = none
+    float plungeCatch = 0.5f;  // chance that one plunge into a school brings up a fish
     // Pack hunting (wolves, D-C29): the group shares one prey; drivers rush it, flankers circle to the far side first,
     // all rush together and the pack eats at the kill.
     bool pack = false;
@@ -113,6 +116,7 @@ struct DietDef {
     vec2 leapListen{0.8f, 2.0f};   // s standing still before the leap
     float leapHeight = 0.7f;       // m apex of the arc
     bool hunts() const { return !prey.empty(); }
+    bool plunges() const { return plunge.y > 0; }
     bool leaps(int species) const;
 };
 
@@ -161,6 +165,7 @@ struct SpeciesDef {
     vec2 seaTemp{-100.0f, 100.0f}; // annual mean sea temperature (deg C) where it lives (mantas: warm seas, D-C33)
     std::vector<std::string> seaCharacters; // sea floor characters (underwater.json sea.characters) where it lives; empty = any (D-C45)
     bool river = false;       // pond species: rivers and streams count too
+    float cliff = 0.0f;       // m: coast birds (gannet colony, D-C51) settle only on ground this high above the sea nearby
     float waterDistance = 4.0f;
     float mudDistance = 0.0f; // m; > 0: looks for a mud wallow (worldgen ground flags) within this distance of home
     float siteChance = 1.0f;  // pond species: share of the shore cells that are settled at all

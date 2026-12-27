@@ -1,7 +1,7 @@
 // The current of brooks and rivers on their surface (D-W52): ripples and lanes that run with the water, foam where it is fast.
 // The map comes from engine/world/RiverFlow.hpp. The surface stays flat. Needs waves.glsl (WaterFace, waveNoise).
 
-layout(std430, set = 0, binding = 38) readonly buffer RiverFlowBuffer {
+layout(std430, set = 0, binding = 39) readonly buffer RiverFlowBuffer {
     vec4 riverInfo;    // xy: middle of cell (0, 0) (m, relative to the render origin), z: 1 / cell, w: strength (0 = none here)
     uint riverCells[]; // current: x and z as signed 16 bits of 8 m/s
 };

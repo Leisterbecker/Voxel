@@ -491,7 +491,7 @@ float WorldGenerator::ridgeAt(double x, double z) const {
 
 float WorldGenerator::estuaryAt(double x, double z, float* riverHalfWidth) const {
     const UnderwaterDef::Estuary& e = uw_.estuary;
-    if (!e.enabled || !hydro_->enabled()) return 0.0f;
+    if (!e.enabled || tlPlainSea || !hydro_->enabled()) return 0.0f;
     // Mouths within reach of a 256 m cell, kept per thread: neighbouring columns ask about the same cell.
     const double r = e.maxReach * std::max(e.stretch, 1.0f), cell = 2560.0;
     const i64 cx = static_cast<i64>(std::floor(x / cell)), cz = static_cast<i64>(std::floor(z / cell));
