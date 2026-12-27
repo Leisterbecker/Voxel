@@ -463,6 +463,22 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                     spawnGroup(water, groups++);
                     continue;
                 }
+                if (sp.cliff > 0) {
+                    // Colony on a steep coast (gannet, D-C51): dry ground at least `cliff` m above the sea close by.
+                    bool top = false;
+                    for (int k = 0; k < 24 && !top; ++k) {
+                        const double a = rng.uniform() * 2 * PI, r = rng.range(2.0f, sp.waterDistance) * toV;
+                        const dvec3 q = water + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+                        const auto cq = ctx.generator->climateAt(q.x, q.z, false);
+                        if (cq.height < water.y + sp.cliff * toV || cq.water > cq.height) continue;
+                        double g;
+                        bool liquid = false;
+                        if (!groundBelow(ctx, dvec3(q.x, cq.height + 4.0 * toV, q.z), 10.0 * toV, g, &liquid) || liquid) continue;
+                        spawnGroup(dvec3(q.x, g, q.z), groups++);
+                        top = true;
+                    }
+                    continue;
+                }
                 // Sit on the bank next to the water point (ground above the water level).
                 dvec3 bank = p;
                 bool ok = false;
@@ -602,7 +618,7 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         waterGroup_ = group;
         groupWater_ = m.water;
     }
-    if (sp.swims && m.hasWater) { // starts afloat; the spawn point on the bank stays its home (preening, resting)
+    if (sp.swims && m.hasWater && !(c.age == Age::Baby && sp.ageDef(Age::Baby).nest)) { // starts afloat (chicks stay in the colony, D-C51); the spawn point on the bank stays its home (preening, resting)
         const double side = (hashToFloat(hashCombine(seed, 14)) - 0.5) * 1.2 * toV;
         dvec3 p = m.water + dvec3(side, 0, -side * 0.6);
         double surf, depth;
@@ -1025,7 +1041,10 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
             if (!s || s->depth > 0.45f) continue;
         }
         if (it == sp.diet.prey.end()) continue;
-        if (sp.locomotor == Locomotor::Fish ? n.mode != Motion::Mode::Water // sea hunters (D-C47): only what swims
+        if (sp.diet.plunges()) { // gannet (D-C51): schools in the water down to the depth of a plunge
+            const auto* s = reg.try_get<School>(n.e);
+            if (!s || n.mode != Motion::Mode::Water || s->depth > sp.diet.dive) continue;
+        } else if (sp.locomotor == Locomotor::Fish ? n.mode != Motion::Mode::Water // sea hunters (D-C47): only what swims
                                             : (n.mode != Motion::Mode::Ground && !((sp.wades || sp.locomotor == Locomotor::Swimmer) && n.mode == Motion::Mode::Water))) continue;
         const float dist = static_cast<float>(glm::length(n.pos - tr.position) * voxelSize_);
         if (dist > range) continue;
@@ -1284,6 +1303,7 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
         else if (at == ActionType::Call) pose = PoseKind::Call;
         break;
     }
+    if (m.plunge == 2 || m.plunge == 3) pose = PoseKind::Stand; // plunge diving: wings folded back (gannet, D-C51)
     if (m.mode == Motion::Mode::Perch) {
         pose = at == ActionType::Call ? PoseKind::Call : at == ActionType::Rest ? PoseKind::Rest : at == ActionType::Alert ? PoseKind::Alert : PoseKind::Stand;
         if (sp.locomotor == Locomotor::Climber) pose = at == ActionType::Rest ? PoseKind::Rest : PoseKind::Alert;

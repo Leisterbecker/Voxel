@@ -489,3 +489,20 @@ Taschenkrebs und Europäischer Hummer haben einen gemeinsamen Körper `crab` (`k
 (`legs_l`, `legs_r`, schwingen beim Laufen gegeneinander), Scheren `claw_l`, `claw_r` (zwicken ab und zu, erhoben bei Alarm). Der Krebs ist seitlich
 gebaut (Gesicht nach +x), damit er seitwärts läuft, wenn das Tier geradeaus zieht. Beide sind Bodenschwärme (`school.bottom`) wenige Zentimeter über
 dem Grund, nachts unterwegs, tagsüber in Spalten versteckt (Ruhe); Felsgrund, Muschelbänke, Tang, Sand. Die Kegelrobbe frisst selten Taschenkrebse.
+
+## D-C51 – Basstölpel: Stoßtauchen aus der Luft
+Der Basstölpel ist ein schwimmender Vogel (`swim`, Verhalten `actWaterBird`) mit einem neuen Teil `seaBird`, der vor der Schwimmlogik läuft,
+sobald die Art `diet.plunge` hat:
+- **Streifen** (`wander` mit `seaFlight: [min, max]`): Flugstrecken 10–35 m über offenem Meer (Meer laut `climateAt`, mind. 2 m tief), erst nahe der
+  letzten, immer im `homeRadius` um die Kolonie.
+- **Stoß** (`hunt`): Beute sind Schwärme im Wasser, deren Tiefe höchstens `diet.dive` m beträgt (Wahrnehmung wie bei den Meerjägern, D-C47). Der Vogel
+  steigt auf `diet.plunge` m über den Schwarm (Zustand `Motion::plunge` 1), legt darüber die Flügel an und stößt mit 22 m/s senkrecht auf den
+  nächsten Fisch (2, Pose `Stand` = Flügel angelegt, Neigung aus der Flugrichtung), bleibt 2–5 s unter Wasser (3; mit `diet.plungeCatch` ein Fisch
+  über `takeFish`, der Schwarm stiebt auseinander), steigt auf (4) und schluckt schwimmend (`eat`). Höchstens vier Versuche je Jagd, dann Pause.
+- Andere Aktionen, die in der Luft beginnen, gleiten aufs Meer hinunter (Ruhe an Land: zurück zur Kolonie).
+- Flug, Stoß und Schlucken brauchen keine geladenen Voxel; die Vögel fliegen weit hinaus und verschwinden wie alle Tiere jenseits von 95 m.
+- **Kolonie**: `habitat.cliff` (m) – Meeresvögel siedeln nur auf trockenem Boden, der so hoch über dem Meer liegt (innerhalb `waterDistance`).
+  Dunenjunge (`ages.baby.nest`) bleiben dort sitzen und betteln, statt wie Entenküken mitzuschwimmen.
+Modell `gannet` über `buildBirdShape` (zigarrenförmig, lange schmale Flügel, spitzer Schwanz, Dolchschnabel ohne Haken). Die Klänge sind Platzhalter
+(Reiher, Robbe), eigene Rufe und ein Aufschlag sind ein Wunsch an sound.
+

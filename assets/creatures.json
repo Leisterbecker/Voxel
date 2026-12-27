@@ -3058,6 +3058,35 @@
         { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "fly", "distance": 25, "sound": "call", "soundChance": 0.8, "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.8, 1]]]] },
         { "id": "roost", "type": "rest", "weight": 1.0, "duration": [40, 150], "considerations": [["daylight", [[0, 1], [0.08, 0.6], [0.2, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
       ]
+    },
+    {
+      "id": "northern_gannet", "label": "Basstoelpel",
+      "//": "Groesster Seevogel des Nordatlantiks (D-C51): Kolonien an Steilkuesten ueber dem Meer, streift 10-35 m hoch ueber See, steigt ueber einen Hering- oder Makrelenschwarm, legt die Fluegel an und stoesst kopfueber senkrecht ins Wasser, taucht einige Sekunden und schluckt den Fisch schwimmend. Ruht auf dem Wasser oder in der Kolonie. Altvoegel weiss mit gelbem Kopf und schwarzen Fluegelspitzen, Jungvoegel graubraun mit weissen Tupfen, Dunenjunge weiss.",
+      "body": "gannet", "locomotion": "bird", "wingBeat": 3, "modelVoxel": 0.022,
+      "collider": {"width": 0.4, "height": 0.4},
+      "speeds": {"walk": 0.35, "run": 0.9, "swim": 0.6, "fly": 15.0, "turn": 2.5},
+      "swim": {"draft": 0.1, "depth": 0.4},
+      "habitat": {"sea": true, "seaTemp": [2, 18], "cliff": 15, "waterDistance": 60, "spawnSites": [1, 1], "siteChance": 0.25, "farSeen": true},
+      "density": 0, "group": [2, 5], "homeRadius": 300,
+      "senses": {"alert": 30, "flee": 10, "hearing": 0.8, "nightVision": 0.2, "groupAlarm": 0.5, "heardAlarm": 0.3, "habituate": 60},
+      "needs": {"hungerPerMinute": 0.12, "fatiguePerMinute": 0.025},
+      "sexes": [{"id": "male", "label": "Maennchen", "share": 0.5}, {"id": "female", "label": "Weibchen", "share": 0.5}],
+      "ages": {"baby": {"label": "Dunenjunges", "scale": 0.7, "chance": 0.25, "count": [1, 2], "nest": true}, "juvenile": {"label": "Jungvogel", "scale": 0.97, "chance": 0.2, "count": [1, 2]}},
+      "variants": 6,
+      "appearance": {"//": "Altvogel weiss, Kopf und Nacken gelblich, Handschwingen schwarz, Schnabel blaugrau, Auge hell mit schwarzem Ring, Fuesse dunkel; Jungvogel graubraun mit weissen Tupfen; Dunenjunges weiss", "scale": [0.95, 1.05], "white": ["#f4f3ee", "#efeee8"], "head": ["#e8d08a", "#e2c67c", "#ecd696"], "black": "#1c1c1e", "juvenile": ["#4e4a46", "#58534c"], "dot": "#e6e2d8", "bill": "#a8b4c2", "eye": "#c8d4dc", "legs": "#3a3c3e", "down": "#f4f2ec"},
+      "sounds": {"call": "creature.heron.croak", "beg": "creature.heron.beg", "flap": "creature.heron.flap", "splash": "creature.seal.splash", "plunge": "creature.seal.splash"},
+      "diet": {"prey": {"atlantic_herring": 1.0, "atlantic_mackerel": 1.0}, "huntRange": 70, "dive": 8, "plunge": [10, 30], "plungeCatch": 0.55, "eat": 12, "satiety": 0.3},
+      "actions": [
+        { "id": "preen", "type": "idle", "weight": 0.3, "duration": [20, 60], "considerations": [["random", [[0, 0.4], [1, 1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "beg", "type": "call", "to": "baby", "weight": 0.8, "duration": [3, 8], "sound": "beg", "interval": [0.6, 1.8], "considerations": [["hunger", [[0, 0.2], [0.6, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "cruise", "type": "wander", "from": "juvenile", "weight": 1.2, "duration": [40, 120], "gait": "fly", "seaFlight": [10, 35], "considerations": [["daylight", [[0, 0], [0.25, 0.5], [0.5, 1]]], ["fatigue", [[0, 1], [1, 0.2]]], ["hunger", [[0, 0.5], [0.5, 1]]]] },
+        { "id": "plunge", "type": "hunt", "from": "juvenile", "weight": 2.0, "duration": [20, 50], "considerations": [["prey", [[0, 0], [0.05, 0.7], [0.4, 1]]], ["hunger", [[0, 0.3], [0.5, 0.8], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "drift", "type": "wander", "weight": 0.6, "duration": [30, 90], "gait": "swim", "radius": 10, "water": true, "considerations": [["random", [[0, 0.3], [1, 1]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "call", "type": "call", "from": "juvenile", "weight": 0.4, "duration": [3, 8], "sound": "call", "interval": [1.0, 3.0], "considerations": [["random", [[0, 0.1], [0.7, 0.4], [1, 1]]], ["daylight", [[0, 0], [0.3, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.2, "duration": [2, 5], "considerations": [["threat", [[0.1, 0], [0.3, 0.8], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "fly", "distance": 40, "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.8, 1]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [60, 240], "considerations": [["daylight", [[0, 1], [0.15, 0.5], [0.3, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
     }
   ]
 }

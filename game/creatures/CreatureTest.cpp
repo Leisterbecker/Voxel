@@ -331,6 +331,8 @@ int runCreatureTest(const LaunchOptions& options) {
     if (creatures.buildingSearches() > 0)
         log::info("  Gebaeude (D-C44): {} Suchen (max {:.2f} ms), {} gefunden, {}x auf Mauer/Turm gesetzt", creatures.buildingSearches(),
                   creatures.buildingMaxMs(), creatures.buildingsFound(), creatures.ledgeFlights());
+    if (creatures.seaFlights() > 0 || creatures.plunges() > 0)
+        log::info("  Stosstauchen: {} Flugstrecken ueber See, {} Stoesse, {} mit Fisch", creatures.seaFlights(), creatures.plunges(), creatures.plungeCatches());
     if (creatures.seaRushes() > 0 || creatures.baitBalls() > 0) log::info("  Meeresjagd: {} Angriffe, {}x Koederball", creatures.seaRushes(), creatures.baitBalls());
     if (creatures.breaths() > 0) log::info("  Meeressaeuger: {}x aufgetaucht, {} Spruenge", creatures.breaths(), creatures.seaLeaps());
     if (!creatures.packs().empty()) {
