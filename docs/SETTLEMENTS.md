@@ -249,11 +249,13 @@ Entwurf: **Ja – die Stadt ist verloren, die Aurdun leben darin noch.**
 * **Geschichte**: Als der Krieg begann, versiegelten sich die Aurdun mit einem Relikt der Schreinbauer. Hinter dem Siegel
   läuft die Zeit langsamer: Draußen vergingen Jahrhunderte, drinnen wenige Generationen. Deshalb tragen sie noch die
   altertümliche Bronze, sprechen eine alte Sprache und wissen vom Ausgang des Krieges nichts.
-* **Lage**: unter einem großen Berg, weit unten.
+* **Lage** (Nutzer 2026-12-27, gefällt): nicht unter einem Berg, sondern in einer gigantischen Weite der **Inneren Welt**
+  unter dem Lavagürtel (`docs/ideas/unterwelt.md`), mit eigener Sonne – mechanisch, schwebend oder eine mit Mechanik am
+  Leben gehaltene Blumensonne. Wer den Weg findet, sieht von oben das Land, die Stadt und die Sonne.
 * **Außen**: eine verfallene Vorstadt mit umgestürzten Standbildern; das Siegeltor ist eine glatte Wand mit erloschenen
   Runen.
-* **Innen**: eine gewaltige Hohlkugel (Geode). In ihrer Mitte schwebt das Relikt als kleine Sonne und gibt Tag und Nacht.
-  Stufenterrassen aus Bronze und Gold, hängende Gärten unter dem Kunstlicht, Wasserfälle aus der Kuppel, leuchtende
+* **Innen**: Die Stadt liegt in der Weite unter ihrer Sonne (Entwurf: eine sterbende Sonnenblüte, von Bronzerippen und
+  Pumpen gehalten, gespeist vom Relikt, das auch das Siegel hält). Stufenterrassen aus Bronze und Gold, hängende Gärten unter dem Kunstlicht, Wasserfälle aus der Kuppel, leuchtende
   Runenbänder, riesige Standbilder mit Grünspan.
 * **Spiel**: großer Fund. Das Öffnen des Siegels wäre ein Ereignis für die ganze Welt (Simulation). Wie man es öffnet,
   ist offen (Vorschlag: über das Netz der Portalschreine).
@@ -416,7 +418,7 @@ Entwurf:
 
 ## Offen
 
-* Aurdun: Zeitsiegel ja oder nein; wie man die Feste öffnet.
+* Aurdun: wie man die Feste öffnet (Zeitsiegel gefällt dem Nutzer).
 * Wo der Lavagürtel flach genug liegt für Torvarnheim, Vaskar und Ignarr (caves fragen).
 * Welche Hauptstätten zuerst gebaut werden; Größe in Voxeln und Speicher (ein Ort von 2 km mit 0,1-m-Voxeln).
 * Abstimmung mit worldgen (Lage, Einebnung, Umland), caves (Tiefenwege, Städte unter Tage), underwater (Riffstadt,
