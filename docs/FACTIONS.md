@@ -48,6 +48,56 @@ Qualitativer Katalog in eigenem Abschnitt unten. **Keine Zuordnung zu Gebieten**
 * Die bisherigen Annahmen (nur ein Dorf, eine intakte Burg, eine wieder aufgebaute Stadt, Lage der Turmstädte) sind
   vorerst zurückgestellt.
 
+#### Hauptstätten je Volk (Vorschlag 2026-12-27, noch nicht abgestimmt)
+
+Je Volk ein fester Ort, der in jeder Welt existiert (Namen Platzhalter). Lage = Bedingung, die die Platzierung sucht;
+Verweise auf vorhandene Weltgenerierung. Nomaden haben einen Versammlungsort statt einer Stadt; manche Völker haben keine.
+
+| Volk | Hauptstätte | Form | Lage (Bedingung) | Heute |
+|---|---|---|---|---|
+| Seyrin | Serhaven | größte Hafenstadt, Werften, Leuchtturm, Flotte | geschützte Bucht oder Landzunge, gemäßigt bis kühl, tiefes Wasser vor der Küste (D-G34) | bewohnt, größte Stadt der Gegenwart |
+| Haldinger | Haldenburg | Burgstadt auf einer Kuppe, Ahnendom, Mauerring | Kernlande, Feldflur/Laubwald, Kuppe über einem Flusstal | bewohnt, geschrumpft, Unterstadt halb verlassen |
+| Brennoren | Dun Corrach | großer Ringwall mit Thingplatz und Steinkreis, Weiler ringsum | Buchen-Hügelland, bewaldete Kuppe (D-G23) | Versammlungsort, zu Festen voll |
+| Ruvaner | Ruvenbrück | Brückenstadt mit Markt, Zunfthäusern, Flusshafen | großer Strom (D-G47), ebene Aue | teils wieder aufgebaut, alte Brücke halb eingestürzt |
+| Teyren | Hohenmark | Grenzburg mit Gestüt, Turnierplatz, Wachtürme | Heide am Übergang zur Steppe | bewohnt, Grenzposten |
+| Azhur | Brunnen der Sieben Wege | Wasserstelle mit Zeltmarkt, Gräber der Ahnen | Steppe/Wüste, Kreuzung von Karawanenwegen | zu bestimmten Jahreszeiten Versammlung |
+| Tamareth | Tamar | Oasenstadt, Zisternen, Bibliothek der Schriftenhüter, Gärten | größte Oase (D-G42) | bewohnt, abgeschottet |
+| Halyten | Halyt-Ksar | Felsenstadt in einer Schluchtwand über einer Salzpfanne | Badlands/Felsschlucht an Salzpfanne (D-G49) | bewohnt |
+| Kaerlen | Winterlager am Weißen Tal | Jurtenstadt, Totempfähle, Pferche | geschütztes Tal am Taigarand (D-G45) | im Winter voll, im Sommer fast leer |
+| Nauri | Walknochenhalle | größtes Grassodendorf, Versammlungshaus aus Walknochen | Eisküste, Meereis im Winter (D-W45) | bewohnt |
+| Skarren | Skarnfjord | Langhausstadt am Fjordende, Thingplatz, Bootshäuser, Schmieden | Fjordküste (D-G38) | bewohnt |
+| Saruwen | Pfahlstadt im Delta | Pfahlhäuser und Stege zwischen Tempelruinen der Schreinbauer | Flussdelta der warmen Zone (D-G47) | bewohnt |
+| Aldren | Passkloster | Bergkloster mit Hospiz und Terrassen | höchster begangener Pass im Hochgebirge | bewohnt |
+| Hollen | Myzelstadt | Höhlenstadt in einer großen Halle, Pilzterrassen | große Raumform in mittlerer Tiefe (D-H6); zweite Enklave am Schlund (D-H11) | bewohnt, verschlossen |
+| Torvarn | Torvarnheim | große Halle im Berg, Tor am Bergfuß mit Handelsort | Hochgebirge mit reichen Erzen (D-H25) | bewohnt, Teile nach dem Krieg verlassen |
+| Orlen | Kesselhügel | Hügelstadt, Häuser in den Hang, Brauereien, Werkstätten | Vorgebirge, Hügelland | bewohnt; dazu Viertel in Ruvenbrück |
+| Vaskar | Tiefenfeste | Festung am Lavagürtel, Kristallminen des Magieminerals | Lavagürtel (D-H9) | bewohnt, abgeschottet |
+| Aurdun | Versiegelte Feste | Halle hinter einem Schreinbauer-Siegel, Standbilder am Eingang | tief unter einem großen Berg | verborgen, Fund |
+| Morrdan | Große Werkhalle | Ruinenhalle mit Werkstätten | Gebirge, unter Tage | Ruine mit laufenden Konstrukten |
+| Vyrden | Baumhalle | Halle in und unter einem Uraltbaum, Hainsiedlung | größter Urwald (D-G31) | bewohnt, verborgen |
+| Nereth | Riffstadt | Stadt im Riff um einen versunkenen Schrein | Barriereriff im warmen Meer (D-U16, D-U9) | bewohnt |
+| Kessari | Brutstätte | Hügeldorf um warme Brutteiche | Mangroven, Monsunsumpf (D-G47, D-W30) | bewohnt |
+| Kyrrha | Horststadt | Horste und Felsräume in der Senkrechten | Felsnadeln an einer Steilküste (D-G34) | bewohnt |
+| Thursen | Riesenhalle | Halle aus Megalithen | Hochgebirge am Gletscher (D-G45) | wenige Bewohner |
+| Hurnen | Hornkreis | Steinkreis mit Viehpferchen, großes Zeltlager zur Versammlung | weite Steppe | Versammlungsort |
+| Ignarr | Glutsee-Halle | Hallen am Ufer eines Lavasees | Lavagürtel mit flüssiger Lava (D-H10) | bewohnt |
+| Sirrith | Singende Halle | Kristalldom | größte Kristallkammer (D-H5) | bewohnt |
+| Olmar | Seestadt der Tiefe | Stege und Grotten | größter Untergrundsee (D-H14) | bewohnt |
+| Talpen | Großbau | zentrale Kammer eines Tunnelnetzes | weicher Lehm unter fruchtbarer Ebene | bewohnt |
+| Umbren | – (Gerücht) | unbekannt | am Grund des Schlunds bei den Titanengerippen | Rätsel |
+| Vhoss | Leuchtgarten | Siedlung um Schlote | Schlotfeld der Tiefsee (D-U10) | bewohnt |
+| Karkinen | Wrackstadt | Bauten aus gestrandeten Schiffen | Watt oder Wrackfeld (D-G34, D-U6) | bewohnt |
+| Selkhar | Robbengrotte | Seegrotte mit Liegeplätzen | kalte Küste nahe den Nauri (D-H23) | bewohnt |
+| Nöcken | – | keine; ortsgebunden | – | – |
+| Orks | Tempelstadt | Palisadenstadt mit Tempel auf Ruinen | altes Schlachtfeld | bewohnt, größte Ork-Siedlung |
+| Goblins | Gewimmel | großer Höhlenbau | Karst (D-G32) | bewohnt; dazu ein Viertel der Tempelstadt |
+| Kobolde | – | keine | – | – |
+| Rattenvolk | Rattennest | übernommenes großes Bergwerk | Bergwerk (D-H15) oder Katakomben (D-H21) | bewohnt |
+| Trolle | – | keine | – | – |
+| Pilzwesen | Myzelherz | Pilzhalle mit dem ältesten großen Pilzwesen | große Pilzhalle, nahe der Myzelstadt der Hollen | bewohnt |
+| Schreinbauer | Urschrein | Ruinenstätte am Urpaar der Schreine | Urpaar (D-G39) | Ruine |
+| Turmmagier | Turmstädte | – | zurückgestellt | – |
+
 ## Katalog der Völker und Fraktionen (qualitativ)
 
 Fest vom Nutzer: welche Völker es gibt. Beschreibung und Lebensraum sind **Entwurf** (mit „Vorschlag“ markiert, was nicht
