@@ -470,3 +470,13 @@ Trupps im offenen Meer ab 15 m, jagt Hering, Makrele und Kalmar mit der Meeresja
 Schwanz ist ein eigenes Teil `tail_flat`, das auf und ab schlägt statt seitlich. Sie leben am Grund (`school.bottom`) wenige Zentimeter darüber und
 liegen lange still. Robben fressen Kabeljau und Plattfische, Schweinswal und Tümmler Kabeljau, der Tümmler Meeräschen; der Orca jagt den Thun.
 Der Thun ist 2,2 m lang; damit kein Teil länger als 64 Voxel wird, hat er Voxel zu 4 cm.
+
+## D-C49 – Warme Riffe: Papageifisch, Doktorfisch, Barrakuda, Meeresschildkröte
+Für Saumriff, Korallengarten und Lagune: Signal-Papageifisch (kleine Gruppen am Grund, große Schuppen, Schnabel; Endphasen-Männchen grün mit rosa
+Rändern über `appearance.maleBack`/`maleFlank`/`maleNet`/`maleFins`, Weibchen rotbraun-grau), Paletten-Doktorfisch (lose Schwärme über den Korallen,
+hoher flacher Körper, blau mit schwarzem Band, gelber Schwanz) und Großer Barrakuda (Lauerjäger: ruht reglos im freien Wasser und jagt mit der
+Meeresjagd aus D-C47 Rifffische, Meeräschen, Makrelen). Alle drei sind Formen des Fischmodells (`parrot`, `tang`, `barracuda`).
+Die Grüne Meeresschildkröte hat einen eigenen Körper `turtle`: flacher Panzer mit Schildern und strahligem Muster, heller Bauchpanzer, Kopf mit
+Schnabel, lange Vorderflossen (`flipper_fl/fr`, schlagen langsam auf und ab wie Flügel), kleine Hinterflossen. Sie ist ein Schwarm aus einem Tier
+und atmet wie die Wale über `school.breathe` (alle 1–3 Minuten an die Oberfläche). Sie weidet auf Seegraswiesen, in Lagunen und am Riff; der Weiße
+Hai jagt sie selten.
