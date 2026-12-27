@@ -1,0 +1,17 @@
+{
+  "//": "Hanglagen und seltene Mikrobiome (D-G50).",
+  "size": [960, 540],
+  "defaults": {"hour": 10, "debugView": 0},
+  "shots": [
+    {"name": "schluchtwald", "pos": [-4040.0, 341.4, -1240.0], "look": [60, 1]},
+    {"name": "hasengloeckchen", "pos": [2200.0, 328.6, 2990.0], "look": [320, -4]},
+    {"name": "eibenhain", "pos": [-3415.0, 474.6, -545.0], "look": [110, -1]},
+    {"name": "zitterpappeln", "pos": [2510.0, 334.8, -2690.0], "look": [300, 0]},
+    {"name": "magerrasen", "pos": [4100.0, 587.8, 225.0], "look": [44, -6]},
+    {"name": "silberwald", "pos": [-94905.0, 1036.5, -70410.0], "look": [120, 1]},
+    {"name": "zirben", "pos": [-92915.0, 1527.0, -72620.0], "look": [296, -4]},
+    {"name": "azaleengrat", "pos": [-889997.0, 307.1, -814822.0], "look": [258, -5]},
+    {"name": "rotekuppe", "pos": [152675.0, 354.1, 727925.0], "look": [285, -5]},
+    {"name": "kraeutermeer", "pos": [54725.0, 301.0, 218275.0], "look": [201, -8]}
+  ]
+}

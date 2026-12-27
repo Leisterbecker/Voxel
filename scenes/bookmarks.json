@@ -195,6 +195,10 @@
     {"name": "rote_badlands", "pos": [193971.0, 875.0, 287263.0], "look": [0.0, -8.0], "hour": 10.0, "note": "Rote Badlands (D-G49)"},
     {"name": "loessschlucht", "pos": [774821.0, 270.2, 154500.0], "look": [0.0, -12.0], "hour": 10.0, "note": "Lössschluchten (D-G49)"},
     {"name": "salzbecken", "pos": [-172761.0, 2333.7, 538167.0], "look": [45.0, -7.0], "hour": 10.0, "note": "Salzfläche der Kältewüste (D-G49)"},
-    {"name": "kratersee", "pos": [187400.0, 2150.0, 707733.0], "look": [270.0, -19.0], "hour": 10.0, "note": "Großer Vulkan mit Kratersee (D-G49)"}
+    {"name": "kratersee", "pos": [187400.0, 2150.0, 707733.0], "look": [270.0, -19.0], "hour": 10.0, "note": "Großer Vulkan mit Kratersee (D-G49)"},
+    {"name": "hasengloeckchen", "pos": [2200.0, 328.6, 2990.0], "look": [320.0, -4.0], "hour": 10.0, "note": "Hasenglöckchenwald, selten (D-G50)"},
+    {"name": "eibenhain", "pos": [-3415.0, 474.6, -545.0], "look": [110.0, -1.0], "hour": 10.0, "note": "Eibenhain, selten (D-G50)"},
+    {"name": "zitterpappeln", "pos": [2510.0, 334.8, -2690.0], "look": [300.0, 0.0], "hour": 10.0, "note": "Zitterpappelhain, selten (D-G50)"},
+    {"name": "schluchtwald", "pos": [-4040.0, 341.4, -1240.0], "look": [60.0, 1.0], "hour": 10.0, "note": "Schluchtwald mit Bärlauch am Hangfuß (D-G50)"}
   ]
 }

@@ -736,7 +736,7 @@
     {"name": "shadscale_dark", "color": "#7f8570", "variation": 0.12, "tint": 0.12, "acoustic": "foliage"},
     {"name": "ichu_blade", "blades": true, "color": "#b99f58", "variation": 0.16, "tint": 0.18, "type": "plant", "sway": 1.0, "acoustic": "grass"},
     {"name": "rabbitbrush_bloom", "color": "#c9a93a", "variation": 0.12, "tint": 0.1, "acoustic": "foliage"},
-    {"name": "bluebell_bloom", "color": "#5b63a8", "variation": 0.12, "tint": 0.1, "acoustic": "foliage"},
+    {"name": "bluebell_bloom", "color": "#4c549c", "variation": 0.12, "tint": 0.1, "acoustic": "foliage"},
     {"name": "crocus_bloom", "color": "#8a6db0", "variation": 0.12, "tint": 0.1, "acoustic": "foliage"},
     {"name": "crocus_pale", "color": "#c9c0d8", "variation": 0.12, "tint": 0.1, "acoustic": "foliage"},
     {"name": "orchid_bloom", "color": "#9c4576", "variation": 0.12, "tint": 0.1, "acoustic": "foliage"},
