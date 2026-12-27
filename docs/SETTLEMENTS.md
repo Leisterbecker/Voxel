@@ -419,6 +419,37 @@ Entwurf:
 * **Urschrein der Schreinbauer** (Nutzer: kein Urschrein).
 * **Turmstädte der Magier**: zurückgestellt.
 
+## Wie Siedlungen in die Landschaft wachsen (Entwurf 2026-12-27)
+
+Frage des Nutzers: Lassen sich malerische Orte im Stil jedes Volkes erzeugen, die sich der Landschaft anpassen statt
+draufgesetzt zu wirken? Antwort: ja, aber mit einem neuen Siedlungsgenerator (Arbeit für worldgen, Stil von factions).
+
+**Heute** (D-G15, D-G16, D-G36, D-G40): Orte sind ein fertig gebackenes Modell (oder einzelne Häuser an einer Gasse), mit
+90°-Drehungen auf einen natürlich auslaufenden Bauplatz gestempelt, Bewuchs bis an die Mauer, Schuttkranz, Zuweg,
+Ortssuche nach Kuppe/Bach/Weg/Ebene, Mauern aus dem Gestein der Gegend. Gut für Einzelorte; für Städte wiederholen sich
+Modelle, und der Bauplatz ebnet ein.
+
+**Neu: drei Stufen, alle deterministisch**
+1. **Ortsplan** (einmal je Ort, im Job, zwischengespeichert wie eine Hydrologie-Kachel): liest Höhe, Gefälle, Wasser, Wege,
+   Gestein. Straßen folgen Höhenlinien und Talböden, Plätze auf flachen Stellen, Mauern entlang der Kuppenkante, Brücken
+   an engen Stellen, Parzellen entlang der Straßen in beliebigem Winkel. Wachstum aus der Simulation: alter Kern, jüngere
+   Ränder, verlassene Teile verfallen. Grundform je Ort aus einem Katalog (Haufendorf, Straßendorf, Angerdorf, Runddorf,
+   Hangdorf, Burgstadt, Brückenstadt, Felsstadt, Pfahldorf …).
+2. **Gebäude aus Bauregeln** statt fester Modelle: Grundriss aus der Parzelle, Sockel folgt dem Hang (Talseite Keller und
+   Stützmauer, Bergseite ebenerdig), Geschosse, Anbauten, Dach. Stilbausatz je Volk: Baustoffe (Gestein der Gegend, Holz der
+   Bäume ringsum), Dachform und Deckung, Fachwerk, Fenster, Türen, Schmuck, Farben. Gerastert erst beim Erzeugen des
+   Chunks (Generator bleibt rein; Index der Gebäude je Chunk für Tempo).
+3. **Einbettung**: Gelände nur so weit ändern wie nötig – Terrassen, Stützmauern, Treppen, Rampen statt Planierung; Gärten,
+   Obstbäume, Hecken zwischen den Häusern; Trampelpfade; Alter (Moos D-G6, Efeu `cover`, Flechten, Verwitterung, geflickte
+   Stellen); nach außen Übergang in Felder und Kulturlandschaft (`docs/DISTRIBUTION.md`).
+
+**Mikrovoxel** (0,1 m): Balken (2 Voxel), Fensterrahmen, Läden, Dachziegelreihen, Pflaster, Zäune, Gitter lösen auf; feines
+Schnitzwerk nicht. Speicher: Städte sind dichte Bricks, aber nur nah an der Kamera fein (Clipmap), fern grob.
+
+**Vorgehen** (Vorschlag): erst ein Prototyp – ein Haldinger-Dorf am Hang in einer Testszene, dazu ein CPU-Werkzeug, das
+Ortsplan und Gebäude ohne GPU zeigt (wie `--catalog`). Danach Stilbausätze der übrigen Völker, dann Städte, dann
+Zwergenstädte (eigene Regeln für Hallen und Tore).
+
 ## Offen
 
 * Aurdun: wie man die Feste öffnet (Zeitsiegel gefällt dem Nutzer).
