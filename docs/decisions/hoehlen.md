@@ -474,3 +474,17 @@ Zweite Stufe der Erzvorkommen (D-H25), auf Wunsch des Nutzers, wieder jede Sorte
 - **Geprüft**: Zählung in Kalk, Basalt, Granit, Schiefer; Eisen im Spiel abgebaut, Suche und Inspektor; Bilder im echten Renderer. Alle Erze zusammen kosten gut 5 % Rechenzeit je Höhlenchunk, keine Nähte.
 - Suche `find ore_iron|ore_lead|ore_sulfur`, Testszene `scenes/ores.json`, Bookmarks `eisenknollen`, `bleiwuerfel`, `schwefelnadeln`.
 - Offen: Silber, Gold, Wolfram, Obsidian, Mithril; Verwendung; metallischer Glanz. Auf echter GPU nicht gemessen.
+
+## D-H27 – Silber, Gold, Wolfram
+Dritte Stufe der Erzvorkommen (D-H25), auf Wunsch des Nutzers: seltener, tiefer und mit wenigen, dafür auffälligen Stücken.
+- **Silber** (`wire`): Drähte, die sich aus dem Fels kringeln, am Fuß schwarz angelaufen. Granit, Gneis, Schiefer, Kalk, volle Häufigkeit zwischen 70 und 320 m Tiefe.
+- **Gold** (`flake`): Körner und dünne Blättchen auf Buckeln aus Quarz, das Band daneben ist Quarz mit Goldspuren. Granit, Gneis, Schiefer, 110 bis 420 m.
+- **Wolfram** (`blade`): schwere dunkle Klingen, dazwischen kleine bläuliche Kristalle, die von selbst schwach leuchten (`second` mit Emission), weil der Nutzer Wolfram für Leuchtdinge vorsieht.
+  Granit und Gneis, 180 bis 520 m.
+- Jede Tiefe läuft über ein Viertel ihrer Spanne aus. In anderen Gesteinen kommen alle drei selten vor (`elsewhere` 0,15–0,2), an Felswänden fast nie.
+- **Bergwerke**: Silber und Gold nutzen die neuen Materialien; Wolfram gibt es dort nicht. **Abbauen**: Silbererz, Golderz, Wolframerz mit mehr Bergbau-Erfahrung; Wolfram ist das härteste Erz.
+- **Geprüft**: Zählung in Kalk und Granit (dort je 180 × 180 × 500 m rund 11 Silber, 13 Gold, 10 Wolfram), Suche und Inspektor im Spiel, Wolfram und Gold im Überleben abgebaut (Silber nicht einzeln), Bilder im echten Renderer, keine Schnitte an Chunkgrenzen
+  (`seamcheck` nimmt jetzt Höhen an, sonst prüft es an den Vorkommen vorbei). Vorkommen dürfen je nach Stückgröße weiter über ihren Radius ragen (`OreKind::margin`). Alle neun Erze zusammen
+  kosten rund 7 % Rechenzeit je Höhlenchunk. Bookmark `kupfergang` und `kohle_moos` in der Testszene zeigen auf neue Stellen (Anteile, D-H26).
+- Suche `find ore_silver|ore_gold|ore_tungsten`, Testszene `scenes/ores.json`, Bookmarks `silberdraht`, `goldquarz`, `wolframklingen`.
+- Offen: Obsidian, Mithril und die übrigen Sorten aus `docs/ideas/erze.md`; Verwendung; metallischer Glanz. Auf echter GPU nicht gemessen.
