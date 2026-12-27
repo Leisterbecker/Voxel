@@ -121,6 +121,7 @@ struct SurfaceBiome {
     };
     std::vector<Patch> patches;
     int parent = -1;
+    int variantOf = -1;      // biome or micro-biome it was derived from (D-G53)
     // "wetland" / "shore": never chosen by climate; set from hydrology (silted basins, water edges) where the
     // climate biome is listed in `from`.
     std::string special;

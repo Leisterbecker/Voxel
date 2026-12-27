@@ -582,8 +582,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     for (const auto& b : biomes.at("surface")) surface_.push_back(parseBiome(b));
     // Micro-biomes (D-G4): each patch is a variant of its biome (the biome's JSON with the patch's keys merged in),
     // chosen where its own noise field exceeds the threshold for its share of the area.
-    for (size_t bi = 0, count = surface_.size(); bi < count; ++bi) {
-        const auto& b = biomes.at("surface")[bi];
+    // Patches may have rare patches of their own (D-G53): the kinds of mire are micro-biomes themselves.
+    std::vector<nlohmann::json> defs(biomes.at("surface").begin(), biomes.at("surface").end());
+    for (size_t bi = 0; bi < surface_.size(); ++bi) {
+        const nlohmann::json b = defs[bi];
         if (!b.contains("patches")) continue;
         for (const auto& p : b["patches"]) {
             if (p.value("planetOnly", false) && !planet_) continue; // the world without the planet map stays as it was
@@ -596,8 +598,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             for (const char* k : {"scale", "share", "steep", "flat", "place", "rare", "planetOnly"}) patch.erase(k);
             merged.merge_patch(patch);
             if (!p.contains("mapColor")) merged.erase("mapColor");
+            defs.push_back(merged);
             SurfaceBiome v = parseBiome(merged);
-            v.parent = static_cast<int>(bi);
+            v.parent = rootBiome(static_cast<int>(bi));
+            v.variantOf = static_cast<int>(bi);
             v.priority = surface_[bi].priority;
             if (!p.contains("mapColor")) v.mapColor = glm::mix(surface_[bi].mapColor, v.mapColor, 0.5f);
             SurfaceBiome::Patch sp;
@@ -935,7 +939,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                         const int bi = biomeIdx(b.get<std::string>());
                         fx.add[bi].push_back(veg);
                         // Micro-biome variants of the biome get it too.
-                        for (const auto& pt : surface_[bi].patches) fx.add[pt.biome].push_back(veg);
+                        for (const auto& pt : surface_[bi].patches) {
+                            fx.add[pt.biome].push_back(veg);
+                            for (const auto& rare : surface_[pt.biome].patches) fx.add[rare.biome].push_back(veg);
+                        }
                     }
                 }
             fx.changesVegetation = e.contains("vegetation") || e.contains("cover") || e.contains("add");
@@ -1489,7 +1496,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             BogForm bog;
             const bool formed = c.biome == wetlandBiome_ && bogForm(r, x, z, hs, h, bog); // mires of the cooler climates (D-G48)
             if (formed) {
-                c.biome = bog.biome, c.lift += std::max(bog.height - h, 0.0f), h = bog.height;
+                c.biome = patchBiome(bog.biome, x, z, r.land, hs.gradient, hs.position); // rare variants of the mire (D-G53)
+                c.lift += std::max(bog.height - h, 0.0f), h = bog.height;
                 if (bog.water > -1e29f) water = bog.water, c.waterKind = 2;
             }
             // Bog pools: small open water spots in the wettest parts. Their surface follows the ground, so only where

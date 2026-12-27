@@ -139,7 +139,7 @@ void WorldGenerator::loadSpots(const nlohmann::json& j, const std::function<int(
             for (const auto& n : k[key]) {
                 const int b = biomeIndex(n.get<std::string>());
                 for (size_t i = 0; i < surface_.size(); ++i)
-                    if (static_cast<int>(i) == b || rootBiome(static_cast<int>(i)) == b) s.biomes[i] = value;
+                    if (static_cast<int>(i) == b || rootBiome(static_cast<int>(i)) == b || surface_[i].variantOf == b) s.biomes[i] = value;
             }
         };
         mark("biomes", 1);
