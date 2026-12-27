@@ -6,6 +6,7 @@
 #include "core/Types.hpp"
 #include "world/Materials.hpp"
 
+#include <algorithm>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -13,7 +14,7 @@
 namespace vox {
 
 struct OreKind {
-    enum class Form : u8 { Ledge, Branch, Stub, Knob, Cube, Needle } form = Form::Ledge;
+    enum class Form : u8 { Ledge, Branch, Stub, Knob, Cube, Needle, Wire, Flake, Blade } form = Form::Ledge;
     std::string name, label;
     MaterialId ore = AIR, second = AIR, crust = AIR; // the pieces: main colour, facets or bands, what they sit in
     MaterialId gangue = AIR, stain = AIR;            // the sheet between the ore, coloured rock around it
@@ -27,6 +28,7 @@ struct OreKind {
     float spacing = 5.0f;   // between the pieces
     std::vector<u8> rocks;  // full weight on these rock types, `elsewhere` on others (0 = never)
     float elsewhere = 0.0f;
+    float margin() const { return std::max(14.0f, 0.8f * size.y + 6.0f); } // how far pieces at the rim stand out beyond the radius
     vec2 heat{0.0f};        // m above the lava belt (D-H9): there and in the belt full weight on any rock, fading out up to the second value; 0 = no matter
 };
 

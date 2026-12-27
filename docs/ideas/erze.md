@@ -1,4 +1,4 @@
-# Erze und abbaubare Vorkommen (Stufe 1 und 2 gebaut: Kohle, Kupfer, Zinn, D-H25; Eisen, Blei, Schwefel, D-H26)
+# Erze und abbaubare Vorkommen (Stufe 1 bis 3 gebaut: Kohle, Kupfer, Zinn, D-H25; Eisen, Blei, Schwefel, D-H26; Silber, Gold, Wolfram, D-H27)
 
 Stand aus dem Gespräch mit dem Nutzer am 26.12.2026. Seine Vorgaben: Verteilung nach Tiefe unter dem Gelände und Gestein; auch an der
 Oberfläche; plastische Modelle mit herausragenden Zacken und Adern, je Erz verschieden; andere abbaubare Dinge genauso.
