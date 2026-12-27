@@ -144,7 +144,7 @@ Fraßkante. Der Abgrund bleibt leer. Hintergrund: `docs/ideas/unterwelt.md`.
 *E. Kulturland*
 * **Spiegelgärten der Aurdun** – Terrassen und hängende Gärten unter den Lichtbahnen, dunkle Streifen mit Leuchtmoos dazwischen.
 
-## 4. Unterwasser (Vorschläge, offen)
+## 4. Unterwasser (angenommen, Nutzer 2026-12-27: alle behalten)
 
 Bestand (underwater) hat Vorrang: Fels-/Sand-/Mischgrund, Riffe, Lagunen, Atolle, Tangwald, Brackwasser, Canyons, Seeberge,
 Tiefsee mit Schlotfeldern, Eismeer, blaue Löcher, Wracks, versunkene Schreine.
@@ -159,7 +159,7 @@ Tiefsee mit Schlotfeldern, Eismeer, blaue Löcher, Wracks, versunkene Schreine.
   **Farbanemonen**, **Eisdome** (unter Schelfeis), **Meeresleuchten**.
 * E. Abgrund: **Mahlstrom** (einmalig, das Meer läuft in den Abgrund), **Schwarzgraben** (Graben ohne sichtbaren Grund).
 
-## 3b. Unterreich, schön, fremd, friedlich (Vorschläge, offen)
+## 3b. Unterreich, schön, fremd, friedlich (angenommen, Nutzer 2026-12-27: alle behalten)
 
 **Blasenhaine** (schwebende Blätter an Gasblasen), **Klangwiesen** (summende Röhrenpflanzen), **Kristallseen**,
 **Seidenauen** (Gespinste friedlicher Raupenwesen), **Lichtfälle** (leuchtende Wasserfälle), **Sternendecke** (Leuchtwürmer
