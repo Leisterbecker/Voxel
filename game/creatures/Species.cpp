@@ -310,6 +310,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.school.leapHeight = js2.value("leapHeight", s.school.leapHeight);
             s.school.minDepth = js2.value("minDepth", s.school.minDepth);
             s.school.bottom = js2.value("bottom", s.school.bottom);
+            s.school.ball = js2.value("ball", s.school.ball);
             if (js2.contains("trips")) s.school.trips = ivec2(js2.at("trips")[0].get<int>(), js2.at("trips")[1].get<int>());
         }
         if (js.contains("pack")) {
@@ -415,6 +416,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         d.eatSeconds = jd.value("eat", d.eatSeconds);
         d.satiety = jd.value("satiety", d.satiety);
         d.stealth = jd.value("stealth", d.stealth);
+        d.dive = jd.value("dive", d.dive);
         d.pack = jd.value("pack", d.pack);
         d.flank = jd.value("flank", d.flank);
         if (jd.contains("overpower"))
