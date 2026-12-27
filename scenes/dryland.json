@@ -10,6 +10,7 @@
     {"name": "graue_badlands", "pos": [169258.0, 1019.1, 295488.0], "look": [45, -3]},
     {"name": "lavaland", "pos": [-185661.0, 436.6, 23667.0], "look": [0, -8]},
     {"name": "schlackenkegel", "pos": [-347361.0, 1914.9, -108633.0], "look": [0, -6]},
-    {"name": "grosser_vulkan", "pos": [548.0, 1750.0, -559488.0], "look": [270, -3]}
+    {"name": "grosser_vulkan", "pos": [976452.0, 760.0, 370368.0], "look": [270, 2]},
+    {"name": "kratersee", "pos": [187400.0, 2150.0, 707733.0], "look": [270, -19]}
   ]
 }

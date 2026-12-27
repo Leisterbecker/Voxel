@@ -188,6 +188,10 @@
     {"name": "kupfergang", "pos": [40.51, 187.11, 3.91], "look": [137.0, -50.4], "hour": 11.0, "note": "Kupferbaeumchen im Amethystfels unter dem Start (D-H25)"},
     {"name": "zinngang", "pos": [-26972.84, 551.12, 24838.54], "look": [-10.8, 20.7], "hour": 11.0, "note": "Zinnkristalle auf Quarz im Granit (D-H25)"},
     {"name": "hochmoor", "pos": [-7590.0, 331.3, 1905.0], "look": [0.0, -17.0], "hour": 10.0, "note": "Hochmoor mit Kolken westlich vom Start (D-G48)"},
-    {"name": "strangmoor", "pos": [-52900.0, 905.9, -53420.0], "look": [330.0, -17.0], "hour": 10.0, "note": "Strangmoor (D-G48)"}
+    {"name": "strangmoor", "pos": [-52900.0, 905.9, -53420.0], "look": [330.0, -17.0], "hour": 10.0, "note": "Strangmoor (D-G48)"},
+    {"name": "rote_badlands", "pos": [193971.0, 875.0, 287263.0], "look": [0.0, -8.0], "hour": 10.0, "note": "Rote Badlands (D-G49)"},
+    {"name": "loessschlucht", "pos": [774821.0, 270.2, 154500.0], "look": [0.0, -12.0], "hour": 10.0, "note": "Lössschluchten (D-G49)"},
+    {"name": "salzbecken", "pos": [-172761.0, 2333.7, 538167.0], "look": [45.0, -7.0], "hour": 10.0, "note": "Salzfläche der Kältewüste (D-G49)"},
+    {"name": "kratersee", "pos": [187400.0, 2150.0, 707733.0], "look": [270.0, -19.0], "hour": 10.0, "note": "Großer Vulkan mit Kratersee (D-G49)"}
   ]
 }
