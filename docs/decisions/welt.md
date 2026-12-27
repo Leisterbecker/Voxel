@@ -1130,3 +1130,25 @@ Daten in `worldgen.json` → `shrines`):
 - Außerhalb der Moore ist die Welt um den Start (ohne Kleinstellen) unverändert, ebenso die Welt ohne Planetenkarte. Nächstes Hochmoor: 7,8 km westlich vom Start.
   Szene `scenes/bogs.json`, Fundorte mit `docs/history/worldgen/tools/bogsites.cpp`.
 - Offen: Einsinken im Moor (player), Irrlichter (Fantasy, später mit dem Nutzer), Torfstecher-Spuren.
+
+## D-G49 – Badlands je Gestein, Kältewüste, Vulkanland
+- **Badlands** (`engine/world/DryLand.cpp`, `worldgen.json` → `dryLand`): Jedes weiche Schichtgestein hat eigene Badlands mit eigenen Farbbändern
+  (`geology.types[].badlands`: Biom und Menge jeder Form). Buntsandstein: rote Tafelfelsen und Felsnadeln. Mergel: graue Grate und bunte Tonhügel. Löss: Hochflächen mit
+  senkrechten Schluchten. Quadersandstein: Zinnen am Plateaurand.
+- **Regenrinnen** (`rainGullies`): Erst eine glatte Grundform, dann Rinnen, die ihrem Gefälle folgen. Jede feinere Stufe folgt dem Hang, den die gröbere geschaffen hat,
+  daher verzweigen sie sich wie echte Erosion. Kein Simulationsschritt, eine reine Funktion des Orts. Die großen Vulkane benutzen dieselbe Funktion.
+- **Nur aufsetzen, nie eingraben**: Alle Formen stehen auf dem Boden der Hydrologie und enden vor Wasser, fremdem Gestein und der Klimagrenze in eigenen Wänden.
+  So staut nichts einen Bach, und kein See hängt über einer Schlucht.
+- Badlands sind zusammenhängende Gegenden statt vieler Flecken (`patchy` = Rest des örtlichen Klimarauschens). Biome mit `"beds"` bringen eigene Schichten mit.
+- **Kältewüste und Hochwüste** (Klimazonen): dunkles Steinpflaster, Saxaul, Salzmelde; oben Ichu-Gras, uralte Yareta-Polster, buntes Gestein, Büßerschnee. In weiten
+  ebenen **Becken** (`dryBasin`) liegen Salzflächen und Tonpfannen mit Vielecken und Windhöcker aus Seeton. Mikrobiome können ebenen Boden verlangen (`"flat"`).
+- **Vulkanland** (`engine/world/Volcanic.cpp`, `worldgen.json` → `volcanic`): Ein Teil der Basaltprovinzen ist jung. Zwei Generationen Lavaströme mit steilen Stirnen (Blocklava,
+  Fladenlava mit Beulen, Rissen und Einbrüchen), dazwischen grüne Inseln, schwarze Sandebenen, Schlackenkegel, Fumarolen. Das Klima entscheidet über den Bewuchs:
+  Moosteppich, Farne und Lavabäume, Heide und Birken oder Kakteen.
+- **Rund hundert große Vulkane** auf dem ganzen Planeten, 750 bis 2500 m hoch, mit Krater oder Caldera, auch in der Fernsicht. Sie begraben die Hügel unter sich. Der Plan steht nach dem Laden fest;
+  Abfragen brauchen keine Sperre. Rund die Hälfte ist jung, mit Lava an den Flanken, die anderen sind tief zerfurcht und bewachsen.
+- **Pflanzen und Felsen** (`DryPlants.cpp`): Säulen-, Feigen- und Tonnenkaktus, Yucca, Saxaul, Yareta, Silberschwert, Grannenkiefer, Schlackenkamin, Pilzfels, Büßerschnee.
+  **60 eigene Kleinstellen**, vier Landschaftsräume (Kieswüste des Nordens, Land der Windhöcker, Salzbecken, Saxaulland).
+- Welt um den Start (ohne Kleinstellen) und Welt ohne Planetenkarte bitgleich. Nächstes junges Vulkanland: 29 km nordöstlich vom Start. Szene `scenes/dryland.json`, Fundorte mit
+  `docs/history/worldgen/tools/drysites.cpp`, Formen allein in Sekunden mit `tools/formview.cpp`.
+- Offen: glühende Lava an der Oberfläche, Dampf über Fumarolen und Geysiren (Rendering), eigene Tiere (Kreaturen).

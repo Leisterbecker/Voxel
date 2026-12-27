@@ -1,0 +1,16 @@
+{
+  "//": "Badlands, Kältewüste, Vulkanland (D-G49).",
+  "size": [960, 540],
+  "defaults": {"hour": 10, "debugView": 0},
+  "shots": [
+    {"name": "rote_badlands", "pos": [193971.0, 875.0, 287263.0], "look": [0, -8]},
+    {"name": "zinnenland", "pos": [36000.0, 1077.3, 237300.0], "look": [0, -8]},
+    {"name": "loessschlucht", "pos": [774821.0, 270.2, 154500.0], "look": [0, -12]},
+    {"name": "salzbecken", "pos": [-172761.0, 2333.7, 538167.0], "look": [45, -7]},
+    {"name": "graue_badlands", "pos": [169258.0, 1019.1, 295488.0], "look": [45, -3]},
+    {"name": "lavaland", "pos": [-185661.0, 436.6, 23667.0], "look": [0, -8]},
+    {"name": "schlackenkegel", "pos": [-347361.0, 1914.9, -108633.0], "look": [0, -6]},
+    {"name": "grosser_vulkan", "pos": [976452.0, 760.0, 370368.0], "look": [270, 2]},
+    {"name": "kratersee", "pos": [187400.0, 2150.0, 707733.0], "look": [270, -19]}
+  ]
+}

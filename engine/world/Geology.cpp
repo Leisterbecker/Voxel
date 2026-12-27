@@ -38,7 +38,13 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
         r.wave = e.value("wave", 1.5f) * r.thickness;
         if (e.contains("fold")) r.fold = e["fold"].at(0).get<float>() * toVox, r.foldScale = e["fold"].at(1).get<float>() * toVox;
         if (e.contains("fault")) r.fault = e["fault"].at(0).get<float>() * toVox, r.faultScale = e["fault"].at(1).get<float>() * toVox;
-        r.badlands = e.value("badlands", false);
+        if (e.contains("badlands")) { // D-G49: which badlands, and how much of each form
+            const auto& v = e["badlands"];
+            r.badlands = true;
+            r.badlandName = v.at("biome").get<std::string>();
+            r.relief.gullies = v.value("gullies", 0.0f), r.relief.domes = v.value("domes", 0.0f), r.relief.pillars = v.value("pillars", 0.0f);
+            r.relief.buttes = v.value("buttes", 0.0f), r.relief.gorges = v.value("gorges", 0.0f);
+        }
         r.mesas = e.value("mesas", 0.0f);
         r.cliffSlope = e.value("cliffSlope", 1.0f);
         if (e.contains("stones"))
@@ -75,6 +81,7 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
             if (v.contains("beach"))
                 for (const auto& m : v["beach"]) r.beach.push_back(mat(m));
         }
+        if (r.volcanoes > 0.0f && rocks_[volcanoRock_ < static_cast<int>(rocks_.size()) ? volcanoRock_ : 0].volcanoes <= 0.0f) volcanoRock_ = t;
         rocks_.push_back(std::move(r));
     }
     badlandsAsName_ = def.value("badlandsAs", std::string{});
@@ -112,6 +119,14 @@ void WorldGenerator::linkGeology() {
 
 LandMix WorldGenerator::rockMix(double x, double z) const {
     if (!rockMap_) return {};
+    if (float q; !volcanic_.great.empty()) { // a great volcano is one pile of its own lava (D-G49)
+        vec2 dir;
+        if (greatVolcano(x, z, q, dir) && q < 0.97f) {
+            LandMix m;
+            m.n = 1, m.type[0] = static_cast<u8>(volcanoRock_), m.w[0] = 1.0f;
+            return m;
+        }
+    }
     const dvec2 p = planetPosition(x, z);
     LandMix m = rockMap_->at(p.x, p.y);
     if (landRock_.empty()) return m;

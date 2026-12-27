@@ -41,15 +41,19 @@ void WorldGenerator::loadClimateZones(const nlohmann::json& zones, const std::fu
     }
 }
 
+float WorldGenerator::zoneWeight(const ClimateZone& z, const Raw& r, float t, float hReal) const {
+    const float w = std::min(window(z.coldest, t - r.tAmp), window(z.mean, t));
+    if (w <= 0.0f) return 0.0f;
+    return std::min({w, window(z.warmest, t + r.tAmp), window(z.precipitation, r.precip), window(z.humidity, r.precip / (20.0f * std::max(t, 0.0f) + 200.0f)),
+                     window(z.aboveSea, (hReal - seaLevel_) * voxelSize_), window(z.coastKm, -r.coast)});
+}
+
 int WorldGenerator::zoneSwap(int biome, const Raw& r, float hReal, float jitter) const {
     if (zones_.empty() || zonesOf_[biome].empty()) return biome;
     const float t = r.tSea - lapseVox_ * std::max(hReal, 0.0f) + jitter / 0.03f * climBorder_ * 0.5f;
     for (const auto& [id, to] : zonesOf_[biome]) {
         const ClimateZone& z = zones_[id];
-        float w = std::min(window(z.coldest, t - r.tAmp), window(z.mean, t));
-        if (w <= 0.0f) continue;
-        w = std::min({w, window(z.warmest, t + r.tAmp), window(z.precipitation, r.precip), window(z.humidity, r.precip / (20.0f * std::max(t, 0.0f) + 200.0f)),
-                      window(z.aboveSea, (hReal - seaLevel_) * voxelSize_), window(z.coastKm, -r.coast)});
+        const float w = zoneWeight(z, r, t, hReal);
         if (w >= 1.0f) return to;
         if (w <= 0.0f) continue;
         const float n = vnoise(r.x, r.z, z.scale, z.seed) + 0.3f * vnoise(r.x, r.z, z.scale * 0.2f, z.seed + 1);
