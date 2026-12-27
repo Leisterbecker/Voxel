@@ -540,6 +540,37 @@ Terrassenebenen, Dächer als Gassen und Plätze der nächsten Ebene. Gilt besond
   Floßgärten. Interieur: Matten, Hängematten, Moskitonetze, Kräuter und Giftflaschen, Mörser, Körbe, Feuer auf Lehmplatte,
   Masken, Ahnenfiguren; durch Bodenritzen das Wasser.
 
+### Gruppe 4: Gebirge und Tiefe (abgestimmt 2026-12-27)
+
+* **Aldren** – Bausatz: weiß gekalkte Trockenmauern, Holzbalkone in Rot/Ocker, Flachdächer mit Brennholz am Rand, senkrecht
+  an der Felswand (Haus über Haus, Treppen, Leitern), Gebetsfahnen, Glocken, hölzerne Gebetsmühlen, gestreifte Webdecken.
+  Gebäude: Hirtenhaus mit Stall unten, Kloster (Halle, Zellen, Bibliothek, Küche, Glockenturm, Meditationshöhlen),
+  Passhospiz, Steinbrücke, Wegschrein, Kornspeicher, Wassermühle. Ortsformen: Almdorf im Hochtal, Klosterdorf gestaffelt
+  unter dem Kloster, Passhospiz am Sattel, Einsiedelei in der Felsnische (Leiter), Terrassenweiler am Südhang; Saumpfade,
+  Fahnen über Schluchten. Interieur: niedrige Räume um den Herd, Wandbänke mit Webdecken, Butterlampen, Gebetsnischen,
+  bemalte Balken, Bibliothek mit Rollenfächern, Pfeilerhalle mit Wandmalereien, Körbe im Keller.
+* **Hollen** – Bausatz: Höhlenhäuser in den Wänden, runde Türen aus Pilzholz, Häuser in ausgehöhlten Riesenpilzen und
+  unterirdischen Bäumen, Laternen überall (Öl, Leuchtpilze, Glühwürmchenkäfige), Moosdächer, Stege und Hängebrücken,
+  senkrechte Wände voller Wohnungen. Gebäude: Wohnhöhle, Pilzhaus, Pilzgarten, Taverne, Markt unter dem Riesenpilzhut,
+  Handelslager, Laternenmacherei, Wassertank, Rasthaus an Tiefenwegen. Ortsformen: Höhlendorf, Pilzweiler, Wegtaverne an
+  Kreuzungen, Zwischenlager mit Wache, Terrassen am Schlund, Einsiedler im Wurzelwerk. Interieur: runde Räume, Kissennischen,
+  Pilzholzmöbel, Gläser und Tontöpfe, Herd mit Pilzpfanne, Wandteppiche mit Bildern der Oberwelt, Tavernen mit langen Tischen
+  und Handelsgut aller Völker.
+* **Torvarn** – Bausatz: gehauener Fels, mörtellose glatte Quader, kantig und wuchtig, Säulen dicker als hoch,
+  Kassettendecken, Messing/Bronze an Toren und Geländern, Runenbänder, Ahnenstandbilder jeder Größe; Licht aus Feuerbecken,
+  Lavarinnen, Lichtschächten mit Spiegeln; senkrecht: Häuser an Kavernenwänden, Galerien, endlose Treppen. Gebäude: Tor,
+  Torhalle, Felswohnhaus, Sippenhalle, Schmiede, Gießerei, Mine mit Förderanlage, Markthalle, Ahnentempel, Palast, Brauerei,
+  Ratshalle, Wachstube, Brücken, Aufzüge, Wasserräder, Grabkammern. Ortsformen: Bergstadt, Bergfeste (Tor, Halle, Mine),
+  Handelsort am Bergfuß, Rasthalle an Tiefenwegen, Passwachturm, Grubenweiler. Interieur: Steintische und -bänke mit Fellen,
+  Herd mit Abzug durch den Fels, Ahnenwand mit Messingbärten, Waffen und Werkzeug an Haken, Fässer, Schmiede mit Amboss,
+  Königshalle mit Felsthron und Reliefs der Ahnenkriege.
+* **Vaskar** – Bausatz: Basaltsäulen und dunkles Eisen, Türme aus gebündelten Säulen, senkrecht an den Wänden,
+  Eisenträgerbrücken, Kristallbesatz, Licht aus Kristall und Glut, Masken, Ruß, Schlacke. Gebäude: Wohnturm, Schmelze mit
+  Lavarinne, Hochofen, Gießerei, Maschinenwerkstatt (Nachbauten nach Morrdan-Plänen), Kristallmine, Torfeste, Lager,
+  Wachturm, Prüfhalle. Ortsformen: Schmelzstadt, Minenposten, Außenposten am kalten Fenster, Schlackensiedlung am Rand.
+  Interieur: karg, Eisenbetten, Werktische mit Plänen, Gussformen, Kristalllampen, Masken, Hitzevorhänge aus Metallgeflecht;
+  Minen mit Absperrungen und summenden Splittern; erste Verderbnis (violette Adern, Kranke).
+
 ### Interieur (Nutzer 2026-12-27: bei allen Völkern bedenken)
 
 Jedes Gebäude ist begehbar und eingerichtet; Einrichtung aus Bauregeln wie das Haus (Raumaufteilung nach Gebäudeart,
