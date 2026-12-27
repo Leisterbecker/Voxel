@@ -63,6 +63,7 @@
     "hail": {"//": "Hail (EnvironmentState::hail; the weather has none yet, D-S8): same rays as the rain, own loops per surface.", "onSnow": [1.0, 0.45], "distant": "hail.distant", "default": "hail.soft", "surfaces": {"foliage": "hail.leaves", "leaves": "hail.leaves", "thatch": "hail.leaves", "water": "hail.water", "stone": "hail.hard", "metal": "hail.hard", "glass": "hail.hard", "ice": "hail.hard", "wood": "hail.wood", "snow": "hail.snow"}}},
   "thunder": {"//": "Thunder after each lightning strike, delayed by distance / 343 m/s; nearer than nearDistance m with a crack.", "near": "thunder.near", "far": "thunder.far", "nearDistance": 1500},
   "snow": {"//": "Muffled snow world (D-S8): sound grazing over snow-covered ground loses groundDbPer100m dB per 100 m beyond 5 m and highs (x cover, less in closed rooms); falling snow damps the highs fallingAir times as much as fog/rain per unit. The room probe lets snow-covered ground absorb like the category snow.", "groundDbPer100m": 8, "fallingAir": 4},
+  "avalanche": {"//": "Avalanches (D-W50): the slab cracks (delayed by distance / 343 m/s), then the front roars, audible up to reach m.", "roar": "avalanche.roar", "crack": "avalanche.crack", "reach": 2500},
   "snowDrift": {"//": "Blowing snow (D-W34, D-S8): loose snow (EnvironmentState::snowLoose) hisses over the ground from the sky's drift wind (snowDriftWind, incl. gusts); bed at the listener, two streaks upwind (streakDistance m, +-streakAngle deg) with the wind at their place, pelt = grains on the clothes in strong gusts. Falling snow drifts from blizzard[0] m/s, fully at blizzard[1].", "bed": "snow.drift", "streak": "snow.streak", "pelt": "snow.pelt", "streakDistance": 7, "streakAngle": 40, "blizzard": [6, 14]},
   "categories": {
     "air": {"absorption": 1.0, "transmission": 0},
@@ -127,6 +128,8 @@
     "snow.drift": {"clips": "synth:snow_drift", "bus": "ambience", "gain": 0.4, "spatial": false, "reverb": 0.0, "priority": 4},
     "snow.streak": {"clips": "synth:snow_streak", "bus": "ambience", "gain": 0.35, "minDistance": 4, "maxDistance": 30, "rolloff": 0.8, "reverb": 0.1, "priority": 3},
     "snow.pelt": {"clips": "synth:snow_pelt", "bus": "ambience", "gain": 0.3, "spatial": false, "reverb": 0.0, "priority": 3},
+    "avalanche.roar": {"clips": "synth:avalanche_loop", "bus": "ambience", "gain": 1.0, "minDistance": 100, "maxDistance": 2000, "rolloff": 1.0, "reverb": 0.3, "priority": 9},
+    "avalanche.crack": {"clips": ["synth:avalanche_crack_00", "synth:avalanche_crack_01", "synth:avalanche_crack_02"], "bus": "ambience", "gain": 1.0, "gainJitter": 0.1, "pitch": [0.9, 1.1], "reverb": 0.5, "priority": 9, "minDistance": 100, "maxDistance": 2000, "rolloff": 1.0},
     "thunder.near": {"clips": ["synth:thunder_near_00", "synth:thunder_near_01"], "bus": "ambience", "gain": 0.9, "reverb": 0.6, "priority": 9, "minDistance": 200, "maxDistance": 2000, "rolloff": 1.0},
     "thunder.far": {"clips": ["synth:thunder_far_00", "synth:thunder_far_01"], "bus": "ambience", "gain": 0.7, "reverb": 0.4, "priority": 8, "minDistance": 200, "maxDistance": 2000, "rolloff": 1.0},
     "water.lap": {"clips": "synth:shore_lap", "bus": "ambience", "gain": 0.5, "minDistance": 3, "maxDistance": 35, "rolloff": 1.0, "reverb": 0.4, "priority": 4},

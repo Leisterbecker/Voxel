@@ -32,7 +32,19 @@ public:
     // Altitude (m) the weather's temperature refers to (D-W19, the simulation's climate datum).
     void setAltitudeDatum(float meters) { datum_ = meters; }
 
+    // An avalanche (D-W50): its roar 0..1 from `front`, a crack at `start` each time a slab breaks (world m).
+    void setAvalanche(float roar, vox::dvec3 front, vox::dvec3 start, bool cracking) {
+        avalancheRoar_ = roar;
+        avalancheFront_ = front;
+        if (cracking && !avalancheCracking_) ++avalancheCracks_, avalancheStart_ = start;
+        avalancheCracking_ = cracking;
+    }
+
 private:
+    float avalancheRoar_ = 0.0f;
+    vox::dvec3 avalancheFront_{0.0}, avalancheStart_{0.0};
+    vox::u32 avalancheCracks_ = 0;
+    bool avalancheCracking_ = false;
     const vox::WindField* wind_ = nullptr;
     const vox::Sky* sky_ = nullptr;
     float datum_ = 0.0f;

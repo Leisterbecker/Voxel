@@ -13,6 +13,8 @@
   "fallSafe": 9,         "//fall": "m/s beim Aufprall ohne Schaden (≈ 4 m Sturz), darüber fallPerMs LP je m/s (tödlich ab ≈ 18 m)",
   "fallPerMs": 11,
   "lava": 50,
+  "avalanche": 14,       "//avalanche": "LP/s mitten in einer Lawine (D-W50), avalancheMost LP nimmt eine Lawine höchstens",
+  "avalancheMost": 85,
   "slow": 0.45,          "//slow": "Gehtempo × (1 − slow · max(kalt, heiß)), Ausdauer beim Klettern × (1 − tire · …)",
   "tire": 0.6,
   "shakeFrom": 0.3,      "//shake": "ab diesem Zittern zittern die Hände: Abbauen bis zu shake langsamer",
