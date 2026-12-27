@@ -112,7 +112,7 @@ int runWeatherTest(const LaunchOptions& options) {
                   s.ice * 100.0f, sim.frostProfile().at(sim.frostProfile().ice, ground + 600.0f) * 100.0f, sim.frostProfile().flowing(s.ice) * 100.0f,
                   frostMax, s.icicles, regimes);
         if (s.snowDepth > 0.01f)
-            log::info("        Schnee {:.0f} cm, verweht nach ({:.2f}, {:.2f})", s.snowDepth * 100.0f, s.driftX, s.driftZ); // D-W48
+            log::info("        Schnee {:.0f} cm, auf Aesten {:.2f}, verweht nach ({:.2f}, {:.2f})", s.snowDepth * 100.0f, s.treeSnow, s.driftX, s.driftZ); // D-W48, D-W49
         if (s.seaIce > 0.0f || sim.seaIce().water < 0.5f)
             log::info("        Meer {:.1f} C, Eis {:.0f} cm, offen {:.2f}", sim.seaIce().water, s.seaIce * 100.0f, s.seaIceOpen); // D-W45
         if (hailH > 0.0f) log::info("        Hagel {:.2f} h, Koerner am Boden bis {:.2f}", hailH, hailMax);

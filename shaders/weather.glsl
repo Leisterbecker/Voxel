@@ -183,6 +183,18 @@ float crownShare(vec3 w) {
     return sum;
 }
 
+// Snow on branches (D-W49): the load of the trees at an altitude, 0..1, and what a place of a crown still carries of it.
+// Bough by bough lets go, not all at once.
+float treeSnowLoad(float altitude) {
+    return max(U.treeSnow.x, U.treeSnow.y * smoothstep(A.climate.x, A.climate.x + A.climate.y, altitude) * A.climate.z);
+}
+float treeSnowAt(vec3 worldM) {
+    float load = treeSnowLoad(worldM.y);
+    if (load <= 0.01) return 0.0;
+    float order = 0.6 * (0.5 + 0.5 * valueNoise3(worldM * 0.8 + 41.0)) + 0.4 * hashF(ivec3(floor(worldM / 0.4)) + ivec3(0, 907, 0));
+    return smoothstep(0.9 * order - 0.1, 0.9 * order + 0.1, load) * min(8.0 * load, 1.0);
+}
+
 struct SurfaceWeather {
     float wet;    // 0..1
     float snow;   // 0..1
@@ -199,13 +211,16 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
     // Snow cover: the weather's, and above the snow line of the last days the ground keeps snow (D-W9).
     float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
     float frost = frostAt(worldM.y).z;
-    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover + frost + U.portalPos.w + A.after.z < 1e-3) return s;
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover + U.treeSnow.x + frost + U.portalPos.w + A.after.z < 1e-3) return s;
     if ((flags & (MAT_LIQUID | MAT_EMISSIVE)) != 0u || n.y < -0.5) return s;
     bool up = n.y > 0.5;
     // Side faces sample the map just in front of the face (the column above them is their own voxel).
     vec3 probe = up ? worldM : worldM + n * (0.75 * A.precipMap.x);
     float e = precipExposure(probe + vec3(0.0, 0.02, 0.0));
-    if (cover > 1e-3) {
+    if ((flags & (MAT_FOLIAGE | MAT_BARK)) != 0u) {
+        // On branches (D-W49): the mean of what treesnow.glsl shows to the eye.
+        s.snow = treeSnowAt(worldM - n * (0.25 * voxelM)) * (up ? mix(0.4, 0.9, e) : 0.35);
+    } else if (cover > 1e-3) {
         if (up) {
             s.snow = snowPattern(worldM.xz, cover) * e;
             // Tracks (D-W10): shaded until the renderer draws the snow as a height field; thin snow shows the ground

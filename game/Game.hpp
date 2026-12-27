@@ -250,6 +250,7 @@ private:
     int bodyShelterAge_ = 1000;
     BodyClimate::Surroundings bodySurroundings();
     float playerSnowDrift(const dvec3& position); // D-W48
+    float treeSnowShown_ = 1.0f, snowSlides_ = 1.0f; // snow on branches and what falls off them (D-W49), 0 = none
     float snowDrifts_ = 1.0f, snowDriftHere_ = 1.0f;
     dvec3 snowDriftAsked_{1e18};
     void updateBodyClimate(float dt);

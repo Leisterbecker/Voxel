@@ -616,6 +616,8 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         const float thaw = weather_.state().temperature; // melt ponds
         const AtmosphereState& w = weather_.state(); // snowdrifts (D-W48)
         renderer_.snowDrift = vec4(vec2(w.driftX, w.driftZ) * snowDrifts_, w.snowDepth > 0.004f && snowDrifts_ * glm::length(vec2(w.driftX, w.driftZ)) > 0.02f ? 1.0f : 0.0f, 0.0f);
+        const float load = std::clamp(w.treeSnow, 0.0f, 1.0f) * treeSnowShown_; // snow on branches (D-W49)
+        u.treeSnow = vec4(load, 0.6f * treeSnowShown_, snowSlides_ * load * (0.012f + 0.25f * glm::smoothstep(-0.5f, 3.0f, placeAir_.temperature)), snowSlides_ * load * 0.35f);
         u.seaIceLook = vec4(f.seaLevel, f.any(65000.0) ? 1.0f : 0.0f, glm::smoothstep(0.0f, 4.0f, thaw) * glm::smoothstep(0.02f, 0.3f, f.open), 0.0f);
     }
     u.camForward = vec4(fwd, std::tan(glm::radians(fov) * 0.5f));

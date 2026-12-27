@@ -127,6 +127,7 @@ struct FrameUniforms {
     vec4 seaIce{-1.0f, 0.0f, 0.0f, 0.1f};     // ice on the sea (D-W45, seaice.glsl): x: thickness (m) at the render origin (< 0: none yet), yz: change per m, w: carries from (m)
     vec4 seaIceOpen{0.0f, 0.0f, 0.0f, 1500.0f}; // x: open water between the floes 0..1 there, yz: change per m, w: size of the largest floes (voxels)
     vec4 seaIceLook{0.0f};                    // x: sea level (m), y: 1 = any ice in sight, z: melt ponds 0..1
+    vec4 treeSnow{0.0f};   // snow on branches (D-W49, treesnow.glsl): x: load 0..1, y: load above the snow line, z: share of the places that let go of some in calm air, w: more in gusts
     vec4 snowDrifts{0.0f}; // snowdrifts (D-W48, snowdrifts.glsl): xy: wind that carried the snow (x, z), length 0..1, z: 1 = the map is in use
 };
 
