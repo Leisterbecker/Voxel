@@ -962,6 +962,13 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             k = recv[k];
         }
         if (chain.size() < 2) continue;
+        // River mouth (D-U23): the chain ends in the sea (not in a regional lake). Core cells only, so each is reported once.
+        if (k >= 0 && h[k] < outlet[k] && outlet[k] <= sea_ + 0.5f) {
+            const vec2 m = chain.back().p, d = m - chain[chain.size() - 2].p;
+            const i64 core = static_cast<i64>(coreCells_) * cellVox_;
+            if (m.x >= tx * core && m.x < (tx + 1) * core && m.y >= tz * core && m.y < (tz + 1) * core && glm::dot(d, d) > 1e-6f)
+                t->mouths.push_back({m, glm::normalize(d), halfWidth(chain.back().area)});
+        }
         // Karst spring (D-G14): a source at the foot of a slope (the ground rises steeply behind it in several
         // directions) sometimes wells up in a deep, round pot instead of trickling out of the hillside.
         // The stream must run off for a while (>= 8 cells, no lake or sea there), not drain straight into a lake.
@@ -1602,6 +1609,17 @@ void Hydrology::fallsNear(double x0, double z0, double x1, double z1, std::vecto
             const auto t = tile(tx, tz);
             for (const Fall& f : t->falls)
                 if (f.lip.x >= x0 && f.lip.x <= x1 && f.lip.y >= z0 && f.lip.y <= z1) out.push_back(f);
+        }
+}
+
+void Hydrology::mouthsNear(double x0, double z0, double x1, double z1, std::vector<Mouth>& out) const {
+    if (!enabled_) return;
+    const double tileVox = static_cast<double>(coreCells_) * cellVox_;
+    for (i64 tz = static_cast<i64>(std::floor(z0 / tileVox)); tz <= static_cast<i64>(std::floor(z1 / tileVox)); ++tz)
+        for (i64 tx = static_cast<i64>(std::floor(x0 / tileVox)); tx <= static_cast<i64>(std::floor(x1 / tileVox)); ++tx) {
+            const auto t = cachedTile(tx, tz);
+            for (const Mouth& m : t->mouths)
+                if (m.p.x >= x0 && m.p.x <= x1 && m.p.y >= z0 && m.p.y <= z1) out.push_back(m);
         }
 }
 
