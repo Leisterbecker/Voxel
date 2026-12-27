@@ -388,8 +388,29 @@ bool World::isIce(i64vec3 p, MaterialId m) const {
 
 bool World::blocks(i64vec3 p, bool ice) const {
     const MaterialId m = voxel(p);
-    if (materials_.isSolid(m)) return true;
+    if (materials_.isSolid(m)) return !isBrush(p, m);
     return ice && hasIce_ && (materials_.flags(m) & (MAT_FREEZES | MAT_FLOWS)) != 0 && isIce(p, m);
+}
+
+bool World::isBrush(i64vec3 p, MaterialId m) const {
+    if ((materials_.flags(m) & MAT_FOLIAGE) == 0) return false;
+    const int reach = static_cast<int>(BRUSH_HEIGHT / generator_.voxelSize());
+    for (int i = 1; i <= reach; ++i) {
+        const MaterialId below = voxel(p - i64vec3(0, i, 0));
+        if (materials_.isSolid(below) && (materials_.flags(below) & MAT_FOLIAGE) == 0) return true;
+        if (materials_.isLiquid(below)) return false;
+    }
+    return false;
+}
+
+float World::brushShare(dvec3 min, dvec3 max) const {
+    int hits = 0;
+    for (int i = 0; i < 12; ++i) {
+        const dvec3 f((i % 2 + 0.5) / 2.0, (i / 4 + 0.5) / 3.0, (i / 2 % 2 + 0.5) / 2.0);
+        const i64vec3 v = floorToVoxel(glm::mix(min, max, f));
+        hits += isBrush(v, voxel(v));
+    }
+    return static_cast<float>(hits) / 12.0f;
 }
 
 bool World::isLoadedAround(dvec3 p) const {

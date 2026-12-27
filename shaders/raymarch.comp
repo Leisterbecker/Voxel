@@ -95,7 +95,9 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     float under = waterDepth(pos); // m below the water surface (D-R19)
     vec3 sun = U.sunColor.rgb * U.sunDir.w * ndl * shadow * waterSunLight(under);
 
+    brushAround(pos);
     float ao = (features & FEATURE_AO) != 0u && !blade ? voxelAO(h.level, h.bend != vec2(0.0) ? h.voxel - h.shift : h.voxel, h.normal, restPos / s) : 1.0;
+    if (gBrushBodies != 0u && brushPush(pos, 0.0) != vec2(0.0)) ao = max(ao, 0.7); // parted leaves lie open (D-R32)
     if (blade) ao = mix(0.45, 1.0, smoothstep(0.0, 0.3, h.blade));
     if ((features & FEATURE_AO) != 0u && h.mat == uint(U.snowRelief.x)) ao *= snowAO(pos); // grooves in the snow (D-R7)
     // Indirect light: one cosine-weighted ray per pixel and frame. A miss returns the sky, a hit the sunlit or
@@ -307,6 +309,7 @@ void main() {
     gUseLodRegions = true;
     gSway = U.sway.x > 0.0;
     gTreeWarp = true;
+    brushAlong(ro, rd);
     gIcicles = A.frostRange.w > 0.0;
     PortalHit gate = portalHit(ro, rd); // the opening of a portal (D-R24): nothing behind it matters
     if (debugView != 0u) gate.hit = false;
