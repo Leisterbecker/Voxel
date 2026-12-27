@@ -508,6 +508,38 @@ Je Volk: Bausatz (Baustoffe, Dach, Merkmale), Gebäudearten, Ortsformen der klei
 * **Selkhar** – kaum Bauten: Grotten mit geglätteten Liegeplätzen, Muschel- und Treibholzschmuck, verborgene Kammern für
   die Robbenfelle. Ortsformen: Robbengrotte, Steinkreis am Strand (nur bei Mondlicht), Sodenhaus am Rand eines Nauri-Dorfs.
 
+### Gruppe 3: Wüste und Süden (abgestimmt 2026-12-27)
+
+**Senkrecht bauen** (Nutzer): Manche Siedlungen wachsen in die Höhe – Haus über Haus versetzt, Türme, Häuser auf
+Terrassenebenen, Dächer als Gassen und Plätze der nächsten Ebene. Gilt besonders für Oasenstädte (Tamar), Felsstädte
+(Halyten), Hangorte (Orlen, Seyrin-Buchten, Skarnfjord) und Zwergenstädte.
+
+* **Azhur** – Bausatz: flache lange Ziegenhaarzelte (schwarz/braun, Seiten hochgeklappt), feste Bauten aus Lehm und Stein mit
+  Kuppeln und Hofmauer, Teppiche, Kissen, Fransen, Glöckchen, Wegsteine mit Punktmustern. Gebäude: Zelt, Häuptlingszelt,
+  Karawanserei mit Hof und Brunnen, Wachturm, Kuppelgrab, Tränke, Markt mit Sonnensegeln. Ortsformen: wanderndes Zeltlager an
+  der Wasserstelle (häufig), einsame Karawanserei, fester Wasserort, Rastplatz mit Steinkreis, Ahnengräber auf der Anhöhe.
+  Interieur: Webvorhänge (Gästeseite, Herdseite), Teppiche in Schichten, Kohlebecken mit Teekanne, Sättel, Schläuche,
+  beschlagene Truhen; Karawanserei mit Ställen unten, Kammern oben.
+* **Tamareth** – Bausatz: Kalkstein und Lehmziegel, weiß/sandfarben, Indigo an Türen und Läden, Flachdächer als Terrassen,
+  Windtürme, Holzgitter vor Fenstern, Höfe mit Wasserbecken, Kuppeln, Spitzbögen, Kacheln. Tamar senkrecht: Häuser über
+  Häusern, Türme, Brücken zwischen Dächern. Gebäude: Hofhaus mit Garten, Bibliothek, Schreibstube, Zisternengewölbe, Bad,
+  Basar, Palast der Wasserherren, Tempel, Observatorium, Taubenturm, Schöpfrad. Ortsformen: Oasenstadt mit Mauer,
+  Zisternendorf, Gartengut mit Palmen, Gelehrtenklause in den Bergen, Wachposten an einer Qanat-Schachtreihe. Interieur:
+  kühle Räume, Wandbänke, Kissen, durchbrochene Messinglampen, Schriftrollen, Pulte, Sternkarten, Wasseruhren, Hof mit
+  Brunnen; geheime Kammern mit verbotenen Schriften (Turmmagier).
+* **Halyten** – Bausatz: in den Fels gehauene Fassaden mit Säulen, kleine Luken, Stein- oder Holzblenden, helle
+  Sonnentücher, Salzblöcke, Holzbalkone über dem Abgrund, Schlitzblenden gegen den Salzglanz. Gebäude: Wohnhöhle,
+  Fassadenhaus, Salzspeicher, Erzstollen, Schmelzofen in der Nische, Felszisterne, Schluchtbrücke, Wachturm, Felstempel.
+  Ortsformen: Felsdorf in der Schluchtwand, Salzwerk mit Salzblockhütten, Minendorf, Klippennest nur über Leitern; Treppen,
+  Seilaufzüge, Felsbilder. Interieur: Nischen als Regale, gehauene Bänke, rosa glimmende Salzlampen, Teppiche, Krugreihen,
+  tiefe Vorratskammern.
+* **Saruwen** – Bausatz: Hartholzpfähle, Bambus und Flechtwerk, steile überstehende Dächer aus Palmblatt/Schilf, Floß- und
+  Boothäuser, Stege und Hängebrücken, bemalte Pfosten, Perlen, Muscheln; Tempel aus Stein in Stufen, Statuen im Wasser.
+  Gebäude: Pfahlhaus, Familienlanghaus, Floßhaus, Bootsschuppen, Kräuterhaus, Tanzplattform, Inseltempel, Stegschrein.
+  Ortsformen: Pfahldorf über dem Flussarm (häufig), schwimmendes Dorf, Tempelinsel mit Priesterdorf, Fischerweiler am Damm,
+  Floßgärten. Interieur: Matten, Hängematten, Moskitonetze, Kräuter und Giftflaschen, Mörser, Körbe, Feuer auf Lehmplatte,
+  Masken, Ahnenfiguren; durch Bodenritzen das Wasser.
+
 ### Interieur (Nutzer 2026-12-27: bei allen Völkern bedenken)
 
 Jedes Gebäude ist begehbar und eingerichtet; Einrichtung aus Bauregeln wie das Haus (Raumaufteilung nach Gebäudeart,
