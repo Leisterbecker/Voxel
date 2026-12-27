@@ -233,6 +233,8 @@ Konzeptfiguren: `tools/factions/figures.cpp` (CPU, ≈ 8 s, nur glm) → `docs/i
   helles Tuch, Schlitzblende gegen Salzglanz; Kaerlen blauer Filzmantel mit bunten Webbändern, hohe Mütze; Nauri
   Pelzparka; Skarren blonde Zöpfe, Pelzmantel mit Fibel, Wickelgamaschen; Saruwen Perlenzöpfe, Punktbemalung,
   gemusterter Wickelrock; Aldren gestreifter Poncho, Filzhut mit Ohrenklappen, Stab; Hollen Kapuze, große Augen.
+* **Neue große Völker, unter der Erde und im Wasser** als Figur: `docs/img/factions/voelker_neu.png` (2026-12-27);
+  Größenvergleich aller Figuren `groessen.png`. Thursen werden im Spiel eher mit gröberen Voxeln gebaut (wie Trolle).
 * **Leitfarben** je Volk (Landvolk Leinen/Grün, Eisvolk Fellweiß, Wüste Indigo/Sand, Seevolk Rot-Weiß-Blau, unter Tage
   Pilzbraun, Schlund Moos/Kristallblau, Verderbte Violett/Gold).
 

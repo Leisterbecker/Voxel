@@ -1553,6 +1553,494 @@ std::vector<Figure> makeFigures() {
         f.add(ell(vec3(0.55f, 0.2f, -1.55f), vec3(0.16f, 0.16f, 0.16f)), mossD);
         out.push_back(f);
     }
+
+    // ------------------------------------------------------------ new peoples (2026-12-27)
+    auto limbsOf = [](const Body& b, int s, vec3& sh, vec3& el, vec3& wr, vec3& hp, vec3& kn, vec3& an) {
+        sh = s ? b.shR : b.shL, el = s ? b.elR : b.elL, wr = s ? b.wrR : b.wrL, hp = s ? b.hpR : b.hpL, kn = s ? b.knR : b.knL, an = s ? b.anR : b.anL;
+    };
+    { // Vyrden (forest keepers): tall, long pointed ears, bark-tinged skin with bark lines, mossy hair with leaves, twig crown,
+      // layered leaf cloak shading from green to autumn colours
+        Figure f{"vyrden", "Vyrden"};
+        Body b; b.H = 1.95f; b.heads = 7.2f; b.shoulder = 0.44f; b.hip = 0.34f; b.depth = 0.22f; b.limb = 0.98f; b.belly = 0.0f; b.legShare = 0.49f; vary(b); b.build(); setHead(f, b);
+        f.hi.y = b.H + 0.45f;
+        Face fc; fc.skin = f.col("#b8b496"); fc.hair = f.col("#4a6a2a"); fc.eyes = f.col("#c89020"); fc.brows = f.col("#3a4a22"); fc.mouth = f.col("#6a5a40");
+        fc.pointedEars = true; fc.ears = 0.9f; fc.earUp = 0.12f; fc.earOut = 0.12f; fc.faceWidth = 0.9f; fc.jaw = 0.85f; fc.nose = 1.1f; fc.noseWidth = 0.8f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        const int bark = f.col("#6a5a42"), leafA = f.col("#3e6a2a"), leafB = f.col("#7a8a2a"), leafC = f.col("#b8742a"), leafD = f.col("#8a3a1e"), twig = f.col("#4a3a2a"),
+                  under = f.col("#5a5a3a"), wrap = f.col("#7a6a4a");
+        hairCap(f, b, fc.hair, 0.18f, -0.5f, 0.08f);
+        f.add(box(b.headC + vec3(0, -0.4f * b.h, -0.42f * b.h), vec3(0.3f * b.h, 0.6f * b.h, 0.06f * b.h), 0.03f), fc.hair);
+        for (int k = 0; k < 6; ++k) f.add(ell(b.headC + vec3(-0.3f * b.h + k * 0.12f * b.h, 0.35f * b.h, -0.2f * b.h), vec3(0.05f, 0.025f, 0.04f)), k % 2 ? leafB : leafA);
+        for (int s = -1; s <= 1; s += 2) { // twig crown
+            f.add(cone(b.headC + vec3(s * 0.2f * b.h, 0.42f * b.h, 0), b.headC + vec3(s * 0.45f * b.h, 1.0f * b.h, -0.1f * b.h), 0.012f, 0.006f), twig);
+            f.add(cone(b.headC + vec3(s * 0.33f * b.h, 0.7f * b.h, -0.05f * b.h), b.headC + vec3(s * 0.15f * b.h, 1.05f * b.h, -0.05f * b.h), 0.008f, 0.004f), twig);
+        }
+        for (int s = 0; s < 2; ++s) {
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            for (float t = 0.2f; t < 0.9f; t += 0.22f) f.add(ell(glm::mix(el, wr, t), vec3(0.05f, 0.5f * V, 0.05f)), bark, PAINT);
+        }
+        trousers(f, b, under);
+        shirt(f, b, under, 0.6f, 0.015f);
+        for (int s = 0; s < 2; ++s) { vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an); f.add(cone(an, glm::mix(an, kn, 0.6f), 0.045f, 0.055f), wrap); }
+        // leaf cloak: layered shingles, colours from green (top) to autumn (hem)
+        f.add(frust(b.knL.y - 0.1f, b.shoulderY + 0.05f, b.hip * 0.5f + 0.13f, b.shoulder * 0.5f + 0.03f, 1.0f), leafA).hasSub = true;
+        f.shapes.back().sub = box(vec3(0, 0.8f, 0.35f), vec3(0.1f, 0.9f, 0.2f));
+        const int bands[4] = {leafA, leafB, leafC, leafD};
+        for (int k = 0; k < 4; ++k) {
+            const float y1 = b.shoulderY - k * (b.shoulderY - b.knL.y + 0.1f) / 4.0f, y0 = y1 - (b.shoulderY - b.knL.y + 0.1f) / 4.0f;
+            f.add(box(vec3(0, (y0 + y1) * 0.5f, 0), vec3(0.6f, (y1 - y0) * 0.5f, 0.6f)), bands[k], PAINT);
+            stripes(f, twig, y0 + 0.02f, y1, 3 * V, vec3(-0.4f, 0, -0.4f), vec3(0.4f, 0, 0.0f));
+        }
+        boots(f, b, bark, 0.05f, 0.008f);
+        out.push_back(f);
+    }
+    { // Nereth (sea people): teal skin with a pale belly, fin crest, gill slits, big dark eyes, webbed hands, fin ridges on the
+      // forearms, fin feet; seaweed sash, shell and coral jewellery, coral spear
+        Figure f{"nereth", "Nereth"};
+        Body b; b.H = 1.82f; b.shoulder = 0.46f; b.hip = 0.34f; b.limb = 1.0f; b.belly = 0.0f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#3a8a8a"); fc.hair = fc.skin; fc.eyes = f.col("#0a1418"); fc.eyeWhite = f.col("#2a4a5a"); fc.brows = f.col("#2a6a6a"); fc.mouth = f.col("#1e4a4a");
+        fc.nose = 0.5f; fc.ears = 0.6f; fc.faceWidth = 1.0f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        const int belly = f.col("#a8d0c4"), fin = f.col("#2a6a8a"), finL = f.col("#6ab0c8"), gill = f.col("#1a3a40"), weed = f.col("#4a6a2a"), shell = f.col("#f0e0d0"),
+                  coral = f.col("#e06a50"), pearl = f.col("#e8f0f0");
+        f.add(ell(vec3(0, b.waistY + 0.1f, b.depth * 0.2f), vec3(b.hip * 0.4f, 0.3f, b.depth * 0.38f)), belly).clips = {front(b.depth * 0.2f)};
+        f.add(box(b.headC + vec3(0, 0.45f * b.h, -0.1f * b.h), vec3(0.015f, 0.25f * b.h, 0.5f * b.h), 0.01f), fin);
+        f.add(cone(b.headC + vec3(0, 0.3f * b.h, -0.5f * b.h), vec3(0, b.shoulderY - 0.2f, -0.14f), 0.02f, 0.01f), fin);
+        for (int s = -1; s <= 1; s += 2) {
+            for (int k = 0; k < 3; ++k) f.add(box(vec3(s * 0.33f * b.h, b.headC.y - 0.3f * b.h - k * 0.07f * b.h, b.headC.z), vec3(0.1f, 0.4f * V, 0.12f * b.h)), gill, PAINT);
+            f.add(ell(b.headC + vec3(s * 0.42f * b.h, 0.05f * b.h, -0.1f * b.h), vec3(0.02f, 0.15f * b.h, 0.18f * b.h)), finL); // ear fins
+        }
+        for (int s = 0; s < 2; ++s) {
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            const vec3 hd = glm::normalize(wr - el);
+            f.add(box(glm::mix(el, wr, 0.5f) + vec3(s ? 0.04f : -0.04f, 0, -0.03f), vec3(0.012f, 0.10f, 0.05f), 0.01f), fin);
+            f.add(box(wr + hd * 0.07f, vec3(0.022f, 0.07f, 0.065f), 0.02f), finL); // webbed hand
+            f.add(box(vec3(an.x, 0.025f, 0.10f), vec3(0.05f, 0.022f, 0.17f), 0.02f), fin);  // fin feet
+        }
+        belt(f, b, weed, b.waistY - 0.04f, 0.04f, 0.03f);
+        for (float x = -0.15f; x < 0.16f; x += 0.05f) f.add(cone(vec3(x, b.waistY - 0.06f, b.depth * 0.5f + 0.02f), vec3(x * 1.2f, b.hipY - 0.18f, b.depth * 0.5f + 0.04f), 0.015f, 0.008f), weed);
+        for (int i = -3; i <= 3; ++i) f.add(ell(vec3(i * 0.035f, b.shoulderY - 0.03f - 0.012f * std::abs(i), b.depth * 0.5f + 0.02f), vec3(0.016f, 0.014f, 0.01f)), i == 0 ? pearl : shell);
+        const vec3 hand = b.wrR + glm::normalize(b.wrR - b.elR) * 0.06f;
+        f.add(cone(vec3(hand.x + 0.02f, 0.0f, hand.z + 0.02f), vec3(hand.x - 0.02f, b.H + 0.15f, hand.z), 0.016f, 0.014f), coral);
+        f.add(cone(vec3(hand.x - 0.02f, b.H + 0.15f, hand.z), vec3(hand.x - 0.03f, b.H + 0.30f, hand.z), 0.03f, 0.004f), coral);
+        out.push_back(f);
+    }
+    { // Kessari (lizard people): slightly stooped, long flat scaled snout, spine crest, stripes, thick long tail, claws; woven reed
+      // wrap, bone and feather ornaments
+        Figure f{"kessari", "Kessari"};
+        Body b; b.H = 1.85f; b.heads = 6.4f; b.shoulder = 0.48f; b.hip = 0.38f; b.depth = 0.30f; b.limb = 1.15f; b.belly = 0.1f; b.neckFwd = 0.10f; b.neckDrop = 0.04f; b.armFwd = 0.12f;
+        vary(b); b.build(); setHead(f, b);
+        f.lo.z = -1.2f; f.shearZ = 0.15f, f.shearY0 = b.hipY, f.shearY1 = b.H;
+        f.fineLo.z += f.stoopAt(b.headC.y), f.fineHi.z += f.stoopAt(b.headC.y) + 0.1f;
+        const int scale = f.col("#5a7a3a"), scaleD = f.col("#3a5228"), bellyC = f.col("#c8c088"), eye = f.col("#d8a020"), spine = f.col("#a8502a"), reed = f.col("#b8a060"),
+                  reedD = f.col("#8a7040"), bone = f.col("#e0d4b8"), feather = f.col("#2a6a8a"), claw = f.col("#2a2420");
+        body(f, b, scale);
+        const vec3 c = b.headC; const float h = b.h;
+        f.add(ell(c + vec3(0, 0.05f * h, -0.05f * h), vec3(0.36f * h, 0.38f * h, 0.45f * h)), scale);
+        f.add(box(c + vec3(0, -0.10f * h, 0.55f * h), vec3(0.22f * h, 0.14f * h, 0.45f * h), 0.06f * h), scale);
+        f.add(box(c + vec3(0, -0.22f * h, 0.5f * h), vec3(0.2f * h, 0.05f * h, 0.42f * h), 0.03f), bellyC);
+        for (int s = -1; s <= 1; s += 2) {
+            f.add(ell(c + vec3(s * 0.26f * h, 0.12f * h, 0.22f * h), vec3(0.06f * h, 0.06f * h, 0.06f * h)), eye);
+            f.add(box(c + vec3(s * 0.26f * h, 0.12f * h, 0.27f * h), vec3(0.5f * V, 0.05f * h, 0.03f)), claw, PAINT);
+        }
+        f.add(box(c + vec3(0, -0.17f * h, 0.7f * h), vec3(0.23f * h, 0.4f * V, 0.4f * h)), claw, PAINT);
+        for (int k = 0; k < 9; ++k) { // spine crest from head down the back
+            const float y = c.y + 0.4f * h - k * 0.11f;
+            const float z = (k == 0 ? c.z : -b.depth * 0.5f) - 0.02f;
+            f.add(cone(vec3(0, y, z), vec3(0, y + 0.06f, z - 0.07f), 0.022f, 0.004f), spine);
+        }
+        stripes(f, scaleD, 0.1f, b.H, 6 * V, vec3(-0.5f, 0, -0.6f), vec3(0.5f, 0, 0.05f));
+        f.add(ell(vec3(0, b.waistY + 0.12f, b.depth * 0.2f), vec3(b.hip * 0.38f, 0.28f, b.depth * 0.36f)), bellyC).clips = {front(b.depth * 0.25f)};
+        // tail
+        f.add(cone(vec3(0, b.hipY, -b.depth * 0.4f), vec3(0.05f, 0.45f, -0.6f), 0.12f, 0.08f), scale);
+        f.add(cone(vec3(0.05f, 0.45f, -0.6f), vec3(0.15f, 0.1f, -1.05f), 0.08f, 0.02f), scale);
+        for (int s = 0; s < 2; ++s) {
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            const vec3 hd = glm::normalize(wr - el);
+            for (int k = -1; k <= 1; ++k) f.add(cone(wr + hd * 0.08f + vec3(k * 0.025f, 0, 0.02f), wr + hd * 0.15f + vec3(k * 0.03f, 0, 0.05f), 0.01f, 0.003f), claw);
+            for (int k = -1; k <= 1; ++k) f.add(cone(vec3(an.x + k * 0.03f, 0.02f, 0.12f), vec3(an.x + k * 0.04f, 0.01f, 0.2f), 0.012f, 0.003f), claw);
+        }
+        // woven reed wrap and ornaments
+        skirt(f, b, reed, b.knL.y + 0.12f, 0.04f, 0.03f);
+        vstripes(f, reedD, -0.4f, 0.4f, 3 * V, V, vec3(0, b.knL.y + 0.12f, -0.5f), vec3(0, b.waistY, 0.5f));
+        f.add(cone(vec3(-0.2f, b.shoulderY, 0.14f), vec3(0.18f, b.waistY - 0.02f, 0.16f), 0.018f, 0.018f), reedD);
+        for (int i = -3; i <= 3; ++i) f.add(cone(vec3(i * 0.04f, b.shoulderY - 0.04f, b.depth * 0.5f + 0.03f), vec3(i * 0.045f, b.shoulderY - 0.12f, b.depth * 0.5f + 0.05f), 0.012f, 0.004f), bone);
+        f.add(cone(c + vec3(0.2f * h, 0.35f * h, -0.2f * h), c + vec3(0.35f * h, 0.9f * h, -0.45f * h), 0.02f, 0.006f), feather);
+        out.push_back(f);
+    }
+    { // Kyrrha (bird people): light, beaked head, feather crest, big folded wings on the back, separate arms, talon feet;
+      // light leather harness; hawk colours
+        Figure f{"kyrrha", "Kyrrha"};
+        Body b; b.H = 1.62f; b.heads = 6.2f; b.shoulder = 0.40f; b.hip = 0.30f; b.depth = 0.26f; b.limb = 0.85f; b.belly = 0.0f; vary(b); b.build(); setHead(f, b);
+        f.lo.x = -0.8f, f.hi.x = 0.8f, f.lo.z = -0.7f; f.view = 0.75f; f.hi.y = b.H + 0.5f;
+        const int feather = f.col("#8a5a30"), featherD = f.col("#4a2e18"), breast = f.col("#e8dcc4"), beak = f.col("#e0b030"), eye = f.col("#1a1208"), eyeRing = f.col("#f0d040"),
+                  talon = f.col("#e0b030"), harness = f.col("#4a3424"), rust = f.col("#b8602a");
+        body(f, b, feather);
+        const vec3 c = b.headC; const float h = b.h;
+        f.add(ell(c, vec3(0.36f * h, 0.42f * h, 0.45f * h)), feather);
+        f.add(ell(c + vec3(0, -0.15f * h, 0.15f * h), vec3(0.30f * h, 0.30f * h, 0.38f * h)), breast).clips = {below(c.y - 0.05f * h)};
+        f.add(cone(c + vec3(0, 0.0f, 0.35f * h), c + vec3(0, -0.22f * h, 0.85f * h), 0.13f * h, 0.02f), beak);
+        for (int s = -1; s <= 1; s += 2) {
+            f.add(ell(c + vec3(s * 0.25f * h, 0.08f * h, 0.24f * h), vec3(0.07f * h, 0.07f * h, 0.06f * h)), eyeRing);
+            f.add(ell(c + vec3(s * 0.28f * h, 0.08f * h, 0.27f * h), vec3(0.035f * h, 0.035f * h, 0.03f * h)), eye);
+        }
+        for (int k = 0; k < 5; ++k) f.add(cone(c + vec3(0, 0.3f * h, -0.1f * h - k * 0.08f * h), c + vec3(0, 0.75f * h - k * 0.06f * h, -0.5f * h - k * 0.08f * h), 0.03f, 0.006f), k % 2 ? rust : featherD);
+        f.add(ell(vec3(0, b.waistY + 0.12f, b.depth * 0.18f), vec3(b.hip * 0.42f, 0.3f, b.depth * 0.4f)), breast).clips = {front(b.depth * 0.2f)};
+        stripes(f, featherD, b.waistY - 0.1f, b.shoulderY, 3 * V, vec3(-0.14f, 0, 0.0f), vec3(0.14f, 0, 0.5f));
+        // folded wings on the back: long tapered sheets from the shoulder blades to below the knees
+        for (int s = -1; s <= 1; s += 2) {
+            const vec3 root(s * 0.12f, b.shoulderY + 0.02f, -b.depth * 0.5f - 0.02f), tip(s * 0.22f, b.knL.y - 0.15f, -b.depth * 0.5f - 0.12f);
+            f.add(cone(root, glm::mix(root, tip, 0.35f) + vec3(s * 0.1f, 0.1f, -0.04f), 0.08f, 0.09f), feather);
+            f.add(cone(glm::mix(root, tip, 0.35f) + vec3(s * 0.1f, 0.1f, -0.04f), tip, 0.09f, 0.03f), featherD);
+        }
+        stripes(f, rust, b.knL.y - 0.15f, b.shoulderY + 0.15f, 4 * V, vec3(-0.5f, 0, -0.6f), vec3(0.5f, 0, -b.depth * 0.5f - 0.04f));
+        for (int s = 0; s < 2; ++s) {
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            f.add(cone(an, an + vec3(0, 0.2f, 0), 0.03f, 0.03f), talon);
+            for (int k = -1; k <= 1; ++k) f.add(cone(vec3(an.x, 0.02f, 0.02f), vec3(an.x + k * 0.05f, 0.0f, 0.12f), 0.015f, 0.006f), talon);
+            f.add(cone(vec3(an.x, 0.02f, 0.0f), vec3(an.x, 0.0f, -0.08f), 0.012f, 0.005f), talon);
+        }
+        f.add(cone(vec3(-0.15f, b.shoulderY - 0.02f, 0.12f), vec3(0.15f, b.waistY, 0.14f), 0.014f, 0.014f), harness);
+        f.add(cone(vec3(0.15f, b.shoulderY - 0.02f, 0.12f), vec3(-0.15f, b.waistY, 0.14f), 0.014f, 0.014f), harness);
+        belt(f, b, harness, b.waistY - 0.03f, 0.02f, 0.02f);
+        out.push_back(f);
+    }
+    { // Thursen (giants): stately, grey-blue stone-tinged skin, long grey braided beard, wool robe, fur, broad belt, carved stone ornaments
+        Figure f{"thursen", "Thursen (Riesen)"};
+        Body b; b.H = 3.80f; b.heads = 7.0f; b.shoulder = 1.10f; b.hip = 0.82f; b.depth = 0.58f; b.limb = 2.5f; b.belly = 0.4f; b.armOut = 0.12f; vary(b); b.build(); setHead(f, b);
+        f.lo = vec3(-1.4f, -0.01f, -1.0f), f.hi = vec3(1.4f, b.H + 0.3f, 1.0f);
+        f.fineLo = vec3(1e9f), f.fineHi = vec3(-1e9f);
+        Face fc; fc.skin = f.col("#9aa0a8"); fc.hair = f.col("#b8b4ac"); fc.eyes = f.col("#2a3a5a"); fc.brows = fc.hair; fc.mouth = f.col("#5a5a60");
+        fc.nose = 1.4f; fc.browHeavy = 1.0f; fc.jaw = 1.15f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.25f, -0.45f, 0.06f);
+        beard(f, b, fc.hair, 1.5f, 0.75f, 1.3f);
+        const int robe = f.col("#4a5a7a"), robeD = f.col("#34405a"), fur = f.col("#7a6a5a"), beltC = f.col("#4a3424"), stone = f.col("#d8d0c0"), rune = f.col("#3a6a9a");
+        shirt(f, b, robe, 1.0f, 0.05f);
+        skirt(f, b, robe, 0.12f, 0.15f, 0.05f);
+        stripes(f, robeD, 0.12f, 0.35f, 4 * V, vec3(-1.2f, 0, -1.2f), vec3(1.2f, 0, 1.2f));
+        f.add(frust(b.waistY - 0.1f, b.shoulderY + 0.12f, b.shoulder * 0.5f + 0.15f, 0.3f, 0.85f), fur).clips = {behind(0.05f)};
+        f.add(ell(vec3(0, b.shoulderY + 0.02f, 0), vec3(b.shoulder * 0.5f + 0.1f, 0.15f, b.depth * 0.5f + 0.1f)), fur);
+        belt(f, b, beltC, b.waistY - 0.06f, 0.08f, 0.1f);
+        f.add(box(vec3(0, b.waistY - 0.06f, b.depth * (0.5f + 0.25f * b.belly) + 0.16f), vec3(0.12f, 0.1f, 0.03f), 0.02f), stone);
+        f.add(box(vec3(0, b.waistY - 0.06f, b.depth * (0.5f + 0.25f * b.belly) + 0.2f), vec3(0.06f, 0.06f, 0.02f)), rune, PAINT);
+        boots(f, b, fur, 0.3f, 0.06f);
+        out.push_back(f);
+    }
+    { // Hurnen (horned folk): broad, red-brown skin, heavy brow, curving ram horns, braids with beads, fur cloak, harness, hoof boots
+        Figure f{"hurnen", "Hurnen"};
+        Body b; b.H = 2.00f; b.heads = 6.8f; b.shoulder = 0.58f; b.hip = 0.42f; b.depth = 0.30f; b.limb = 1.4f; b.belly = 0.2f; vary(b); b.build(); setHead(f, b);
+        f.lo.x = -0.75f, f.hi.x = 0.75f; f.view = 0.7f;
+        Face fc; fc.skin = f.col("#9a5a3a"); fc.hair = f.col("#2a1a12"); fc.eyes = f.col("#d8a020"); fc.brows = fc.hair; fc.mouth = f.col("#4a2a1a");
+        fc.browHeavy = 1.0f; fc.nose = 1.3f; fc.noseWidth = 1.6f; fc.jaw = 1.2f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.3f, -0.5f, 0.06f);
+        const int horn = f.col("#d8c8a0"), hornD = f.col("#9a8a6a"), fur = f.col("#6a4a2e"), furL = f.col("#9a7a52"), leather = f.col("#3a2418"), bead = f.col("#3a8a8a"),
+                  hoof = f.col("#2a2420"), paint = f.col("#e8e0d0");
+        for (int s = -1; s <= 1; s += 2) { // ram horns: curl back, down and forward
+            vec3 p = b.headC + vec3(s * 0.25f * b.h, 0.35f * b.h, 0.0f);
+            const vec3 dirs[5] = {vec3(s * 0.4f, 0.6f, -0.5f), vec3(s * 0.6f, -0.1f, -0.7f), vec3(s * 0.5f, -0.8f, -0.1f), vec3(s * 0.3f, -0.4f, 0.7f), vec3(s * 0.1f, 0.3f, 0.8f)};
+            float r = 0.06f;
+            for (int k = 0; k < 5; ++k) {
+                const vec3 q = p + glm::normalize(dirs[k]) * 0.11f;
+                f.add(cone(p, q, r, r * 0.82f), k % 2 ? hornD : horn);
+                p = q, r *= 0.82f;
+            }
+            f.add(cone(b.headC + vec3(s * 0.3f * b.h, -0.1f * b.h, -0.2f * b.h), vec3(s * 0.12f, b.shoulderY - 0.12f, 0.1f), 0.025f, 0.018f), fc.hair);
+            f.add(ell(vec3(s * 0.12f, b.shoulderY - 0.1f, 0.1f), vec3(0.022f, 0.022f, 0.022f)), bead);
+            f.add(box(vec3(s * 0.15f * b.h, b.headC.y - 0.1f * b.h, b.headC.z + 0.4f * b.h), vec3(0.4f * V, 0.15f * b.h, 0.1f)), paint, PAINT);
+        }
+        trousers(f, b, leather, 0.7f);
+        skirt(f, b, fur, b.knL.y + 0.1f, 0.05f, 0.03f);
+        f.add(frust(b.knL.y - 0.05f, b.shoulderY + 0.06f, b.hip * 0.5f + 0.14f, b.shoulder * 0.5f + 0.04f, 0.9f), fur).clips = {behind(0.0f)};
+        stripes(f, furL, b.knL.y, b.shoulderY + 0.1f, 3 * V, vec3(-0.6f, 0, -0.6f), vec3(0.6f, 0, 0.0f));
+        f.add(cone(vec3(-0.22f, b.shoulderY, 0.15f), vec3(0.2f, b.waistY - 0.02f, 0.17f), 0.022f, 0.022f), leather);
+        belt(f, b, leather, b.waistY - 0.04f, 0.04f, 0.04f);
+        for (int s = 0; s < 2; ++s) { // hoof-like boots
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            f.add(cone(an, glm::mix(an, kn, 0.4f), 0.075f, 0.085f), furL);
+            f.add(box(vec3(an.x, 0.05f, 0.04f), vec3(0.08f, 0.05f, 0.10f), 0.03f), hoof);
+        }
+        out.push_back(f);
+    }
+    { // Ignarr (deep fire people): stocky, obsidian skin with glowing cracks, glowing eyes, ridge crest instead of hair; hide apron,
+      // forge gloves
+        Figure f{"ignarr", "Ignarr"};
+        Body b; b.H = 1.75f; b.heads = 6.2f; b.shoulder = 0.54f; b.hip = 0.42f; b.depth = 0.30f; b.limb = 1.4f; b.belly = 0.2f; vary(b); b.build(); setHead(f, b);
+        Face fc; fc.skin = f.col("#3a3230"); fc.hair = fc.skin; fc.eyes = f.col("#ff8a20", true); fc.brows = f.col("#2a2220"); fc.mouth = f.col("#ff6a10", true);
+        fc.browHeavy = 1.0f; fc.nose = 1.0f; fc.jaw = 1.15f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        const int crack = f.col("#ff7a18", true), crackY = f.col("#ffc040", true), ridge = f.col("#2a2422"), hide = f.col("#8a3a1e"), hideD = f.col("#5a2614"), glove = f.col("#2a1c14");
+        for (int k = 0; k < 4; ++k) f.add(box(b.headC + vec3(0, 0.38f * b.h, 0.25f * b.h - k * 0.2f * b.h), vec3(0.04f, 0.1f * b.h + 0.02f * k, 0.06f * b.h), 0.01f), ridge);
+        // glowing cracks: zigzag lines over body, arms and face
+        for (int k = 0; k < 7; ++k) {
+            const float y = 0.35f + k * 0.18f, x = (k % 2 ? 0.08f : -0.1f);
+            f.add(cone(vec3(x, y, 0.4f), vec3(-x * 0.6f, y + 0.12f, 0.4f), 0.01f, 0.01f), k % 3 ? crack : crackY, PAINT).clips = {front(0.0f)};
+        }
+        for (int s = 0; s < 2; ++s) {
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            f.add(cone(glm::mix(sh, el, 0.2f) + vec3(0, 0, 0.06f), glm::mix(el, wr, 0.4f) + vec3(0.02f, 0, 0.05f), 0.012f, 0.012f), crack, PAINT);
+        }
+        f.add(cone(b.headC + vec3(0.15f * b.h, 0.25f * b.h, 0.4f * b.h), b.headC + vec3(0.25f * b.h, -0.2f * b.h, 0.4f * b.h), 0.008f, 0.008f), crack, PAINT);
+        trousers(f, b, hideD, 0.6f);
+        f.add(box(vec3(0, (b.knL.y + b.shoulderY) * 0.5f - 0.05f, b.depth * (0.5f + 0.25f * b.belly) + 0.02f), vec3(0.17f, (b.shoulderY - b.knL.y) * 0.5f - 0.05f, 0.02f), 0.01f), hide);
+        stripes(f, hideD, b.knL.y, b.shoulderY - 0.1f, 5 * V, vec3(-0.2f, 0, 0.2f), vec3(0.2f, 0, 0.4f));
+        belt(f, b, hideD, b.waistY - 0.03f, 0.03f, 0.04f);
+        gloves(f, b, glove, 0.55f);
+        boots(f, b, glove, 0.35f, 0.03f);
+        out.push_back(f);
+    }
+    { // Sirrith (crystal-born): angular shards instead of limbs, faceted head, inner glowing core, crystal spikes; no clothing
+        Figure f{"sirrith", "Sirrith"};
+        Body b; b.H = 1.90f; b.heads = 7.0f; b.shoulder = 0.46f; b.hip = 0.30f; b.depth = 0.24f; b.limb = 0.9f; b.belly = 0.0f; vary(b); b.build(); setHead(f, b);
+        f.hi.y = b.H + 0.4f;
+        const int cA = f.col("#a8c8e8"), cB = f.col("#8a7ad0"), cC = f.col("#d0e8f8"), core = f.col("#c0a0ff", true), coreB = f.col("#80e0ff", true);
+        for (int s = 0; s < 2; ++s) { // limbs as tapered shards
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            f.add(cone(hp, kn, 0.07f, 0.035f), s ? cA : cB);
+            f.add(cone(kn + vec3(0, 0.03f, 0), an, 0.06f, 0.02f), cC);
+            f.add(cone(an + vec3(0, 0.05f, -0.02f), vec3(an.x, 0.0f, 0.12f), 0.035f, 0.01f), cA);
+            f.add(cone(sh, el, 0.06f, 0.03f), s ? cB : cA);
+            f.add(cone(el + vec3(0, 0.02f, 0), wr + glm::normalize(wr - el) * 0.12f, 0.05f, 0.006f), cC);
+        }
+        f.add(cone(vec3(0, b.hipY - 0.05f, 0), vec3(0, b.shoulderY + 0.02f, 0), 0.10f, 0.20f), cA); // torso: inverted shard
+        f.add(cone(vec3(0, b.hipY + 0.05f, 0.03f), vec3(0, b.shoulderY - 0.05f, 0.06f), 0.06f, 0.14f), cB).clips = {front(0.05f)};
+        f.add(ell(vec3(0, b.waistY + 0.12f, 0.05f), vec3(0.06f, 0.09f, 0.06f)), core);
+        f.add(ell(vec3(0, b.waistY + 0.12f, 0.12f), vec3(0.035f, 0.05f, 0.03f)), coreB);
+        const vec3 c = b.headC; const float h = b.h;
+        f.add(cone(c + vec3(0, -0.5f * h, 0), c + vec3(0, 0.55f * h, 0), 0.06f, 0.0f), cC);
+        f.add(ell(c, vec3(0.30f * h, 0.42f * h, 0.34f * h)), cA);
+        for (int s = -1; s <= 1; s += 2) f.add(ell(c + vec3(s * 0.12f * h, 0.05f * h, 0.3f * h), vec3(0.05f * h, 0.03f * h, 0.03f)), coreB);
+        for (int k = 0; k < 7; ++k) { // spikes on head, shoulders and back
+            const float a = k * 0.9f;
+            f.add(cone(c + vec3(std::cos(a) * 0.15f * h, 0.3f * h, std::sin(a) * 0.15f * h - 0.05f), c + vec3(std::cos(a) * 0.35f * h, 0.9f * h + 0.05f * (k % 3), std::sin(a) * 0.3f * h - 0.15f), 0.03f, 0.0f), k % 2 ? cB : cC);
+        }
+        for (int s = -1; s <= 1; s += 2)
+            for (int k = 0; k < 3; ++k)
+                f.add(cone(vec3(s * (0.16f + 0.04f * k), b.shoulderY - 0.02f - 0.08f * k, -0.05f), vec3(s * (0.30f + 0.05f * k), b.shoulderY + 0.22f - 0.06f * k, -0.15f), 0.035f, 0.0f), k % 2 ? cB : cA);
+        out.push_back(f);
+    }
+    { // Olmar (grotto people): pale pink-white, blind smooth face, feathery red external gills, long tail, webbed hands;
+      // cave-weed loincloth, fish spear and net
+        Figure f{"olmar", "Olmar"};
+        Body b; b.H = 1.50f; b.heads = 5.8f; b.shoulder = 0.38f; b.hip = 0.32f; b.depth = 0.24f; b.limb = 0.9f; b.belly = 0.15f; b.neckFwd = 0.06f; b.armFwd = 0.08f;
+        vary(b); b.build(); setHead(f, b);
+        f.lo.z = -1.0f;
+        const int skin = f.col("#e8d0c8"), skinD = f.col("#d0b0a8"), gill = f.col("#d04a5a"), gillD = f.col("#a03040"), weed = f.col("#5a6a4a"), wood = f.col("#8a7a62"),
+                  bone = f.col("#e8e0d0"), net = f.col("#7a6a52");
+        body(f, b, skin);
+        const vec3 c = b.headC; const float h = b.h;
+        f.add(ell(c + vec3(0, 0.0f, 0.12f * h), vec3(0.32f * h, 0.32f * h, 0.55f * h)), skin);             // flat long head
+        f.add(box(c + vec3(0, -0.2f * h, 0.45f * h), vec3(0.15f * h, 0.4f * V, 0.15f * h)), skinD, PAINT);   // mouth line
+        for (int s = -1; s <= 1; s += 2)
+            for (int k = 0; k < 3; ++k) // three feathery gills per side
+                f.add(cone(c + vec3(s * 0.28f * h, -0.12f * h + k * 0.1f * h, -0.1f * h), c + vec3(s * 0.6f * h, -0.05f * h + k * 0.18f * h, -0.3f * h), 0.035f, 0.012f), k % 2 ? gillD : gill);
+        f.add(cone(vec3(0, b.hipY, -b.depth * 0.4f), vec3(0, 0.25f, -0.55f), 0.09f, 0.05f), skin);
+        f.add(cone(vec3(0, 0.25f, -0.55f), vec3(0.1f, 0.03f, -0.9f), 0.05f, 0.01f), skin);
+        f.add(box(vec3(0.05f, 0.15f, -0.72f), vec3(0.01f, 0.08f, 0.15f), 0.01f), skinD);
+        for (int s = 0; s < 2; ++s) {
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            f.add(box(wr + glm::normalize(wr - el) * 0.06f, vec3(0.02f, 0.06f, 0.055f), 0.02f), skinD);
+            f.add(box(vec3(an.x, 0.02f, 0.08f), vec3(0.05f, 0.02f, 0.13f), 0.015f), skinD);
+        }
+        skirt(f, b, weed, b.knL.y + 0.1f, 0.03f, 0.02f);
+        for (float x = -0.2f; x < 0.21f; x += 0.05f) f.add(box(vec3(x, b.knL.y + 0.1f, 0), vec3(0.012f, 0.06f, 0.4f)), 0, CUT);
+        belt(f, b, net, b.waistY - 0.03f, 0.015f, 0.02f);
+        const vec3 hand = b.wrR + glm::normalize(b.wrR - b.elR) * 0.06f;
+        f.add(cone(vec3(hand.x, 0.0f, hand.z + 0.02f), vec3(hand.x, b.H + 0.05f, hand.z), 0.012f, 0.012f), wood);
+        for (int k = -1; k <= 1; ++k) f.add(cone(vec3(hand.x, b.H + 0.05f, hand.z), vec3(hand.x + k * 0.03f, b.H + 0.18f, hand.z), 0.008f, 0.002f), bone);
+        f.add(ell(vec3(-0.18f, b.hipY - 0.05f, 0.05f), vec3(0.05f, 0.12f, 0.1f)), net);
+        out.push_back(f);
+    }
+    { // Talpen (mole people): small and round, dark velvet fur, pink star nose, tiny eyes, huge pink digging hands with claws; harness, dirt
+        Figure f{"talpen", "Talpen"};
+        Body b; b.H = 1.20f; b.heads = 4.0f; b.legShare = 0.30f; b.shoulder = 0.50f; b.hip = 0.42f; b.depth = 0.36f; b.limb = 1.3f; b.belly = 0.6f; b.neckFwd = 0.06f; b.armOut = 0.35f;
+        vary(b); b.build(); setHead(f, b);
+        f.lo.x = -0.7f, f.hi.x = 0.7f; f.view = 0.6f;
+        const int fur = f.col("#2e2a2e"), furL = f.col("#4a4448"), pink = f.col("#e0a0a0"), pinkD = f.col("#c07878"), claw = f.col("#e8e0d0"), eye = f.col("#0a0a0a"),
+                  leather = f.col("#6a4a2e"), dirt = f.col("#5a4430");
+        body(f, b, fur);
+        const vec3 c = b.headC; const float h = b.h;
+        f.add(ell(c + vec3(0, -0.05f * h, 0.05f * h), vec3(0.40f * h, 0.42f * h, 0.50f * h)), fur);
+        f.add(cone(c + vec3(0, -0.08f * h, 0.3f * h), c + vec3(0, -0.12f * h, 0.62f * h), 0.16f * h, 0.10f * h), furL);
+        for (int k = 0; k < 10; ++k) { // star nose
+            const float a = k * 0.628f;
+            f.add(cone(c + vec3(0, -0.12f * h, 0.62f * h), c + vec3(std::cos(a) * 0.14f * h, -0.12f * h + std::sin(a) * 0.14f * h, 0.68f * h), 0.025f, 0.012f), pink);
+        }
+        for (int s = -1; s <= 1; s += 2) f.add(ell(c + vec3(s * 0.2f * h, 0.08f * h, 0.36f * h), vec3(0.012f, 0.012f, 0.01f)), eye);
+        f.add(ell(vec3(0, b.waistY + 0.1f, b.depth * 0.2f), vec3(b.hip * 0.42f, 0.25f, b.depth * 0.4f)), furL).clips = {front(b.depth * 0.25f)};
+        for (int s = 0; s < 2; ++s) {
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            const vec3 hd = glm::normalize(wr - el), side(s ? 1.0f : -1.0f, 0, 0);
+            f.add(box(wr + hd * 0.08f + side * 0.03f, vec3(0.05f, 0.10f, 0.09f), 0.03f), pink); // huge spade hands
+            for (int k = -2; k <= 2; ++k) f.add(cone(wr + hd * 0.17f + side * 0.03f + vec3(0, 0, k * 0.035f), wr + hd * 0.27f + side * 0.05f + vec3(0, 0, k * 0.04f), 0.014f, 0.004f), claw);
+            f.add(box(vec3(an.x, 0.03f, 0.06f), vec3(0.06f, 0.03f, 0.11f), 0.02f), pinkD);
+        }
+        f.add(cone(vec3(-0.2f, b.shoulderY, 0.18f), vec3(0.18f, b.waistY, 0.24f), 0.018f, 0.018f), leather);
+        belt(f, b, leather, b.waistY - 0.04f, 0.025f, 0.06f);
+        for (vec3 p : {vec3(0.1f, 0.2f, 0.2f), vec3(-0.15f, b.hipY, 0.25f), vec3(0.2f, b.waistY + 0.1f, 0.2f)}) f.add(ell(p, vec3(0.07f, 0.05f, 0.4f)), dirt, PAINT);
+        out.push_back(f);
+    }
+    { // Umbren (shadow people): tall, slender, almost black, pale glowing eyes, smoke wisps trailing from head and shoulders
+        Figure f{"umbren", "Umbren"};
+        Body b; b.H = 1.95f; b.heads = 7.6f; b.shoulder = 0.40f; b.hip = 0.28f; b.depth = 0.18f; b.limb = 0.8f; b.belly = 0.0f; b.legShare = 0.5f; vary(b); b.build(); setHead(f, b);
+        f.hi.y = b.H + 0.5f;
+        Face fc; fc.skin = f.col("#141418"); fc.hair = fc.skin; fc.eyes = f.col("#d8e8ff", true); fc.brows = fc.skin; fc.mouth = fc.skin; fc.nose = 0.4f; fc.ears = 0.3f; fc.faceWidth = 0.85f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        const int smoke = f.col("#24242c"), smokeL = f.col("#34343e"), robe = f.col("#1c1c22");
+        skirt(f, b, robe, 0.05f, 0.12f, 0.02f);
+        for (float x = -0.25f; x < 0.26f; x += 0.06f) f.add(box(vec3(x, 0.05f, 0), vec3(0.018f, 0.15f, 0.4f)), 0, CUT);
+        uint32_t seed = 12345;
+        auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0f; };
+        for (int k = 0; k < 40; ++k) { // wisps: drifting blobs above and behind head and shoulders
+            const vec3 base = k < 20 ? b.headC + vec3(0, 0.3f * b.h, -0.1f) : vec3((rnd() - 0.5f) * b.shoulder, b.shoulderY, -0.1f);
+            const vec3 p = base + vec3((rnd() - 0.5f) * 0.22f, rnd() * 0.22f, -rnd() * 0.25f);
+            f.add(ell(p, vec3(0.02f + rnd() * 0.03f)), k % 3 ? smoke : smokeL);
+        }
+        out.push_back(f);
+    }
+    { // Vhoss (deep-sea people): hunched, blue-black skin with glowing spots, glowing lure on a stalk from the forehead, wide mouth
+      // with needle teeth, big pale eyes, fin limbs
+        Figure f{"vhoss", "Vhoss"};
+        Body b; b.H = 1.70f; b.heads = 5.2f; b.shoulder = 0.48f; b.hip = 0.36f; b.depth = 0.32f; b.limb = 1.05f; b.belly = 0.4f; b.neckFwd = 0.1f; b.neckDrop = 0.06f; b.armFwd = 0.12f;
+        vary(b); b.build(); setHead(f, b);
+        f.hi.y = b.H + 0.5f; f.hi.z = 0.9f;
+        f.fineHi.z += 0.3f;
+        const int skin = f.col("#1a2238"), skinL = f.col("#2a3450"), spot = f.col("#60f0e0", true), lure = f.col("#a0ffe0", true), tooth = f.col("#e8f0f0"), eye = f.col("#c8d8e0"),
+                  pupil = f.col("#0a0a10"), fin = f.col("#2a3a60");
+        body(f, b, skin);
+        const vec3 c = b.headC; const float h = b.h;
+        f.add(ell(c + vec3(0, 0.0f, 0.05f * h), vec3(0.45f * h, 0.40f * h, 0.45f * h)), skin);
+        f.add(box(c + vec3(0, -0.22f * h, 0.30f * h), vec3(0.38f * h, 0.05f * h, 0.2f * h), 0.02f), 0, CUT); // wide mouth
+        for (int k = -4; k <= 4; ++k) {
+            f.add(cone(c + vec3(k * 0.08f * h, -0.17f * h, 0.42f * h - 0.02f * std::abs(k) * h), c + vec3(k * 0.08f * h, -0.27f * h, 0.44f * h - 0.02f * std::abs(k) * h), 0.008f, 0.002f), tooth);
+            f.add(cone(c + vec3(k * 0.08f * h + 0.04f * h, -0.28f * h, 0.42f * h - 0.02f * std::abs(k) * h), c + vec3(k * 0.08f * h + 0.04f * h, -0.19f * h, 0.44f * h - 0.02f * std::abs(k) * h), 0.008f, 0.002f), tooth);
+        }
+        for (int s = -1; s <= 1; s += 2) {
+            f.add(ell(c + vec3(s * 0.22f * h, 0.12f * h, 0.33f * h), vec3(0.09f * h, 0.09f * h, 0.06f * h)), eye);
+            f.add(ell(c + vec3(s * 0.22f * h, 0.12f * h, 0.38f * h), vec3(0.04f * h, 0.04f * h, 0.03f * h)), pupil);
+        }
+        f.add(cone(c + vec3(0, 0.35f * h, 0.2f * h), c + vec3(0, 0.9f * h, 0.7f * h), 0.015f, 0.01f), skinL);
+        f.add(cone(c + vec3(0, 0.9f * h, 0.7f * h), c + vec3(0, 0.75f * h, 1.0f * h), 0.01f, 0.008f), skinL);
+        f.add(ell(c + vec3(0, 0.7f * h, 1.02f * h), vec3(0.05f, 0.05f, 0.05f)), lure);
+        uint32_t seed = 777;
+        auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0f; };
+        for (int k = 0; k < 36; ++k) { // glowing spots along the sides
+            const float y = 0.2f + rnd() * (b.shoulderY - 0.2f), sgn = k % 2 ? 1.0f : -1.0f;
+            f.add(box(vec3(sgn * 0.5f, y, (rnd() - 0.3f) * 0.3f), vec3(0.5f, 0.5f * V, 0.5f * V)), spot, PAINT).clips = {{-sgn, 0, 0, 0.05f}};
+        }
+        for (int s = 0; s < 2; ++s) {
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            f.add(box(glm::mix(el, wr, 0.5f) + vec3(s ? 0.05f : -0.05f, 0, -0.02f), vec3(0.012f, 0.12f, 0.06f), 0.01f), fin);
+            f.add(box(wr + glm::normalize(wr - el) * 0.07f, vec3(0.02f, 0.07f, 0.06f), 0.02f), fin);
+            f.add(box(vec3(an.x, 0.025f, 0.09f), vec3(0.05f, 0.02f, 0.15f), 0.02f), fin);
+        }
+        out.push_back(f);
+    }
+    { // Nöcken (water spirits from folk tales): pale green-blue, waterweed hair to the ground, reed crown, dripping streaks,
+      // tattered grey-green coat
+        Figure f{"noeck", "Nöcken"};
+        Body b; b.H = 1.72f; b.heads = 7.0f; b.shoulder = 0.42f; b.hip = 0.32f; b.limb = 0.95f; b.belly = 0.0f; vary(b); b.build(); setHead(f, b);
+        f.hi.y = b.H + 0.4f;
+        Face fc; fc.skin = f.col("#a8c8bc"); fc.hair = f.col("#3a6a4a"); fc.eyes = f.col("#e0f0f0"); fc.brows = f.col("#2a5a3a"); fc.mouth = f.col("#5a7a70"); fc.nose = 1.0f; fc.jaw = 0.9f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        const int hairD = f.col("#2a5034"), coat = f.col("#5a6a5a"), coatD = f.col("#3e4a3e"), drip = f.col("#7ab8d8"), reed = f.col("#a8a050"), reedD = f.col("#6a7a3a");
+        hairCap(f, b, fc.hair, 0.15f, -0.4f, 0.06f);
+        for (int k = 0; k < 9; ++k) { // long waterweed hair down to the ground
+            const float a = -1.6f + k * 0.4f;
+            const vec3 root = b.headC + vec3(std::sin(a) * 0.38f * b.h, 0.1f * b.h, -std::cos(a) * 0.40f * b.h);
+            const vec3 tip(std::sin(a) * 0.26f, b.knL.y + 0.05f + 0.06f * (k % 3), -0.14f - std::cos(a) * 0.10f);
+            f.add(cone(root, glm::mix(root, tip, 0.5f) + vec3(std::sin(a) * 0.05f, 0, -0.05f), 0.03f, 0.025f), k % 2 ? fc.hair : hairD);
+            f.add(cone(glm::mix(root, tip, 0.5f) + vec3(std::sin(a) * 0.05f, 0, -0.05f), tip, 0.025f, 0.01f), k % 2 ? hairD : fc.hair);
+        }
+        for (int k = 0; k < 7; ++k) f.add(cone(b.headC + vec3(-0.3f * b.h + k * 0.1f * b.h, 0.35f * b.h, 0.1f * b.h - 0.05f * std::abs(k - 3) * b.h), b.headC + vec3(-0.35f * b.h + k * 0.12f * b.h, 0.85f * b.h, 0.0f), 0.01f, 0.004f), k % 2 ? reed : reedD);
+        shirt(f, b, coat, 1.0f, 0.025f);
+        skirt(f, b, coat, b.knL.y - 0.1f, 0.06f, 0.025f);
+        stripes(f, coatD, b.knL.y, b.shoulderY, 5 * V, vec3(-0.5f, 0, -0.5f), vec3(0.5f, 0, 0.5f));
+        for (vec3 p : {vec3(0.08f, b.waistY, 0.2f), vec3(-0.1f, b.hipY - 0.1f, 0.2f), vec3(0.15f, b.knL.y + 0.1f, 0.2f), vec3(-0.02f, b.shoulderY - 0.1f, 0.2f)})
+            f.add(box(p, vec3(0.4f * V, 0.08f, 0.3f)), drip, PAINT);
+        out.push_back(f);
+    }
+    { // Karkinen (crab people): wide and low, big carapace on the back, small head under its rim with eye stalks, one big claw
+      // and one small, extra small legs; salvaged rope, lantern and a brass compass
+        Figure f{"karkin", "Karkinen"};
+        Body b; b.H = 1.40f; b.heads = 4.5f; b.legShare = 0.40f; b.shoulder = 0.56f; b.hip = 0.48f; b.depth = 0.40f; b.limb = 1.3f; b.belly = 0.3f; b.neckFwd = 0.1f; b.neckDrop = 0.08f;
+        b.armOut = 0.4f; vary(b); b.build(); setHead(f, b);
+        f.lo.x = -0.9f, f.hi.x = 0.9f; f.view = 0.85f;
+        const int shell = f.col("#c04a2a"), shellD = f.col("#8a2e1a"), shellL = f.col("#e0805a"), under = f.col("#e8c8a0"), eye = f.col("#101010"), rope = f.col("#a88a5a"),
+                  brass = f.col("#c9a13a"), glass = f.col("#ffd070", true);
+        body(f, b, under);
+        const vec3 c = b.headC; const float h = b.h;
+        f.add(ell(c + vec3(0, -0.05f * h, 0.1f * h), vec3(0.35f * h, 0.28f * h, 0.35f * h)), under);
+        for (int s = -1; s <= 1; s += 2) {
+            f.add(cone(c + vec3(s * 0.12f * h, 0.15f * h, 0.25f * h), c + vec3(s * 0.2f * h, 0.55f * h, 0.35f * h), 0.018f, 0.014f), shellL);
+            f.add(ell(c + vec3(s * 0.2f * h, 0.58f * h, 0.35f * h), vec3(0.025f, 0.025f, 0.025f)), eye);
+        }
+        for (int k = 0; k < 4; ++k) f.add(cone(c + vec3(-0.08f * h + k * 0.05f * h, -0.25f * h, 0.35f * h), c + vec3(-0.08f * h + k * 0.05f * h, -0.4f * h, 0.42f * h), 0.012f, 0.004f), shellL);
+        // carapace over the back and shoulders
+        f.add(ell(vec3(0, b.shoulderY - 0.05f, -0.06f), vec3(b.shoulder * 0.62f, 0.28f, b.depth * 0.75f)), shell).clips = {above(b.waistY - 0.05f)};
+        f.add(ell(vec3(0, b.shoulderY - 0.05f, -0.06f), vec3(b.shoulder * 0.64f, 0.06f, b.depth * 0.77f)), shellD).clips = {above(b.waistY - 0.05f)};
+        for (int k = -2; k <= 2; ++k) f.add(cone(vec3(k * 0.12f, b.shoulderY + 0.15f, -0.15f), vec3(k * 0.14f, b.shoulderY + 0.25f, -0.25f), 0.03f, 0.004f), shellD);
+        stripes(f, shellL, b.waistY, b.shoulderY + 0.3f, 4 * V, vec3(-0.6f, 0, -0.6f), vec3(0.6f, 0, -0.1f));
+        // claws: the right one big
+        for (int s = 0; s < 2; ++s) {
+            vec3 sh, el, wr, hp, kn, an; limbsOf(b, s, sh, el, wr, hp, kn, an);
+            const float k = s ? 1.6f : 0.9f;
+            const vec3 hd = glm::normalize(wr - el);
+            f.add(cone(sh, el, 0.06f * k, 0.05f * k), shell);
+            f.add(cone(el, wr, 0.05f * k, 0.045f * k), shell);
+            f.add(ell(wr + hd * 0.08f * k, vec3(0.06f, 0.09f, 0.06f) * k), shell);
+            f.add(cone(wr + hd * 0.12f * k + vec3(0, 0, 0.03f * k), wr + hd * 0.25f * k + vec3(0, 0, 0.06f * k), 0.035f * k, 0.008f), shellD);
+            f.add(cone(wr + hd * 0.12f * k + vec3(0, 0, -0.03f * k), wr + hd * 0.22f * k + vec3(0, 0, -0.01f * k), 0.028f * k, 0.008f), shellD);
+            for (int l = 0; l < 2; ++l) { // small extra legs at the sides
+                const float sg = s ? 1.0f : -1.0f;
+                const vec3 root(sg * 0.22f, b.hipY + 0.08f + l * 0.08f, -0.05f - l * 0.08f);
+                f.add(cone(root, root + vec3(sg * 0.2f, 0.06f, 0), 0.025f, 0.02f), shell);
+                f.add(cone(root + vec3(sg * 0.2f, 0.06f, 0), vec3(sg * 0.5f, 0.0f, root.z - 0.05f), 0.02f, 0.006f), shellD);
+            }
+            f.add(box(vec3(an.x, 0.03f, 0.05f), vec3(0.06f, 0.03f, 0.10f), 0.02f), shellD);
+        }
+        trousers(f, b, shellD, 1.0f, 0.02f);
+        belt(f, b, rope, b.waistY - 0.03f, 0.03f, 0.08f);
+        f.add(ell(vec3(-0.2f, b.hipY - 0.02f, 0.12f), vec3(0.04f, 0.04f, 0.015f)), brass);
+        f.add(box(vec3(0.24f, b.hipY - 0.08f, 0.12f), vec3(0.035f, 0.05f, 0.035f), 0.01f), brass);
+        f.add(box(vec3(0.24f, b.hipY - 0.08f, 0.12f), vec3(0.025f, 0.035f, 0.04f)), glass);
+        out.push_back(f);
+    }
+    { // Selkhar (seal people, human form): grey-white skin, large dark eyes, sealskin cloak with the seal's head as a hood,
+      // spotted fur, bare feet, shell beads
+        Figure f{"selkhar", "Selkhar"};
+        Body b; b.H = 1.74f; b.heads = 6.8f; b.shoulder = 0.44f; b.hip = 0.38f; b.limb = 1.05f; b.belly = 0.25f; vary(b); b.build(); setHead(f, b);
+        f.lo.z = -0.7f;
+        Face fc; fc.skin = f.col("#d8d4cc"); fc.hair = f.col("#2a2a2e"); fc.eyes = f.col("#0a0a0e"); fc.eyeWhite = f.col("#1a1a22"); fc.brows = fc.hair; fc.mouth = f.col("#7a6a6a");
+        fc.nose = 0.8f; fc.faceWidth = 1.05f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        hairCap(f, b, fc.hair, 0.15f, -0.4f, 0.05f);
+        const int pelt = f.col("#6a6a6e"), peltD = f.col("#3a3a40"), peltL = f.col("#a8a8aa"), under = f.col("#b0a890"), shell = f.col("#f0e8dc"), nose = f.col("#1a1a1e");
+        shirt(f, b, under, 0.6f, 0.015f);
+        skirt(f, b, under, b.knL.y + 0.05f, 0.04f, 0.02f);
+        // sealskin cloak, hood = seal head with eyes and whiskers on top of the head
+        f.add(frust(0.15f, b.shoulderY + 0.05f, b.hip * 0.5f + 0.14f, b.shoulder * 0.5f + 0.04f, 1.0f), pelt).clips = {behind(0.03f)};
+        f.add(ell(vec3(0, b.shoulderY + 0.02f, 0), vec3(b.shoulder * 0.5f + 0.06f, 0.08f, b.depth * 0.5f + 0.06f)), pelt);
+        f.add(ell(b.headC + vec3(0, 0.30f * b.h, -0.05f * b.h), vec3(0.45f * b.h, 0.32f * b.h, 0.55f * b.h)), pelt).clips = {above(b.headC.y + 0.18f * b.h)};
+        f.add(ell(b.headC + vec3(0, 0.42f * b.h, 0.45f * b.h), vec3(0.22f * b.h, 0.16f * b.h, 0.25f * b.h)), pelt);
+        f.add(ell(b.headC + vec3(0, 0.42f * b.h, 0.70f * b.h), vec3(0.06f * b.h, 0.05f * b.h, 0.03f)), nose);
+        for (int s = -1; s <= 1; s += 2) f.add(ell(b.headC + vec3(s * 0.15f * b.h, 0.52f * b.h, 0.55f * b.h), vec3(0.04f * b.h, 0.04f * b.h, 0.03f)), nose);
+        uint32_t seed = 4242;
+        auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0f; };
+        for (int k = 0; k < 40; ++k)
+            f.add(ell(vec3((rnd() - 0.5f) * 0.6f, 0.15f + rnd() * (b.shoulderY - 0.1f), -0.3f), vec3(0.02f + 0.015f * rnd(), 0.015f + 0.01f * rnd(), 0.5f)), k % 3 ? peltD : peltL, PAINT);
+        for (int i = -3; i <= 3; ++i) f.add(ell(vec3(i * 0.035f, b.shoulderY - 0.04f - 0.012f * std::abs(i), b.depth * 0.5f + 0.03f), vec3(0.014f, 0.014f, 0.01f)), shell);
+        out.push_back(f);
+    }
     { // small fungus being: stem body, red cap with white spots, gills, tiny arms, root feet
         Figure f{"fungus_s", "Pilzwesen (klein)"};
         f.height = 0.66f; f.lo = vec3(-0.35f, -0.01f, -0.35f); f.hi = vec3(0.35f, 0.9f, 0.35f); f.headLo = 0.2f; f.headHi = 0.75f;
@@ -1877,8 +2365,8 @@ int main(int argc, char** argv) {
     FILE* list = std::fopen((out + "/list.txt").c_str(), "w");
     for (Figure& f : figs) {
         const Grid g = voxelize(f);
-        const bool big = f.id == "fungus_l" || f.id == "troll";
-        const bool troll = f.id == "troll";
+        const bool big = f.id == "fungus_l" || f.id == "troll" || f.id == "thursen";
+        const bool troll = f.id == "troll" || f.id == "thursen";
         const float halfW = troll ? 2.0f : big ? 2.6f : f.view;
         const float scale = troll ? 120.0f : big ? 60.0f : 220.0f;
         render(f, g, -0.05f, f.hi.y, halfW, scale).save(out + "/" + f.id + ".ppm");
