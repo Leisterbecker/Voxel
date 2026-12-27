@@ -1020,6 +1020,7 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
         // Up a tree or on a perch, a ground hunter is only watched (squirrels scold it from above).
         if (cfg_.species[n.species].locomotor == Locomotor::Walker && m.mode != Motion::Mode::Ground && m.mode != Motion::Mode::Water) t *= 0.4f;
         if (cfg_.species[n.species].locomotor == Locomotor::Walker && sp.swims && m.mode == Motion::Mode::Water) t *= 0.6f; // safer afloat
+        if (cfg_.species[n.species].locomotor == Locomotor::Fish && m.mode == Motion::Mode::Ground) t *= 0.35f; // ashore, out of reach of orca and shark (D-C52)
         per.predator = std::max(per.predator, t);
         if (t > per.threat) {
             per.threat = t;

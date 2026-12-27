@@ -3984,6 +3984,16 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
         return;
     }
     const float paddle = sp.speed(Gait::Swim), walk = sp.speed(Gait::Walk);
+    // A hunter of the open water (orca, shark) about: seals make for land instead of diving (D-C52).
+    // Once seen it is remembered for a while: the hunter may dive out of sight, the seal stays wary.
+    if (per.threatSpecies >= 0 && cfg_.species[per.threatSpecies].locomotor == Locomotor::Fish && per.threat > 0.2f) m.seaFear = 30.0f;
+    else m.seaFear = std::max(0.0f, m.seaFear - dt);
+    const bool seaThreat = m.seaFear > 0 && (a.type == ActionType::Flee || a.type == ActionType::Alert);
+    if (seaThreat && b.actionTime < dt * 1.5f) b.hasTarget = false; // a goal of the last action may lie in the water
+    if (m.mode == Motion::Mode::Hidden && seaThreat && afloat) { // up and away to the shore
+        m.mode = Motion::Mode::Water;
+        b.hasTarget = false;
+    }
     if (m.mode == Motion::Mode::Hidden) {
         // Under water: to the lodge if it is close, else away from the danger; up again for air.
         b.rushTime += dt;
@@ -4051,6 +4061,54 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
                waddleStep(ctx, sp, c, tr, m, tr.position + rotateY(flat(goal - tr.position), rng.range(-2.6f, 2.6f)), walkSpeed);
     };
 
+    if (m.seaFear > 0 && !seaThreat && !afloat && m.mode == Motion::Mode::Ground && a.type != ActionType::Rest && a.type != ActionType::Idle &&
+        a.type != ActionType::Call && a.type != ActionType::Follow)
+        return; // ashore while the hunter may still be about: it stays out of the water
+    if (seaThreat) { // a hunter of the open water (orca, shark): out onto land instead of diving (D-C52)
+        const dvec3 away = flatLen(tr.position - per.threatPos) > 1e-3 ? glm::normalize(flat(tr.position - per.threatPos)) : forwardOf(tr.yaw);
+        if (afloat || !b.hasTarget) {
+            // Dry ground to haul out on: the haul-out place (home) if near, else the closest dry spot away from the hunter.
+            const bool newGoal = !b.hasTarget || b.stuckTime > 1.5f;
+            if (newGoal) {
+                b.hasTarget = false;
+                b.stuckTime = 0;
+                double best = 1e30;
+                auto dry = [&](dvec3 q) { // a flat shore it can crawl onto, not a cliff
+                    const auto cl = ctx.generator->climateAt(q.x, q.z, false);
+                    return cl.height > cl.water + 0.3 * toV && cl.height < cl.water + 2.0 * toV;
+                };
+                if (flatLen(c.home - tr.position) * voxelSize_ < 60.0 && dry(c.home)) {
+                    b.target = c.home;
+                    b.hasTarget = true;
+                    best = flatLen(c.home - tr.position);
+                }
+                for (int i = 0; i < 32; ++i) {
+                    const double ang = rng.uniform() * 2 * PI, r = rng.range(2.0f, 40.0f) * toV;
+                    const dvec3 q = tr.position + dvec3(std::cos(ang) * r, 0, std::sin(ang) * r);
+                    if (!dry(q)) continue;
+                    const double d = flatLen(q - tr.position) * (1.6 - 0.6 * glm::dot(glm::normalize(flat(q - tr.position)), away)); // away from it counts nearer
+                    if (d < best * 0.8) {
+                        best = d;
+                        b.target = dvec3(q.x, terrainHeight(ctx, q + dvec3(0, 3.0 * toV, 0)), q.z);
+                        b.hasTarget = true;
+                    }
+                }
+                if (b.hasTarget) ++hauledOut_;
+            }
+            if (b.hasTarget) {
+                const double before = flatLen(b.target - tr.position);
+                if (!moveTo(b.target, paddle * 2.4f, sp.speed(Gait::Run)) || flatLen(b.target - tr.position) >= before) b.stuckTime += dt;
+                return;
+            }
+        }
+        if (!afloat) { // ashore: a few body lengths up from the water's edge, then it watches
+            double s2, d2;
+            const bool edge = waterColumn(ctx, tr.position - away * (1.5 * toV) + dvec3(0, draft, 0), s2, d2);
+            if (edge) moveTo(tr.position + away * 2.0 * toV, paddle, sp.speed(Gait::Run));
+            else tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.threatPos - tr.position)), 1.5f * dt);
+            return;
+        }
+    }
     if (a.type == ActionType::Flee) {
         if (afloat) {
             // Adults warn the family with a slap of the tail; kits just go under.
