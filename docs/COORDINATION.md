@@ -86,7 +86,7 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 | Spieler (Kamera, Steuerung, Aussehen, Inventar, Skills) | Voxel: player / `session_013DcUwLEGqEcJM5xM5B8LuS` | `player` | `game/Player.*`; teilt `Locomotion`/`CharacterController`/`Movement` mit creatures, `PlayerAudio` mit sound |
 | Ideen und Spezifikationen | Voxel: ideas / `session_013DcUwP3Zk4vfDU4V3KTDw9` | `ideas` | `docs/ideas/` – Brainstorming, nach Einigung mit dem Nutzer Spezifikationen für die Bereiche (per PR) |
 | Unterwasser (alles unter der Wasseroberfläche) | Voxel: underwater / `session_013DcUwJdyJq4bFvAmPX8VsY` | `underwater` | `engine/world/Underwater*`, `engine/world/UnderwaterFlora*`, `assets/underwater.json`, `docs/UNDERWATER.md` |
-| Fraktionen (Völker, Gebiete, Figuren) | Voxel: factions / `session_013DcUwMZTmuQb8V3u1WceqB` | `factions` | `docs/FACTIONS.md`, `docs/img/factions/`, `tools/factions/`, `docs/history/factions/` |
+| Fraktionen (Völker, Gebiete, Figuren) | Voxel: factions / `session_013DcUwL94p7CzszrLwf7sAZ` | `factions` | `docs/FACTIONS.md`, `docs/img/factions/`, `tools/factions/`, `docs/history/factions/` |
 | Testberichte vom PC | voxel-engine tester (lokal) | `test-results/pc` | `test-results/` – wird nicht in `main` gemergt |
 
 Gesicherte Übergaben und Chatverläufe je Bereich: `docs/history/<bereich>/` (siehe Regel 9).
