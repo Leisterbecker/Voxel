@@ -458,3 +458,19 @@ Gemeinsames System für alle abbaubaren Vorkommen, auf Wunsch des Nutzers plasti
   kosten 6 % mehr Rechenzeit (`cavebench.cpp`), doppelt erzeugte Chunks sind gleich (`seamcheck.cpp`).
 - Suche `find ore_coal|ore_copper|ore_tin` (bis 150 m über und unter der eigenen Höhe), `inspect` nennt das Vorkommen. Testszene `scenes/ores.json`, Bookmarks `kohlefloez`, `kupfergang`, `zinngang`.
 - Offen: höhere Stufen, Verwendung (Herstellen), metallischer Glanz (Wunsch an Rendering), Spuren an flacher Oberfläche. Auf echter GPU nicht gemessen.
+
+## D-H26 – Eisen, Blei, Schwefel
+Zweite Stufe der Erzvorkommen (D-H25), auf Wunsch des Nutzers, wieder jede Sorte mit eigener Form:
+- **Eisen** (`knob`): rostrote runde Knollen, die übereinander aus dem Fels quellen, manche aufgeplatzt und innen dunkel; der Fels daneben ist rostig. In allen Gesteinen, doppelt so oft in Buntsandstein,
+  Mergel, Basalt, Gneis und Kreide.
+- **Blei** (`cube`): graue, ineinander gewachsene Würfel, manche mit Stufen in der Ecke, auf einem hellen Band. In Kalk, Dolomit und Mergel, anderswo selten. Die Würfel stehen gerade im Voxelraster,
+  gedrehte sehen aus wie Klumpen.
+- **Schwefel** (`needle`): Büschel dünner gelber Nadeln mit hellen Spitzen. Im Basalt bis zur Oberfläche, sonst nur nahe der Lava: `heat` = Meter über dem Lavagürtel (D-H9), bis 25 m volle Häufigkeit, ab
+  90 m keine, in jedem Gestein, unter dem Gürtel nicht mehr. Wo der Gürtel hoch liegt (Plattengrenzen, Hotspots), zeigt sich Schwefel also früher.
+- **Bergwerke**: Eisen nutzt die neuen Materialien, neu ist Blei in Kalk und Dolomit. **Abbauen**: Eisenerz, Bleierz und Schwefel sind eigene Gegenstände mit Bergbau-Erfahrung; auch der Schwefel der heißen
+  Höhlen (`sulfur`) zählt jetzt als Schwefel statt als Stein.
+- **Anteile**: Die Gewichte teilen sich eine Zelle, neue Sorten verschieben deshalb die alten. Nach jeder neuen Stufe `scenes/ores.json` und die Bookmarks prüfen (`orefind.cpp`); drei Orte aus D-H25
+  zeigen jetzt auf neue Stellen.
+- **Geprüft**: Zählung in Kalk, Basalt, Granit, Schiefer; Eisen im Spiel abgebaut, Suche und Inspektor; Bilder im echten Renderer. Alle Erze zusammen kosten gut 5 % Rechenzeit je Höhlenchunk, keine Nähte.
+- Suche `find ore_iron|ore_lead|ore_sulfur`, Testszene `scenes/ores.json`, Bookmarks `eisenknollen`, `bleiwuerfel`, `schwefelnadeln`.
+- Offen: Silber, Gold, Wolfram, Obsidian, Mithril; Verwendung; metallischer Glanz. Auf echter GPU nicht gemessen.

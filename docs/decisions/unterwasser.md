@@ -422,3 +422,27 @@ ohne Steilheit).
   das die Canyons nicht kennt; ein Flora-Eintrag mit Mindeststeilheit wirkte deshalb kaum (+1 600 Korallenvoxel) und ist wieder entfernt.
   Dafür bräuchte die Flora-Wahl die echte Steilheit des fertigen Grundes (`WorldGenerator.cpp`, gemeinsame Datei).
 - In 1000 m Tiefe sind die Bilder fast schwarz (D-U11); Aufnahmen `canyonwand`, `canyonwand_weit` in `scenes/deep.json` nur mit Laterne.
+
+## D-U25 – Brackwasser in der Tiefe
+Offener Punkt aus D-U23: Muschelbänke und Seegras fehlten in den Testbildern. Die Fahne liegt an steilen Küsten fast ganz auf 8–22 m Grund
+(Werkzeug `plume.cpp`: unter 5 m kaum Fläche), Seegras war aber nur bis 5 m, Muschelbänke bis 12 m erlaubt – der tiefe Teil der Fahne war
+nackter Schlick. Jetzt Muschelbänke und Muscheln bis 20 m (wie in der Ostsee), Seegras bis 7 m (trübes Wasser), neu Rotalgen 4–18 m.
+- Wirkung (Zählung über 40 × 40 m): tiefer Teil der Fahne vorher keine Muschelvoxel, jetzt ≈ 100 000; an der flacheren Stelle
+  `brackwasser_grund` erscheint Seegras (≈ 20 000 Voxel).
+- Szene `estuary.json`: `brackwasser_unter` näher am Grund und steiler geneigt, neu `brackwasser_tief` (19 m Grund). Bei 15–19 m ist das
+  trübe Wasser dunkel; die Muschelbänke sieht man am besten in `brackwasser_grund`.
+
+## D-U26 – Meeresflora nach der Steilheit des fertigen Grundes
+Offener Punkt aus D-U24 (lebende Korallen direkt an der Wand).
+- Die Meeresflora wählte Charakter und Steilheitsgrenzen nach dem groben Gelände der Hydrologie (`Composed::gradient`), das Canyons und
+  steile Küsten nicht kennt. Jetzt misst `collectPlacements` (`WorldGenerator.cpp`) bei Kandidaten im Meer die Höhe 1,2 m daneben schon vor
+  der Wahl (dieselben Proben wie der Hangtest danach, nur früher) und gibt die Steilheit an `chooseAquatic` (`bedSlope`). Flora und
+  Bodenmaterial (`bedMaterials`, Spaltensteilheit) wählen damit nach demselben Grund. Seen und Flüsse behalten das grobe Gelände.
+  `underwater.json` → `sea.bedSlopeFlora` (false = altes Verhalten).
+- Flora-Einträge können eine Mindeststeilheit verlangen (`steepMin`); neu: Kaltwasserkorallen und Tiefsee-Gorgonien direkt an Wänden
+  (`kaltkorallen`, 200–1100 m, `steepMin` 0,9).
+- Befund: Im Korallenfenster ist schon der grobe Charakter meist `kaltkorallen`; es fehlte Flora, die gezielt steile Stellen besetzt – mit der
+  groben Steilheit konnte so ein Eintrag nie greifen. An der Wand der Szene `deep.json` (`canyonwand`, 13 × 13 × 9 Chunks) jetzt +135 000
+  Korallenvoxel (+28 %). Kosten im Rauschen (drei Gegenden, je 88–105 s mit und ohne). `uwhash.cpp`: alle Orte bitgleich mit und ohne.
+- Bilder in 1000 m Tiefe bleiben fast schwarz (D-U11); Prüfung über Zählungen.
+- Vorsicht beim Vergleich: Eine alte Binary kennt `steepMin` nicht und setzt die Wandeinträge überall.

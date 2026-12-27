@@ -1,5 +1,5 @@
 {
-  "//": "Brackwasser vor einer Flussmündung (D-U23): 11 m breiter Fluss ≈ 27 km O / 12 km N des Starts. Von See auf die Mündung, unter Wasser in der Fahne (Grund 8–11 m): Schlick, Muschelbänke, Seegras, trübes Wasser.",
+  "//": "Brackwasser vor einer Flussmündung (D-U23): 11 m breiter Fluss ≈ 27 km O / 12 km N des Starts. Von See auf die Mündung, unter Wasser in der Fahne (Grund 8–11 m): Schlick, Muschelbänke (bis 20 m), Seegras (bis 7 m), Rotalgen, trübes Wasser.",
   "size": [
     960,
     540
@@ -25,12 +25,12 @@
       "name": "brackwasser_unter",
       "pos": [
         27420.0,
-        -6.0,
+        -11.5,
         -11880.0
       ],
       "look": [
         250,
-        -15
+        -30
       ]
     },
     {
@@ -43,6 +43,18 @@
       "look": [
         200,
         -50
+      ]
+    },
+    {
+      "name": "brackwasser_tief",
+      "pos": [
+        27335.0,
+        -16.0,
+        -11790.0
+      ],
+      "look": [
+        200,
+        -35
       ]
     }
   ]

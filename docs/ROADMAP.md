@@ -122,6 +122,8 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Sandstürme in trockenen Gegenden: Staubwand, Sturm, gelber Himmel danach (D-W42).
       Wirbelstürme bei schweren Gewittern, Wasserhosen über Meer und Seen (D-W43).
       Meereis: Zufrieren, Pfannkucheneis, Schollen im Frühjahr, begehbar (D-W45), in natürlichen Formen und Größen (D-W46), Eisbrocken statt fester Schollen (D-W47).
+      Schneeverwehungen hinter Hindernissen, Windrippeln, blanke Kuppen (D-W48).
+      Schnee auf Ästen, herabrutschende Schneewolken (D-W49).
 - [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
@@ -307,7 +309,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Feuchte Subtropen (Lorbeerwald, Hochgrasland, Zypressensumpf) und Küstenregenwald mit eigenen Kleinstellen (D-G46)
     - [x] Ströme, Deltas, Mangroven, Salzwiesen, Weichholzauen, Galeriewälder mit eigenen Kleinstellen (D-G47)
     - [x] Moortypen: Hochmoor, Niedermoor, Erlenbruch, Strangmoor, Palsamoor, Deckenmoor, Quellmoorkuppen (D-G48)
-    - [ ] Badlands, Mesa, Kältewüste, Vulkanland
+    - [x] Badlands je Gestein, Kältewüste, Hochwüste, Vulkanland mit großen Vulkanen (D-G49)
+    - [ ] Glühende Lava an der Oberfläche, Dampf über Fumarolen und Geysiren (Rendering)
     - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
@@ -477,7 +480,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Unterwasserhöhlen: hinter blauen Löchern und Karstlöchern, in Klippen, unter dem Meeresgrund; 13 eigene Biome, Luftglocken, versunkener Schrein (D-H23, Wunsch des Nutzers)
 - [x] Schmugglerhöhle an Meeresgrotten: Steg, Boot, Waren, verborgener Gang mit Leiter zu einem Ausgang zwischen Felsen an Land (D-H24, Wunsch des Nutzers)
 - [x] Erze I: gemeinsames System mit eigener 3D-Form je Sorte; Kohle, Kupfer, Zinn in Höhlen und an Felswänden (D-H25, Wunsch des Nutzers)
-- [ ] Erze II: Eisen, Blei, Schwefel, danach die höheren Stufen (`docs/ideas/erze.md`)
+- [x] Erze II: Eisen, Blei, Schwefel (nahe der Lava) mit eigenen Formen (D-H26, Wunsch des Nutzers)
+- [ ] Erze III: Silber, Gold, Wolfram, Obsidian, Mithril (`docs/ideas/erze.md`)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
@@ -493,9 +497,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Barriereriffe und Atolle (D-U16), blaue Löcher (D-U18), Kleinrelief gegen Voxelstufen auf Lagunenböden (D-U19)
 - [x] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen, D-U20)
 - [x] Schuttfächer an Canyonmündungen (D-U21)
-- [x] Kaltwasserkorallen bevorzugt an Canyonwänden (D-U24; lebende Korallen direkt an der Wand offen)
+- [x] Kaltwasserkorallen bevorzugt an Canyonwänden (D-U24), lebende Korallen direkt an der Wand (D-U26)
 - [x] Tangwälder als eigener Charakter, Flora-Masken auf 64 Bit (D-U22)
-- [x] Brackwasser vor kleineren Flussmündungen (D-U23; große Ströme: D-G47)
+- [x] Brackwasser vor kleineren Flussmündungen (D-U23; große Ströme: D-G47), Muschelbänke bis 20 m (D-U25)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

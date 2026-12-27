@@ -10,6 +10,17 @@ float groundDriftCover(vec3 rd, float t, float strength, vec2 speeds, float high
     float path = min(min(high / max(-rd.y, 0.05), 6.0), t); // through the layer (m)
     vec2 dir = normalize(wind.xz + vec2(1e-4, 0.0));
     float lit = precipExposure(end + vec3(0.0, 0.05, 0.0));
+    // Only over what lies open to the sky: not on walls, the sides of stones or branches below others (D-W49).
+    ivec2 cell = precipMapCell(end.xz);
+    vec4 m = imageLoad(precipMap, precipMapAddr(cell));
+    if (m.w > 0.5 && m.z == precipCellCode(cell)) lit *= precipKind(m.w) == PRECIP_CROWN ? 0.0 : 1.0 - smoothstep(0.15, 0.4, precipTop(m.w) - end.y);
+    int drops = 0; // a branch or a lone stone ends on both sides: nothing runs along there
+    for (int i = 0; i < 4; ++i) {
+        ivec2 q = cell + 3 * ivec2((i & 1) * (i - 2), ((i + 1) & 1) * (i - 1));
+        vec4 b = imageLoad(precipMap, precipMapAddr(q));
+        if (b.w > 0.5 && b.z == precipCellCode(q) && precipTop(b.w) < end.y - 0.6) ++drops;
+    }
+    if (drops >= 2) return 0.0;
     if (lit <= 1e-3) return 0.0;
     float tau = 0.0;
     for (int i = 0; i < 4; ++i) {

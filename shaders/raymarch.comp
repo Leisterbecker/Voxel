@@ -17,6 +17,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "trace.glsl"
 #include "instances.glsl"
 #include "snow.glsl"
+#include "treesnow.glsl"
 #include "water.glsl"
 #include "waterfx.glsl"
 #include "waves.glsl"
@@ -68,7 +69,8 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     ivec3 absVoxel = h.voxel - h.shift + U.origin.xyz / (1 << h.level); // bent plants keep their color (D-R4)
     vec3 worldMeters = (pos + vec3(U.origin.xyz)) * U.camPos.w;
     // Color patches stick to bent plants and swaying trees.
-    o.albedo = materialAlbedo(h.mat, absVoxel, worldMeters - vec3(h.bend.x, 0.0, h.bend.y) * U.camPos.w);
+    vec3 restMeters = worldMeters - vec3(h.bend.x, 0.0, h.bend.y) * U.camPos.w;
+    o.albedo = materialAlbedo(h.mat, absVoxel, restMeters);
     if (blade) {
         float tone = 0.85 + 0.3 * float((h.bladeId >> 5) & 255u) / 255.0;
         tone *= h.normal.y != 0 ? 1.08 : (h.normal.x != 0 ? 0.86 : 1.0);
@@ -81,10 +83,15 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     vec3 offsetPos = restPos + n * (0.02 * s);
 
     // Sun with a jittered direction inside the sun's disc: averaged over frames this gives penumbrae.
-    float ndl = max(dot(n, U.sunDir.xyz), 0.0);
+    float ndl = max(dot(n, U.sunDir.xyz), 0.0), step1 = 0.0;
+    if (h.mat == uint(U.snowRelief.x) && h.normal.y > 0 && snowReliefOn()) { // round shapes, not steps (D-W48)
+        vec2 g = snowSlope(pos);
+        ndl = max(dot(normalize(vec3(-g.x, 1.0, -g.y)), U.sunDir.xyz), 0.0);
+        step1 = 1.3 * max(abs(g.x), abs(g.y)); // height of a step from one column to the next: it does not shade the next one
+    }
     float shadow = ndl > 0.0 ? sunShadow(offsetPos, h.level, sample2(1u)) : 0.0;
     // The snow relief shades too (D-R7): same jittered direction as the voxel shadow ray.
-    if (shadow > 0.0) shadow *= snowShadow(offsetPos, coneDir(U.sunDir.xyz, sample2(1u), U.lighting.x));
+    if (shadow > 0.0) shadow *= snowShadow(offsetPos + vec3(0.0, step1, 0.0), coneDir(U.sunDir.xyz, sample2(1u), U.lighting.x));
     float under = waterDepth(pos); // m below the water surface (D-R19)
     vec3 sun = U.sunColor.rgb * U.sunDir.w * ndl * shadow * waterSunLight(under);
 
@@ -125,7 +132,8 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     if (under > 0.0) sw = SurfaceWeather(0.0, 0.0, 0.0, 0.0, 0.0); // neither rain nor snow at the bottom
     // The rim of snow on side faces belongs to the top voxel only: a wall going on above has none (the precipitation map
     // is too coarse to tell at its edge, which striped gables and chimneys).
-    if (n.y < 0.5 && sw.snow > 0.0 && (materialFlags(voxelAt(h.level, h.voxel + ivec3(0, 1, 0))) & MAT_SOLID) != 0u) sw.snow = 0.0;
+    if ((flags & (MAT_FOLIAGE | MAT_BARK)) != 0u && under <= 0.0) sw.snow = snowOnBranch(h, restMeters, n, flags, footprint);
+    else if (n.y < 0.5 && sw.snow > 0.0 && (materialFlags(voxelAt(h.level, h.voxel + ivec3(0, 1, 0))) & MAT_SOLID) != 0u) sw.snow = 0.0;
     if (blade) sw.snow *= mix(0.1, 0.5, smoothstep(0.1, 0.5, h.blade)); // a light dusting, more towards the tips
     if (h.mat == uint(U.snowRelief.x) && snowReliefOn()) {
         // Snow height field (D-R6): the column is snow all over (sides too); pressed snow keeps its tint.

@@ -55,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 36;
+constexpr uint32_t BINDING_COUNT = 37;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -176,7 +176,7 @@ void Renderer::shutdown() {
     for (VkPipeline p :
          {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_,
           skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_, precipMapPipeline_,
-          interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowSurfacePipeline_, snowMaxPipeline_, canopyMapPipeline_, farPipeline_})
+          interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowDriftPipeline_, snowSurfacePipeline_, snowMaxPipeline_, canopyMapPipeline_, farPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
     vk_->destroyBuffer(farBuffer_);
@@ -190,6 +190,7 @@ void Renderer::shutdown() {
     vk_->destroyImage(skyViewLut_);
     vk_->destroyImage(sunShadowMap_);
     vk_->destroyImage(precipMap_);
+    vk_->destroyImage(snowDriftMap_);
     vk_->destroyImage(snowGround_);
     vk_->destroyImage(canopyMap_);
     vk_->destroyImage(snowSurface_);
@@ -326,6 +327,7 @@ void Renderer::createLuts() {
     for (Image& img : cloudMap_)
         img = vk_->createImage2D(CLOUD_MAP_SIZE, VK_FORMAT_R16G16B16A16_SFLOAT,
                                  VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "cloud.map");
+    snowDriftMap_ = vk_->createImage2D(PRECIP_MAP_SIZE, VK_FORMAT_R16G16_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "snow.drift");
     snowGround_ = vk_->createImage2D(SNOW_MAP_SIZE, VK_FORMAT_R32G32_SFLOAT,
                                      VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "snow.ground");
     canopyMap_ = vk_->createImage2D(CANOPY_MAP_SIZE, VK_FORMAT_R32G32_UINT,
@@ -341,7 +343,7 @@ void Renderer::createLuts() {
         const VkClearColorValue zero{};
         const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
         for (VkImage img : {sunShadowMap_.image, precipMap_.image, interactionMap_.image, cloudMap_[0].image,
-                            cloudMap_[1].image, snowGround_.image, canopyMap_.image}) {
+                            cloudMap_[1].image, snowGround_.image, snowDriftMap_.image, canopyMap_.image}) {
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
             vkCmdClearColorImage(cmd, img, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
@@ -403,12 +405,13 @@ void Renderer::createPipelines() {
     bindings[33] = {33, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // tree map (D-R18)
     bindings[34] = {34, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // portal view (D-R24)
     bindings[35] = {35, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // far field (D-R27)
+    bindings[36] = {36, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // snowdrifts (D-W48)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
     VK_CHECK(vkCreateDescriptorSetLayout(vk_->device, &lci, nullptr, &setLayout_));
 
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 26 * FRAMES},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 27 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (15 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -461,6 +464,7 @@ void Renderer::createPipelines() {
     precipMapPipeline_ = create("precip_map.comp.spv");
     interactionPipeline_ = create("interaction.comp.spv");
     cloudsPipeline_ = create("clouds.comp.spv");
+    snowDriftPipeline_ = create("snow_drift.comp.spv");
     snowSurfacePipeline_ = create("snow_surface.comp.spv");
     snowMaxPipeline_ = create("snow_max.comp.spv");
     canopyMapPipeline_ = create("canopy_map.comp.spv");
@@ -751,6 +755,8 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo farBuf{farBuffer_.buffer, 0, VK_WHOLE_SIZE};
         writes[35].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[35].pBufferInfo = &farBuf;
+        const VkDescriptorImageInfo drifts = info(snowDriftMap_);
+        writes[36].pImageInfo = &drifts;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -921,6 +927,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
         const dvec2 org = glm::mod(dvec2(u.origin.x, u.origin.z) * static_cast<double>(vs), dvec2(GRASS_WAVE_PERIOD));
         u.treeFlutter = vec4(vec2(org), load * treeWind->strength * treeWind->flutter * std::min(0.007f * windSpeed, 0.07f) / vs, 0.0f);
     }
+    u.snowDrifts = snowDrift;
     u.snowRelief = vec4(static_cast<float>(snowMaterial), snowActive ? 1.0f : 0.0f, std::max(snowReliefFade, 1.0f),
                         std::max(snowShadowRange, 0.0f) / std::max(u.camPos.w, 1e-4f));
     // Colors over the year (D-R11): keys per material, phase from the calendar (or fixed).
@@ -1046,6 +1053,11 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             // the weather's depth and tracks (reads precipitation and interaction maps), then the coarse maxima.
             computeBarrier(cmd);
             if (snowActive) {
+                if (snowDrift.z > 0.5f) { // where the wind left it (D-W48), from the heights of the precipitation map
+                    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, snowDriftPipeline_);
+                    vkCmdDispatch(cmd, (PRECIP_MAP_SIZE.width + 7) / 8, (PRECIP_MAP_SIZE.height / 8 + 7) / 8, 1);
+                    computeBarrier(cmd);
+                }
                 vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, snowSurfacePipeline_);
                 vkCmdDispatch(cmd, SNOW_MAP_SIZE.width / 8, SNOW_MAP_SIZE.height / 8, 1);
                 computeBarrier(cmd);

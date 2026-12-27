@@ -155,6 +155,90 @@ void stub(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, Rn
     }
 }
 
+// Iron: kidney ore, smooth bulbs that swell out of the rock over one another, dark and shining where they have burst.
+void knob(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, Rng rng) {
+    vec3 t, b;
+    tangents(normal, t, b);
+    const int count = rng.rangeInt(4, 9);
+    const u64 seed = rng.next();
+    for (int i = 0; i < count; ++i) {
+        const float a = rng.range(0.0f, 2.0f * PI), away = i == 0 ? 0.0f : rng.range(0.4f, 1.0f) * size;
+        const float r = std::max(size * (i == 0 ? 0.62f : rng.range(0.24f, 0.5f)), 1.2f * c.thin());
+        const vec3 mid = at + (t * std::cos(a) + b * std::sin(a)) * away + normal * (r * rng.range(0.0f, 0.5f)) - vec3(0.0f, 0.15f * away, 0.0f);
+        const bool burst = rng.chance(0.4f);
+        const vec3 cut = glm::normalize(normal + (t * rng.range(-1.0f, 1.0f) + b * rng.range(-1.0f, 1.0f)) * 0.7f);
+        const float top = burst ? 0.62f * r : r;
+        c.draw(mid - r, mid + r, [&](vec3 p) -> MaterialId {
+            const vec3 q = p - mid;
+            const float d = glm::length(q);
+            if (d > r || glm::dot(q, cut) > top) return AIR;
+            if (burst && glm::dot(q, cut) > top - 1.2f * c.step && d < r - 0.9f * c.step) return k.second; // the dark inside
+            return hashToFloat(cellHash(p, seed)) < 0.16f + 0.3f * std::max(-q.y / r, 0.0f) ? k.crust : k.ore;
+        });
+    }
+}
+
+// Lead: cubes grown into one another, square to the voxels (turned ones would be lumps), their corners cut into steps.
+void cube(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, Rng rng) {
+    // The axis next to the way out of the rock.
+    const vec3 m = glm::abs(normal);
+    const vec3 lean = m.y >= m.x && m.y >= m.z ? vec3(0, glm::sign(normal.y), 0) : m.x >= m.z ? vec3(glm::sign(normal.x), 0, 0) : vec3(0, 0, glm::sign(normal.z));
+    const vec3 e = lean.y != 0.0f ? vec3(1, 0, 0) : vec3(0, 1, 0), f = glm::cross(lean, e);
+    const u64 seed = rng.next();
+    const float base = 0.75f * size;
+    c.draw(at - base, at + base, [&](vec3 p) -> MaterialId { // pale crust they sit on
+        const vec3 q = p - at;
+        const float h = glm::dot(q, normal), d = glm::length(q - normal * h);
+        return h > -EMBED && h < 0.9f * c.step && d < base * (0.75f + 0.4f * valueNoise3(p * 0.4f, seed)) ? k.crust : AIR;
+    });
+    const int count = rng.rangeInt(2, 5);
+    for (int i = 0; i < count; ++i) {
+        const float half = std::max((i == 0 ? 0.5f : rng.range(0.18f, 0.36f)) * size, 1.3f * c.thin());
+        const vec3 mid = glm::floor(at + normal * (half * rng.range(0.45f, 0.95f)) + (i == 0 ? vec3(0.0f) : e * rng.range(-0.8f, 0.8f) * size + f * rng.range(-0.8f, 0.8f) * size)) + 0.5f;
+        const vec3 corner(rng.chance(0.5f) ? 1.0f : -1.0f, rng.chance(0.5f) ? 1.0f : -1.0f, 1.0f);
+        const float tread = std::max(half * 0.42f, c.step);
+        const float shine = i == 0 ? rng.range(0.05f, 0.25f) : rng.range(0.1f, 0.9f); // some cubes are brighter
+        const bool stepped = half > 1.8f * c.step && rng.chance(0.65f);
+        c.draw(mid - half, mid + half, [&](vec3 p) -> MaterialId {
+            const vec3 q(glm::dot(p - mid, e), glm::dot(p - mid, f), glm::dot(p - mid, lean));
+            const vec3 m = glm::abs(q);
+            if (std::max({m.x, m.y, m.z}) > half) return AIR;
+            if (stepped) { // a corner missing, step by step
+                const vec3 in = glm::floor((half - q * corner) / tread);
+                if (in.x + in.y + in.z < 2.0f) return AIR;
+            }
+            return hashToFloat(cellHash(p, seed)) < shine ? k.second : k.ore;
+        });
+    }
+}
+
+// Sulphur: sprays of sharp needles, fanning out of a crumbly crust.
+void needle(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, Rng rng) {
+    vec3 t, b;
+    tangents(normal, t, b);
+    const u64 seed = rng.next();
+    const float base = 0.28f * size;
+    c.draw(at - base, at + base, [&](vec3 p) -> MaterialId {
+        const vec3 q = p - at;
+        const float h = glm::dot(q, normal), d = glm::length(q - normal * h) / (base * (0.7f + 0.5f * valueNoise3(p * 0.5f, seed)));
+        return h > -EMBED && d < 1.0f && h < 0.3f * base * (1.0f - d * d) + 0.4f * c.step ? k.crust : AIR;
+    });
+    const int count = rng.rangeInt(5, 10);
+    for (int i = 0; i < count; ++i) {
+        const float a = 2.39996f * static_cast<float>(i) + rng.range(-0.4f, 0.4f), lean = 1.25f * std::sqrt(static_cast<float>(i) / static_cast<float>(count));
+        const vec3 side = t * std::cos(a) + b * std::sin(a), axis = glm::normalize(normal + side * lean);
+        const vec3 foot = at + side * (0.3f * base * lean);
+        const float len = size * rng.range(0.55f, 1.0f) * (1.0f - 0.3f * lean), r = std::max(0.055f * size, 0.9f * c.thin());
+        const vec3 from = foot - axis * EMBED, tip = foot + axis * len;
+        c.draw(glm::min(from, tip) - r, glm::max(from, tip) + r, [&](vec3 p) -> MaterialId {
+            const vec3 q = p - foot;
+            const float h = glm::dot(q, axis);
+            if (h < -EMBED || h > len || glm::length(q - axis * h) > std::max(r * (1.15f - h / len), 0.8f * c.thin())) return AIR;
+            return h > 0.75f * len || hashToFloat(cellHash(p, seed)) < 0.08f ? k.second : k.ore; // pale tips
+        });
+    }
+}
+
 } // namespace
 
 float OreDeposit::bend(vec3 p) const {
@@ -172,7 +256,7 @@ void WorldGenerator::loadOres(const nlohmann::json& j) {
         OreKind k;
         k.name = o.at("name").get<std::string>(), k.label = o.value("label", k.name);
         const std::string form = o.at("form").get<std::string>();
-        k.form = form == "ledge" ? OreKind::Form::Ledge : form == "branch" ? OreKind::Form::Branch : form == "stub" ? OreKind::Form::Stub : throw std::runtime_error("ores: unknown form " + form);
+        k.form = form == "ledge" ? OreKind::Form::Ledge : form == "branch" ? OreKind::Form::Branch : form == "stub" ? OreKind::Form::Stub : form == "knob" ? OreKind::Form::Knob : form == "cube" ? OreKind::Form::Cube : form == "needle" ? OreKind::Form::Needle : throw std::runtime_error("ores: unknown form " + form);
         auto id = [&](const char* key) { return mats_.id(o.at(key).get<std::string>()); };
         k.ore = id("ore"), k.second = id("second"), k.crust = id("crust"), k.gangue = id("gangue"), k.stain = id("stain");
         k.share = o.value("share", k.share), k.stainShare = o.value("stainShare", k.stainShare);
@@ -180,6 +264,7 @@ void WorldGenerator::loadOres(const nlohmann::json& j) {
         k.depth = range(o, "depth", {0.0f, 1e6f}, m);
         k.radius = range(o, "radius", {4.0f, 8.0f}, m), k.thick = range(o, "thick", {0.2f, 0.4f}, m), k.size = range(o, "size", {0.4f, 0.9f}, m);
         k.dip = range(o, "dip", {0.0f, 0.3f}, 1.0f), k.sheets = ivec2(range(o, "sheets", {1.0f, 1.0f}, 1.0f));
+        k.heat = range(o, "heat", {0.0f, 0.0f}, 1.0f);
         k.gap = o.value("gap", 1.2f) * m, k.spacing = o.value("spacing", 0.5f) * m;
         for (const auto& r : o.value("rocks", std::vector<std::string>{})) {
             int found = -1;
@@ -207,6 +292,11 @@ int WorldGenerator::pickOre(double x, double z, float depth, bool outcrop, float
         if (!outcrop) {
             const float soft = 0.25f * (k.depth.y - k.depth.x);
             w[i] *= std::clamp(1.0f + (depth - k.depth.x) / soft, 0.0f, 1.0f) * std::clamp(1.0f + (k.depth.y - depth) / soft, 0.0f, 1.0f);
+            if (k.heat.y > 0.0f && belt_.enabled) { // metres left above the lava; nothing below the belt
+                const vec2 belt = beltAt(x, z);
+                const float above = std::max(belt.x - depth * voxelSize_, 4.0f * (depth * voxelSize_ - belt.x - belt.y));
+                w[i] = std::max(w[i], k.weight * std::clamp((k.heat.y - above) / (k.heat.y - k.heat.x), 0.0f, 1.0f));
+            }
         }
         total += w[i];
     }
@@ -482,6 +572,9 @@ void WorldGenerator::drawOres(MaterialId* ws, int level, i64vec3 origin) const {
             case OreKind::Form::Ledge: ledge(brush, k, at, p.normal, d.n, p.size, d.thick, rng); break;
             case OreKind::Form::Branch: branch(brush, k, p.at, p.normal, p.size, rng); break;
             case OreKind::Form::Stub: stub(brush, k, p.at, p.normal, p.size, rng); break;
+            case OreKind::Form::Knob: knob(brush, k, p.at, p.normal, p.size, rng); break;
+            case OreKind::Form::Cube: cube(brush, k, p.at, p.normal, p.size, rng); break;
+            case OreKind::Form::Needle: needle(brush, k, p.at, p.normal, p.size, rng); break;
             }
         }
     }

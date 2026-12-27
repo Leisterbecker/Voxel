@@ -740,6 +740,9 @@ void Game::registerCommands() {
         c.bindFloat("tornado.strength", "Wirbelstuerme und Wasserhosen (0 = keine, D-W43)", tornado_.params.strength, 0.0f, 3.0f);
         c.bindFloat("tornado.perStormHour", "Wirbelstuerme je Spielstunde schweren Gewitters (D-W43)", tornado_.params.perStormHour, 0.0f, 20.0f);
         c.bindFloat("tornado.spoutsPerHour", "Wasserhosen je Spielstunde Schauer ueber warmem Wasser (D-W43)", tornado_.params.spoutsPerHour, 0.0f, 20.0f);
+    c.bindFloat("snow.trees", "Schnee auf Aesten und Zweigen (0 = aus, D-W49)", treeSnowShown_, 0.0f, 1.0f);
+    c.bindFloat("snow.slides", "Schnee rutscht in kleinen Wolken von den Baeumen: Haeufigkeit (0 = aus, D-W49)", snowSlides_, 0.0f, 5.0f);
+    c.bindFloat("wind.snowDrifts", "Schneeverwehungen: Staerke der Formen (0 = Schnee liegt ueberall gleich hoch, D-W48)", snowDrifts_, 0.0f, 1.0f);
         c.bindFloat("wind.snowDrift", "Schneetreiben am Boden bei starkem Wind (0 = aus, D-W34)", sky_.snowDriftStrength, 0.0f, 5.0f);
         c.bindFloat("clouds.banners", "Fahnenwolken hinter steilen Gipfeln: Staerke (0 = aus, D-W31)", mountainClouds_.params.banners, 0.0f, 5.0f);
         c.bindFloat("clouds.bands", "Wolkenbaender an Berghaengen: Staerke (0 = aus, D-W31)", mountainClouds_.params.bands, 0.0f, 5.0f);
