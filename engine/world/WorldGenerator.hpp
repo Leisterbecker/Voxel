@@ -720,13 +720,15 @@ private:
         float volcanoes = 0.0f, drumlins = 0.0f, sinkholes = 0.0f, city = 0.0f;  // amount of single landforms (D-G33)
         float seaCliff = 0.0f, dunes = 0.0f, flats = 0.0f, skerries = 0.0f;     // coast (D-G34): m, 0..1, 0..1, 0..1
         float gullies = 0.0f, domes = 0.0f, pillars = 0.0f, buttes = 0.0f, gorges = 0.0f; // forms of the badlands (D-G49), 0..1
-        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
+        float inselbergs = 0.0f, monoliths = 0.0f; // D-G54, 0..1
+        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
         void add(const RockRelief& o, float w) {
             rugged += w * o.rugged, height += w * o.height, hills += w * o.hills, crest += w * o.crest, valley += w * o.valley;
             dome += w * o.dome, wall += w * o.wall, bench += w * o.bench, towers += w * o.towers;
             soilRock += w * o.soilRock, soilSand += w * o.soilSand, moisture += w * o.moisture;
             volcanoes += w * o.volcanoes, drumlins += w * o.drumlins, sinkholes += w * o.sinkholes, city += w * o.city;
             seaCliff += w * o.seaCliff, dunes += w * o.dunes, flats += w * o.flats, skerries += w * o.skerries;
+            inselbergs += w * o.inselbergs, monoliths += w * o.monoliths;
             gullies += w * o.gullies, domes += w * o.domes, pillars += w * o.pillars, buttes += w * o.buttes, gorges += w * o.gorges;
         }
     };
@@ -770,6 +772,7 @@ private:
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
         float position = 0.0f; // 1 crest .. -1 foot (D-G50)
+        u8 face = 0;           // RockFace of an inselberg (D-G54)
         vec2 gradient{0.0f};
         bool dunes = false;      // in a sand sea, and
         float sandMoved = 0.0f;  // voxels the wandering dunes stand higher here than where they began (D-G51)
@@ -1791,6 +1794,40 @@ private:
         u64 seed = 0;
     };
     LandformParams landforms_;
+    // Inselbergs (D-G54, Inselbergs.cpp). Lengths in m.
+    struct InselbergParams {
+        bool enabled = false;
+        int dome = -1, foot = -1;       // biomes: on the rock, in the belt around its foot
+        vec2 mean{14.0f, 18.5f};        // annual mean at sea level: none below, all above
+        vec2 top{1300.0f, 2100.0f};     // height of the land where they end
+        float fieldScale = 26000.0f, fieldShare = 0.5f;
+        double cell = 2300.0, smallCell = 300.0;
+        vec2 radius{75.0f, 640.0f}, steep{0.5f, 1.25f}, smallRadius{7.0f, 85.0f};
+        float maxHeight = 390.0f, smallShare = 0.6f;
+    } inselbergs_;
+    enum class InselbergKind : u8 { None, Dome, Monolith, Koppie, Whaleback };
+    enum class RockFace : u8 { None, Beds, Bare, Dark, Pale }; // the layers of the rock, or one massive stone in three colours
+    struct InselbergBody {
+        dvec2 center{0.0};
+        float roll = 0, radius = 0, height = 0, turn = 0, stretch = 1;
+        u64 key = 0;
+    };
+    struct Inselberg {
+        float land = 0.0f;                // 0..1 land of inselbergs: its hills are worn down to a plain
+        float height = 0.0f;              // m of rock above the plain
+        float q = 9.0f;                   // 0 middle .. 1 foot
+        float across = 0.0f;              // m around the rock, for what runs straight down its walls
+        float cleft = 0.0f, scar = -1.0f; // in a cleft; above ~0.12 a sheet of rock has split off
+        InselbergKind kind = InselbergKind::None;
+    };
+    void loadInselbergs(const nlohmann::json& def, const std::function<int(const std::string&)>& biomeIndex);
+    float inselbergLand(const Raw& r, double x, double z) const;
+    bool inselbergBody(i64 cx, i64 cz, InselbergBody& b) const;
+    Inselberg inselbergAt(const Raw& r, double x, double z) const;
+    float awayFromInselberg(const Raw& r, double x, double z) const; // 0 on the rock .. 1: sand, badlands and sinkholes keep off
+    RockFace inselbergFace(const Inselberg& b, double x, double z) const;
+    int inselbergBiome(const Raw& r, double x, double z) const; // -1 elsewhere
+    std::vector<glm::dvec4> inselbergsNear(double x0, double z0, double x1, double z1) const; // x, z (voxels), radius, height (m, < 0 = monolith)
     // Coasts (D-G34, Coast.cpp). Depths in m, distances in km, sizes in m.
     struct CoastParams {
         bool enabled = false;

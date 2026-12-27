@@ -279,6 +279,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 st.erosion = f(&RockType::erosion), st.talus = f(&RockType::talus);
             }
             if (rockMap_ && inMaar(x, z)) st.lakes = 100.0f, st.ponds = 100.0f, st.breach = 0.0f, st.compact = 0.0f, st.minRain = 0.0f; // D-G33
+            if (inselbergs_.enabled) // rain runs off the bare rock in sheets, brooks begin at its foot (D-G54)
+                if (const Inselberg b = inselbergAt(sampleRaw(x, z, false), x, z); b.q < 1.0f && b.height > 2.0f) st.streams *= 1e4f, st.springs = 0.0f, st.lakes = st.ponds = 0.0f;
             // High mountains (D-G27): lakes fed by snow melt, long and narrow in the troughs, tarns in the cirques.
             if (alpineOn_ && relief_.enabled) {
                 const dvec2 p = planetPosition(x, z) + shoreWarp(x, z);
@@ -561,7 +563,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                 p.seed = hashCombine(static_cast<u64>(s.groundPatches.size()) + 1, 0x6A7C) ^ std::hash<std::string>{}(s.name);
                 if (gp.contains("site")) p.where.parse(gp["site"]);
                 s.groundPatches.push_back(p);
-                if (s.groundPatches.size() == 15) break; // index + 1 must fit into four bits
+                if (s.groundPatches.size() == 12) break; // index + 1 must fit into four bits, 13 .. 15 are the faces of inselbergs (D-G54)
             }
         if (b.contains("terrain")) {
             const auto& tr = b["terrain"];
@@ -696,6 +698,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         if (wg.contains("bogs")) loadBogs(wg["bogs"], biomeIndex);
         if (wg.contains("dryLand")) loadDryLand(wg["dryLand"], biomeIndex);
         if (wg.contains("volcanic")) loadVolcanic(wg["volcanic"], biomeIndex);
+        if (wg.contains("inselbergs")) loadInselbergs(wg["inselbergs"], biomeIndex);
         if (wg.contains("dunes")) loadDunes(wg["dunes"], biomeIndex(wg["dunes"].at("biome").get<std::string>()));
         log::info("Climate at the start: {:.1f} C, +-{:.1f} C, {:.0f} mm/a; tree line {:.0f} m, snow line {:.0f} m", sc.tempMean,
                   sc.tempAmp, sc.precip, sc.elevation + (sc.tempMean + sc.tempAmp - treelineWarm_) / planet_->lapseRate(),
@@ -1124,6 +1127,7 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     }
     if (volcanic_.enabled) // lava, ash and cinder (D-G49); the climate decides what grows on them
         if (const int v = volcanicBiome(r, r.x, r.z); v >= 0) return zoneSwap(v, r, hReal, jitter);
+    if (const int v = inselbergBiome(r, r.x, r.z); v >= 0) return zoneSwap(v, r, hReal, jitter); // D-G54
     if (alpineBiome_ >= 0 && t + r.tAmp < treelineWarm_) return rocky ? biome : zoneSwap(alpineBiome_, r, hReal, jitter); // warmest month < ~10 C
     // Just below the tree line: krummholz belt (mountain pines, stunted spruces) instead of closed forest.
     if (subalpineBiome_ >= 0 && !rocky && t + r.tAmp < treelineWarm_ + subalpineBand_) return zoneSwap(subalpineBiome_, r, hReal, jitter); // too dry for trees (D-G49)
@@ -1422,7 +1426,7 @@ float WorldGenerator::terrainAt(double x, double z) const {
                      bogForm(r, x, z, hs, hs.height, bog))
         return bog.height;
     DryPart part;
-    return hs.height + crags(x, z, hs.height, r.rock, hs.waterDist) + dryForm(r, x, z, hs.height, hs.waterDist, part) + lavaForm(r, x, z, hs.height, hs.waterDist) + dunesAt(r, x, z, hs.waterDist) * (nearGreat ? 1.0f - great.plain : 1.0f);
+    return hs.height + crags(x, z, hs.height, r.rock, hs.waterDist) * awayFromInselberg(r, x, z) + dryForm(r, x, z, hs.height, hs.waterDist, part) + lavaForm(r, x, z, hs.height, hs.waterDist) + dunesAt(r, x, z, hs.waterDist) * (nearGreat ? 1.0f - great.plain : 1.0f);
 }
 
 WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double z, bool applySettlements) const {
@@ -1452,7 +1456,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         Composed c;
         DryPart part = DryPart::None; // of the badlands (D-G49)
         if (water <= -1e29f && river <= 0.0f) { // sinkholes and rock cities on dry ground (D-G33)
-            c.crag = crags(x, z, h, r.rock, hs.waterDist) + dryForm(r, x, z, h, hs.waterDist, part) + lavaForm(r, x, z, h, hs.waterDist);
+            c.crag = crags(x, z, h, r.rock, hs.waterDist) * awayFromInselberg(r, x, z) + dryForm(r, x, z, h, hs.waterDist, part) + lavaForm(r, x, z, h, hs.waterDist);
             float still = -1.0f;
             const float dry = nearGreat ? 1.0f - great.plain : 1.0f;
             const float sand = dunesAt(r, x, z, hs.waterDist, &still) * dry; // dune seas (D-G43), washed away on river plains (D-G47)
@@ -1479,6 +1483,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.lift = lift;
         c.regional = regional;
         c.biome = climateBiome(selectBiome(seenHeight(h, lift), temp, humid, r.detail * 0.03f), r, h, r.detail * 0.03f);
+        if (inselbergs_.enabled && !c.waterKind && h > seaLevel_)
+            if (const Inselberg b = inselbergAt(r, x, z); b.height > 0.0f) c.face = static_cast<u8>(inselbergFace(b, x, z)); // D-G54
         auto allowed = [&](int special) {
             if (special < 0) return false;
             const auto& from = surface_[special].specialFrom;
@@ -2516,6 +2522,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     std::array<float, NP * NP> strata;
     std::array<SiteInfo, N * N> sites;
     std::array<float, N * N> curtains, crags;
+    std::array<u8, N * N> faces; // RockFace (D-G54)
     std::array<u8, N * N> foams;
     std::array<u8, N * N> springs;
     std::array<SpotHit, N * N> spots;
@@ -2545,6 +2552,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             if (i > 0 && j > 0 && i <= N && j <= N) {
                 const int o = (i - 1) + (j - 1) * N;
                 crags[o] = c.crag;
+                faces[o] = c.face;
                 spots[o] = spot;
                 sites[o] = site(r, c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step));
                 curtains[o] = c.fallDist < curtainThick ? c.fallTop : -1e30f;
@@ -2626,6 +2634,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 vnoise(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), 4.5f / voxelSize_, 0xC1A6) +
                         0.4f * vnoise(static_cast<double>(x0 + i * step), static_cast<double>(z0 + j * step), 1.2f / voxelSize_, 0xC1A7) > -0.12f)
                 col->slope[o] = std::max(col->slope[o], 2.0f);
+            if (faces[o]) col->slope[o] = std::max(col->slope[o], 2.0f); // the bare rock of an inselberg (D-G54)
             u8 flags = 0;
             u8 extra = 0;
             col->water[o] = waters[k];
@@ -2701,6 +2710,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
                 }
                 if (!pads.empty()) applyPads(0.0f, wx, wz, pads, &gf);
                 col->grassFactor[o] = static_cast<u8>(std::clamp(gf * 100.0f, 0.0f, 255.0f));
+                if (faces[o] >= static_cast<u8>(RockFace::Bare)) patch = 13 + faces[o] - static_cast<u8>(RockFace::Bare); // 13 .. 15
                 extra = static_cast<u8>((extra & 0x0F) | (patch << 4));
             }
             if (!near.empty()) {
@@ -2784,6 +2794,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const bool wet = c.rawHeight < waterTop + 0.3f / voxelSize_ || c.river > 0.3f;
                 // Few trees find a hold on rock towers (D-G33).
                 if (c.crag > 2.0f / voxelSize_ && layer.role != 0 && hashToFloat(hash2(static_cast<i64>(x), static_cast<i64>(z), 0xC1A8)) < 0.75f) continue;
+                if (c.face && hashToFloat(hash2(static_cast<i64>(x), static_cast<i64>(z), 0x15CA)) > (layer.role == 0 ? 0.05f : 0.025f)) continue; // bare rock (D-G54)
                 const SurfaceBiome& biome = surface_[c.biome];
                 float acc = 0.0f;
                 int chosen = -1;
@@ -3344,6 +3355,10 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
             else if (col->slope[ci] > biome.cliffSlope * (rock ? rock->cliffSlope : 1.0f)) surfaceMat = subMat = biome.cliff, cliff = true;
             else if (rock && !rock->beach.empty() && akinBiome(col->biome[ci]) == beachBiome_) // sand or shingle of the local rock (D-G34)
                 surfaceMat = subMat = rock->beach[hash2(static_cast<i64>(std::floor((vnoise(origin.x + x * step, origin.z + z * step, 9.0f / voxelSize_, 0xC0B4) + 1.0f) * 2.5f)), 0, 0xC0B5) % rock->beach.size()];
+            // Streaks and scars on inselbergs (D-G54): the dark and the light stone of the province.
+            const int mark = cliff && rock ? col->extra[ci] >> 4 : 0;
+            const MaterialId stain = mark >= 13 ? rock->stones[mark - 13] : AIR;
+            const float stainDepth = 0.3f / voxelSize_ + 2.0f * col->slope[ci] * static_cast<float>(step);
             Bedding bedding{rock, static_cast<double>(origin.x + x * step), static_cast<double>(origin.z + z * step), step};
             if (const MaterialId sm = col->spotMat[ci]; sm != AIR && !cliff && col->spring[ci] <= 90) { // small spot (D-G44)
                 if (sm != SPOT_ROCK) surfaceMat = sm;
@@ -3393,7 +3408,8 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
                         const float k = depth > foldDepth ? wy / deepThickness : (wy + strataWarp) / strataThickness;
                         return strata[hash2(static_cast<i64>(std::floor(k)), 0, 0x57A7A) % strata.size()];
                     };
-                    if (cliff && rock) m = layer();
+                    if (stain && depth <= stainDepth) m = stain;
+                    else if (cliff && rock) m = layer();
                     else if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
                     else if (depth < biome.subsurfaceDepth + step) m = subMat;
                     else m = layer();

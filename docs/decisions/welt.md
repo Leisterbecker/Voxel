@@ -1213,3 +1213,16 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - **Modelle** (`RarePlants.cpp`): gegabelte Bäume (Köcherbaum, Drachenbaum), Riesenbromelie, Welwitschia, Schlauchpflanzen, Walskelette, Hohlformen in Lava, Salztürme.
 - **Suche** (`docs/history/worldgen/tools/raresites.cpp`): nächste Stelle jedes seltenen Mikrobioms auf dem Planeten; erst Klima und Rauschen, dann echtes Gelände. Moore findet `tools/bogsites.cpp`.
 - Szene `scenes/rare.json`.
+
+## D-G54 – Inselberge
+- **Vorbilder**: Bornhardts in Namibia und Mosambik, der Zuckerhut, der Uluru, die Kopjes der Serengeti. Wo warmes Klima das Land tief verwittert und abträgt, bleibt der harte, kluftarme Fels stehen.
+- **Regeln** (`engine/world/Inselbergs.cpp`, `worldgen.json` → `inselbergs`): Gestein (`geology.types[].forms`: `inselbergs` für Granit und Gneis, `monoliths` für Bunt- und Quadersandstein), Jahresmittel
+  auf Meereshöhe ab etwa 14 °C, Land bis etwa 1000–1700 m. Ein weites Rauschen (26 km) macht daraus Landschaften; dort ist das übrige Relief zur Ebene abgetragen, damit die Felsen allein stehen.
+- **Vier Formen**: Kuppeln (bis vier zusammengewachsen, abgeplatzte Schalen, Klüfte mit Bäumen, Rinnen), Monolithe (gerippte Wände, gefurchter Rücken), Blockburgen aus runden Blöcken, flache
+  Walrücken. Die meisten sind klein; große bis rund 340 m sind selten.
+- **Teil des Grundgeländes** wie Vulkane (D-G33): Flüsse weichen aus, die Fernsicht zeigt sie, sie stehen auch am Meer. Dünen, Badlands, Dolinen und Felsenstädte halten Abstand (`awayFromInselberg`).
+- **Nackter Fels** (`Composed::face`): Dunkle Streifen, wo das Wasser herabläuft, helle Narben abgeplatzter Schalen, Erde nur in Klüften und Mulden. Farben aus den `stones` des Gesteins. Gesteuert über die
+  Nummern 13 bis 15 der Bodenflecken je Spalte; ein Biom darf deshalb höchstens 12 `groundPatches` haben.
+- **Biome**: Inselberg, Urwaldkuppe (Klimazonen des Regen- und Lorbeerwalds), Kuppenfuß und Fuß des Wüstenfelsens: Regen, der vom Fels läuft, nährt einen Gürtel aus Bäumen zwischen gestürzten Blöcken. 12 eigene
+  Kleinstellen (Felsbecken, Wackelstein, Feigenhain …), neue Pflanzen Felsenfeige, Bromelien, Wiederauferstehungsstrauch.
+- Suche: `docs/history/worldgen/tools/inselbergs.cpp`, Formen allein: `tools/formview.cpp` mit `insel`. Szene `scenes/inselbergs.json`.

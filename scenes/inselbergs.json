@@ -1,0 +1,15 @@
+{
+  "//": "Inselberge (D-G54). Weitere Orte: docs/history/worldgen/tools/inselbergs.cpp.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "inselberg", "pos": [467500.0, 727.2, 358300.0], "look": [63, 8] },
+    { "name": "inselberg_scheitel", "pos": [468250.0, 1043.3, 357930.0], "look": [120, -14] },
+    { "name": "blockburg", "pos": [469560.0, 757.6, 359040.0], "look": [125, 2] },
+    { "name": "roter_monolith", "pos": [249500.0, 412.0, 275380.0], "look": [62, 8] },
+    { "name": "monolith_oben", "pos": [250152.0, 649.3, 274979.0], "look": [130, -12] },
+    { "name": "felsen_am_palmstrand", "pos": [25900.0, 86.5, 569700.0], "look": [57, 0] },
+    { "name": "zuckerhut", "pos": [405300.0, 269.6, 852900.0], "look": [48, 2] },
+    { "name": "wuestenfels", "pos": [100900.0, 302.3, 448500.0], "look": [49, 3] }
+  ]
+}

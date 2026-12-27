@@ -256,10 +256,79 @@ VoxelModel saltSpires(Ctx& c) {
     return b.build();
 }
 
+// Fig that roots on bare rock (D-G54): the pale trunk melts into a skirt of roots that flow over the stone and into its cracks.
+VoxelModel rockFig(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId bark = c.mat("bark", "rock_fig_bark"), dark = c.mat("barkDark", "rock_fig_bark_dark");
+    const LeafTones tones = leafTones(c, "fig_leaves", "jungle_leaves_dark", "jungle_leaves_light");
+    const float height = c.lenRange("height", 30, 65), r0 = height * rng.range(0.045f, 0.07f), crown = height * rng.range(0.55f, 0.8f);
+    const float spread = height * rng.range(0.45f, 0.75f);
+    const int ext = extentFor(std::max(crown, spread)) + 6, deep = static_cast<int>(height * 0.45f);
+    ModelBuilder b({-ext, -deep, -ext}, {ext + 1, static_cast<int>(height * 1.15f) + 8, ext + 1}, c.scale);
+    const float lean = rng.range(0, 2 * PI);
+    const vec3 fork(std::cos(lean) * height * 0.12f, height * rng.range(0.28f, 0.42f), std::sin(lean) * height * 0.12f);
+    for (int i = 0; i < 4; ++i) { // trunks grown together
+        const float a = rng.range(0, 2 * PI);
+        const vec3 foot(std::cos(a) * r0 * 0.8f, -3, std::sin(a) * r0 * 0.8f);
+        b.capsule(foot, fork, r0 * rng.range(0.6f, 0.9f), r0 * 0.6f, i == 1 ? dark : bark);
+    }
+    for (int i = 0, n = rng.rangeInt(9, 14); i < n; ++i) { // roots: they follow the ground, then hang over the edge
+        float a = 2 * PI * (i + rng.range(-0.3f, 0.3f)) / n, y = r0 * rng.range(0.6f, 1.6f), r = r0 * rng.range(0.22f, 0.42f);
+        vec3 p(std::cos(a) * r0 * 0.6f, y, std::sin(a) * r0 * 0.6f);
+        const float len = spread * rng.range(0.55f, 1.0f);
+        for (int k = 1; k <= 9; ++k) {
+            const float t = k / 9.0f;
+            a += rng.range(-0.24f, 0.24f);
+            const vec3 q(p.x + std::cos(a) * len / 9, y * (1 - t) * (1 - t) + 0.4f - deep * 0.7f * t * t, p.z + std::sin(a) * len / 9);
+            b.capsule(p, q, r * (1.05f - 0.75f * t), r * (1.0f - 0.75f * t), i % 4 ? bark : dark);
+            p = q;
+        }
+    }
+    std::vector<Puff> lobes;
+    std::vector<std::vector<vec3>> skeleton;
+    const vec3 mid = fork + vec3(0, height * 0.36f, 0);
+    for (int i = 0, n = rng.rangeInt(8, 12); i < n; ++i) {
+        const float a = lean + i * 2.399f, q = std::sqrt((i + 0.5f) / n);
+        const vec3 at = mid + vec3(std::cos(a) * q * crown * 0.72f, height * (0.2f * (1 - q * q) + rng.range(-0.05f, 0.05f)), std::sin(a) * q * crown * 0.72f);
+        lobes.push_back({at, height * rng.range(0.14f, 0.2f)});
+        skeleton.push_back(limb(rng, fork, at, 0.3f));
+        drawLimb(b, skeleton.back(), r0 * 0.42f, r0 * 0.14f, i % 3 ? bark : dark);
+    }
+    drawLobes(b, rng, lobes, skeleton, mid, vec3(crown, height * 0.35f, crown), bark, tones, foliageStyle(c, {}));
+    return b.build();
+}
+
+// Bromeliads in a clump: funnels of stiff leaves that hold the rain, red spikes out of some of them.
+VoxelModel bromeliads(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId leaf = c.mat("leaf", "bromeliad_leaf"), pale = c.mat("leafAlt", "bromeliad_pale"), heart = c.mat("heart", "bromeliad_red"), bloom = c.mat("bloom", "bromeliad_red");
+    const float r = c.lenRange("radius", 3.2f, 6.0f), flower = c.num("flower", 0.35f);
+    const int ext = static_cast<int>(r * 3.4f) + 4;
+    ModelBuilder b({-ext, -3, -ext}, {ext + 1, static_cast<int>(r * 3.4f) + 4, ext + 1}, c.scale);
+    for (int k = 0, n = rng.rangeInt(2, 6); k < n; ++k) {
+        const float a0 = rng.range(0, 2 * PI), d = k ? r * rng.range(0.9f, 2.0f) : 0.0f, size = r * (k ? rng.range(0.5f, 0.95f) : 1.0f);
+        const vec3 at(std::cos(a0) * d, 0, std::sin(a0) * d);
+        const int leaves = 9 + static_cast<int>(size * 1.6f);
+        for (int i = 0; i < leaves; ++i) {
+            const float a = i * 2.399f, t = (i + 0.5f) / leaves, e = glm::mix(1.25f, 0.35f, t);
+            const vec3 dir(std::cos(a) * std::cos(e), std::sin(e), std::sin(a) * std::cos(e));
+            const vec3 bend = at + dir * size * 0.7f, tip = bend + vec3(dir.x, dir.y * 0.25f - 0.25f, dir.z) * size * 0.55f;
+            b.capsule(at, bend, 0.75f, 0.6f, t < 0.25f ? heart : i % 3 ? leaf : pale, true);
+            b.capsule(bend, tip, 0.6f, 0.35f, i % 3 ? leaf : pale, true);
+        }
+        if (rng.chance(flower)) {
+            const float tall = size * rng.range(1.6f, 2.6f);
+            b.capsule(at, at + vec3(0, tall, 0), 0.4f, 0.4f, pale, true);
+            b.capsule(at + vec3(0, tall * 0.55f, 0), at + vec3(rng.range(-0.6f, 0.6f), tall, 0), 0.9f, 0.4f, bloom);
+        }
+    }
+    return b.build();
+}
+
 } // namespace
 
 GenFn rarePlantGenerator(const std::string& name) {
-    static const std::unordered_map<std::string, GenFn> r = {{"forked_tree", forkedTree}, {"puya", puya}, {"welwitschia", welwitschia}, {"pitcher_plant", pitcherPlant},
+    static const std::unordered_map<std::string, GenFn> r = {{"forked_tree", forkedTree}, {"puya", puya}, {"rock_fig", rockFig}, {"bromeliads", bromeliads}, {"welwitschia", welwitschia}, {"pitcher_plant", pitcherPlant},
         {"whale_bones", whaleBones}, {"lava_mould", lavaMould}, {"salt_spires", saltSpires}};
     const auto it = r.find(name);
     return it == r.end() ? nullptr : it->second;
