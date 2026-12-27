@@ -676,6 +676,8 @@ Büsche waren für Körper fest wie eine Mauer, ihre Blätter bewegten sich nur 
 * **Wind für mehr Pflanzen**: Brombeere, Himbeere, Ginster, Lavendel, Heidekraut, Palmen, Bambus, Zypresse, Olive, Pinie u. a. galten als starr und
   hielten sogar Büsche daneben fest; sie haben jetzt Vorgaben je Generator (`Structures.cpp`).
 * Springende Körper öffnen Büsche auch, hinterlassen aber keine Spur im Gras (`pusherVel.w`).
+* Schnee (D-W49): Das Polster auf den Blättern ist ein eigenes Höhenfeld und schloss die Lücke wieder; Körper schütteln es jetzt ab (`snow_surface.comp`).
+* Tiere: `CreatureSystem::groundBelow` überspringt `isBrush`, sonst lagen sie oben auf den Blättern.
 * Grenzen: Der Schatten am Boden zeigt den ungestörten Busch (wie D-R18). Höchstens 16 Körper (D-W8).
 * Gemessen (lavapipe, 640 × 360, Körper im Busch gegen keinen Körper): Bildzeit 625 gegen 662 ms bei ± 45 ms Streuung, also keine messbaren Mehrkosten.
   Schwinger ohne Wind: bis 10 cm mitgezogen, nach etwa 1 s ruhig. Echte GPU noch nicht gemessen.
