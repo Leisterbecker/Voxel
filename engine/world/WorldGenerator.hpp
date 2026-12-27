@@ -465,6 +465,9 @@ public:
     float waterStage() const { return waterStage_.load(); }
     float waterMark() const { return waterMark_.load(); }
     WaterStage waterStageAt(double x, double z) const;
+    // Current of rivers and brooks (D-W52): m/s towards x/z at a place (voxels) with the water as high as it stands now. Says
+    // nothing about whether water is there. Pure otherwise, thread-safe, a few microseconds.
+    vec2 currentAt(double x, double z) const;
     // 0..1: share of dunes that move at a position (0 outside sand seas and around places), a hint for the game.
     float movingSand(double x, double z) const;
     bool movesDunes() const { return dunes_.enabled; }

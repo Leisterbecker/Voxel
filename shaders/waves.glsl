@@ -42,7 +42,7 @@ const int WAVE_BANDS = 6;
 const float WAVE_COUNT[WAVE_BANDS] = float[](6.4, 14.0, 32.0, 75.0, 178.0, 400.0);
 
 // `p`: point of the surface (relative level-0 units), `rd`: view ray, `n`: normal so far (rain, waterfalls), `footprint`: m.
-WaterFace waterFace(vec3 p, vec3 rd, vec3 n, float footprint) {
+WaterFace windFace(vec3 p, vec3 rd, vec3 n, float footprint) {
     WaterFace w = WaterFace(n, 0.0, 0.0);
     if (U.waveInfo.w <= 0.0 || (U.flags.x & FEATURE_WEATHER) == 0u) return w;
     vec2 relM = p.xz * U.camPos.w;
@@ -111,9 +111,17 @@ WaterFace waterFace(vec3 p, vec3 rd, vec3 n, float footprint) {
         }
     }
     w.n = normalize(vec3(n.x / max(n.y, 0.2) - slope.x, 1.0, n.z / max(n.y, 0.2) - slope.y));
+    return w;
+}
+
+#include "riverflow.glsl"
+
+WaterFace waterFace(vec3 p, vec3 rd, vec3 n, float footprint) {
+    WaterFace w = windFace(p, rd, n, footprint);
+    riverFace(w, p.xz * U.camPos.w, waterPlane(p.xz), footprint / sqrt(max(-rd.y, 0.03)));
     // Facets turned away from the eye hide behind the others.
     float facing = dot(-rd, w.n);
-    if (facing < 0.03) w.n = normalize(w.n - rd * (0.03 - facing));
+    if (facing < 0.03 && any(notEqual(w.n, n))) w.n = normalize(w.n - rd * (0.03 - facing));
     return w;
 }
 

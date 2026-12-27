@@ -1,0 +1,102 @@
+{
+  "//": "Stroemung (D-W52): Bach mit Treibgut im Sommer und im Herbst, Flut mit Staemmen und Schaum, Eisschollen im Tauwetter, Blick eines Schwimmers. drift now setzt Treibgut aus (Skripte haben sonst keins).",
+  "defaults": {
+    "hour": 10.5
+  },
+  "shots": [
+    {
+      "name": "stroemung_1_bach",
+      "pos": [
+        850,
+        407.3,
+        1740
+      ],
+      "look": [
+        135,
+        -14
+      ],
+      "commands": [
+        "weather clear",
+        "set weather.waterStage 0",
+        "waitframes 6",
+        "drift now",
+        "waitframes 10"
+      ]
+    },
+    {
+      "name": "stroemung_2_herbst",
+      "pos": [
+        850,
+        407.3,
+        1740
+      ],
+      "look": [
+        135,
+        -14
+      ],
+      "commands": [
+        "set renderer.phenology 2",
+        "weather day 32",
+        "waitframes 6",
+        "drift now",
+        "waitframes 10"
+      ]
+    },
+    {
+      "name": "stroemung_3_flut",
+      "pos": [
+        850,
+        407.3,
+        1740
+      ],
+      "look": [
+        135,
+        -14
+      ],
+      "commands": [
+        "set renderer.phenology 1",
+        "set weather.waterStage 1.2",
+        "waitframes 8",
+        "drift now",
+        "waitframes 20"
+      ]
+    },
+    {
+      "name": "stroemung_4_schwimmer",
+      "pos": [
+        866,
+        405.3,
+        1760
+      ],
+      "look": [
+        200,
+        -5
+      ],
+      "commands": [
+        "waitframes 4",
+        "drift now",
+        "waitframes 10"
+      ]
+    },
+    {
+      "name": "stroemung_5_eis",
+      "pos": [
+        850,
+        407.3,
+        1740
+      ],
+      "look": [
+        135,
+        -14
+      ],
+      "commands": [
+        "set weather.waterStage 0.5",
+        "set weather.ice 0.08",
+        "set weather.temperature 1",
+        "waitframes 8",
+        "drift now",
+        "waitframes 20"
+      ]
+    }
+  ]
+}
