@@ -563,6 +563,8 @@
     {"id": "resurrection_bush", "//": "Wiederauferstehungsstrauch: braun und tot, bis es regnet (D-G54)", "generator": "scent_shrub", "variants": 7, "sink": 0.0, "params": {"leaves": "resurrection_brown", "leavesAlt": "resurrection_green", "radius": [0.15, 0.4], "spike": 0, "flowers": 0}},
     {"id": "woolsack", "//": "Wollsackblock, rund verwittert (D-G54)", "generator": "rock", "variants": 9, "localRock": true, "sink": 0.35, "params": {"size": [1.6, 3.6], "mossAmount": 0.0, "facets": 0.6}},
     {"id": "woolsack_small", "//": "kleiner Wollsackblock (D-G54)", "generator": "rock", "variants": 9, "localRock": true, "sink": 0.2, "params": {"size": [0.6, 1.3], "mossAmount": 0.0, "facets": 0.6}},
-    {"id": "woolsack_mossy", "//": "bemooster Wollsackblock (D-G54)", "generator": "rock", "variants": 7, "localRock": true, "sink": 0.35, "params": {"size": [1.4, 3.2], "moss": "moss", "mossAmount": 0.6, "facets": 0.6}}
+    {"id": "woolsack_mossy", "//": "bemooster Wollsackblock (D-G54)", "generator": "rock", "variants": 7, "localRock": true, "sink": 0.35, "params": {"size": [1.4, 3.2], "moss": "moss", "mossAmount": 0.6, "facets": 0.6}},
+    {"id": "wall_fort", "//": "Kastell am Grenzwall (D-G55)", "localRock": true, "localGround": true, "icicles": 0.4, "cover": {"material": "ivy", "alt": "ivy_light", "amount": 0.45, "height": 6.0}, "generator": "wall_fort", "variants": 4, "sink": 0, "replaceSolid": true},
+    {"id": "wall_fortlet", "//": "Kleinkastell am Grenzwall (D-G55)", "localRock": true, "localGround": true, "icicles": 0.4, "cover": {"material": "ivy", "alt": "ivy_light", "amount": 0.45, "height": 6.0}, "generator": "wall_fortlet", "variants": 5, "sink": 0, "replaceSolid": true}
   ]
 }

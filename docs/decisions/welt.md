@@ -1226,3 +1226,14 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - **Biome**: Inselberg, Urwaldkuppe (Klimazonen des Regen- und Lorbeerwalds), Kuppenfuß und Fuß des Wüstenfelsens: Regen, der vom Fels läuft, nährt einen Gürtel aus Bäumen zwischen gestürzten Blöcken. 12 eigene
   Kleinstellen (Felsbecken, Wackelstein, Feigenhain …), neue Pflanzen Felsenfeige, Bromelien, Wiederauferstehungsstrauch.
 - Suche: `docs/history/worldgen/tools/inselbergs.cpp`, Formen allein: `tools/formview.cpp` mit `insel`. Szene `scenes/inselbergs.json`.
+
+## D-G55 – Kastelle am Grenzwall
+- **Zwei Größen** (`engine/world/FortModels.cpp`), beide seit Langem verlassen und ohne Bezug zu einem Volk: Das **Kastell** (48 × 42 m) hat eine Mauer mit runden Ecken und Erdwall, vier Tore mit
+  Türmen, Straßen, Stabsgebäude mit Säulenhof, Speicher auf Pfeilern, Kommandantenhaus und Baracken. Das **Kleinkastell** (17 × 19 m) ist ein Torturm im Wall mit Hof und zwei Raumreihen.
+- **Jedes anders**: Erhaltungsgrad vom fast ganzen Bau bis zu Grundmauern. Beim Kastell steht in einem Viertel, was spätere Jahrhunderte daraus machten: Baracke, Wohnturm, Schafpferch oder Kapelle.
+- **Platzsuche** (`seekFort`): Entlang der Walllinie gewinnt die ebenste Stelle, an der der Wall fast achsenparallel läuft und noch steht. Verglichen wird das Gelände vor der Hydrologie, erst die besten
+  Stellen werden mit Wasser geprüft. Gesucht wird nur, wenn der Wall in der Nähe ist.
+- **Anschluss** (`joint`): Der Wall endet genau an der Flanke des Modells (Rechteck statt Kreis). Im Kastell gibt es weder Wall noch Graben oder Schutt des Walls.
+- **`salt` an Orten**: Der Zufall eines Ortstyps hing bisher an seinem Platz in der Liste. Neue Orte mitten in der Liste bringen jetzt eigenen Zufall mit, die übrigen bleiben, wo sie sind.
+- In der Wüste wachsen in Ruinen keine Eichen, Birken und Büsche mehr (`withers`).
+- Häufigkeit in einer Stichprobe von 80 Stellen am erhaltenen Wall: ein Kastell in jeder vierten Zelle von 4,6 km. Suche: `docs/history/worldgen/tools/borderwall.cpp` mit drittem Argument. Szene `scenes/forts.json`.
