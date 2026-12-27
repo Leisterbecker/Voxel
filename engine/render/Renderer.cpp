@@ -989,7 +989,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             const dvec2 at = map->corner - dvec2(eye.x, eye.z);
             head[0] = vec4(vec2(at), static_cast<float>(map->base - eye.y), sandPlumes->amount());
             head[1] = vec4(vec2(map->corner - glm::floor(map->corner / 4096.0) * 4096.0), map->dir);
-            head[2] = vec4(sandPlumes->params.density, sandPlumes->params.range, 0.0f, 0.0f);
+            head[2] = vec4(sandPlumes->params.density, sandPlumes->params.range, head[0].z + map->lowest - 6.0f, head[0].z + map->highest + 6.0f);
         }
         std::memcpy(f.plumes.mapped, head, sizeof(head));
     }

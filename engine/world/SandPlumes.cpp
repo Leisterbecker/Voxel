@@ -116,6 +116,7 @@ std::shared_ptr<const SandPlumes::Map> SandPlumes::blow(const Ground& g, vec2 di
             }
         }
     for (size_t b = 0; b < lo.size(); ++b) m->words[static_cast<size_t>(SIZE) * SIZE + b] = lo[b] | (hi[b] << 16);
+    m->lowest = 0.05f * static_cast<float>(*std::min_element(lo.begin(), lo.end())), m->highest = 0.05f * static_cast<float>(*std::max_element(hi.begin(), hi.end()));
     return m->strongest > 0.0f ? m : nullptr;
 }
 

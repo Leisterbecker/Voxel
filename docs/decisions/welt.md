@@ -1193,7 +1193,7 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - Bei starkem Wind schießt der Sand über die scharfe Kante und hängt als dünner Schleier über dem Lee (`engine/world/SandPlumes.*`, `shaders/sandplume.glsl`, `weather.json` → `sandPlumes`).
 - **Karte statt Suche im Bild**: Ein Hintergrundjob liest den fertigen Boden im Umkreis von 512 m (4-m-Zellen), findet für den Wind am Ort die Kämme (Anstieg davor, Abfall dahinter) und trägt
   ihren Sand windabwärts in eine Karte (Höhe, Dichte, Weg). Dreht der Wind, wird nur dieser zweite Schritt wiederholt.
-- **Bild**: Der Sehstrahl läuft in Schritten von 1,5 bis 10 m durch die Karte und überspringt leere Blöcke von 32 m. Die Schritte liegen für alle Strahlen gleich, sonst sähe man die Blockkanten. Weil die Fahne an der Kante kaum einen halben Meter dick ist, wird ihr
+- **Bild**: Der Sehstrahl läuft in Schritten von 2 bis 16 m durch die Karte und überspringt leere Blöcke von 32 m. Die Schritte liegen für alle Strahlen gleich, sonst sähe man die Blockkanten. Weil die Fahne an der Kante kaum einen halben Meter dick ist, wird ihr
   Anteil am Strahl ausgerechnet statt abgetastet. Schlieren ziehen mit dem Wind, Böen lassen ganze Strecken aufrauchen oder ruhen. Gegen die Sonne leuchten sie.
 - Eigener Speicherpuffer (Bindung 37), weil der Atmosphären-Block voll ist. Ohne Dünen in der Nähe, bei Flaute, nassem Sand und unter Tage kostet es nichts.
 - Sandstürme, Staubwand und Schlieren am Boden (D-W42) sind unverändert; der Staub hat dieselbe Farbe und dasselbe Licht.

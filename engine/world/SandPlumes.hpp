@@ -41,6 +41,7 @@ public:
         float base = 0.0f;      // m: height 0 of the packed values
         vec2 dir{1.0f, 0.0f};   // where the wind blows to
         float strongest = 0.0f; // 0 = no crest here
+        float lowest = 0.0f, highest = 0.0f; // m above `base`: the veils
         // Per cell: height of the veil above `base` (16 bits, 5 cm), density (8 bits), way from its crest (8 bits, 0.25 m).
         // Then per block: lowest and highest veil (16 bits each), 0xFFFF in the lower half = none.
         std::vector<u32> words;
