@@ -398,12 +398,58 @@ std::string ThunderSounds::status() const {
     return std::format("{} Donner, {} unterwegs", played_, pending_.size());
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Avalanches
+// ---------------------------------------------------------------------------------------------------------------
+
+AvalancheSounds::AvalancheSounds(const SoundBank& bank, const nlohmann::json& cfg) {
+    roar_.event = bank.find(cfg.value("roar", "avalanche.roar"));
+    crack_ = bank.find(cfg.value("crack", "avalanche.crack"));
+    reach_ = std::max(cfg.value("reach", reach_), 100.0f);
+}
+
+void AvalancheSounds::update(const CauseContext& ctx, AudioSystem& audio) {
+    if (!ctx.environment || !ctx.acoustics || roar_.event == NO_EVENT) return;
+    const EnvironmentState& env = *ctx.environment;
+    if (!initialized_) seen_ = env.avalancheCracks, initialized_ = true;
+    const AcousticState& ac = *ctx.acoustics;
+    const float shelter = 0.05f + 0.95f * std::clamp(ac.skyOpen + (1.0f - ac.enclosure) * 0.5f, 0.0f, 1.0f);
+    // Loudness from the real distance, the source close by in its direction (as the thunder): panning and occlusion apply.
+    const auto towards = [&](dvec3 at, float& meters) {
+        const dvec3 d = at - ctx.listener;
+        meters = static_cast<float>(glm::length(d)) * ctx.voxelSize;
+        return ctx.listener + d * (std::min(1.0, 80.0 / std::max(static_cast<double>(meters), 1.0))) + dvec3(0.0, 4.0 / ctx.voxelSize, 0.0);
+    };
+    const auto loudness = [&](float meters) { return std::clamp(260.0f / (meters + 180.0f), 0.0f, 1.2f) * std::clamp(2.0f - 2.0f * meters / reach_, 0.0f, 1.0f); };
+    while (seen_ < env.avalancheCracks) {
+        ++seen_;
+        float meters = 0.0f;
+        towards(env.avalancheStart, meters);
+        pending_.emplace_back(ctx.time + meters / 343.0, env.avalancheStart);
+    }
+    for (auto it = pending_.begin(); it != pending_.end();) {
+        if (ctx.time < it->first) {
+            ++it;
+            continue;
+        }
+        float meters = 0.0f;
+        const dvec3 from = towards(it->second, meters);
+        if (crack_ != NO_EVENT) audio.playOneShot(crack_, from, loudness(meters) * shelter);
+        it = pending_.erase(it);
+    }
+    const dvec3 from = towards(env.avalancheFront, distance_);
+    roar_.update(audio, env.avalanche > 0.0f ? env.avalanche * loudness(distance_) * shelter : 0.0f, from, ctx.dt, 1.2f);
+}
+
+std::string AvalancheSounds::status() const { return roar_.gain < 0.002f ? "keine" : std::format("Grollen {:.2f} aus {:.0f} m", roar_.gain, distance_); }
+
 void addWeatherSoundCauses(AudioSystem& audio) {
     const SoundBank& b = audio.bank();
     audio.addProvider(std::make_unique<WindSounds>(b, b.section("wind")));
     audio.addProvider(std::make_unique<RainSounds>(b, b.section("rain")));
     audio.addProvider(std::make_unique<SnowDriftSounds>(b, b.section("snowDrift")));
     audio.addProvider(std::make_unique<ThunderSounds>(b, b.section("thunder")));
+    audio.addProvider(std::make_unique<AvalancheSounds>(b, b.section("avalanche")));
 }
 
 } // namespace vox::audio

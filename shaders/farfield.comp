@@ -12,6 +12,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "waterfx.glsl"
 #include "waves.glsl"
 #include "farfield.glsl"
+#include "avalanche.glsl"
 
 // Light of the land at a hit of the ray `start` + t * `rd` (m, relative to the render origin).
 // lake: what its water takes from the mirrored direction `bounce` (0 = land).
@@ -94,6 +95,7 @@ vec3 farShade(FarHit h, vec3 start, vec3 rd, float before, ivec2 size, out float
         float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
         if ((U.flags.x & FEATURE_WEATHER) != 0u && cover > 1e-3)
             albedo = mix(albedo, A.snowSurface.rgb, smoothstep(0.35, 0.65, n.y + 0.1 * rough) * clamp(cover * 1.2 - 0.1 + 0.2 * rough, 0.0, 1.0) * mix(1.0, 0.25 + 0.45 * treeSnowLoad(worldM.y), woods));
+        albedo = avalancheAlbedo(albedo, mixed, worldM.xz, rel.xz, max(cell * 0.3, 0.002 * h.t), 1.0 - woods); // D-W50
         float ndl = max(dot(n, U.sunDir.xyz), 0.0);
         vec3 light = sky * (0.55 + 0.45 * n.y) * U.sunColor.w * U.lighting.y;
         light += U.sunColor.rgb * U.sunDir.w * max(U.sunDir.y, 0.0) * 0.1 * (1.3 - n.y); // from the land around

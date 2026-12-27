@@ -20,6 +20,8 @@ void SurvivalRules::load(const nlohmann::json& j) {
     get(j, "fallSafe", fallSafe);
     get(j, "fallPerMs", fallPerMs);
     get(j, "lava", lava);
+    get(j, "avalanche", avalanche);
+    get(j, "avalancheMost", avalancheMost);
     get(j, "slow", slow);
     get(j, "tire", tire);
     get(j, "shakeFrom", shakeFrom);
@@ -58,6 +60,7 @@ const char* deathText(Harm h) {
     case Harm::Heat: return "Die Hitze hat dich umgebracht.";
     case Harm::Drowning: return "Du bist ertrunken.";
     case Harm::Fall: return "Du bist zu tief gestürzt.";
+    case Harm::Avalanche: return "Eine Lawine hat dich begraben.";
     case Harm::Lava: return "Du bist in der Lava verbrannt.";
     default: return "Du bist gestorben.";
     }
@@ -87,6 +90,7 @@ bool updateVitals(Vitals& v, const SurvivalRules& r, const VitalsInput& in, std:
     } else {
         v.breath = std::min(r.breath, v.breath + r.breathBack * dt);
     }
+    add(in.avalanche, Harm::Avalanche);
     if (in.inLava) add(r.lava * dt, Harm::Lava);
     if (in.impact > r.fallSafe) add((in.impact - r.fallSafe) * r.fallPerMs, Harm::Fall);
 
