@@ -979,4 +979,23 @@ Auftrag des Nutzers („Soll ich stattdessen Hochwasser und Dürre bauen?“ –
   Naht (`stagetest check`; wo zwei Gewässer verschiedener Höhe in einer Flut zusammentreffen, bleiben einzelne kleine Stufen). Nachgeführte Welt gleich frisch erzeugter, Grube und Mauer
   des Spielers bleiben (`stagetest follow`): je Schritt ≈ 1000 Chunks in 0,1–0,4 s auf 4 Kernen. Simulierter Frühling im Spiel, vier Zustände an zwei Bächen, Validierung ohne Meldungen;
   das Meer vor und nach der Änderung am Shader gleich. Auf echter GPU offen.
-- **Offen**: keine Strömung, die den Spieler mitnimmt; Karte zeigt den gewöhnlichen Stand; Fernsicht ebenso.
+- **Offen**: Strömung (kam mit D-W52); Karte zeigt den gewöhnlichen Stand; Fernsicht ebenso.
+
+## D-W52 – Strömung in Bächen und Flüssen
+Auftrag des Nutzers („Ja, Strömung bauen“).
+- **Eine Abfrage** (`WorldGenerator::currentAt`, 1–3 µs): Jedes Flusssegment der Hydrologie kennt sein Tempo aus dem Gefälle über ± 15 m, der Tiefe und der Breite (0,2–3 m/s); am schnellsten in der
+  Mitte, langsam am Ufer. Bei Hochwasser schneller und auch über den Auen, in Dürren nur ein Rinnsal. Große Ströme liefern ihres aus dem Abfluss, zur Mündung hin gebremst. Seen, Altarme und Meer
+  stehen. Reine Funktion aus Ort und Pegel, keine Simulation.
+- **Spieler**: Wer schwimmt, treibt mit. Wer steht, wird erst geschoben, wenn Tiefe × Tempo groß genug ist (0,8–1,9 m²/s): Im gewöhnlichen Bach steht man bis gut hüfttief sicher und wird erst schultertief langsam geschoben, eine Flut reißt mit. Nur ein Feld
+  in `Locomotion` (Standard 0); Tiere bekommen es nicht, ihre Wege kennen keine Strömung. Nicht in Höhlen unter dem Fluss, nicht beim Fliegen.
+- **Treibgut** (`RiverDrift`): Blätter (viele im Herbst), Zweige und Schilf; bei Hochwasser belaubte Äste, Grassoden und Stämme; Eisschollen, wenn das Eis taut. Kleine Voxelmodelle, höchstens rund 70 im Umkreis
+  von 58 m, sie weichen Ufern aus, tauchen auf und gehen unter, wenn sie lange festliegen. Ohne Kollision. Skripte und Szenen haben keins, außer nach `drift now`.
+- **Fläche** (`riverflow.glsl`): Eine Karte der Strömung (128² × 1,5 m, im Job) steuert Wellen und Schaumfäden, die mit dem Wasser ziehen, in schnellem Wasser Schaum in ganzen Voxeln. Sitzt in `waterFace`, also
+  gleich in Bild und Spiegelung.
+- **Nebenbei behoben**: Die Spiegelung (`farfield.comp`) hielt fließendes Wasser schon für gefroren, sobald stehendes Eis hatte. Mit Wellen darauf wären schwarze Flecken entstanden.
+- `current [x z]`, `drift now|end`, `current.pull|look|drift` (0 = aus). Szene `scenes/current.json`, Werkzeug `docs/history/weather/tools/currents.cpp`.
+- **Geprüft**: Vier Bäche und ein großer Strom bei drei Pegeln (`currents`: je 200 Schwimmkörper zwei Minuten verfolgt; bei gewöhnlichem Pegel treibt keiner bergauf, bei Flut geraten höchstens
+  8 % von einem Gewässer in ein höheres daneben). Spieler im Bach (1 m/s): bei gewöhnlichem Pegel aus 1,6 m Tiefe langsam ins 1,1 m tiefe Wasser geschoben und dort fest, treibt bei + 1,6 m mit rund 2 m/s ab, mit `current.pull 0` gar nicht. Bilder im Sommer,
+  Herbst, bei Flut, mit Eisschollen und aus Schwimmerhöhe; Validierung ohne Meldungen; Dorf und Meer unverändert. Kosten in einem Bild voller Hochwasser (640 × 360, auf der CPU): 610 → 670 ms, mit
+  Treibgut 685 ms. Auf echter GPU offen.
+- **Offen**: Tiere, Boote, Strömung in Höhlenflüssen, Klang des Treibguts, Wirbel hinter Steinen.

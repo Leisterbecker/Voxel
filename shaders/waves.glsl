@@ -144,14 +144,17 @@ WaterFace windFace(vec3 p, vec3 rd, vec3 n, float footprint) {
         }
     }
     w.n = normalize(vec3(n.x / max(n.y, 0.2) - slope.x, 1.0, n.z / max(n.y, 0.2) - slope.y));
-    // Facets turned away from the eye hide behind the others.
-    float facing = dot(-rd, w.n);
-    if (facing < 0.03) w.n = normalize(w.n - rd * (0.03 - facing));
     return w;
 }
 
+#include "riverflow.glsl"
+
 WaterFace waterFace(vec3 p, vec3 rd, vec3 n, float footprint) {
     WaterFace w = windFace(p, rd, n, footprint);
+    riverFace(w, p.xz * U.camPos.w, waterPlane(p.xz), footprint / sqrt(max(-rd.y, 0.03))); // D-W52
+    // Facets turned away from the eye hide behind the others.
+    float away = dot(-rd, w.n);
+    if (away < 0.03 && any(notEqual(w.n, n))) w.n = normalize(w.n - rd * (0.03 - away));
     float alt = (p.y + float(U.origin.y)) * U.camPos.w - U.seaIceLook.x;
     if (surfHead[0].w <= 0.0 || alt < -0.35 || alt > surfHead[1].y + 0.2) return w;
     vec2 slope; // D-R33

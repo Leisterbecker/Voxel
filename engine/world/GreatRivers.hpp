@@ -50,6 +50,8 @@ public:
     bool at(dvec2 p, float h, Site& out, float minHalf = 0.0f) const;
     // Only the water surface (Site::level), DRY off the channels.
     float levelAt(dvec2 p, float minHalf = 0.0f) const;
+    // Current (m/s, x/z) of the river at a place in or beside a channel (D-W52); 0 in cut-off loops and away from it.
+    vec2 currentAt(dvec2 p, float stage) const;
     // Sea off a mouth: muddy and half fresh, no place for corals.
     bool muddyAt(dvec2 p) const;
     // Nothing of a great river within the box around p (cheap; false = maybe).
