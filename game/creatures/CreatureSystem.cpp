@@ -1024,7 +1024,9 @@ void CreatureSystem::senseCreatures(entt::registry& reg, const CreatureContext& 
             const auto* s = reg.try_get<School>(n.e);
             if (!s || s->depth > 0.45f) continue;
         }
-        if (it == sp.diet.prey.end() || (n.mode != Motion::Mode::Ground && !((sp.wades || sp.locomotor == Locomotor::Swimmer) && n.mode == Motion::Mode::Water))) continue;
+        if (it == sp.diet.prey.end()) continue;
+        if (sp.locomotor == Locomotor::Fish ? n.mode != Motion::Mode::Water // sea hunters (D-C47): only what swims
+                                            : (n.mode != Motion::Mode::Ground && !((sp.wades || sp.locomotor == Locomotor::Swimmer) && n.mode == Motion::Mode::Water))) continue;
         const float dist = static_cast<float>(glm::length(n.pos - tr.position) * voxelSize_);
         if (dist > range) continue;
         float score = it->second * (1.0f - dist / range);
@@ -1079,11 +1081,11 @@ bool CreatureSystem::takeFish(entt::registry& reg, entt::entity school, dvec3 ne
     return true;
 }
 
-void CreatureSystem::catchPrey(entt::registry& reg, entt::entity hunter, entt::entity prey) {
+void CreatureSystem::catchPrey(entt::registry& reg, entt::entity hunter, entt::entity prey, const dvec3* at) {
     auto& pc = reg.get<Creature>(prey);
     if (pc.caught) return;
     if (reg.all_of<School>(prey)) {
-        takeFish(reg, prey, reg.get<Transform>(hunter).position); // one fish of the school (D-C25)
+        takeFish(reg, prey, at ? *at : reg.get<Transform>(hunter).position); // one fish of the school (D-C25)
     } else {
         pc.caught = true;
         caught_.push_back(prey);
@@ -1133,7 +1135,7 @@ void CreatureSystem::think(entt::registry& reg, const CreatureContext& ctx, entt
         if (a.type == ActionType::Perch) ok = sp.locomotor == Locomotor::Bird;
         if (a.type == ActionType::Hunt)
             ok = sp.diet.hunts() && c.age != Age::Baby && (b.eatIn > 0 || b.huntPause <= 0) && (b.eatIn > 0 || (per.prey != entt::null && reg.valid(per.prey))) &&
-                 (sp.locomotor == Locomotor::Walker || sp.locomotor == Locomotor::Bird || sp.locomotor == Locomotor::Swimmer);
+                 (sp.locomotor == Locomotor::Walker || sp.locomotor == Locomotor::Bird || sp.locomotor == Locomotor::Swimmer || sp.locomotor == Locomotor::Fish);
         if (a.type == ActionType::Mob) ok = b.huntPause <= 0 && per.mob != entt::null && reg.valid(per.mob);
         if (a.type == ActionType::Spar) ok = b.sparPause <= 0 && per.rival != entt::null && reg.valid(per.rival) && sp.locomotor == Locomotor::Walker;
         if (a.type == ActionType::Wallow) ok = m.hasMud && sp.locomotor == Locomotor::Walker;
