@@ -1198,3 +1198,18 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - Eigener Speicherpuffer (Bindung 37), weil der Atmosphären-Block voll ist. Ohne Dünen in der Nähe, bei Flaute, nassem Sand und unter Tage kostet es nichts.
 - Sandstürme, Staubwand und Schlieren am Boden (D-W42) sind unverändert; der Staub hat dieselbe Farbe und dasselbe Licht.
 - Variable `dunes.plumes` (0 = aus). Kammstellen findet `docs/history/worldgen/tools/plumeview.cpp`.
+
+## D-G53 – Seltene Mikrobiome für Wüste, Lava und Moore, mehr als 255 Biome
+- **16 Bit je Biom** (`BiomeId`): Die Grenze von 255 Biomen samt Mikrobiomen ist weg (jetzt 65535, 258 vergeben). Eine Spalte kostet dadurch 1 KB mehr. Wer Biome der Karte oder der Spalten in
+  Feldern hält, nimmt `BiomeId` statt `u8` (`sampleCaves`, `MapSample`). Untergrundbiome bleiben bei 8 Bit.
+- **Mikrobiome von Mikrobiomen**: Die Moortypen sind selbst Mikrobiome des Feuchtgebiets. Auch sie dürfen jetzt `patches` haben. `rootBiome()` nennt weiter das Hauptbiom, `variantOf` das, von
+  dem eines abgeleitet ist; Kleinstellen gelten für beide.
+- **33 seltene Mikrobiome nach echten Vorbildern**, alle mit `rare` (eine Gegend alle paar Kilometer, dazwischen nichts):
+  - Wüste: Weiße Gipsdünen, Blühende Wüste, Feenkreise, Tal der Wale, Weiße Wüste mit Kreidepilzen, Köcherbaumhain, Welwitschiaebene, Drachenbaumhain, Blühende Gobi, Salzgarten, Puyahang, Kakteenwald.
+  - Lava: Obsidianstrom, Wald der Lavabäume (Hohlformen verbrannter Stämme), Schlackenkamine, Zwergbirkenlava, Flechtenlava, Kakteenlava, Lavabaumblüte, Lupinenmeer, Olivinebene, Regenbogenhang,
+    Schwefelhang, Silberschwertgarten.
+  - Moore: Schlauchpflanzenmoor, Wollgrasmeer, Moltebeerenmoor, Rotes Palsamoor, Schwertlilienmeer, Orchideenried, Königsfarnbruch, Feld der Mooreichen, Ährenlilienmoor.
+- **Feenkreise** sind Kleinstellen: Höchstens eine je Rasterzelle ergibt von selbst den gleichmäßigen Abstand der Vorbilder.
+- **Modelle** (`RarePlants.cpp`): gegabelte Bäume (Köcherbaum, Drachenbaum), Riesenbromelie, Welwitschia, Schlauchpflanzen, Walskelette, Hohlformen in Lava, Salztürme.
+- **Suche** (`docs/history/worldgen/tools/raresites.cpp`): nächste Stelle jedes seltenen Mikrobioms auf dem Planeten; erst Klima und Rauschen, dann echtes Gelände. Moore findet `tools/bogsites.cpp`.
+- Szene `scenes/rare.json`.

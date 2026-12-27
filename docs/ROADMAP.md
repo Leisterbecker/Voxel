@@ -312,7 +312,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Badlands je Gestein, Kältewüste, Hochwüste, Vulkanland mit großen Vulkanen (D-G49)
     - [ ] Glühende Lava an der Oberfläche, Dampf über Fumarolen und Geysiren (Rendering)
     - [x] Hanglagen (Catena) und seltene Mikrobiome (D-G50)
-    - [ ] Seltene Mikrobiome auch für Wüsten, Lava, Moore; mehr als 255 Biome erlauben
+    - [x] Seltene Mikrobiome auch für Wüsten, Lava, Moore; mehr als 255 Biome (D-G53)
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)

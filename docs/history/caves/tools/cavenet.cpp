@@ -31,12 +31,12 @@ int main(int argc, char** argv) {
     std::atomic<int> next{0};
     std::vector<std::thread> pool;
     for (int t = 0; t < 4; ++t) pool.emplace_back([&] {
-        std::vector<double> x(16 * H), y(16 * H), z(16 * H); std::vector<float> h(16 * H); std::vector<u8> b(16 * H); std::vector<CaveSample> s(16 * H);
+        std::vector<double> x(16 * H), y(16 * H), z(16 * H); std::vector<float> h(16 * H); std::vector<BiomeId> b(16 * H); std::vector<CaveSample> s(16 * H);
         for (int j; (j = next++) < N * N / 16;) {
             for (int c = 0; c < 16; ++c) {
                 const double px = X * 10 + ((j * 16 + c) % N - N / 2 + 0.5) * 5, pz = Z * 10 + ((j * 16 + c) / N - N / 2 + 0.5) * 5;
                 const auto cl = gen.climateAt(px, pz);
-                for (int i = 0; i < H; ++i) x[c * H + i] = px, z[c * H + i] = pz, y[c * H + i] = ground - bottom * 10 + 5 * i, h[c * H + i] = cl.height, b[c * H + i] = u8(cl.surfaceBiome);
+                for (int i = 0; i < H; ++i) x[c * H + i] = px, z[c * H + i] = pz, y[c * H + i] = ground - bottom * 10 + 5 * i, h[c * H + i] = cl.height, b[c * H + i] = BiomeId(cl.surfaceBiome);
             }
             gen.sampleCaves(16 * H, x.data(), y.data(), z.data(), h.data(), b.data(), s.data());
             for (int c = 0; c < 16; ++c) for (int i = 0; i + 2 < H; ++i) {

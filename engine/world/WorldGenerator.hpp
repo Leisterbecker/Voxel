@@ -121,6 +121,7 @@ struct SurfaceBiome {
     };
     std::vector<Patch> patches;
     int parent = -1;
+    int variantOf = -1;      // biome or micro-biome it was derived from (D-G53)
     // "wetland" / "shore": never chosen by climate; set from hydrology (silted basins, water edges) where the
     // climate biome is listed in `from`.
     std::string special;
@@ -281,7 +282,7 @@ struct MapSample {
     float water = 0;       // water surface (voxels): sea level or a river/lake above it
     float temperature = 0; // 0..1
     float humidity = 0;    // 0..1
-    u8 biome = 0;
+    BiomeId biome = 0;
     u8 flags = 0;
     u8 ground = 0;         // ground feature bits (WorldGenerator column flags: trail 4, old path 16, cobble 32, mud 64, wallow 128)
     // Site conditions (D-G5)
@@ -618,7 +619,7 @@ public:
     // Classifies `count` points (level-0 voxel coords) whose column has the given surface height and biome.
     // Cave noise is sampled exactly here, while chunks interpolate it, so borders can differ by a voxel or two.
     void sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
-                     const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const;
+                     const BiomeId* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const;
     int surfaceBiomeCount() const { return static_cast<int>(surface_.size()); }
     const SurfaceBiome& surfaceBiome(int i) const { return surface_[i]; }
     int undergroundBiomeCount() const { return static_cast<int>(underground_.size()); }
@@ -942,7 +943,7 @@ private:
         float slope[CHUNK_SIZE * CHUNK_SIZE];
         float strata[CHUNK_SIZE * CHUNK_SIZE]; // noise; with rock provinces the vertical offset of the layers (voxels)
         u8 rock[CHUNK_SIZE * CHUNK_SIZE];      // rock type (D-G32), 255 = the biome's own strata
-        u8 biome[CHUNK_SIZE * CHUNK_SIZE];
+        BiomeId biome[CHUNK_SIZE * CHUNK_SIZE];
         u8 flags[CHUNK_SIZE * CHUNK_SIZE];
         float water[CHUNK_SIZE * CHUNK_SIZE]; // water surface (voxels), at least sea level
         u8 waterKind[CHUNK_SIZE * CHUNK_SIZE];
@@ -1524,7 +1525,7 @@ private:
     void oresNear(dvec3 lo, dvec3 hi, std::vector<const OreDeposit*>& out) const;
     void drawOres(MaterialId* ws, int level, i64vec3 origin) const;
     void sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
-                         const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
+                         const BiomeId* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
     // Weighted pick by the region's hash. Surface affinity uses whole metres (depthStep = floor(depth m), -1 below
     // every affinityDepth), so the pick only changes at metre steps and can be memoised per chunk.

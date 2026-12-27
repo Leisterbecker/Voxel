@@ -582,8 +582,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     for (const auto& b : biomes.at("surface")) surface_.push_back(parseBiome(b));
     // Micro-biomes (D-G4): each patch is a variant of its biome (the biome's JSON with the patch's keys merged in),
     // chosen where its own noise field exceeds the threshold for its share of the area.
-    for (size_t bi = 0, count = surface_.size(); bi < count; ++bi) {
-        const auto& b = biomes.at("surface")[bi];
+    // Patches may have rare patches of their own (D-G53): the kinds of mire are micro-biomes themselves.
+    std::vector<nlohmann::json> defs(biomes.at("surface").begin(), biomes.at("surface").end());
+    for (size_t bi = 0; bi < surface_.size(); ++bi) {
+        const nlohmann::json b = defs[bi];
         if (!b.contains("patches")) continue;
         for (const auto& p : b["patches"]) {
             if (p.value("planetOnly", false) && !planet_) continue; // the world without the planet map stays as it was
@@ -596,8 +598,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             for (const char* k : {"scale", "share", "steep", "flat", "place", "rare", "planetOnly"}) patch.erase(k);
             merged.merge_patch(patch);
             if (!p.contains("mapColor")) merged.erase("mapColor");
+            defs.push_back(merged);
             SurfaceBiome v = parseBiome(merged);
-            v.parent = static_cast<int>(bi);
+            v.parent = rootBiome(static_cast<int>(bi));
+            v.variantOf = static_cast<int>(bi);
             v.priority = surface_[bi].priority;
             if (!p.contains("mapColor")) v.mapColor = glm::mix(surface_[bi].mapColor, v.mapColor, 0.5f);
             SurfaceBiome::Patch sp;
@@ -621,7 +625,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             surface_.push_back(std::move(v));
         }
     }
-    if (surface_.size() > 255) throw std::runtime_error("Too many surface biomes (incl. patches): max 255");
+    if (surface_.size() > 65535) throw std::runtime_error("Too many surface biomes (incl. patches): max 65535"); // BiomeId
     // Climate selection only sees normal biomes; special ones are assigned from hydrology.
     for (size_t i = 0; i < surface_.size(); ++i)
         if (surface_[i].special.empty() && surface_[i].parent < 0) biomeOrder_.push_back(static_cast<int>(i));
@@ -935,7 +939,10 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                         const int bi = biomeIdx(b.get<std::string>());
                         fx.add[bi].push_back(veg);
                         // Micro-biome variants of the biome get it too.
-                        for (const auto& pt : surface_[bi].patches) fx.add[pt.biome].push_back(veg);
+                        for (const auto& pt : surface_[bi].patches) {
+                            fx.add[pt.biome].push_back(veg);
+                            for (const auto& rare : surface_[pt.biome].patches) fx.add[rare.biome].push_back(veg);
+                        }
                     }
                 }
             fx.changesVegetation = e.contains("vegetation") || e.contains("cover") || e.contains("add");
@@ -1489,7 +1496,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             BogForm bog;
             const bool formed = c.biome == wetlandBiome_ && bogForm(r, x, z, hs, h, bog); // mires of the cooler climates (D-G48)
             if (formed) {
-                c.biome = bog.biome, c.lift += std::max(bog.height - h, 0.0f), h = bog.height;
+                c.biome = patchBiome(bog.biome, x, z, r.land, hs.gradient, hs.position); // rare variants of the mire (D-G53)
+                c.lift += std::max(bog.height - h, 0.0f), h = bog.height;
                 if (bog.water > -1e29f) water = bog.water, c.waterKind = 2;
             }
             // Bog pools: small open water spots in the wettest parts. Their surface follows the ground, so only where
@@ -2608,7 +2616,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             const int o = i + j * N;
             const float h = heights[k];
             col->height[o] = h;
-            col->biome[o] = static_cast<u8>(biomes[k]);
+            col->biome[o] = static_cast<BiomeId>(biomes[k]);
             col->strata[o] = strata[k];
             const float dx = (heights[k + 1] - heights[k - 1]) * 0.5f;
             const float dz = (heights[k + NP] - heights[k - NP]) * 0.5f;
@@ -3849,7 +3857,7 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
                                   : (s.height == c.rawHeight ? c.biome
                                                              : climateBiome(selectBiome(seenHeight(s.height, c.lift), s.temperature, s.humidity, r.detail * 0.03f),
                                                                             r, s.height, r.detail * 0.03f));
-            s.biome = static_cast<u8>(biome);
+            s.biome = static_cast<BiomeId>(biome);
             {
                 const SiteInfo si = site(r, c, x, z);
                 s.moisture = si.moisture;
