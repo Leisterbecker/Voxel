@@ -62,6 +62,7 @@ struct Mine {
     std::vector<Item> items;
     std::vector<Spot> spots;
     int breakthroughs = 0; // drifts that end in a natural cave
+    std::vector<vec3> doors; // where they do (floor), for the trails that lead there (D-H30)
 
     float vein(float e, float y) const; // offset of the vein across, at `e` along it and height y
 };

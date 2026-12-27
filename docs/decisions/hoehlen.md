@@ -532,4 +532,20 @@ Wunsch des Nutzers (2026-12-27): Zu Wundern soll etwas hinführen, statt dass ma
 - **Geprüft** an fünf Wundern: 44 bis 57 Zeichen, davon 11 bis 16 Pfeile; die Spuren reichen bis 17–49 m unter die Oberfläche (ohne den Vorzug nach oben waren es 41–113 m). Bis zu einem
   Eingang kam keine davon. Die zwölf Plätze von `scenes/trails.json` im echten Renderer gerendert, keine Schnitte an Chunkgrenzen, keine messbare Rechenzeit je Chunk (`cavebench bridge` gegen
   `bridge,trails`); das Anlegen einer Spur dauert einmalig rund 0,5 s. Werkzeug `trailcheck.cpp`.
-- Offen: Spuren zu Katakomben, Bergwerken und Schmugglerhöhlen; Klänge als Vorzeichen (Bereich Sound). Auf echter GPU nicht gemessen.
+- Offen: Klänge als Vorzeichen (Bereich Sound). Spuren zu Katakomben, Bergwerken und Schmugglerhöhlen: D-H31. Auf echter GPU nicht gemessen.
+
+## D-H31 – Spuren zu Bergwerken, Katakomben und Schmugglern
+Auf Wunsch des Nutzers (2026-12-27) die Spurenketten (D-H30) auch für diese Orte. Daten `caves.json` → `trails.signs.mine|catacomb|smugglers`, Code `CaveTrails.cpp`.
+- **Ein Ziel ohne Anschluss ans Gangnetz**: Bergwerke und Katakomben öffnen sich mit einem Durchbruch in irgendeine Naturhöhle. Von dort wird zu Fuß der nächste Gang des Netzes gesucht
+  (`wayToNet`: Flut über begehbare Böden, Stufen bis 1,2 m, 54 m weit), ab da gilt dasselbe wie bei den Wundern. Zwei Arme, 260 m.
+- **Zeichen**: Reste von Grubengleisen, Abraum mit dem Erz genau dieses Bergwerks, Grubenstempel mit Lampe und Spitzhacke; Grabkerzen, aufgeschichtete Schädel, die einem entgegenblicken,
+  kleine Grabplatten.
+- **Schmuggler** haben keinen Weg in die Höhlen (die Meereshöhlen sind dicht). Ihre Zeichen stehen an Land auf drei Wegen bis 160 m um den verborgenen Ausgang: Steinhaufen, deren oberster Stein
+  hinzeigt, Laternen mit Blende, die nur vom Versteck weg leuchten, verlorene Fässer und Kisten. Die Wege meiden Wasser, Dörfer und Steilhänge, die Zeichen Stämme und Felsen.
+- **Durchbruch der Katakomben (ändert D-H21)**: Er nahm die nächste Höhle, oft eine abgeschlossene Tasche. Jetzt zählt zuerst, ob man von dort ins Gangnetz kommt; sonst wird bis zu einem Gang durchgegraben,
+  erst danach gilt die alte Regel. Gänge und Kammern bleiben, wo sie waren.
+- Wo zwei Spuren denselben Gang nehmen, steht an einer Stelle nur ein Zeichen.
+- Geprüft: 11 von 12 Katakomben mit Durchbruch im Umkreis von 6 km finden Anschluss (die bei −470, −1766 nicht, sie bleibt ohne Spur); `catacheck` begeht vier Katakomben wie zuvor, ohne
+  Lecks. Bergwerke bei 3001, 717 und 1861, 945 mit 25 und 15 Zeichen bis rund 200 m. Wunder-Spuren unverändert (48/49/44/57 Zeichen). Chunks doppelt erzeugt sind gleich, an den Chunkgrenzen kein Bruch.
+  Höhlenchunks neben Bergwerk und Katakomben kosten rund 10 % mehr als ohne Spuren (`cavebench goals`), an Land kein messbarer Unterschied. Testszene `scenes/trails_places.json`.
+- Offen: Klänge, Beute; Schmugglerzeichen an Seen. Auf echter GPU nicht gemessen.

@@ -1,6 +1,6 @@
-// Trails to the wonders (D-H30): lists the signs of every wonder around a place, how far they reach and how long they take
-// to lay out, and checks that following them inwards never leads away from the wonder.
-// Usage: trailcheck x z radius_m [shots.json]   -> scene with camera spots for cavepreview / --scene, looking along the way
+// Trails (D-H30, D-H31): lists the signs of every wonder, mine, catacomb and smugglers' cave around a place, how far they
+// reach and how long they take to lay out.
+// Usage: trailcheck x z radius_m [shots.json [part of the label]]   -> scene with camera spots for cavepreview / --scene, looking along the way
 #include "core/Hash.hpp"
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
@@ -20,8 +20,11 @@ int main(int argc, char** argv) {
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
-    std::vector<WonderInfo> all;
-    gen.wondersNear(dvec3(atof(argv[1]) * 10, 0, atof(argv[2]) * 10), atof(argv[3]) * 10, all);
+    std::vector<WorldGenerator::TrailInfo> all;
+    const double start = now();
+    gen.trailsNear(dvec3(atof(argv[1]) * 10, 0, atof(argv[2]) * 10), atof(argv[3]) * 10, all);
+    printf("%zu goals, all laid out in %.1f s\n", all.size(), now() - start);
+    if (argc > 5) std::erase_if(all, [&](const auto& t) { return t.label.find(argv[5]) == std::string::npos; });
     nlohmann::json shots = nlohmann::json::array();
     std::map<std::array<i64, 3>, WorldGenerator::Result> chunks;
     auto open = [&](dvec3 q) {
@@ -32,15 +35,13 @@ int main(int argc, char** argv) {
         return (r.chunk ? r.chunk->get(int(v.x & 31), int(v.y & 31), int(v.z & 31)) : r.uniform) == AIR;
     };
     int w = 0;
-    for (const WonderInfo& i : all) {
-        const double t0 = now();
-        std::vector<CavePlaceInfo> signs;
-        gen.trailSigns(*i.wonder, signs);
+    for (const auto& i : all) {
+        const auto& signs = i.signs;
         double far = 0, top = 1e9;
         std::map<std::string, int> kinds;
-        for (const auto& s : signs) far = std::max(far, glm::length(s.position - i.position)), top = std::min(top, double(gen.climateAt(s.position.x, s.position.z).height) - s.position.y), ++kinds[s.kind];
-        printf("%s at %.0f %.0f %.0f: %zu signs, %d arrows, up to %.0f m away, at least %.0f m below ground, %.1f s\n", i.label.c_str(), i.position.x / 10, i.position.y / 10, i.position.z / 10, signs.size(),
-               kinds["trail_arrow"], far / 10, top / 10, now() - t0);
+        for (const auto& s : signs) far = std::max(far, glm::length(s.position - i.goal)), top = std::min(top, double(gen.climateAt(s.position.x, s.position.z).height) - s.position.y), ++kinds[s.kind];
+        printf("%s at %.0f %.0f %.0f: %d doors, %zu signs, %d arrows, up to %.0f m away, at least %.0f m below ground\n", i.label.c_str(), i.goal.x / 10, i.goal.y / 10, i.goal.z / 10, i.doors, signs.size(),
+               kinds["trail_arrow"], far / 10, top / 10);
         for (size_t k = 1; k < signs.size(); k += std::max<size_t>(signs.size() / 14, 1)) {
             const auto& s = signs[k];
             // A spot in the open, somewhat behind the sign, from which one sees it.

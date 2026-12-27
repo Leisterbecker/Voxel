@@ -317,7 +317,7 @@ void WorldGenerator::cavePlacesNear(dvec3 lo, dvec3 hi, std::vector<const CavePl
 void WorldGenerator::cavePlacesNear(dvec3 center, double radius, std::vector<CavePlaceInfo>& out) const {
     std::vector<const CavePlace*> found;
     cavePlacesNear(center - radius, center + radius, found, -1);
-    trailSignsNear(center - radius, center + radius, found);
+    trailSignsNear(center - radius, center + radius, true, true, found);
     for (const CavePlace* p : found)
         if (glm::length(p->pos - center) <= radius) out.push_back({p->kind->name, p->kind->label, p->pos, p->kind->wall || (p->picture && !p->kind->onFloor) ? p->normal : vec3(0.0f), p->wall, p->kind->mark, p->state, p->stateLabel});
 }
@@ -416,7 +416,7 @@ void WorldGenerator::drawCavePlaces(MaterialId* ws, int level, i64vec3 origin, s
     near.clear();
     const dvec3 lo(origin), hi = lo + dvec3(CHUNK_SIZE << level);
     cavePlacesNear(lo - PLACE_REACH, hi + PLACE_REACH, near, -1);
-    trailSignsNear(lo - PLACE_REACH, hi + PLACE_REACH, near);
+    trailSignsNear(lo - PLACE_REACH, hi + PLACE_REACH, true, false, near);
     for (const CavePlace* p : near) drawCavePlace(ws, level, origin, *p);
 }
 

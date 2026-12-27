@@ -39,6 +39,7 @@ struct Catacomb {
     u64 seed = 0;
     int rock = -1;
     int breakthroughs = 0;
+    std::vector<vec3> doors; // where they meet the caves (floor), for the trails that lead there (D-H30)
     std::vector<Part> parts;
     std::vector<Spot> spots;
 
