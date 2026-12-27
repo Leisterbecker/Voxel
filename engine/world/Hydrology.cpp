@@ -819,6 +819,9 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     for (size_t k = 0; k < N; ++k)
         if (isRiver[k] && recv[k] >= 0) donors[recv[k]]++;
 
+    std::vector<float> stageGain, stageLow; // D-W51
+    buildStage(*t, h, filled, area, recv, isRiver, outlet, great, stageGain, stageLow);
+
     // Site context (D-G5): drainage index, coarse gradient and distance to water, per grid cell.
     {
         // Drainage: log catchment from a single cell (ridge, 0) up to the stream threshold (1).
@@ -1161,6 +1164,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             addSegment(s);
         }
     }
+    finishStage(*t, stageGain, stageLow);
     // Oxbow lakes (D-G28): horseshoes of standing water beside the river, chosen by the world position of a river cell.
     if (!t->flood.empty() && oxbowChance_ > 0.0f) {
         std::vector<vec3> placed; // centre, radius
@@ -1474,6 +1478,7 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
         if (gorge > 0.0f) bank = glm::mix(bank, wallW + r * 0.3f, gorge); // near-vertical walls
         const float zone = r + bank * 0.35f;
         if (s.beforeFall && glm::dot(p - s.lipP, s.lipD) > 0.0f) continue; // the pool below a fall is not ours
+        shore.near(dist - zone, w, scale);
         if (dist >= zone) shore.rim = std::max(shore.rim, w + bankHeight_ - (rimSlope + rimCurve * (dist - zone)) * (dist - zone));
         else {
             shore.water = std::max(shore.water, w);
@@ -1504,6 +1509,7 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
             const float r = sp.radius * (1.0f + 0.12f * (valueNoise(x, z, 2.0 / voxelSize_, 0x5B2) - 0.5f));
             if (d > r + springRim_ + bankWidth_) continue;
             out.spring = std::max(out.spring, (1.0f - smooth01(r, r + springRim_, d)) * scale);
+            shore.near(d - r, sp.level, scale);
             if (d < r) {
                 shore.water = std::max(shore.water, sp.level);
                 const float q = d / r;
@@ -1556,6 +1562,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     float flow = 0.0f, waterDist = 0.0f, scree = 0.0f, flood = 0.0f, position = 0.0f;
     vec2 grad(0.0f);
     float ground = 0.0f, groundW = 0.0f; // D-G48
+    float stage = 0.0f, stageW = 0.0f, stageLo = 1e30f, stageHi = -1e30f, share = 1.0f; // D-W51
     for (int c = 0; c < count; ++c) {
         const Tile& t = *tiles[c];
         const float tw = weights[c];
@@ -1581,6 +1588,14 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
             if (t.lakeLevel[ks[q]] != NONE) lw += bw[q], ls += bw[q] * t.lakeLevel[ks[q]];
         }
         if (lw > 0.0f) levelSum += tw * ls / lw, levelW += tw;
+        if (!t.stage.empty()) { // D-W51
+            float sw = 0.0f, ss = 0.0f;
+            for (int q = 0; q < 4; ++q) {
+                if (t.stage[ks[q]] != NONE) sw += bw[q], ss += bw[q] * t.stage[ks[q]];
+                out.stage.gain += tw * bw[q] * t.stageGain[ks[q]] / 255.0f, out.stage.low += tw * bw[q] * t.stageLow[ks[q]] / 255.0f;
+            }
+            if (sw > 0.001f) stage += tw * ss / sw, stageW += tw, stageLo = std::min(stageLo, ss / sw), stageHi = std::max(stageHi, ss / sw), share = std::min(share, tw);
+        }
         if (!t.wetInside.empty() && !t.coarse.empty()) { // quadratic B-spline: bilinear ground would show the cells as facets in a level mire
             const int ci = std::clamp(static_cast<int>(std::lround(gx)), 1, n - 2), cj = std::clamp(static_cast<int>(std::lround(gz)), 1, n - 2);
             const float u = static_cast<float>(gx - ci), v = static_cast<float>(gz - cj);
@@ -1603,10 +1618,12 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     out.gradient = grad;
     out.waterDist = waterDist >= waterCap_ ? 1e9f : waterDist * cellVox_;
     Shore shore;
+    shore.range = 10.0f / voxelSize_;
     if (levelW > 0.0f) {
         const float level = levelSum / levelW;
         // Irregular zone border: a straight rim would show wherever the fine terrain stays below the lake level.
         const float reach = lakeReach_ + (valueNoise(x, z, 3.0 * cellVox_, 0x5A0E) - 0.5f) * 1.5f;
+        shore.near((lakeDist - reach) * cellVox_, level, std::min(1.0f, 2.0f * levelW));
         if (lakeDist <= reach) {
             shore.water = level;
             out.lake = 1.0f;
@@ -1619,6 +1636,22 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     // raised to the rim of nearby water bodies, so water never ends in a vertical face above lower dry ground.
     out.water = shore.water;
     if (!(shore.water > out.height)) out.height = std::max(out.height, shore.rim);
+    // Water stage (D-W51): close to the water its own level counts, further out the one of the cells. A river is known for at
+    // least bankWidth + a cell beyond its zone (addSegment).
+    const float m = 1.0f / voxelSize_, away = std::max(shore.edge, 0.0f);
+    if (stageHi > stageLo) { // tiles that put the same brook at different heights: the water stays as it is there
+        const float calm = 1.0f - smooth01(0.4f * m, 1.2f * m, stageHi - stageLo) * smooth01(0.0f, 0.01f, share);
+        out.stage.gain *= calm, out.stage.low *= calm;
+    }
+    if (shore.water > -1e29f) {
+        out.stage.base = shore.water, out.stage.own = true;
+    } else if (shore.weights > 0.0f || stageW > 0.0f) {
+        const float cells = stageW > 0.0f ? stage / stageW : NONE;
+        const float level = shore.weights > 0.0f ? shore.levels / shore.weights : cells;
+        if (cells == NONE) out.stage.base = level - 0.5f * std::max(away - 2.0f * m, 0.0f);
+        else out.stage.base = glm::mix(level, cells, smooth01(1.5f * m, shore.range, away));
+        out.stage.dip = std::min(0.75f * away * voxelSize_, 1.2f);
+    }
     return out;
 }
 

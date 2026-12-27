@@ -111,7 +111,9 @@ public:
     void sandMoved();
     // Dunes have wandered through here since the start: bodies may find themselves in sand (CharacterController).
     bool sandMoves() const { return sandMoves_; }
-    bool sandSettled() const; // every chunk shows the dunes as they are
+    bool sandSettled() const; // every chunk shows the dunes and the water as they are
+    // The rivers have risen or fallen (D-W51, WorldGenerator::setWaterStage): likewise.
+    void waterMoved();
     // Sphere edit in level-0 voxels. `material == AIR` digs, anything else builds.
     void editSphere(dvec3 center, float radius, MaterialId material);
 
@@ -172,6 +174,8 @@ public:
         std::shared_ptr<const Chunk> base; // null: uniform
         MaterialId baseUniform = AIR;
         float sandShift = 0.0f, sandGap = -1.0f; // as in Entry
+        float waterStage = 0.0f, waterMark = 0.0f;
+        bool waterMoves = false;
     };
     using ModifiedChunks = std::unordered_map<i64vec3, Modified, I64Vec3Hash>;
     const ModifiedChunks& modifiedChunks() const { return modified_; }
@@ -189,6 +193,8 @@ private:
         bool submitted = false;   // a generation job runs or waits in the job system
         bool stale = false;       // to be made again: the dunes have moved (D-G51)
         float sandShift = 0.0f, sandGap = -1.0f; // see WorldGenerator::Result
+        float waterStage = 0.0f, waterMark = 0.0f; // D-W51, likewise
+        bool waterMoves = false;
     };
     // Chunk to generate, nearest first (D-T11). Entries can go stale (box moved, chunk evicted): checked on pop.
     struct Queued {
@@ -223,6 +229,8 @@ private:
     size_t slotIndex(const i64vec3& key) const;
     void refreshEntry(int level, const i64vec3& key, Entry& e);
     bool behindSand(int level, const Entry& e) const;
+    bool behindWater(int level, const Entry& e) const;
+    bool behind(int level, const Entry& e) const { return behindSand(level, e) || behindWater(level, e); }
     void queueStale(int level, dvec3 camera);
     void keepEdits(const i64vec3& key, Entry& e, std::shared_ptr<Chunk> fresh, MaterialId uniform);
     void applyModifications(int level, const i64vec3& key, Entry& e);
@@ -242,7 +250,7 @@ private:
     std::vector<Completed> completed_;
     size_t gpuChunks_ = 0;
     dvec3 camera_{0.0};
-    bool sandMoves_ = false;
+    bool sandMoves_ = false, waterMoves_ = false;
     u64 chunksGenerated_ = 0;
     size_t lastCompleted_ = 0; // chunks finished in the last update (sizes the submit budget)
     std::shared_ptr<std::atomic<int>> inFlight_ = std::make_shared<std::atomic<int>>(0);
