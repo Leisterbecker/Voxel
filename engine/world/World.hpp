@@ -105,7 +105,9 @@ public:
 
     struct Stats {
         size_t chunks[MAX_LEVELS] = {};
-        size_t pendingJobs = 0;
+        size_t pendingJobs = 0;     // jobs of the job system (all kinds) plus chunks waiting to be submitted
+        size_t queuedChunks = 0;    // chunks of the boxes waiting to be submitted (World keeps them, D-T11)
+        size_t chunkJobs = 0;       // chunk jobs submitted and not finished
         size_t gpuChunks = 0;
         size_t modifiedChunks = 0;
         size_t waitingForGpu = 0; // chunks without GPU memory (drawn from a coarser level until a retry succeeds)
@@ -164,6 +166,12 @@ private:
         MaterialId uniform = AIR;
         u32 gpu = ChunkGpuSink::INVALID;
         bool retryQueued = false; // in Level::gpuRetry
+        bool submitted = false;   // a generation job runs or waits in the job system
+    };
+    // Chunk to generate, nearest first (D-T11). Entries can go stale (box moved, chunk evicted): checked on pop.
+    struct Queued {
+        float priority;
+        i64vec3 key;
     };
     struct Level {
         std::unordered_map<i64vec3, Entry, I64Vec3Hash> chunks;
@@ -173,6 +181,7 @@ private:
         std::vector<u32> slots;
         std::vector<i64vec3> gpuRetry; // chunks whose upload failed (GPU memory full), retried every update
         bool gridDirty = false;
+        std::vector<Queued> queue; // sorted by priority, highest value first (popped from the back)
     };
     struct Completed {
         int level;
@@ -183,6 +192,8 @@ private:
     bool inBox(const i64vec3& key, const i64vec3& min) const;
     void setTarget(int level, i64vec3 min, dvec3 camera);
     void commit(int level);
+    void dispatch();
+    void submitChunk(int level, const i64vec3& key, float priority);
     bool ensureGpu(int level, const i64vec3& key, Entry& e);
     void retryUploads();
     void releaseGpu(Entry& e);
@@ -206,6 +217,7 @@ private:
     std::vector<Completed> completed_;
     size_t gpuChunks_ = 0;
     u64 chunksGenerated_ = 0;
+    size_t lastCompleted_ = 0; // chunks finished in the last update (sizes the submit budget)
     std::shared_ptr<std::atomic<int>> inFlight_ = std::make_shared<std::atomic<int>>(0);
 };
 

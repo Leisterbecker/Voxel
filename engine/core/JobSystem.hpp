@@ -22,6 +22,11 @@ public:
 
     void submit(float priority, std::function<void()> job, const char* category = "Job");
     size_t pending() const;
+    // Long side jobs (valley fog, tree wind, …) share a limit of workers (D-T11), so they never hold all workers
+    // while chunks wait. Background jobs above the limit wait in their own queue, in priority order.
+    void setBackground(const char* category);
+    void setBackgroundLimit(unsigned n); // default max(1, threads / 3)
+    unsigned backgroundLimit() const { return backgroundLimit_; }
     unsigned threadCount() const { return static_cast<unsigned>(workers_.size()); }
 
     struct CategoryStats {
@@ -38,6 +43,7 @@ private:
         std::atomic<const char*> name{nullptr};
         int scope = 0;
         std::atomic<unsigned long long> queued{0}, running{0}, completed{0}, totalNs{0}, maxNs{0};
+        std::atomic<bool> background{false};
     };
     int category(const char* name);
 
@@ -56,6 +62,9 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::priority_queue<Job> queue_;
+    std::priority_queue<Job> parked_; // background jobs over the limit
+    unsigned backgroundRunning_ = 0;  // under mutex_
+    unsigned backgroundLimit_ = 1;
     std::vector<std::thread> workers_;
     unsigned long long counter_ = 0;
     std::atomic<size_t> running_{0};

@@ -35,6 +35,9 @@
 - [x] Bookmarks (`scenes/bookmarks.json`, Konsole `bm`, auf der Karte)
 - [x] Karteneinstellungen speichern (Ebene, Schnitt, Overlays, Minimap, Zoom, Suchziel) in `user/settings.json` (D-T8)
 - [x] Offene Fenster (F1, F5, F6) und Konsolenverlauf (100 Befehle) speichern (D-T8)
+- [x] Streaming beim schnellen Fliegen: Chunk-Warteliste je Ebene statt unbegrenzter Jobs, lange Nebenjobs begrenzt,
+      Trace im Hintergrund schreiben (D-T11)
+- [ ] Hydrologie-Kacheln in Flugrichtung vorab bauen (Worldgen), damit Worker nicht auf eine Kachel warten
 
 ## Nächste Schritte (Vorschlag, Reihenfolge offen)
 
