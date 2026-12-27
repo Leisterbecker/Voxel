@@ -1,5 +1,5 @@
 {
- "//": "Erzvorkommen (D-H25 bis D-H27), mit scenes/headless_mines.json: Startgegend (Kalk), Schiefer 47 km O / 64 km N, Granit 27 km W / 25 km S; Eisen, Blei, Schwefel, Silber unter dem Start.",
+ "//": "Erzvorkommen (D-H25 bis D-H28), mit scenes/headless_mines.json: Startgegend (Kalk), Schiefer 47 km O / 64 km N, Granit 27 km W / 25 km S; Eisen, Blei, Schwefel, Silber unter dem Start.",
  "size": [960, 540],
  "defaults": {"hour": 11, "debugView": 0},
  "shots": [
@@ -22,6 +22,11 @@
   {"name": "goldquarz", "pos": [-26988.55, 169.36, 24726.75], "look": [10.3, -14.6]},
   {"name": "gold_hell", "pos": [-26948.71, 121.83, 24722.56], "look": [5.3, -68.6]},
   {"name": "wolframklingen", "pos": [-119.49, 96.7, -46.91], "look": [-95.9, 19.2]},
-  {"name": "wolfram_hell", "pos": [-26869.44, 434.8, 24811.54], "look": [158.2, -37.5]}
+  {"name": "wolfram_hell", "pos": [-26869.44, 434.8, 24811.54], "look": [158.2, -37.5]},
+  {"name": "obsidianplatten", "pos": [52.42, -81.99, 17.01], "look": [89.8, 0.7]},
+  {"name": "obsidian_hell", "pos": [-72.18, -70.08, 59.84], "look": [104.7, 22.9]},
+  {"name": "obsidian_glut", "pos": [-32.1, -145.13, -82.45], "look": [49.4, -13.6]},
+  {"name": "mithrilspitzen", "pos": [94.51, -521.45, 39.29], "look": [176.6, -28.6]},
+  {"name": "mithril_moos", "pos": [-44.82, -574.43, -55.39], "look": [-30.8, -26.0]}
  ]
 }

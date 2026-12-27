@@ -632,6 +632,7 @@ public:
     // Ore deposits (Ores.cpp, D-H25) in a box around a position (voxels); label of the one at a position, empty outside.
     void oresNear(dvec3 center, dvec3 radius, std::vector<OreInfo>& out) const;
     std::string oreLabelAt(dvec3 p) const;
+    double oreHeight(int kind, double x, double z) const; // where to look for a kind bound to the lava belt, NaN = anywhere
     std::vector<std::pair<std::string, std::string>> oreKinds() const; // name, label; the order of OreInfo::kind
     float catacombAir(const Catacomb& c, dvec3 p, const Catacomb::Part** part = nullptr) const; // > 0 inside
     float mineAir(const Mine& m, dvec3 p, const Mine::Part** part = nullptr) const; // voxels, > 0 inside the workings

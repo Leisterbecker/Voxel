@@ -742,6 +742,12 @@
     {"name": "ore_gold_light", "color": "#f6d566", "variation": 0.08, "emissive": 0.12, "acoustic": "metal"},
     {"name": "ore_tungsten", "color": "#26242c", "variation": 0.12, "acoustic": "metal"},
     {"name": "ore_tungsten_edge", "color": "#5b5966", "variation": 0.1, "acoustic": "metal"},
-    {"name": "ore_tungsten_glow", "color": "#5a94f0", "variation": 0.08, "emissive": 0.28, "acoustic": "glass"}
+    {"name": "ore_tungsten_glow", "color": "#5a94f0", "variation": 0.08, "emissive": 0.28, "acoustic": "glass"},
+    {"name": "ore_obsidian", "color": "#17121f", "variation": 0.1, "acoustic": "glass"},
+    {"name": "ore_obsidian_edge", "color": "#6f6590", "variation": 0.14, "emissive": 0.03, "acoustic": "glass"},
+    {"name": "ore_obsidian_crust", "color": "#a39a90", "variation": 0.12, "acoustic": "stone"},
+    {"name": "ore_mithril", "color": "#6a93c4", "variation": 0.08, "emissive": 0.04, "acoustic": "metal"},
+    {"name": "ore_mithril_glow", "color": "#4aa6ee", "variation": 0.05, "emissive": 0.3, "acoustic": "metal"},
+    {"name": "ore_mithril_dark", "color": "#34465f", "variation": 0.12, "acoustic": "metal"}
   ]
 }
