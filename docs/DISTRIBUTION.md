@@ -168,6 +168,60 @@ Beziehungen gelten je Fraktion; hier die Neigung des Volkes.
   Goblinviertel in der Ork-Stadt); Ork-Stadt ≥ ≈ 300 km von Haldenburg (Grenzland dazwischen).
 * **Startgegend**: gemäßigter Wald nahe dem Meer, im Grenzbereich von Haldingern, Brennoren und Seyrin.
 
+## Zahl der Orte (abgestimmt 2026-12-27, „passt erstmal“)
+
+Planet ≈ 25 Mio. km², Land 34 % ≈ 8,5 Mio. km². Zusammen ≈ 750 Dörfer, ≈ 3000 Orte aller Stufen (im Mittel ein Ort je
+≈ 50 km; Kernräume belebt, sonst Wildnis mit Ruinen). Ruinen früherer Orte zusätzlich ≈ dreimal so viele. Erzeugt wird
+erst beim Annähern. Später kommen Strukturen ohne Volk dazu – dann ggf. ausdünnen.
+
+* **Zwergenstädte imposant** (Nutzer): wenige, sehr große Städte; jede Bergstadt mit monumentalem Tor (weithin sichtbar),
+  Haupthalle ≥ 200 m hoch mit Häusern an den Wänden, Brücken über Schluchten, Ahnenstandbilder, Wasser. Torvarnheim ≈ 3 km
+  breit, 1,5 km tief; Bergstädte 1–2 km; dazu verlassene Hallen gleicher Größe.
+* **Kleine Orte vielfältig** (Nutzer): Besiedlungsform je Ort variieren (Haufendorf, Straßendorf, Angerdorf, Runddorf,
+  Hangdorf, Einzelhöfe, Weiler am Bach …). Selten kleine Wälle, Gräben, Landwehren an Grenzen.
+
+| Volk | Hauptstätte | Städte | Dörfer | Weiler, Höfe, Lager | Besonderes |
+|---|---|---|---|---|---|
+| Seyrin | Serhaven | 6 Hafenstädte | 60 | 150 | 30 Leuchttürme, Handelsposten |
+| Haldinger | Haldenburg | 4 Städte, 8 Burgen | 120 | 400 | 10 Klöster, 60 Tavernen |
+| Brennoren | Dun Corrach | 6 große Ringwälle | 50 | 200 | 30 Steinkreise |
+| Ruvaner | Ruvenbrück | 5 Flussstädte | 70 | 150 | 40 Zollstellen, Fähren |
+| Teyren | Hohenmark | 2 Grenzstädte, 10 Burgen | 30 | 120 Gutshöfe | 60 Wachtürme |
+| Azhur | Brunnen der Sieben Wege | – | 3 feste Wasserorte | 80 wandernde Lager | 40 Karawansereien |
+| Tamareth | Tamar | 3 Oasenstädte | 15 | 20 | – |
+| Halyten | Halyt-Ksar | 2 Felsstädte | 12 | 20 Salzwerke, Minen | – |
+| Kaerlen | Winterlager | – | 8 Winterlager | 40 Sommerlager | – |
+| Nauri | Walknochenhalle | – | 25 | 40 Jagdlager | – |
+| Skarren | Skarnfjord | 3 Fjordstädte | 40 | 120 Höfe | 15 Wachposten |
+| Saruwen | Pfahlstadt | 3 Pfahlstädte | 45 | 80 | 30 Tempel |
+| Aldren | Passkloster | – | 20 Almdörfer | 60 Hütten | 12 Klöster, 15 Hospize |
+| Hollen | Myzelstadt | 3 Enklaven (eine am Schlund) | – | – | 25 Tavernen/Lager an Tiefenwegen |
+| Torvarn | Torvarnheim | 4 Bergstädte | 10 Bergfesten/Minenhallen | 20 Handelsorte am Bergfuß | 40 Rasthallen/Posten, 6 verlassene Hallen |
+| Orlen | Kesselhügel | 3 Hügelstädte | 15 + Viertel in 4 Menschenstädten | – | – |
+| Vaskar | Tiefenfeste | 2 Schmelzstädte | 6 Kristallminen | – | 8 Außenposten an kalten Fenstern |
+| Aurdun | Versiegelte Feste | – | – | – | 50 Fundorte oben |
+| Morrdan | Große Werkhalle (Ruine) | 5 verfallene Städte | – | – | 100 Spuren |
+| Vyrden | Baumstadt | 2 Hainstädte | 12 Hainsiedlungen | – | 40 Wächterbäume |
+| Nereth | Riffstadt | 3 Riffstädte | 20 | 30 Grotten | – |
+| Kessari | Brutstätte | 2 | 35 | 50 Brutplätze | – |
+| Kyrrha | Horststadt | 2 Horststädte | 10 Horste | – | – |
+| Thursen | Riesenhalle | – | 4 Steinhallen | – | – |
+| Hurnen | Hornkreis | – | 15 große Lager | 60 Lager | 25 Steinkreise |
+| Ignarr | Glutsee-Halle | – | 2 Hallen | – | – |
+| Sirrith | Singende Halle | – | 5 Kristallhallen | – | – |
+| Olmar | Seestadt der Tiefe | – | 12 Grottendörfer | – | – |
+| Talpen | Großbau | – | 15 Baue | – | – |
+| Vhoss | Leuchtgarten | – | 3 | – | – |
+| Karkinen | Wrackstadt | – | 15 Wrackdörfer | – | – |
+| Selkhar | Robbengrotte | – | 5 Grotten | – | – |
+| Nöcken | – | – | – | – | ≈ 200 einzelne Orte |
+| Orks | Ork-Stadt | 3 Palisadenstädte | 40 | 80 Kriegslager | 10 Tempel |
+| Goblins | Gewimmel | 6 große Baue | 60 Baue | 150 Lager | – |
+| Rattenvolk | großes Nest | 4 große Nester | 40 kleine | – | – |
+| Pilzwesen | Myzelherz | – | 10 Pilzhallen | – | – |
+| Trolle | – | – | – | – | ≈ 60 Lieblingsorte |
+| Kobolde | – | – | – | – | ≈ 300 Hinterlassenschaften |
+
 ## Offen
 
 * Nachbarschaften: welche Völker aneinandergrenzen müssen oder nie dürfen.
