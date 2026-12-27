@@ -777,6 +777,148 @@ std::vector<Figure> makeFigures() {
         for (int s = -1; s <= 1; s += 2) f.add(ell(vec3(s * 0.15f * b.h, b.headC.y + 0.06f * b.h, b.headC.z + 0.36f * b.h), vec3(0.03f * b.h, 0.025f * b.h, 0.03f * b.h)), fc.eyes);
         out.push_back(f);
     }
+    { // Morrdan (extinct), reconstruction: rune-smiths of the tower mages, very technical and magical. Dark steel and brass
+      // plates with rivets, glowing rune core in the chest, mechanical right arm with pistons and a claw, engine pack with
+      // glowing rune coils and pipes, brass monocle lens, beard in metal cuffs, shaved sides with studs, glowing apron runes
+        Figure f{"morrdan", "Morrdan (Rekonstruktion)"};
+        Body b; b.H = 1.42f; b.heads = 4.6f; b.legShare = 0.36f; b.shoulder = 0.60f; b.hip = 0.47f; b.depth = 0.35f; b.limb = 1.55f; b.belly = 0.5f; b.armOut = 0.17f;
+        vary(b); b.build(); setHead(f, b);
+        f.lo.z = -0.7f, f.hi.z = 0.6f, f.lo.x = -0.7f, f.hi.x = 0.7f;
+        f.view = 0.65f;
+        Face fc; fc.skin = f.col("#c89a7a"); fc.hair = f.col("#2a2420"); fc.eyes = f.col("#2a2420"); fc.brows = fc.hair; fc.mouth = fc.hair;
+        fc.nose = 1.7f; fc.browHeavy = 0.8f; fc.faceWidth = 1.1f; fc.jaw = 1.1f;
+        body(f, b, fc.skin);
+        head(f, b, fc);
+        const int steel = f.col("#4a4e56"), steelL = f.col("#6a707a"), brass = f.col("#c09438"), copper = f.col("#b8683a"), glow = f.col("#7ae0ff", true),
+                  glowV = f.col("#b08cff", true), leather = f.col("#4a3424"), rivet = f.col("#d8c070"), dark = f.col("#1e1e22");
+        const float h = b.h;
+        // hair: crest on top, shaved sides with studs; beard braided in metal cuffs
+        f.add(box(b.headC + vec3(0, 0.40f * h, -0.08f * h), vec3(0.10f * h, 0.14f * h, 0.42f * h), 0.03f), fc.hair);
+        for (int s = -1; s <= 1; s += 2)
+            for (int k = 0; k < 3; ++k) f.add(box(b.headC + vec3(s * 0.37f * h, 0.20f * h, -0.15f * h + k * 0.12f * h), vec3(0.5f * V, 0.5f * V, 0.5f * V)), steelL);
+        beard(f, b, fc.hair, 1.4f, 0.26f, 1.2f);
+        for (float t : {0.55f, 0.9f}) {
+            const vec3 c0 = b.headC + vec3(0, -0.27f * h, 0.12f * h);
+            const vec3 p = c0 + vec3(0, -0.1f * h - t * 0.26f, 0.14f * h + 0.05f * t * 0.26f);
+            f.add(frust(p.y - 0.018f, p.y + 0.018f, 0.20f * h * 1.2f * (1.0f - 0.45f * t), 0.20f * h * 1.2f * (1.0f - 0.45f * t), 1.0f, vec3(0, 0, p.z)), brass);
+        }
+        // brass monocle lens over the left eye, strap around the head
+        f.add(frust(b.headC.y - 0.02f * h, b.headC.y + 0.14f * h, 0.10f * h, 0.10f * h, 0.6f, vec3(-0.15f * h, 0, b.headC.z + 0.46f * h)), brass);
+        f.add(ell(vec3(-0.15f * h, b.headC.y + 0.06f * h, b.headC.z + 0.47f * h), vec3(0.07f * h, 0.07f * h, 0.03f)), glow);
+        f.add(frust(b.headC.y + 0.08f * h, b.headC.y + 0.12f * h, 0.43f * h, 0.43f * h, 1.1f, vec3(0, 0, -0.03f * h)), leather).clips = {behind(b.headC.z + 0.3f * h)};
+        // armour: steel shirt, brass breastplate with a glowing rune core, riveted pauldrons
+        trousers(f, b, leather);
+        shirt(f, b, steel, 1.0f, 0.035f);
+        skirt(f, b, steel, b.hipY - 0.10f, 0.04f, 0.04f);
+        stripes(f, steelL, b.hipY - 0.1f, b.hipY + 0.05f, 2.5f * V, vec3(-0.5f, 0, -0.5f), vec3(0.5f, 0, 0.5f));
+        f.add(ell(vec3(0, b.waistY + 0.16f, b.depth * 0.25f), vec3(b.shoulder * 0.33f, 0.17f, b.depth * 0.38f)), brass).clips = {front(b.depth * 0.1f)};
+        const float coreZ = b.depth * 0.63f;
+        f.add(ell(vec3(0, b.waistY + 0.16f, coreZ), vec3(0.085f, 0.085f, 0.035f)), steelL).hasSub = true;
+        f.shapes.back().sub = ell(vec3(0, b.waistY + 0.16f, coreZ), vec3(0.055f, 0.055f, 0.1f));
+        f.add(ell(vec3(0, b.waistY + 0.16f, coreZ - 0.01f), vec3(0.056f, 0.056f, 0.03f)), glow);
+        for (int k = 0; k < 8; ++k) {
+            const float a = k * 0.785f;
+            f.add(box(vec3(std::cos(a) * 0.07f, b.waistY + 0.16f + std::sin(a) * 0.07f, coreZ), vec3(0.5f * V, 0.5f * V, 0.06f)), rivet, PAINT);
+        }
+        for (int s = -1; s <= 1; s += 2) {
+            f.add(ell(vec3(s * (b.shoulder * 0.5f - 0.02f), b.shoulderY - 0.02f, 0), vec3(0.15f, 0.10f, 0.17f)), steel);
+            f.add(ell(vec3(s * (b.shoulder * 0.5f + 0.0f), b.shoulderY - 0.08f, 0), vec3(0.14f, 0.05f, 0.16f)), brass);
+        }
+        // leather apron with glowing rune lines, tool belt
+        f.add(box(vec3(0, (b.knL.y + b.waistY) * 0.5f, b.depth * (0.5f + 0.22f * b.belly) + 0.04f), vec3(0.14f, (b.waistY - b.knL.y) * 0.5f, 0.018f), 0.01f), leather);
+        for (int k = 0; k < 3; ++k) f.add(box(vec3(0, b.knL.y + 0.06f + k * 0.06f, 0.4f), vec3(0.07f - k * 0.015f, 0.4f * V, 0.12f)), glowV, PAINT);
+        belt(f, b, leather, b.waistY - 0.03f, 0.04f, 0.06f);
+        for (int k = 0; k < 3; ++k) f.add(cone(vec3(-0.22f + k * 0.04f, b.waistY - 0.12f, 0.18f), vec3(-0.22f + k * 0.04f, b.waistY - 0.03f, 0.2f), 0.012f, 0.008f), k == 1 ? copper : steelL);
+        boots(f, b, steel, 0.5f, 0.045f);
+        gloves(f, b, leather, 0.4f); // left hand
+        // mechanical right arm: segments, joints, pistons, claw
+        {
+            const vec3 sh = b.shR, el = b.elR, wr = b.wrR;
+            f.add(cone(sh, el, 0.075f, 0.06f), steelL);
+            f.add(cone(el, wr, 0.06f, 0.05f), steel);
+            f.add(ell(el, vec3(0.075f, 0.075f, 0.075f)), brass);
+            f.add(ell(wr, vec3(0.06f, 0.06f, 0.06f)), brass);
+            f.add(cone(glm::mix(sh, el, 0.2f) + vec3(0, 0, 0.08f), glm::mix(el, wr, 0.5f) + vec3(0, 0, 0.07f), 0.014f, 0.014f), copper);
+            f.add(cone(glm::mix(sh, el, 0.3f) + vec3(0.06f, 0, -0.05f), glm::mix(el, wr, 0.6f) + vec3(0.05f, 0, -0.04f), 0.012f, 0.012f), copper);
+            for (float t : {0.3f, 0.6f}) f.add(frust(glm::mix(el, wr, t).y - 0.012f, glm::mix(el, wr, t).y + 0.012f, 0.066f, 0.066f, 1.0f, glm::mix(el, wr, t)), glow);
+            const vec3 hd = glm::normalize(wr - el);
+            for (int k = -1; k <= 1; ++k)
+                f.add(cone(wr + hd * 0.05f + vec3(k * 0.035f, 0, k == 0 ? -0.03f : 0.02f), wr + hd * 0.16f + vec3(k * 0.045f, 0, 0.05f), 0.02f, 0.008f), steelL);
+        }
+        // engine pack on the back: casing, glowing rune coils, two pipes
+        f.add(box(vec3(0, b.waistY + 0.20f, -b.depth * 0.5f - 0.12f), vec3(0.17f, 0.21f, 0.10f), 0.03f), steel);
+        for (int k = 0; k < 3; ++k) {
+            const float y = b.waistY + 0.08f + k * 0.1f;
+            f.add(frust(y - 0.02f, y + 0.02f, 0.075f, 0.075f, 1.0f, vec3(0, 0, -b.depth * 0.5f - 0.22f)), k == 1 ? glowV : glow);
+        }
+        f.add(frust(b.waistY + 0.03f, b.waistY + 0.37f, 0.06f, 0.06f, 1.0f, vec3(0, 0, -b.depth * 0.5f - 0.22f)), brass);
+        for (int s = -1; s <= 1; s += 2) {
+            f.add(cone(vec3(s * 0.12f, b.waistY + 0.38f, -b.depth * 0.5f - 0.12f), vec3(s * 0.14f, b.shoulderY + 0.28f, -b.depth * 0.5f - 0.16f), 0.03f, 0.028f), copper);
+            f.add(frust(b.shoulderY + 0.26f, b.shoulderY + 0.31f, 0.045f, 0.045f, 1.0f, vec3(s * 0.14f, 0, -b.depth * 0.5f - 0.16f)), dark);
+        }
+        out.push_back(f);
+    }
+    { // Morrdan (extinct): only as statues and reliefs in ruins. Angular, stepped armour, square braided beard, rune staff;
+      // rendered as a weathered stone statue on a pedestal with moss and cracks
+        Figure f{"morrdan_statue", "Morrdan (Standbild)"};
+        f.lo.z = -0.5f, f.hi.z = 0.8f;
+        Body b; b.H = 1.45f; b.heads = 4.6f; b.legShare = 0.36f; b.shoulder = 0.60f; b.hip = 0.48f; b.depth = 0.36f; b.limb = 1.55f; b.belly = 0.5f; b.armOut = 0.12f;
+        vary(b); b.build();
+        const float lift = 0.30f; // pedestal height
+        const int stone = f.col("#8a8780"), stoneD = f.col("#6a6862"), stoneL = f.col("#a8a59c"), moss = f.col("#4a6a2e"), crack = f.col("#3a3834");
+        f.add(box(vec3(0, lift * 0.5f, 0), vec3(0.42f, lift * 0.5f, 0.36f), 0.01f), stoneD);
+        f.add(box(vec3(0, lift - 0.02f, 0), vec3(0.45f, 0.02f, 0.39f)), stoneL);
+        Figure body0{"tmp", "tmp"};
+        Face fc; fc.skin = stone; fc.hair = stone; fc.eyes = stoneD; fc.brows = stone; fc.mouth = stoneD; fc.nose = 1.6f; fc.browHeavy = 1.0f; fc.faceWidth = 1.1f;
+        // build the dwarf on its own, then place it on the pedestal
+        Figure d{"d", "d"};
+        d.pal = f.pal, d.glow = f.glow;
+        setHead(d, b);
+        body(d, b, stone);
+        head(d, b, fc);
+        hairCap(d, b, stone, 0.3f, -0.4f, 0.07f);
+        trousers(d, b, stone);
+        shirt(d, b, stoneL, 1.0f, 0.04f);
+        // stepped plates: three tiers on chest and skirt
+        for (int k = 0; k < 3; ++k) {
+            const float y0 = b.waistY + 0.04f + k * 0.08f;
+            d.add(box(vec3(0, y0, b.depth * 0.5f + 0.05f), vec3(0.20f - k * 0.04f, 0.035f, 0.03f)), stone);
+        }
+        d.add(frust(b.hipY - 0.12f, b.waistY, b.hip * 0.5f + 0.09f, b.hip * 0.5f + 0.05f, b.depth / b.hip * 1.25f), stoneL);
+        stripes(d, stoneD, b.hipY - 0.12f, b.waistY, 3 * V, vec3(-0.5f, 0, -0.5f), vec3(0.5f, 0, 0.5f));
+        for (int s = -1; s <= 1; s += 2) d.add(box(vec3(s * (b.shoulder * 0.5f), b.shoulderY - 0.03f, 0), vec3(0.11f, 0.07f, 0.15f), 0.01f), stone);
+        boots(d, b, stone, 0.4f, 0.04f);
+        // square beard of stacked braids
+        for (int k = 0; k < 4; ++k) d.add(box(b.headC + vec3(0, -0.55f * b.h - k * 0.09f, 0.32f * b.h), vec3(0.26f * b.h - k * 0.025f, 0.045f, 0.10f), 0.01f), k % 2 ? stoneD : stone);
+        // flat helm with a square visor brow
+        d.add(box(b.headC + vec3(0, 0.36f * b.h, -0.02f * b.h), vec3(0.46f * b.h, 0.18f * b.h, 0.52f * b.h), 0.02f), stoneD);
+        d.add(box(b.headC + vec3(0, 0.22f * b.h, 0.48f * b.h), vec3(0.42f * b.h, 0.05f * b.h, 0.06f * b.h), 0.01f), stoneD);
+        // rune staff held upright in front
+        d.add(cone(vec3(0.0f, 0.0f, b.depth * 0.5f + 0.32f), vec3(0.0f, b.H + 0.1f, b.depth * 0.5f + 0.32f), 0.025f, 0.025f), stoneD);
+        d.add(box(vec3(0.0f, b.H + 0.12f, b.depth * 0.5f + 0.32f), vec3(0.06f, 0.06f, 0.06f), 0.01f), stone);
+        for (int s = 0; s < 2; ++s) { // arms bent to the staff (forearms point forward)
+            const vec3 el = s ? b.elR : b.elL;
+            d.add(cone(el, vec3(s ? 0.05f : -0.05f, el.y + 0.05f, b.depth * 0.5f + 0.30f), 0.05f * b.limb, 0.045f * b.limb), stone);
+        }
+        // weathering: moss on the tops, cracks, a broken-off corner
+        d.add(ell(b.headC + vec3(0.05f, 0.5f * b.h, 0), vec3(0.2f, 0.06f, 0.2f)), moss, PAINT);
+        d.add(ell(vec3(-0.25f, b.shoulderY + 0.03f, 0), vec3(0.12f, 0.05f, 0.15f)), moss, PAINT);
+        d.add(ell(vec3(0.2f, lift * 0.0f + 0.05f, 0.1f), vec3(0.2f, 0.08f, 0.3f)), moss, PAINT);
+        d.add(box(vec3(0.08f, b.waistY + 0.1f, 0.3f), vec3(0.4f * V, 0.18f, 0.2f)), crack, PAINT);
+        d.add(box(vec3(-0.12f, b.knL.y, 0.3f), vec3(0.4f * V, 0.12f, 0.2f)), crack, PAINT);
+        d.add(ell(b.shR + vec3(0.12f, 0.08f, 0.05f), vec3(0.09f, 0.09f, 0.09f)), 0, CUT);
+        f.pal = d.pal, f.glow = d.glow;
+        for (Shape sh : d.shapes) {
+            sh.offset.y += lift;
+            f.shapes.push_back(sh);
+        }
+        (void)body0;
+        f.height = b.H + lift;
+        f.hi.y = b.H + lift + 0.35f;
+        f.headLo = b.headC.y + lift - 0.6f * b.h - 0.06f, f.headHi = b.headC.y + lift + 0.6f * b.h + 0.1f;
+        f.fineLo = d.fineLo + vec3(0, lift, 0), f.fineHi = d.fineHi + vec3(0, lift, 0);
+        out.push_back(f);
+    }
     { // Kobold: small, big head, big pointed ears, long nose, red pointed cap, smock, bare big feet
         Figure f{"kobold", "Kobold"};
         Body b; b.H = 0.80f; b.heads = 3.2f; b.legShare = 0.30f; b.shoulder = 0.24f; b.hip = 0.21f; b.depth = 0.14f; b.limb = 0.6f; b.belly = 0.3f; b.armOut = 0.2f; vary(b); b.build(); setHead(f, b);
