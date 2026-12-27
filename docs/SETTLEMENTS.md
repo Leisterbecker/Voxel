@@ -656,6 +656,38 @@ Selkhar siehe Gruppe 2.
   die man erst im Licht sieht. Ortsformen: ein Ort am Grund des Schlunds (Gerücht), verwaiste Rastplätze in den tiefsten
   Hallen. Kein Interieur.
 
+### Gruppe 7: Übrige (abgestimmt 2026-12-27)
+
+* **Orks** – Bausatz: ganze Stämme, grob behauene Steine, Lehm mit Stroh, beschlagen mit Schrott der alten Schlachtfelder
+  (Schilde, Klingen, Helme als Zierde), Dächer aus Fellen und Schindeln, überall Banner, Totems und Clanfarben, Schädel von
+  Großtieren an Toren. Gebäude: Langhaus des Clans, Großhalle des Häuptlings, Monolithtempel mit Feuerbecken, Arena und
+  Kampfgrube, Trophäenhalle, Schmiede, Gerberei, Färberei für die Bemalung, Viehpferch, Markt, Wachturm auf Stelzen,
+  Palisade mit Toren. Ortsformen: Palisadendorf eines Clans (häufig), Kriegslager mit Zelten und Gräben, Tempel auf den
+  Ruinen eines alten Schlachtfelds, Grenzwacht auf der Kuppe, Jagdlager, Schrottsammlerlager am Schlachtfeld. Interieur:
+  Feuergrube, Fellhaufen, Waffen und Trophäen an den Wänden, Trommeln, Farbtöpfe für die Bemalung, bemalte Ahnenschädel;
+  in der Häuptlingshalle ein Thron aus Schrott.
+* **Goblins** – Bausatz: alles, was sie finden (Bretter, Schrott, Lumpen, Seile, Knochen), keine geraden Linien, alles
+  geflickt, gestützt, angelehnt; Leitern, Seilzüge, Hängebrücken, Fackeln und Laternen aus Dosen, überall Fallen. Gebäude:
+  Schlafkammer, Fallenwerkstatt, Pilzzucht, Vorratsloch, Versammlungshöhle des Bosses, Ausguck, Seilaufzug, Kammer für
+  Diebesgut. Ortsformen: Höhlenbau im Karst (häufig), Lager im Wald unter Wurzeln, Viertel in der Ork-Stadt, Räubernest an
+  der Straße, Bau in einer Ruine. Interieur: Lumpenhaufen, wackelige Regale, Fallenteile, Töpfe, Diebesgut ohne Ordnung,
+  Thron des Bosses aus Kisten, Käfig für Gefangene.
+* **Rattenvolk** – Bausatz: nur übernommene Orte (Stollen, Katakomben, Kanäle, Keller), Lumpenzelte, Bretterverschläge,
+  Nagespuren, Fässer mit fahl leuchtender Flüssigkeit; kein eigenes Bauen. Gebäude: Nestkammer, Sammelhaufen, Seuchengrube,
+  Brutnest, Schreinwinkel mit seltsamen Götzen, Lauerposten. Ortsformen: großes Nest im Bergwerk, kleines Nest im Stollen
+  (häufig), Kanalnest unter einer Ruine, Kellernest, Plünderlager am Schlachtfeld. Interieur: Nester aus Stroh und Stoff,
+  angefressene Vorräte, Knochen, Glasscherben, leuchtende Fläschchen.
+* **Pilzwesen** – Bausatz: nichts gebaut; Myzel wächst zu Wänden, Bögen und Kammern, Hüte von Riesenpilzen als Dächer,
+  pulsierendes Licht aus den Adern. Gebäude: Myzelherz, Brutbeet junger Pilzwesen, Sporenkammer, Ruhegrund (Pilzwesen, die
+  zurück in den Boden wachsen), Pilgerplatz für die Hollen. Ortsformen: Pilzhalle (häufig), Hexenring im Wald an der
+  Oberfläche, einzelnes Wesen in einer Höhle, verlassene abgestorbene Halle (grau, ohne Licht). Interieur: keine Möbel;
+  Mulden, Becken mit Tropfwasser, schwebende Sporen.
+* **Trolle** – Ortsformen: Brückentroll, Höhlentroll, Waldtroll auf der Lichtung, Bergtroll am Geröll. Ausstattung:
+  Steintürme, glänzende Sammelstücke (je Troll anders: Glas, Münzen, Hörner, Pilze), Felssessel, Moosgarten, Knochenhaufen.
+* **Kobolde** – Ortsformen: Hauskobold im bewohnten Haus, Mühlenkobold, Stollenkobold (Grubenlicht, Klopfzeichen),
+  Ruinenkobold. Ausstattung: winzige Türen in Mauerlücken, Nester aus Stoffresten, Schälchen mit Gaben, kleine Lichter,
+  Werkzeug in Miniatur, geflickte Socken.
+
 ### Interieur (Nutzer 2026-12-27: bei allen Völkern bedenken)
 
 Jedes Gebäude ist begehbar und eingerichtet; Einrichtung aus Bauregeln wie das Haus (Raumaufteilung nach Gebäudeart,
