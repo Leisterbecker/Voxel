@@ -3309,7 +3309,9 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     for (const Placement& still : col->placements) {
         const Placement* at = &still;
         if (still.afloat > 0.0f && stage != 0.0f && still.stage.base > -1e29f) {
-            const int dy = static_cast<int>(std::lround(std::max(still.stage.moves(stage), -still.afloat) / voxelSize_));
+            // On the surface as the columns see it, never below the bed.
+            const float now = still.stage.base + std::max(still.stage.moves(stage), -still.afloat) / voxelSize_;
+            const int dy = static_cast<int>(static_cast<i64>(std::ceil(now - 0.5f)) - still.anchor.y);
             if (dy != 0) {
                 floats.push_back(std::make_unique<Placement>(still));
                 floats.back()->anchor.y += dy;

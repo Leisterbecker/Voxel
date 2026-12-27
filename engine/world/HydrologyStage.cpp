@@ -34,7 +34,7 @@ void Hydrology::buildStage(Tile& t, const std::vector<float>& h, const std::vect
         if (t.lake[k] != NONE) {
             const bool stream = !great.empty() && t.lake[k] == great[k];
             own = t.lake[k], reach[k] = stream ? 260.0f : 60.0f;
-            gain[k] = stream ? 0.8f : 0.35f, low[k] = stream ? 0.8f : 0.5f;
+            gain[k] = stream ? 0.8f : 0.35f, low[k] = 0.8f;
         } else if (h[k] < outlet[k]) {
             gain[k] = low[k] = 0.0f; // the sea keeps its level
         } else if (isRiver[k]) {
