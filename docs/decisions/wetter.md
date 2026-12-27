@@ -932,3 +932,8 @@ Auftrag des Nutzers („Winter ausbauen“), zweiter Teil. Bisher lag Schnee am 
   dem Wind. Selten bei Ruhe, öfter bei Tauwetter und in Böen. Reine Funktion der Zeit auf einem Raster von 6 m, kein Zustand.
 - **Fernsicht**: Wälder werden mit ihrer Last heller oder dunkler (`farfield.comp`).
 - `snow.trees` und `snow.slides` (0 = aus). Test: `weather.treeSnow 1`, dazu `weather.snowDepth 0.3`, `weather.snowCover 1`, `weather.temperature -6`.
+- **Schneetreiben (D-W34)** lief auch über senkrechte Steinflächen und Äste und übermalte sie weiß; jetzt nur noch über Flächen, die unter freiem Himmel liegen und nicht
+  nach beiden Seiten abfallen.
+- **Geprüft** (lavapipe): Dorf am simulierten Wintertag, Steinkreis von Nahem mit voller und halber Last, Tauwetter mit rutschendem Schnee, starker Wind; Winter am Start
+  gerechnet (verschneite und leergewehte Tage wechseln). Szenen ohne Schnee gegen den Stand davor, Validierung ohne Meldungen. Kosten bei einem Bild voller verschneiter
+  Bäume: 1137 → 1201 ms (960 × 540, auf der CPU). Auf echter GPU offen.
