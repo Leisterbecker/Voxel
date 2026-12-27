@@ -356,7 +356,7 @@ const CaveRoom* WorldGenerator::caveRoomAt(dvec3 p, dvec3* center) const {
 
 int WorldGenerator::undergroundBiomeAt(dvec3 p) const {
     const ClimateInfo c = climateAt(p.x, p.z, false);
-    const float depth = c.height - static_cast<float>(p.y);
+    const float depth = c.caveGround - static_cast<float>(p.y);
     if (depth <= caveMinDepth_) return -1;
     CaveRegion cand[MAX_REGION_CANDIDATES];
     const int n = regionCandidates(p, p, cand, MAX_REGION_CANDIDATES);
@@ -366,7 +366,7 @@ int WorldGenerator::undergroundBiomeAt(dvec3 p) const {
 
 int WorldGenerator::caveLayerAt(dvec3 p) const {
     const ClimateInfo c = climateAt(p.x, p.z, false);
-    const float depth = c.height - static_cast<float>(p.y);
+    const float depth = c.caveGround - static_cast<float>(p.y);
     if (depth <= caveMinDepth_) return -1;
     return caveShape(layerDepth(depth * voxelSize_, beltAt(p.x, p.z)) + nUgC_.point3D(p.x, p.y, p.z) * layerWarp_).layer;
 }
@@ -599,7 +599,7 @@ void WorldGenerator::openChunkFaces(const u8* ug, i64vec3 origin, const CaveNois
                         o[axis] += side ? 1 : -1;
                         const vec3 f = (vec3(o) + 0.5f) / 2.0f, g = (vec3(o) + 0.5f) / 8.0f;
                         auto noise = [&](const std::array<float, CN * CN * CN>& n) { return caves_detail::lerp3(n.data(), CN, f.x, f.y, f.z); };
-                        const float depth = col.height[v.x + v.z * N] - (static_cast<float>(origin.y) + (static_cast<float>(o.y) + 0.5f) * c.step);
+                        const float depth = col.caveGround(v.x + v.z * N) - (static_cast<float>(origin.y) + (static_cast<float>(o.y) + 0.5f) * c.step);
                         const vec2 belt = c.deep ? beltAt(static_cast<double>(origin.x) + (o.x + 0.5) * c.step, static_cast<double>(origin.z) + (o.z + 0.5) * c.step) : vec2(0.0f);
                         const CaveShape s = caveShape(layerDepth(depth * voxelSize_, belt) + caves_detail::lerp3(c.ugC.data(), UN, g.x, g.y, g.z) * layerWarp_);
                         if (caveCarved(noise(c.cheese), c.large ? noise(c.cheeseLarge) : 0.0f, noise(c.tunA), noise(c.tunB), depth, s, underground_[ug[vi]],

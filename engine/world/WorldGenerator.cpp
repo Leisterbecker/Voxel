@@ -2513,6 +2513,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     const float curtainThick = std::max(curtainThick_, static_cast<float>(step));
     const float shift = sandShift_;
     bool dunes = false;
+    std::vector<float> moved;
     const SandScope sand(shift); // D-G51; what is remembered per cell (places, spots) steps out of it again
     for (int j = 0; j < NP; ++j)
         for (int i = 0; i < NP; ++i) {
@@ -2525,6 +2526,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             const SpotHit spot = applySpots(c, static_cast<double>(bx + i * step), static_cast<double>(bz + j * step), level); // D-G44
             heights[k] = c.rawHeight;
             dunes |= c.dunes;
+            if (c.sandMoved != 0.0f && i > 0 && j > 0 && i <= N && j <= N) moved.resize(N * N, 0.0f), moved[(i - 1) + (j - 1) * N] = c.sandMoved;
             biomes[k] = c.biome;
             lifts[k] = c.lift;
             rivers[k] = c.river;
@@ -2704,6 +2706,10 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->maxHeight = std::max(col->maxHeight, h);
         }
 
+    if (!moved.empty()) {
+        col->still.resize(N * N);
+        for (int o = 0; o < N * N; ++o) col->still[o] = col->height[o] - moved[o];
+    }
     rockColumns(*col, x0, z0, step); // rock type and folds of the layers (D-G32)
     entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + N * step),
                   static_cast<double>(z0 + N * step), col->entrances);
@@ -3215,7 +3221,7 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
         const VoxelModel& m = structures_.get(p.structure).variants[p.variant].mips[0];
         top = std::max(top, static_cast<float>(p.anchor.y - m.anchor().y + m.size().y));
     }
-    const float bottom = col->minHeight - caveMinDepth_ - 6.0f / voxelSize_;
+    const float bottom = col->minHeight - std::max(7.0f / voxelSize_, static_cast<float>(5 << level)); // layers under the surface, roofs of caves
     r.sandGap = std::max(0.0f, std::max(yMin - top, bottom - yMax));
     return r;
 }
@@ -3295,13 +3301,13 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
 
     // Cave noise at half resolution (17^3 lattice), trilinearly interpolated (Caves.cpp).
     CaveNoise caveNoise{};
-    if (caves) sampleCaveNoise(caveNoise, origin, step, (col->maxHeight - yMin) * voxelSize_);
+    if (caves) sampleCaveNoise(caveNoise, origin, step, ((col->still.empty() ? col->maxHeight : std::max(col->maxHeight, *std::max_element(col->still.begin(), col->still.end()))) - yMin) * voxelSize_);
 
     for (int z = 0; z < N; ++z)
         for (int x = 0; x < N; ++x) {
             const int ci = x + z * N;
             if (caves) prepareCaveColumn(caveNoise, x, z);
-            const float h = col->height[ci];
+            const float h = col->height[ci], below = col->caveGround(ci) - h; // D-G51
             const SurfaceBiome& biome = surface_[col->biome[ci]];
             const u8 flags = col->flags[ci];
             MaterialId surfaceMat = biome.surface, subMat = biome.subsurface;
@@ -3381,7 +3387,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
                     else if (depth <= std::max(static_cast<float>(step), 1.0f)) m = surfaceMat;
                     else if (depth < biome.subsurfaceDepth + step) m = subMat;
                     else m = layer();
-                    if (caves && depth > caveMinDepth_) m = carveCave(caveNoise, x, y, z, depth, wy, col->biome[ci], m, ug);
+                    if (caves && depth > caveMinDepth_ && depth + below > caveMinDepth_) m = carveCave(caveNoise, x, y, z, depth + below, wy, col->biome[ci], m, ug);
                     if (wy > openFace && m != AIR) ug[voxelIndex(x, y, z)] = 0xFF; // outside face of a cliff, no cave wall
                 }
                 ws[voxelIndex(x, y, z)] = m;
@@ -3713,6 +3719,7 @@ WorldGenerator::ClimateInfo WorldGenerator::climateAt(double x, double z, bool w
     info.humidity = raw.humid * 0.5f + 0.5f;
     info.river = c.river;
     info.height = settle(c.rawHeight, x, z, nullptr, nullptr);
+    info.caveGround = info.height - c.sandMoved;
     info.water = std::max(seaLevel_, c.water);
     info.waterKind = c.water > seaLevel_ ? c.waterKind : 0;
     info.biome = climateBiome(selectBiome(seenHeight(info.height, c.lift), info.temperature, info.humidity, raw.detail * 0.03f), raw,

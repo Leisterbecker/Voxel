@@ -589,6 +589,7 @@ public:
         float temperature = 0.5f, humidity = 0.5f; // 0..1
         float river = 0.0f;                        // 0..1 river channel influence
         float height = 0.0f;                       // terrain surface, level-0 voxels (settled)
+        float caveGround = 0.0f;                   // the same without the way the dunes have gone (D-G51): depth of caves
         float water = 0.0f;                        // water surface (voxels): sea level or river/lake surface
         u8 waterKind = 0;                          // 0 none/sea, 1 river, 2 lake/pond/bog pool
         int biome = 0;                             // climate biome (selectBiome)
@@ -916,6 +917,8 @@ private:
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
         bool dunes = false;                      // sand that wanders (D-G51) ...
         float sandShift = 0.0f;                  // ... as far (voxels) as when the column was built
+        std::vector<float> still;                // ground where the dunes began: the caves know only that. Empty = `height`
+        float caveGround(int ci) const { return still.empty() ? height[ci] : still[ci]; }
     };
     enum ColumnFlags : u8 {
         COL_PATH = 1, COL_RIVERBED = 2,
