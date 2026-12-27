@@ -2162,6 +2162,78 @@
     },
 
     {
+      "id": "atlantic_herring", "label": "Hering",
+      "//": "Atlantischer Hering (D-C46, Clupea harengus): Schwarmfisch des offenen, kuehlen Kuestenmeers, 30 cm; schlank, silbern mit blaugruenem Ruecken, eine Rueckenflosse, gegabelter Schwanz. Grosse dichte Schwaerme im freien Wasser, tagsueber tiefer, nachts naeher an der Oberflaeche.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.006,
+      "collider": { "width": 0.06, "height": 0.06 },
+      "speeds": { "swim": 0.9, "turn": 5.0 },
+      "school": { "size": [25, 40], "fry": 1.5, "radius": 3.5, "depth": [2.0, 18.0], "minDepth": 8 },
+      "habitat": { "sea": true, "seaTemp": [-1, 16], "waterDistance": 40, "spawnSites": [1, 2], "siteChance": 0.45 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 80,
+      "senses": { "alert": 7, "flee": 3.0, "hearing": 1.0, "nightVision": 0.7, "groupAlarm": 0.9, "heardAlarm": 0.0, "habituate": 20 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Milchner", "share": 0.5 }, { "id": "female", "label": "Rogner", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.15, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.45, "chance": 0.3, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Hering: Ruecken blaugruen, Flanken und Bauch silbern, Flossen grau",
+        "form": "herring", "length": 0.3, "scale": [0.85, 1.15],
+        "back": ["#2c4a52", "#30505a", "#2a4450"], "flank": ["#b8c4c8", "#c4ccd0", "#aeb8bf"], "belly": "#e8ecec",
+        "fins": ["#7a8a90", "#6e7e86"], "eye": "#c8ccc8", "fry": "#a8b4b6"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 40,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 20,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 1], [0.5, 0.6]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 10,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "atlantic_mackerel", "label": "Makrele",
+      "//": "Atlantische Makrele (D-C46, Scomber scombrus): schneller Schwarmfisch des Kuestenmeers im Sommer, 35 cm; spindelfoermig, Ruecken blaugruen mit schwarzen Wellenbaendern, Bauch silbrig weiss, zwei Rueckenflossen, kleine Floesschen vor dem tief gegabelten Schwanz. Jagt in Schwaermen dicht unter der Oberflaeche.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.007,
+      "collider": { "width": 0.07, "height": 0.07 },
+      "speeds": { "swim": 1.5, "turn": 4.0 },
+      "school": { "size": [15, 35], "fry": 1.5, "radius": 3.0, "depth": [1.0, 12.0], "minDepth": 6 },
+      "habitat": { "sea": true, "seaTemp": [8, 20], "waterDistance": 40, "spawnSites": [1, 2], "siteChance": 0.4 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 100,
+      "senses": { "alert": 7, "flee": 3.0, "hearing": 1.0, "nightVision": 0.5, "groupAlarm": 0.9, "heardAlarm": 0.0, "habituate": 20 },
+      "needs": { "hungerPerMinute": 0.2, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Milchner", "share": 0.5 }, { "id": "female", "label": "Rogner", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.15, "chance": 0.15, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.5, "chance": 0.3, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Makrele: Ruecken blaugruen schillernd mit schwarzen Wellenbaendern, Flanken silbrig mit Perlmuttschimmer, Bauch weiss",
+        "form": "mackerel", "length": 0.35, "scale": [0.85, 1.15],
+        "back": ["#2a6a6a", "#2e6460", "#28626e"], "flank": ["#b8c8c0", "#c2ccc4", "#b0c0bc"], "belly": "#eceeea",
+        "fins": ["#4a5a5a", "#56645e"], "eye": "#b8b8a8", "spots": "#121818", "fry": "#a8b8b4"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 50,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 1.2, "duration": [15, 40], "gait": "swim", "radius": 30,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.4], [0.3, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 12,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
       "id": "red_deer", "label": "Rothirsch",
       "body": "red_deer", "locomotion": "walker",
       "modelVoxel": 0.036,

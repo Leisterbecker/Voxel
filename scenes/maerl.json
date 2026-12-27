@@ -1,0 +1,10 @@
+{
+  "//": "Maërl-Grund (D-U28): Rotalgenkies ≈ 15 km O / 9 km S des Starts (Grund 11 m, 10,7 °C) und ≈ 24 km O (13 m).",
+  "size": [960, 540],
+  "defaults": { "hour": 12, "debugView": 0 },
+  "shots": [
+    { "name": "maerl_nah", "pos": [15200.0, -9.6, 9408.0], "look": [180, -38] },
+    { "name": "maerl_weit", "pos": [15196.0, -8.5, 9420.0], "look": [170, -18] },
+    { "name": "maerl_ost", "pos": [23600.0, -11.3, -1392.0], "look": [180, -35] }
+  ]
+}

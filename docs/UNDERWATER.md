@@ -92,6 +92,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   Gorgonien direkt an Canyonwänden.
 - D-U27: Seegraswiesen als Auflage auf Sand- und Mischgrund (`sea.meadows`, Charakter `seegraswiese`): kühl Zostera, warm Neptungras
   (`uw_posidonia`); Flora-Feld `temperatureMin`. Testszene `scenes/seagrass.json`.
+- D-U28: Maërl-Grund (Rotalgenkies) als zweite Auflage auf Sand- und Mischgrund 8–30 m (`sea.overlays`, Charakter `maerl`,
+  Knollen `uw_maerl`). Testszene `scenes/maerl.json`.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 
