@@ -906,7 +906,7 @@ Auftrag des Nutzers („Winter ausbauen“), erster Teil. Der Schnee lag überal
 - **Gedächtnis statt Karte**: Die Simulation merkt sich nur einen Vektor, den Wind, der den lockeren Schnee zuletzt geformt hat (`driftX`/`driftZ`, Länge 0–1).
   Starker Wind dreht ihn in etwa fünf Stunden um, ruhiger Neuschnee deckt die Formen zu, Tauwetter ebnet sie ein. Deshalb stimmt das Bild auch nach einem
   Zeitsprung, und es muss nichts gespeichert werden.
-- **Form aus den Höhen ringsum** (`shaders/snow_drift.comp`): Je 0,3-m-Texel der Niederschlagskarte werden die Höhen bis 9 m vor und hinter dem Wind gelesen. Hinter
+- **Form aus den Höhen ringsum** (`shaders/snow_drift.comp`): Je 0,3-m-Texel der Niederschlagskarte werden die Höhen bis 9 m vor und hinter dem Wind lückenlos gelesen (sonst werden dünne Mauern übersehen). Hinter
   einem Hindernis: Lücke am Fuß, Wehe bis zur halben Höhe des Hindernisses, langer Auslauf; davor ein Graben und ein niedriger Wall. Kanten und Kuppen (bis
   30 m Umkreis) werden blank, Mulden voller. Ein gleichmäßiger Hang zählt nicht als Hindernis. Baumkronen zählen nicht, darunter ist der Boden unbekannt.
 - **Grenzen der Menge**: höchstens das Sechsfache der Schneehöhe und 1,2 m; keine Wehe ist steiler, als Schnee liegen bleibt (die Karte gleicht das über einige

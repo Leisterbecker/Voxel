@@ -1055,7 +1055,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             if (snowActive) {
                 if (snowDrift.z > 0.5f) { // where the wind left it (D-W48), from the heights of the precipitation map
                     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, snowDriftPipeline_);
-                    vkCmdDispatch(cmd, (PRECIP_MAP_SIZE.width + 7) / 8, (PRECIP_MAP_SIZE.height / 4 + 7) / 8, 1);
+                    vkCmdDispatch(cmd, (PRECIP_MAP_SIZE.width + 7) / 8, (PRECIP_MAP_SIZE.height / 8 + 7) / 8, 1);
                     computeBarrier(cmd);
                 }
                 vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, snowSurfacePipeline_);

@@ -1,6 +1,6 @@
 #version 460
 // Snowdrifts (D-W48): where the wind of the last days left the snow. Same texels as the precipitation map (precip_map.comp),
-// whose heights it reads; a quarter of the rows per frame. x: share of the weather's snow depth, y: m piled up on top.
+// whose heights it reads; an eighth of the rows per frame. x: share of the weather's snow depth, y: m piled up on top.
 // Twin of snowDriftAt in engine/world/SnowDrift.cpp.
 #extension GL_GOOGLE_include_directive : require
 
@@ -28,7 +28,7 @@ float above(vec2 xz) {
 
 void main() {
     ivec2 id = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 local = ivec2(id.x, id.y * 4 + int(uint(U.origin.w) & 3u));
+    ivec2 local = ivec2(id.x, id.y * 8 + int(uint(U.origin.w) & 7u));
     if (any(greaterThanEqual(local, PRECIP_MAP_SIZE))) return;
     ivec2 cell = precipMapCell(cameraWorldMeters().xz) - PRECIP_MAP_SIZE / 2 + local;
     vec2 xz = (vec2(cell) + 0.5) * A.precipMap.x;
@@ -38,8 +38,9 @@ void main() {
     if (s >= 0.02 && gHere > NO_TOP) {
         vec2 w = normalize(U.snowDrifts.xy), side = vec2(-w.y, w.x);
         vec3 lee = vec3(0.0);
-        float ahead = 0.0, share = 1.0, d = 0.35;
-        for (int i = 0; i < 6; ++i) {
+        float ahead = 0.0, share = 1.0;
+        for (int i = 1; i <= 30; ++i) { // close enough together to meet a thin wall
+            float d = 0.3 * float(i);
             float down = above(xz + w * d), up = above(xz - w * d);
             // Behind an obstacle: a gap at its foot, the drift, then a long tail. A slope as a whole is none.
             float slope = max(-down, 0.0);
@@ -56,8 +57,10 @@ void main() {
                 share = min(share, 1.0 - 0.8 * (1.0 - smoothstep(0.15, 0.5, x)));
                 ahead = max(ahead, 0.2 * H * smoothstep(0.4, 0.9, x) * (1.0 - smoothstep(1.2, 2.6, x)));
             }
-            if (i == 2 || i == 4) share *= 1.0 - 0.7 * smoothstep(0.15, 0.9, -0.5 * (up + down)); // edges and crests are swept
-            d *= 1.9;
+        }
+        for (int i = 0; i < 2; ++i) { // edges and crests are swept
+            float edge = i == 0 ? 1.2 : 4.5;
+            share *= 1.0 - 0.7 * smoothstep(0.15, 0.9, -0.5 * (above(xz + w * edge) + above(xz - w * edge)));
         }
         for (int i = 0; i < 2; ++i) { // the lie of the land: knolls bare, hollows filled
             float far = i == 0 ? 14.0 : 30.0;

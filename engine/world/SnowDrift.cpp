@@ -35,7 +35,7 @@ float smooth(float a, float b, float x) {
 
 } // namespace
 
-SnowDrift snowDriftAt(const std::function<float(dvec2)>& top, dvec2 xz, vec2 drift, float base) {
+SnowDrift snowDriftAt(const std::function<float(dvec2)>& top, dvec2 xz, vec2 drift, float base, float step) {
     SnowDrift r;
     const float s = std::min(glm::length(drift), 1.0f);
     if (s < 0.02f || base <= 0.0f) return r;
@@ -46,8 +46,8 @@ SnowDrift snowDriftAt(const std::function<float(dvec2)>& top, dvec2 xz, vec2 dri
         const float h = top(xz + dvec2(off));
         return h < -1e6f ? 0.0f : h - here;
     };
-    float lee[3] = {}, ahead = 0.0f, share = 1.0f, d = 0.35f;
-    for (int i = 0; i < 6; ++i, d *= 1.9f) {
+    float lee[3] = {}, ahead = 0.0f, share = 1.0f;
+    for (float d = step; d < 9.1f; d += step) { // close enough together to meet a thin wall
         const float down = above(w * d), up = above(-w * d);
         // Behind an obstacle: a gap at its foot, the drift, then a long tail. A slope as a whole is none.
         const float slope = std::max(-down, 0.0f);
@@ -63,8 +63,9 @@ SnowDrift snowDriftAt(const std::function<float(dvec2)>& top, dvec2 xz, vec2 dri
             share = std::min(share, 1.0f - 0.8f * (1.0f - smooth(0.15f, 0.5f, x)));
             ahead = std::max(ahead, 0.2f * H * smooth(0.4f, 0.9f, x) * (1.0f - smooth(1.2f, 2.6f, x)));
         }
-        if (i == 2 || i == 4) share *= 1.0f - 0.7f * smooth(0.15f, 0.9f, -0.5f * (up + down)); // edges and crests are swept
     }
+    for (const float edge : {1.2f, 4.5f}) // edges and crests are swept
+        share *= 1.0f - 0.7f * smooth(0.15f, 0.9f, -0.5f * (above(w * edge) + above(-w * edge)));
     for (const float far : {14.0f, 30.0f}) { // the lie of the land: knolls bare, hollows filled
         const float bulge = -0.5f * (above(w * far) + above(-w * far)) / far;
         share *= bulge > 0.0f ? 1.0f - 0.55f * smooth(0.03f, 0.18f, bulge) : 1.0f + 0.5f * smooth(0.03f, 0.18f, -bulge);
