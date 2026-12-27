@@ -12,15 +12,6 @@
 
 namespace game {
 
-namespace {
-// Test prop for the usable-object interface (`usable test`): a chest from items.json that opens and closes.
-struct TestProp {
-    std::string closed, open; // item ids of the two models
-    bool isOpen = false;
-    float yaw = 0.0f;
-    player::Inventory contents{std::vector<player::ItemStack>(8)}; // what lies in it (D-P4)
-};
-} // namespace
 
 void Game::initPlayerBody(const nlohmann::json& settings) {
     player::Appearance look;
@@ -61,6 +52,7 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
         for (const char* id : {"pickaxe", "axe", "shovel"})
             if (items_.find(id)) inv.add(items_, id, 1);
     }
+    initSurvival(); // health, clothing, campfires (D-P10), after the items and the inventory
     selectHotbar(0);
     const auto& ps = settings.at("player");
     rightHandItem_ = ps.value("rightHand", rightHandItem_);
@@ -99,8 +91,10 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
                  "Stellt eine Testtruhe (benutzbares Objekt) im Blick vor den Spieler (Standard 2 m) bzw. entfernt alle",
                  [this](const Args& a) {
                      if (a.size() >= 2 && a[1] == "clear") {
-                         const auto v = registry_.view<TestProp>();
-                         registry_.destroy(v.begin(), v.end());
+                         std::vector<entt::entity> gone; // only the test chests, not belongings or supplies
+                         for (auto [e, box] : registry_.view<player::Container>().each())
+                             if (box.label == "Truhe") gone.push_back(e);
+                         registry_.destroy(gone.begin(), gone.end());
                          return;
                      }
                      const double dist = (a.size() >= 3 ? std::stod(a[2]) : 2.0) / voxelSize_;
@@ -112,63 +106,11 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
                          p.y = static_cast<double>(hit->voxel.y + 1);
                      const entt::entity e = registry_.create();
                      registry_.emplace<Transform>(e).position = p;
-                     auto& prop = registry_.emplace<TestProp>(e, TestProp{"chest", "chest_open", false, tr.yaw + 3.14159265f}); // front to the player
-                     prop.contents.add(items_, "portal_stone", 1, "Norden");
-                     prop.contents.add(items_, "portal_stone", 1, "Küste");
-                     player::Usable u;
-                     u.label = "Truhe";
-                     u.verb = "öffnen";
-                     u.center = vec3(0.0f, 0.25f, 0.0f);
-                     u.halfExtent = vec3(0.38f, 0.27f, 0.38f);
-                     u.onUse = [this](entt::entity self, player::UseContext& ctx) {
-                         auto& prop = ctx.registry.get<TestProp>(self);
-                         prop.isOpen = !prop.isOpen;
-                         ctx.registry.get<player::Usable>(self).verb = prop.isOpen ? "schließen" : "öffnen";
-                         if (!prop.isOpen) {
-                             menu_.close();
-                             updateMouseCapture();
-                             return;
-                         }
-                         if (prop.contents.usedSlots() == 0) {
-                             ctx.notify("Die Truhe ist leer.");
-                             return;
-                         }
-                         // Contents as a menu: take one stack or everything (D-P4).
-                         menu_.open("Truhe", [this, self] {
-                             std::vector<player::MenuEntry> out;
-                             if (!registry_.valid(self)) return out;
-                             auto& c = registry_.get<TestProp>(self).contents;
-                             auto& inv = registry_.get<player::Inventory>(player_);
-                             auto take = [this, &inv](player::ItemStack& st) {
-                                 const int left = inv.add(items_, st.id, st.count, st.tag);
-                                 if (left < st.count) interaction_.notify(std::format("{} genommen", player::stackName(items_, st)));
-                                 if (left > 0) interaction_.notify("Das Inventar ist voll.");
-                                 st.count = left;
-                                 if (st.count <= 0) st = {};
-                             };
-                             for (auto& st : c.slots) {
-                                 if (st.empty()) continue;
-                                 player::MenuEntry m;
-                                 m.label = player::stackName(items_, st) + " nehmen";
-                                 m.detail = std::format("x{}", st.count);
-                                 m.action = [&st, take] { take(st); };
-                                 out.push_back(std::move(m));
-                             }
-                             if (out.size() > 1)
-                                 out.push_back({"Alles nehmen", "", true, [&c, take] {
-                                                    for (auto& st : c.slots)
-                                                        if (!st.empty()) take(st);
-                                                }});
-                             if (out.empty()) return out; // empty: the menu closes itself
-                             out.push_back({"Schließen", "", true, [this] {
-                                                menu_.close();
-                                                updateMouseCapture();
-                                            }});
-                             return out;
-                         });
-                         updateMouseCapture();
-                     };
-                     registry_.emplace<player::Usable>(e, std::move(u));
+                     auto& box = registry_.emplace<player::Container>(e);
+                     box.yaw = tr.yaw + 3.14159265f; // front to the player
+                     box.contents.add(items_, "portal_stone", 1, "Norden");
+                     box.contents.add(items_, "portal_stone", 1, "Küste");
+                     registry_.emplace<player::Usable>(e, containerUsable(box));
                      log::info("Testtruhe bei ({:.1f}, {:.1f}, {:.1f}) m", p.x * voxelSize_, p.y * voxelSize_, p.z * voxelSize_);
                  });
     c.addCommand("give", "give <gegenstand> [anzahl] [zusatz]", "Gegenstand aus items.json ins Inventar legen (zusatz z. B. Ziel eines Portalsteins)",
@@ -320,7 +262,7 @@ void Game::updateInteraction(float dt) {
     trackMovementXp(); // walking and swimming practice (D-P8)
     updateShrines(dt); // awakening, journeys (D-P5)
     interaction_.update(registry_, *world_, view_.head, view_.forward, voxelSize_);
-    if (transit_.phase == 0 && act.hit(player::Action::Interact)) {
+    if (transit_.phase == 0 && !survivalDying() && act.hit(player::Action::Interact)) {
         player::UseContext ctx{registry_, player_, view_.head, voxelSize_, {}};
         if (interaction_.use(ctx) && avatar_) { // a short reach with the free hand
             avatar_->anim().action = 1.0f;
@@ -338,6 +280,7 @@ void Game::drawInteractionUi(float dt) {
     if (inventoryOpen_) drawInventory();
     drawHotbar(); // survival (D-P6)
     drawClimbing(); // stamina (D-P9)
+    drawSurvival(); // health, breath, cold and heat (D-P10)
     drawShrineUi();
 }
 
@@ -362,10 +305,14 @@ void Game::drawInventory() {
             if (ImGui::Button(text.c_str(), ImVec2(92, 60)) && d) {
                 if (d->kind == "tool") rightHandItem_ = held ? "" : st.id; // click a tool: into the right hand (again: away)
                 else if (d->kind == "block") survivalBlock_ = st.id;       // material: into the left hand (D-P6)
+                else if (!d->wear.slot.empty()) wearItem(static_cast<int>(i)); // clothing: put it on (D-P10)
             }
             if (held) ImGui::PopStyleColor();
             if (d && ImGui::IsItemHovered()) {
                 std::string tip = d->kind == "tool" ? (held ? "In der Hand – Klick legt es weg" : "Klick nimmt es in die Hand") : d->name;
+                if (!d->wear.slot.empty())
+                    tip += std::format("\n{}: {:.1f} clo{} – Klick zieht es an", player::wearSlotName(player::wearSlot(d->wear.slot)), d->wear.clo,
+                                       d->wear.waterproof > 0.05f ? std::format(", hält {:.0f} % Regen ab", 100.0f * d->wear.waterproof) : "");
                 // Portal stones point to their shrine (D-P5): direction and distance as a compass.
                 if (st.id == player::ShrineNetwork::STONE_ITEM && !st.tag.empty()) {
                     const auto b = shrines_.bearing(st.tag, registry_.get<Transform>(player_).position, voxelSize_);
@@ -376,6 +323,7 @@ void Game::drawInventory() {
             }
             ImGui::PopID();
         }
+        drawClothing(); // what one wears, building a campfire (D-P10)
         drawSkills(); // ranks and experience (D-P8)
         ImGui::TextDisabled("Tab oder Esc schliesst");
     }
@@ -390,8 +338,9 @@ void Game::appendPlayerInstances(std::vector<VoxelInstance>& out) {
         avatar_->appendInstances(camera_->bodyFeet(registry_.get<Transform>(player_), registry_.get<CharacterBody>(player_)),
                                  voxelSize_, rig.thirdPerson, out);
     appendShrineInstances(out); // placeholder shrines and loose portal stones (D-P5)
-    // Test props (usable test): the item model of their state.
-    for (auto [e, tr, prop] : registry_.view<Transform, TestProp>().each()) {
+    appendSurvivalInstances(out); // campfires (D-P10)
+    // Chests and belongings (usable test, D-P10): the item model of their state.
+    for (auto [e, tr, prop] : registry_.view<Transform, player::Container>().each()) {
         const player::ItemDef* it = items_.find(prop.isOpen ? prop.open : prop.closed);
         const auto m = it ? itemModels_.find(it->id) : itemModels_.end();
         if (!it || m == itemModels_.end()) continue;
@@ -403,6 +352,82 @@ void Game::appendPlayerInstances(std::vector<VoxelInstance>& out) {
         vi.id = 0xFFFE0000u + static_cast<u32>(entt::to_entity(e));
         out.push_back(vi);
     }
+}
+
+player::Usable Game::containerUsable(const player::Container& box) {
+    player::Usable u;
+    u.label = box.label;
+    u.verb = box.takeAll ? "aufheben" : "öffnen";
+    const player::ItemDef* it = items_.find(box.closed);
+    const vec3 size = it ? vec3(it->model.size()) * it->voxel : vec3(0.7f, 0.5f, 0.45f);
+    const float half = 0.5f * std::max(size.x, size.z) + 0.03f;
+    u.center = vec3(0.0f, 0.5f * size.y, 0.0f);
+    u.halfExtent = vec3(half, 0.5f * size.y + 0.02f, half);
+    u.onUse = [this](entt::entity self, player::UseContext&) { openContainer(self); };
+    return u;
+}
+
+void Game::openContainer(entt::entity self) {
+    auto& box = registry_.get<player::Container>(self);
+    auto& inv = registry_.get<player::Inventory>(player_);
+    auto take = [this, &inv](player::ItemStack& st) {
+        const int left = inv.add(items_, st.id, st.count, st.tag);
+        if (left < st.count) interaction_.notify(std::format("{} genommen", player::stackName(items_, st)));
+        if (left > 0) interaction_.notify("Das Inventar ist voll.");
+        st.count = left;
+        if (st.count <= 0) st = {};
+    };
+    if (box.takeAll) { // belongings: everything at once, back into the same slots where free; the bundle goes when it is empty
+        for (size_t i = 0; i < box.contents.slots.size() && i < inv.slots.size(); ++i)
+            if (inv.slots[i].empty() && !box.contents.slots[i].empty()) {
+                inv.slots[i] = std::move(box.contents.slots[i]);
+                box.contents.slots[i] = {};
+            }
+        for (auto& st : box.contents.slots)
+            if (!st.empty()) take(st);
+        if (box.contents.usedSlots() == 0) {
+            interaction_.notify(box.label + " aufgehoben.");
+            registry_.get<player::Usable>(self).enabled = false; // removed in updateSurvival
+        }
+        return;
+    }
+    box.isOpen = !box.isOpen;
+    registry_.get<player::Usable>(self).verb = box.isOpen ? "schließen" : "öffnen";
+    if (!box.isOpen) {
+        menu_.close();
+        updateMouseCapture();
+        return;
+    }
+    if (box.contents.usedSlots() == 0) {
+        interaction_.notify("Die " + box.label + " ist leer.");
+        return;
+    }
+    // Contents as a menu: take one stack or everything (D-P4).
+    menu_.open(box.label, [this, self, take] {
+        std::vector<player::MenuEntry> out;
+        if (!registry_.valid(self)) return out;
+        auto& c = registry_.get<player::Container>(self).contents;
+        for (auto& st : c.slots) {
+            if (st.empty()) continue;
+            player::MenuEntry m;
+            m.label = player::stackName(items_, st) + " nehmen";
+            m.detail = std::format("x{}", st.count);
+            m.action = [&st, take] { take(st); };
+            out.push_back(std::move(m));
+        }
+        if (out.size() > 1)
+            out.push_back({"Alles nehmen", "", true, [&c, take] {
+                               for (auto& st : c.slots)
+                                   if (!st.empty()) take(st);
+                           }});
+        if (out.empty()) return out; // empty: the menu closes itself
+        out.push_back({"Schließen", "", true, [this] {
+                           menu_.close();
+                           updateMouseCapture();
+                       }});
+        return out;
+    });
+    updateMouseCapture();
 }
 
 void Game::updateHeldItems() {

@@ -60,6 +60,11 @@ struct Trace {
     std::filesystem::path file;
     std::vector<CounterSample> counters; // main thread only
     std::filesystem::path finished;
+    std::atomic<bool> writing{false}; // the file is written on its own thread (the main thread does not wait)
+    std::thread writer;
+    ~Trace() {
+        if (writer.joinable()) writer.join();
+    }
 };
 Trace& trace() {
     static Trace t;
@@ -107,7 +112,32 @@ int registerName(const char** names, std::atomic<int>& count, int max, const cha
     return n;
 }
 
-void writeTrace(Trace& t) {
+// What a finished trace writes, taken out of the live buffers in one short step on the main thread.
+struct TraceSnapshot {
+    struct Thread {
+        u32 tid;
+        std::string name;
+        std::vector<Event> events;
+    };
+    std::vector<Thread> threads;
+    std::vector<CounterSample> counters;
+    u64 startNs = 0, endNs = 0;
+    std::filesystem::path file;
+};
+
+TraceSnapshot takeTrace(Trace& t) {
+    TraceSnapshot snap;
+    for (const auto& b : t.buffers) {
+        std::lock_guard lock(b->mutex);
+        snap.threads.push_back({b->tid, b->name, {}});
+        snap.threads.back().events.swap(b->events);
+    }
+    snap.counters.swap(t.counters);
+    snap.startNs = t.startNs, snap.endNs = t.endNs, snap.file = t.file;
+    return snap;
+}
+
+void writeTrace(const TraceSnapshot& t) {
     std::string out = "{\"displayTimeUnit\":\"ms\",\"traceEvents\":[\n";
     bool first = true;
     auto add = [&](const std::string& e) {
@@ -116,22 +146,19 @@ void writeTrace(Trace& t) {
         first = false;
     };
     size_t events = 0;
-    for (const auto& b : t.buffers) {
-        std::lock_guard lock(b->mutex);
-        add(std::format(R"({{"name":"thread_name","ph":"M","pid":1,"tid":{},"args":{{"name":"{}"}}}})", b->tid, b->name));
-        for (const Event& e : b->events) {
-            add(std::format(R"({{"name":"{}","ph":"X","pid":1,"tid":{},"ts":{:.3f},"dur":{:.3f}}})", e.name, b->tid,
+    for (const auto& b : t.threads) {
+        add(std::format(R"({{"name":"thread_name","ph":"M","pid":1,"tid":{},"args":{{"name":"{}"}}}})", b.tid, b.name));
+        for (const Event& e : b.events) {
+            add(std::format(R"({{"name":"{}","ph":"X","pid":1,"tid":{},"ts":{:.3f},"dur":{:.3f}}})", e.name, b.tid,
                             (e.start - t.startNs) / 1000.0, e.dur / 1000.0));
             ++events;
         }
-        b->events.clear();
     }
     for (const CounterSample& c : t.counters) {
         const char* name = c.id == -1 ? "Frame ms" : c.id == -2 ? "GPU ms" : counterName(c.id);
         add(std::format(R"({{"name":"{}","ph":"C","pid":1,"ts":{:.3f},"args":{{"value":{:.3f}}}}})", name,
                         (c.ts - t.startNs) / 1000.0, c.value));
     }
-    t.counters.clear();
     out += "\n]}\n";
     std::error_code ec;
     if (t.file.has_parent_path()) std::filesystem::create_directories(t.file.parent_path(), ec);
@@ -207,9 +234,16 @@ void endFrame() {
             b.events.push_back({"Frame", f.frameStart, now - f.frameStart});
         }
         if (now >= t.endNs) {
+            // Formatting a trace takes seconds; before, the main thread did it and the game stood still (D-T11).
             t.active = false;
-            writeTrace(t);
-            t.finished = t.file;
+            t.writing = true;
+            if (t.writer.joinable()) t.writer.join();
+            t.writer = std::thread([&t, snap = takeTrace(t)] {
+                writeTrace(snap);
+                std::lock_guard lock(t.mutex);
+                t.finished = snap.file;
+                t.writing = false;
+            });
         }
     }
     {
@@ -370,7 +404,8 @@ Summary summarize(const std::vector<FrameRecord>& frames) {
 bool startTrace(double seconds, std::filesystem::path file) {
     Trace& t = trace();
     std::lock_guard lock(t.mutex);
-    if (t.active) return false;
+    if (t.active || t.writing) return false;
+    if (t.writer.joinable()) t.writer.join();
     for (const auto& b : t.buffers) {
         std::lock_guard bl(b->mutex);
         b->events.clear();
@@ -384,7 +419,7 @@ bool startTrace(double seconds, std::filesystem::path file) {
     return true;
 }
 
-bool tracing() { return trace().active.load(); }
+bool tracing() { return trace().active.load() || trace().writing.load(); }
 
 std::filesystem::path pollTraceFinished() {
     Trace& t = trace();

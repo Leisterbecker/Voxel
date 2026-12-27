@@ -296,7 +296,10 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     resolveBuildMaterials(settings);
 
     jobs_ = std::make_unique<JobSystem>(settings.value("workerThreads", 0));
-    log::info("Job system: {} worker threads", jobs_->threadCount());
+    // Long side jobs share a part of the workers so chunks keep streaming (D-T11).
+    for (const char* c : {"Talnebel", "Stimmung", "Baeume im Wind", "Orographie", "Wind im Gelaende", "Bergwolken", "Fernfeld"})
+        jobs_->setBackground(c);
+    log::info("Job system: {} worker threads ({} for side jobs)", jobs_->threadCount(), jobs_->backgroundLimit());
 
     const auto& win = settings.at("window");
     window_ = std::make_unique<Window>("Voxel", options_.width ? options_.width : win.value("width", 1600),
@@ -1300,6 +1303,7 @@ int Game::run() {
         const auto& act = registry_.get<player::PlayerActions>(player_);
         players_->control(tr, pc, registry_.get<Locomotion>(player_), act, time);
         applySkillBonuses(); // practice: faster walking and swimming (D-P8)
+        applySurvivalEffects(); // freezing or overheated: slower; dying: still (D-P10)
         updateClimbing(dt);  // walls and ladders (D-P9)
         auto& rig = registry_.get<player::CameraRig>(player_);
         if (act.hit(player::Action::ToggleView)) rig.thirdPerson = !rig.thirdPerson;
@@ -1328,6 +1332,7 @@ int Game::run() {
             body.velocity = dvec3(0);
             pc.flying = true;
         }
+        updateSurvival(dt); // harm, death and waking up, campfires (D-P10)
         updatePlayback(dt);
         {
             player::PlayerCamera::Frame cf;
