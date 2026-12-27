@@ -41,6 +41,7 @@ creatures::CreatureContext Game::creatureContext(float dt, double time) const {
     c.world = world_.get();
     c.materials = materials_.get();
     c.generator = generator_.get();
+    c.jobs = jobs_.get();
     c.voxelSize = voxelSize_;
     c.time = time;
     c.dt = std::min(dt, 0.1f);
@@ -187,7 +188,14 @@ void Game::registerCreatureCommands() {
                 k.yaw = static_cast<float>(glm::degrees(std::atan2(d.x, -d.z)));
                 k.pitch = static_cast<float>(glm::degrees(std::atan2(d.y, std::hypot(d.x, d.z))));
                 setCamera(k);
-                log::info("Blick auf {}", creatures_->describe(registry_, best));
+                {
+                    const dvec3 tp = tr.position * static_cast<double>(voxelSize_);
+                    log::info("Blick auf {} bei {:.1f},{:.1f},{:.1f}", creatures_->describe(registry_, best), tp.x, tp.y, tp.z);
+                    if (const auto& bm = registry_.get<creatures::Motion>(best); bm.hasBuilding) {
+                        const dvec3 bp = bm.building * static_cast<double>(voxelSize_);
+                        log::info("  lebt am Bau bei {:.1f},{:.1f},{:.1f}", bp.x, bp.y, bp.z);
+                    }
+                }
                 return;
             }
             throw std::runtime_error("creature spawn <art> [anzahl] [abstand] [baby|juvenile|adult] | creature do <aktion> [art] [sekunden] | creature look [art] [abstand] [home|hill] | "

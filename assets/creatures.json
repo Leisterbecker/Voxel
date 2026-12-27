@@ -788,6 +788,9 @@
       "group": [1, 1],
       "homeRadius": 55,
       "perchHeight": [3.0, 10.0],
+      "//ledges": "Brutplatz an Tuermen, Ruinen, Hoefen, im Dorf (D-C44): Falken mit einem solchen Ort im Umkreis leben dort, sitzen und schlafen auf Mauerkronen, Simsen und Daechern.",
+      "ledges": { "places": ["tower", "ruins", "farmstead", "castle_ruin", "chapel_ruin", "mill_ruin", "deserted_village", "monastery", "aqueduct",
+                             "broken_bridge", "wall_gate", "watchtower", "village"], "radius": 200, "share": 0.75 },
       "senses": { "alert": 35, "flee": 12, "hearing": 1.0, "nightVision": 0.2, "groupAlarm": 0.2, "habituate": 40 },
       "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.025 },
       "sexes": [

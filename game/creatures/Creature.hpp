@@ -214,6 +214,10 @@ struct Motion {
     // Hovering (kestrel, D-C39): over `circle` at `circleAlt` m for `hoverLeft` s more, then lower or on to the next spot.
     bool hovering = false;
     float hoverLeft = 0;
+    // Building of a ledge bird (kestrel, D-C44): its anchor on the ground; the ledges on it are searched once its voxels are loaded.
+    dvec3 building{0};
+    bool hasBuilding = false;
+    bool buildingPending = false; // the lookup is still running
     dvec3 nest{0};          // wading birds with a nest site (stork, D-C36): on top of it
     bool hasNest = false;
     int ascent = 0;         // song flight (skylark): 0 none, 1 climbing, 2 hovering, 3 coming down

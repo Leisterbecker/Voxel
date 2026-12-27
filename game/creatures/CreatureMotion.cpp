@@ -6,6 +6,7 @@
 
 #include "../Components.hpp"
 #include "core/Hash.hpp"
+#include "core/JobSystem.hpp"
 #include "core/Log.hpp"
 #include "physics/Locomotion.hpp"
 #include "world/Materials.hpp"
@@ -184,6 +185,85 @@ bool CreatureSystem::findNestTop(const CreatureContext& ctx, dvec3 around, doubl
         }
     }
     return found;
+}
+
+// Kestrel (D-C44): the nearest place of one of the species' ledge kinds (towers, ruins, farmsteads, the village) within
+// its radius, from the generator's points of interest; the anchor is the place's center on the ground. The first lookup
+// in a region can take seconds (the places are built then), so it runs in a job, one per species and 100-m cell.
+const CreatureSystem::BuildingLookup* CreatureSystem::findBuilding(const CreatureContext& ctx, size_t species, dvec3 around) {
+    const SpeciesDef& sp = cfg_.species[species];
+    if (sp.ledges.empty() || !ctx.generator) return nullptr;
+    if (!ledgesChecked_) { // unknown kinds are an error in creatures.json
+        ledgesChecked_ = true;
+        const auto kinds = ctx.generator->pointOfInterestKinds();
+        for (const SpeciesDef& s : cfg_.species)
+            for (const std::string& n : s.ledges)
+                if (std::none_of(kinds.begin(), kinds.end(), [&](const auto& k) { return k.first == n; }))
+                    throw std::runtime_error("creatures.json: unbekannte Ortsart '" + n + "' in ledges bei " + s.id);
+    }
+    const double cell = 100.0 / voxelSize_;
+    const i64 cx = static_cast<i64>(std::floor(around.x / cell)), cz = static_cast<i64>(std::floor(around.z / cell));
+    const u64 key = hashCombine(hashCombine(static_cast<u64>(species), static_cast<u64>(cx)), static_cast<u64>(cz));
+    auto& slot = buildings_[key];
+    if (!slot) {
+        slot = std::make_shared<BuildingLookup>();
+        ++buildingSearches_;
+        const dvec3 center((static_cast<double>(cx) + 0.5) * cell, around.y, (static_cast<double>(cz) + 0.5) * cell);
+        auto run = [r = slot, gen = ctx.generator, kinds = sp.ledges, center, radius = sp.ledgeRadius / voxelSize_] {
+            const auto t0 = std::chrono::steady_clock::now();
+            double best = 1e30;
+            for (const PointOfInterest& p : gen->pointsOfInterest(center, radius)) {
+                if (std::find(kinds.begin(), kinds.end(), p.kind) == kinds.end()) continue;
+                const double d = glm::length(dvec2(p.position.x - center.x, p.position.z - center.z));
+                if (d < best) {
+                    best = d;
+                    r->anchor = p.position;
+                }
+            }
+            r->found = best < 1e29;
+            r->ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            r->done = true;
+        };
+        if (ctx.jobs) ctx.jobs->submit(-1.0f, std::move(run), "Tiere");
+        else run();
+    }
+    return slot.get();
+}
+
+// Moves a ledge bird's home to its building once the lookup is there (D-C44).
+void CreatureSystem::settleAtBuilding(const CreatureContext& ctx, Creature& c, Motion& m, dvec3 around) {
+    const BuildingLookup* r = findBuilding(ctx, c.species, around);
+    m.buildingPending = r && !r->done;
+    if (!r || !r->done || !r->found) return;
+    buildingMaxMs_ = std::max(buildingMaxMs_, r->ms);
+    ++buildingsFound_;
+    m.building = r->anchor;
+    m.hasBuilding = true;
+    c.home = r->anchor;
+}
+
+// A top or ledge on the building: random columns around its anchor, searched down from above; the first hit must be
+// masonry or wood of the building (not a crown, a bush or water) at least 3.5 m above the generator ground.
+bool CreatureSystem::findLedge(const CreatureContext& ctx, dvec3 building, u64 seed, dvec3& ledge) const {
+    Rng rng(seed ^ 0x1ED6E);
+    const double toV = 1.0 / voxelSize_;
+    for (int i = 0; i < 60; ++i) {
+        const double a = rng.uniform() * 2 * PI, r = std::sqrt(rng.uniform()) * 14.0 * toV;
+        const dvec3 q = building + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+        const double ground = ctx.generator->surfaceAt(q.x, q.z).height;
+        if (!loaded(ctx, dvec3(q.x, ground + 4.0 * toV, q.z))) continue; // voxels not loaded higher up read as air
+        for (double y = ground + 40.0 * toV; y > ground + 3.5 * toV; y -= 1.0) {
+            const MaterialId m = ctx.world->voxel(floorToVoxel(dvec3(q.x, y, q.z)));
+            if (m == AIR) continue;
+            if (ctx.materials->isSolid(m) && !ctx.materials->isLiquid(m) && !ctx.materials->isPlant(m) &&
+                !(m < foliage_.size() && (foliage_[m] || trunk_[m]))) {
+                ledge = dvec3(std::floor(q.x) + 0.5, std::floor(y) + 1.0, std::floor(q.z) + 0.5);
+                return true;
+            }
+            break;
+        }
+    }
+    return false;
 }
 
 bool CreatureSystem::findLookout(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& spot) const {
@@ -2648,6 +2728,7 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
     const SpeciesDef& sp = cfg_.species[c.species];
     auto& tr = reg.get<Transform>(e);
     auto& m = reg.get<Motion>(e);
+    if (m.buildingPending) settleAtBuilding(ctx, reg.get<Creature>(e), m, c.home); // the tower lookup came back (D-C44)
     auto& b = reg.get<Brain>(e);
     const auto& per = reg.get<Perception>(e);
     auto& an = reg.get<CreatureAnim>(e).state;
@@ -2922,6 +3003,13 @@ void CreatureSystem::actBird(entt::registry& reg, const CreatureContext& ctx, en
         if (a.type == ActionType::Rest && lead != entt::null && reg.valid(lead) && reg.get<Motion>(lead).mode == Motion::Mode::Perch &&
             findPerch(ctx, reg.get<Transform>(lead).position, 4.0 * toV, rng.next(), dvec3(0), to, sp.perchHeight) && flyTo(to, Motion::Mode::Perch))
             return;
+        // Ledge birds (kestrel, D-C44): mostly on the tower or ruin of their range, roosting there almost always.
+        if (m.hasBuilding && flatLen(m.building - tr.position) * voxelSize_ < 150.0 &&
+            rng.chance(a.type == ActionType::Rest ? 0.9f : sp.ledgeShare) && findLedge(ctx, m.building, rng.next(), to) &&
+            flyTo(to, Motion::Mode::Perch)) {
+            ++ledgeFlights_;
+            return;
+        }
         if (findPerch(ctx, tr.position, std::max(8.0, sp.perchHeight.y * 1.5) * toV, rng.next(), dvec3(0), to, sp.perchHeight) &&
             flyTo(to, Motion::Mode::Perch))
             return;
