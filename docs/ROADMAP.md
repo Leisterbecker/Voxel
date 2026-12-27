@@ -497,7 +497,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Barriereriffe und Atolle (D-U16), blaue Löcher (D-U18), Kleinrelief gegen Voxelstufen auf Lagunenböden (D-U19)
 - [x] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen, D-U20)
 - [x] Schuttfächer an Canyonmündungen (D-U21)
-- [x] Kaltwasserkorallen bevorzugt an Canyonwänden (D-U24; lebende Korallen direkt an der Wand offen)
+- [x] Kaltwasserkorallen bevorzugt an Canyonwänden (D-U24), lebende Korallen direkt an der Wand (D-U26)
 - [x] Tangwälder als eigener Charakter, Flora-Masken auf 64 Bit (D-U22)
 - [x] Brackwasser vor kleineren Flussmündungen (D-U23; große Ströme: D-G47), Muschelbänke bis 20 m (D-U25)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)

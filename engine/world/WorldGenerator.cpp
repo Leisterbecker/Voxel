@@ -2822,7 +2822,26 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                     }
                 }
                 // Water: candidates the biome's own species (reeds) leave free go to the aquatic flora (D-U4).
-                if (chosen < 0 && depthHere > 0.05f && !(spot && !spot->flora)) chosen = chooseAquatic(static_cast<int>(li), c, x, z, depthHere / voxelSize_, rng.uniform());
+                // Heights 1.2 m away: steepness of the finished ground for the slope test below and, in the sea, for the
+                // choice of the aquatic flora (D-U25: canyon walls and other steep bed the coarse c.gradient does not see).
+                const double probe = 1.2 / voxelSize_;
+                float hx = 0.0f, hz = 0.0f;
+                bool probed = false;
+                auto probeSlope = [&] {
+                    if (!probed) {
+                        hx = compose(sampleRaw(x + probe, z, false), x + probe, z, false).rawHeight; // height only
+                        hz = compose(sampleRaw(x, z + probe, false), x, z + probe, false).rawHeight;
+                        probed = true;
+                    }
+                };
+                if (chosen < 0 && depthHere > 0.05f && !(spot && !spot->flora)) {
+                    float bedSlope = -1.0f;
+                    if (c.waterKind == 0 && uw_.bedSlopeFlora) {
+                        probeSlope();
+                        bedSlope = std::sqrt((hx - land) * (hx - land) + (hz - land) * (hz - land)) / static_cast<float>(probe);
+                    }
+                    chosen = chooseAquatic(static_cast<int>(li), c, x, z, depthHere / voxelSize_, rng.uniform(), bedSlope);
+                }
                 if (chosen < 0) continue;
                 // Avoid steep slopes (per structure: fallen logs need almost flat ground).
                 const Structure& s = structures_.get(chosen);
@@ -2851,9 +2870,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 if (s.nearWater && c.river < 0.04f && c.rawHeight > std::max(seaLevel_, c.water) + 2.5f / voxelSize_ &&
                     !(c.waterDist * voxelSize_ < 14.0f && glm::length(c.gradient) < 0.6f))
                     continue;
-                const double probe = 1.2 / voxelSize_;
-                const float hx = compose(sampleRaw(x + probe, z, false), x + probe, z, false).rawHeight; // height only
-                const float hz = compose(sampleRaw(x, z + probe, false), x, z + probe, false).rawHeight;
+                probeSlope();
                 if (std::max(std::abs(hx - land), std::abs(hz - land)) > s.maxSlope * 1.2f / voxelSize_) continue;
                 if (blockedByPlace(reservedHere, layer.role, x, z)) continue;
                 if (!paths.empty() && poiPathDistance(paths, x, z) < (layer.role == 1 ? 2.2f : 1.2f) / voxelSize_) continue;
