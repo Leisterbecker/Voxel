@@ -226,6 +226,11 @@ assets/          JSON-Daten (siehe README)
   `river_bar`; Klimavarianten über `planet.biomes.zones`), Pflanzen `RiverPlants.cpp`. Karte und Liste aller Ströme in Sekunden: `docs/history/worldgen/tools/rivermap.cpp`. Szene `scenes/rivers.json`.
 * **Moore** (D-G48, `engine/world/Bogs.cpp`, `worldgen.json` → `bogs`): Hochmoor, Strangmoor, Palsamoor, Niedermoor, Erlenbruch als Mikrobiome von `wetland` (Art nach Klima und
   Gegend, Form nach `Sample::ground`/`wetInside`), Deckenmoor als Klimabiom `blanket_bog` mit Torfrinnen. Fundorte: `docs/history/worldgen/tools/bogsites.cpp`, Szene `scenes/bogs.json`.
+* **Badlands, Kältewüste** (D-G49, `engine/world/DryLand.cpp`, `worldgen.json` → `dryLand`): Badlands je Gestein (`geology.types[].badlands`: Biom, Menge je Form), Rinnen nach dem
+  Gefälle (`rainGullies`, reine Funktion, für jeden Hang brauchbar), eigene Schichten je Biom (`"beds"`), ebene Becken `dryBasin`, Mikrobiome nur auf ebenem Boden (`"flat"`).
+  Pflanzen in `DryPlants.cpp`. Formen allein in Sekunden: `docs/history/worldgen/tools/formview.cpp`, Fundorte `tools/drysites.cpp`, Szene `scenes/dryland.json`.
+* **Vulkanland** (D-G49, `engine/world/Volcanic.cpp`, `worldgen.json` → `volcanic`): junge Lava und Asche in Basaltprovinzen (`volcanicYouth`, `lavaAt`), Klimavarianten über
+  `planet.biomes.zones`, große Vulkane des Planeten (`greatVolcano`, ohne Sperren, Teil von `landforms()`).
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome

@@ -1113,10 +1113,9 @@ int WorldGenerator::climateBiome(int biome, const Raw& r, float hReal, float jit
     if (dunes_.enabled && duneSea(r, r.x, r.z) > 0.12f) return dunes_.biome; // sand sea (D-G43)
     // Badlands are carved from soft, layered rock (D-G32): on granite or slate the dry spots carry grass.
     if (rockMap_ && dry_.enabled) { // each rock has its own badlands (D-G49), unless the climate turns them into something else
-        const RockType& rock = rocks_[rockTypeAt(r.x, r.z)];
-        const bool here = rock.badlandBiome >= 0 && badlandShare(r, hReal) > 0.02f;
-        if (surface_[biome].ownRock && !here) biome = badlandsAs_ >= 0 ? badlandsAs_ : biome;
-        if (here && zoneSwap(dry_.source, r, hReal, jitter) == dry_.source) return landSwap(rock.badlandBiome, r);
+        const int bad = badlandShare(r, hReal) > 0.02f ? rocks_[rockTypeAt(r.x, r.z)].badlandBiome : -1; // the climate first: it is cheap
+        if (surface_[biome].ownRock && bad < 0) biome = badlandsAs_ >= 0 ? badlandsAs_ : biome;
+        if (bad >= 0 && zoneSwap(dry_.source, r, hReal, jitter) == dry_.source) return landSwap(bad, r);
     } else if (rockMap_ && surface_[biome].ownRock && badlandsAs_ >= 0 && !rocks_[rockTypeAt(r.x, r.z)].badlands) biome = badlandsAs_;
     return landSwap(zoneSwap(biome, r, hReal, jitter), r);
 }

@@ -1781,7 +1781,7 @@ private:
     };
     void loadVolcanic(const nlohmann::json& def, const std::function<int(const std::string&)>& biomeIndex);
     const GreatVolcano* greatVolcano(double x, double z, float& q, vec2& dir) const;
-    float greatVolcanoHeight(double x, double z) const; // voxels
+    float greatVolcanoHeight(double x, double z, float h, float plain) const; // voxels
     float volcanicYouth(const Raw& r, double x, double z) const;
     Lava lavaAt(const Raw& r, double x, double z) const;
     int volcanicBiome(const Raw& r, double x, double z) const;

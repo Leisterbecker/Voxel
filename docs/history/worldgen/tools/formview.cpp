@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
         std::atomic<int> row{0}; std::vector<std::thread> th;
         for (int t = 0; t < 4; ++t) th.emplace_back([&] { for (int j; (j = row++) <= n;) for (int i = 0; i <= n; ++i) {
             const double x = (cx - H + i * s) * 10, z = (cz - H + j * s) * 10; const int k = i + j * (n + 1);
-            if (kind == "great") { h[k] = gen.greatVolcanoHeight(x, z) * 0.1f; continue; }
+            if (kind == "great") { h[k] = gen.greatVolcanoHeight(x, z, 0, 0) * 0.1f; continue; }
             auto r = gen.sampleRaw(x, z, false); float m; const float g = gen.baseHeight(r, m);
             if (kind == "dry") { WorldGenerator::DryPart p; h[k] = gen.dryForm(r, x, z, g, 1e9f, p) * 0.1f; c[k] = (int)p; }
             else { const auto l = gen.lavaAt(r, x, z); h[k] = l.height; const int b = gen.volcanicBiome(r, x, z); c[k] = b < 0 ? 0 : b == gen.volcanic_.fresh ? 7 : b == gen.volcanic_.smooth ? 8 : b == gen.volcanic_.old ? 9 : b == gen.volcanic_.ash ? 10 : 11; }

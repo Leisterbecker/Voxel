@@ -81,11 +81,13 @@ const WorldGenerator::GreatVolcano* WorldGenerator::greatVolcano(double x, doubl
     return best;
 }
 
-float WorldGenerator::greatVolcanoHeight(double x, double z) const {
+// The ground `h` (voxels) with the volcano on it. Its own lava has buried the hills of the land underneath.
+float WorldGenerator::greatVolcanoHeight(double x, double z, float h, float plain) const {
     float q;
     vec2 dir;
     const GreatVolcano* v = greatVolcano(x, z, q, dir);
-    if (!v) return 0.0f;
+    if (!v) return h;
+    h = glm::mix(h, plain + 0.12f * (h - plain), smoothstep(1.0f, 0.62f, q));
     const float s = 1.0f - q;
     const auto cone = [&](float t) { return v->height * (0.86f * std::pow(1.0f - t, 1.9f) + 0.14f * (1.0f - t) * (1.0f - t) * (1.0f + 2.0f * t)); };
     float up = cone(q);
@@ -101,7 +103,7 @@ float WorldGenerator::greatVolcanoHeight(double x, double z) const {
         up = std::min(up, inside);
         if (rim > 0.14f && v->active) up = std::max(up, wall - depth + 0.3f * v->crater * (1.0f - glm::length(vec2(dir * (q / rim)) - vec2(0.2f, 0.1f)) / 0.3f)); // a cone on the floor
     }
-    return up / voxelSize_;
+    return h + up / voxelSize_;
 }
 
 // How young the volcanic land is, 0 = old and overgrown .. 1 = nothing but lava and ash.

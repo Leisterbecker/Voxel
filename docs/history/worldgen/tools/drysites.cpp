@@ -62,5 +62,6 @@ int main(int argc, char** argv) {
     printf("%zu great volcanoes\n", gen.volcanic_.great.size()); std::vector<std::pair<double, const WorldGenerator::GreatVolcano*>> v;
     for (const auto& g : gen.volcanic_.great) { dvec2 w = gen.worldPosition(g.center) * 0.1; const double P = gen.volcanic_.greatSize; w -= glm::floor(w / P + 0.5) * P; v.push_back({glm::length(w), &g}); }
     std::sort(v.begin(), v.end()); for (size_t i = 0; i < v.size() && (int)i < 3 * want; ++i) { dvec2 w = gen.worldPosition(v[i].second->center) * 0.1; const double P = gen.volcanic_.greatSize; w -= glm::floor(w / P + 0.5) * P;
-        printf("  %.0f,%.0f  r %.0f h %.0f crater %.0f %s\n", w.x, w.y, v[i].second->radius, v[i].second->height, v[i].second->crater, v[i].second->active ? "active" : "asleep"); }
+        double low = 1e9, high = -1e9; for (int a = 0; a < 12; ++a) for (double f : {1.2, 1.9}) { const double e = gen.planet_->elevationAt(v[i].second->center.x + std::cos(a * .5236) * f * v[i].second->radius, v[i].second->center.y + std::sin(a * .5236) * f * v[i].second->radius); low = std::min(low, e), high = std::max(high, e); }
+        printf("  %.0f,%.0f  r %.0f h %.0f crater %.0f %s, land around %.0f..%.0f m\n", w.x, w.y, v[i].second->radius, v[i].second->height, v[i].second->crater, v[i].second->active ? "active" : "asleep", low, high); }
 }
