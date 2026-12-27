@@ -173,6 +173,7 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
     if (caves.contains("wonders")) loadWonders(caves["wonders"]); // D-H17
     if (caves.contains("water")) loadCaveWater(caves["water"]); // D-H14
     if (caves.contains("places")) loadCavePlaces(caves["places"]); // D-H13
+    if (caves.contains("trails") && wonders_.cell > 0.0) loadCaveTrails(caves["trails"]); // D-H30
     if (underground_.size() > 255) throw std::runtime_error("caves.json: at most 255 underground biomes");
     for (size_t l = 0; l < caveLayers_.size(); ++l) {
         float total = 0.0f;

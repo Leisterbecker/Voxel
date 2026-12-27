@@ -485,6 +485,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Erze III: Silber, Gold, Wolfram mit leuchtenden Kristallen (D-H27, Wunsch des Nutzers)
 - [x] Erze IV: Obsidian am Lavagürtel, Mithril im Unterreich (D-H28, Wunsch des Nutzers)
 - [x] Orte im Wandel: kleine Höhlenorte frisch verlassen, überwachsen, verschüttet, überflutet oder eingefroren (D-H29, Wunsch des Nutzers)
+- [x] Vorzeichen und Spurenketten: Zeichen in den Gängen führen zu jedem Wunder (D-H30, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
