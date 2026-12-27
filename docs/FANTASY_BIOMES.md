@@ -36,6 +36,38 @@ Schritte: 1 Oberwelt → 2 Höhlen über dem Lavagürtel → 3 Unterreich und In
 
 Gestrichen: Säulenhain.
 
-### Vorschläge, offen
+**Weitere, angenommen (Nutzer 2026-12-27: alle behalten)**
 
-Siehe Chat 2026-12-27 (Ersatz für den Säulenhain, D. Wundernatur, E. Himmel und Licht, F. Wasser an Land).
+*A. Erbe der Schreinbauer*
+* **Zeitlose Senke** – Mulden/Täler, gemäßigt: Ein Relikt hält die Zeit fast an; Blätter stehen im Fall in der Luft, ein
+  Bach in Zeitlupe, Blüte und Frucht zugleich, Wetter erreicht den Boden nicht. Sehr selten; verwandt mit dem Siegel der Aurdun.
+* **Sternseen** – Hochland/Moor: kreisrunde, vollkommen glatte Seen, die auch am Tag Sterne spiegeln; Steinplatten mit
+  Mustern; nachts leuchtet das Wasser von innen.
+
+*D. Wundernatur (ohne Völkerbezug)*
+* **Bernsteinwald** – warme Nadelwälder: rinnendes Harz, Bernstein mit eingeschlossenen Tieren, goldgelbes Abendlicht.
+* **Riesengras** – feuchte Steppe/Savanne: Gras 4–6 m, Wildwechsel als Gänge, wogende grüne See.
+* **Riesenpilzwald** – feuchte, schattige Täler: Riesenpilze wie Bäume, Hüte bis 20 m, Moos, Sporenlicht.
+* **Wurzelbögen** – Hügelland: Luftwurzeln eines unterirdischen Riesenbaums als Bögen von 10–30 m (Wurzelherz D-H18).
+* **Salzwald** – Salzpfannen: Säulen und Äste aus Salzkristall, Hitzeflimmern, Salzgeister.
+* **Sternsturz** – überall, sehr selten: alter Einschlagkrater mit Kleinklima, fremde Gewächse, schwarzes Metallerz,
+  warmer Boden.
+* **Schattenwald** – dichte Bergwälder: Bäume schlucken Licht, Dämmerung am Mittag, bleiche Pflanzen, gedämpfte Geräusche.
+* **Feenlaub** – Mikrobiom im Laubwald: Laub ganzjährig türkis, violett, silbern; Pilzringe.
+* **Windharfen** – Felsküsten, Grate: vom Wind gefressene Löcher und Röhren, die je nach Wind singen.
+
+*E. Himmel und Licht*
+* **Lichterfjell** – polare Hochtundra: Polarlicht in Schleiern bis zum Boden, Steine und Flechten leuchten im Takt.
+* **Glimmertal** – feuchte Täler/Auen: im Sommer nachts Wolken von Glühwesen, ein Sternenhimmel im Tal.
+
+*F. Wasser an Land*
+* **Sinterkaskaden** – Karst, heiße Quellen: weiße Kalkterrassen, Becken in Türkis, Grün, Rostrot.
+* **Schwebende Wasser** – im Schwebeland: Kugeln und Bänder aus Wasser in der Luft.
+
+## 2. Höhlen über dem Lavagürtel
+
+Bestand (caves): stone, root, mossy, frozen, dripstone, crystal, mushroom_forest, glow_grotto, basalt_halls, magma_depths,
+sand, gypsum, insect_hive, jungle, sulfur, ash, obsidian_fields, frost_basalt; Wunder (Zwergenbrücke, Wurzelherz,
+Spiegelsee, Titanenhand), Bergwerke, Katakomben, Meereshöhlen, Schlund.
+
+Vorschläge: siehe Chat 2026-12-27, offen.
