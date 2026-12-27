@@ -140,6 +140,34 @@ Verderbte Landstriche um die Turmstädte, das Schlachtfeld der Entscheidungsschl
 Magieminerals), elementare Regionen (Feuer, Eis, Blitz), Seuchenland des Rattenvolks, Innere Welt
 (`docs/ideas/unterwelt.md`).
 
+## Stärke in der Gegenwart (abgestimmt 2026-12-27)
+
+Leitgedanke: Der Krieg traf die Bündnisseite und die Nachbarn der Turmmagier am härtesten; wer abseits lebte, ist heute
+vergleichsweise stark; in die Lücken drängen Orks, Goblins und Rattenvolk.
+
+| Stufe | Völker | Trend |
+|---|---|---|
+| zahlreich | Seyrin, Orks, Goblins, Ruvaner, Torvarn | Orks, Goblins, Seyrin wachsen; Ruvaner bauen wieder auf; Torvarn erholen sich langsam |
+| mittel | Haldinger (Hauptlast des Krieges), Brennoren, Azhur, Skarren, Saruwen, Kessari, Hurnen, Teyren, Hollen | Hurnen, Hollen wachsen; Haldinger, Teyren schrumpfen |
+| klein | Tamareth, Halyten, Kaerlen, Nauri, Aldren, Orlen, Vaskar, Vyrden, Nereth, Kyrrha, Talpen, Olmar, Karkinen, Rattenvolk, kleine Pilzwesen | Rattenvolk wächst; Vyrden, Tamareth, Vaskar schrumpfen (Vaskar kippen zur Verderbnis) |
+| sehr wenige | Thursen, Ignarr, Sirrith, Vhoss, Selkhar, Umbren, Aurdun, Trolle, Kobolde, große Pilzwesen | Thursen sterben aus |
+
+## Nachbarschaften (abgestimmt 2026-12-27)
+
+Beziehungen gelten je Fraktion; hier die Neigung des Volkes.
+
+* **Pflichtnachbarn**: Kernlande Haldinger–Brennoren–Ruvaner–Orlen (Talpen darunter); Teyren zwischen Haldingern und der
+  Steppe (Hurnen, Azhur); Torvarn neben Aldren, Skarren, Haldingern; Wüste Tamareth–Azhur–Halyten; Deltas Saruwen–Kessari;
+  Eisküste Nauri–Selkhar; Tiefe Hollen–Torvarn (Tiefenwege), Vaskar–Ignarr; Seyrin-Häfen an fast allen Küsten; Orks am Rand
+  der Kernlande mit Goblins ringsum; Vyrden-Wälder an Rodungsland von Haldingern oder Orks.
+* **Bündnisse**: Haldinger–Torvarn–Aldren (alte Bündnisseite), Ruvaner–Orlen, Hollen–Torvarn, Saruwen–Kessari, Nauri–Selkhar,
+  Orks–Teil der Goblins, Vyrden–Baumgeister–Moosleute.
+* **Konflikte**: Teyren–Hurnen (Steppengrenze), Haldinger–Orks, Vyrden–Orks (Rodung), Torvarn–Goblins (Stollen),
+  Nereth–Seyrin (Seewege, Wracks), Aldren–Kyrrha (Pässe), Talpen–Bauern und Zwerge, Vaskar–Ignarr, Tamareth (alter Verdacht).
+* **Abstände**: Hauptstätten verschiedener Völker ≥ ≈ 150 km auseinander (Ausnahmen: Myzelherz bei der Myzelstadt,
+  Goblinviertel in der Ork-Stadt); Ork-Stadt ≥ ≈ 300 km von Haldenburg (Grenzland dazwischen).
+* **Startgegend**: gemäßigter Wald nahe dem Meer, im Grenzbereich von Haldingern, Brennoren und Seyrin.
+
 ## Offen
 
 * Nachbarschaften: welche Völker aneinandergrenzen müssen oder nie dürfen.
