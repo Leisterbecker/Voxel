@@ -409,3 +409,16 @@ als Meer (`waterKind` 0), der Grund davor war Fels-, Sand- oder Mischgrund wie �
 - Bitgleich mit `estuaries.enabled: false` (Chunk-Prüfsumme `uwhash.cpp`, altes und neues Binary).
 Werkzeug `mouthfind.cpp x z sizeKm stepM` (Mündungen mit Flussbreite, Karte der Fahne). Testszene `scenes/estuary.json` (11 m breiter
 Fluss ≈ 27 km O / 12 km N des Starts). Mangroven in warmen Mündungen später zusammen mit worldgen.
+
+## D-U24 – Kaltwasserkorallen an Canyonwänden
+Offener Punkt aus D-U14. Steiler Meeresgrund nahm bisher immer den Felscharakter mit `onSteep` (meist `hang`): die Wände der Canyons
+waren nackter dunkler Fels. Jetzt nimmt steiler Grund im Tiefen- und Temperaturfenster der Kaltwasserkorallen (220–1100 m) fleckweise den
+Charakter `kaltkorallen` (`underwater.json` → `sea.coralWalls`: `share` 0,55, Flecken von 300 m; dünnt am Rand des Fensters aus).
+Im Hang sind die steilen Stellen vor allem Canyonwände und Rinnen; die Form des Grundes ändert sich nicht (beim Formen fragt `shapeSea`
+ohne Steilheit).
+- Wirkung (Werkzeug `wallfind.cpp`, Canyon der Szene `deep.json`): 302 von 557 steilen Stellen tragen Korallen; an einer Wand in 1000 m
+  Tiefe ist dunkler Fels von 40 000 auf 12 000 Voxel zurückgegangen, Korallenschutt von 82 000 auf 116 000.
+- **Offen**: lebende Korallen direkt an der Wand. Die Flora wählt nach der Steilheit des groben Geländes der Hydrologie (`Composed::gradient`),
+  das die Canyons nicht kennt; ein Flora-Eintrag mit Mindeststeilheit wirkte deshalb kaum (+1 600 Korallenvoxel) und ist wieder entfernt.
+  Dafür bräuchte die Flora-Wahl die echte Steilheit des fertigen Grundes (`WorldGenerator.cpp`, gemeinsame Datei).
+- In 1000 m Tiefe sind die Bilder fast schwarz (D-U11); Aufnahmen `canyonwand`, `canyonwand_weit` in `scenes/deep.json` nur mit Laterne.
