@@ -49,8 +49,8 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`; Titanenhand `TitanHand.cpp`,
                  `wonders.titanHand`, `find titan_hand`, D-H20, Testszene `scenes/titan_hand.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
                  Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), SeaCaves (Höhlen des Meeres: hinter blauen Löchern, in Klippen, unter dem Meeresgrund, `seaCaves`,
-                 `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), Ores (Erzvorkommen: Gänge und Flöze, an Höhlen- und Felswänden mit eigener 3D-Form je Sorte, `ores`, `oresNear`, `find ore_coal|ore_copper|ore_tin|ore_iron|ore_lead|ore_sulfur`, Werkzeug `docs/history/caves/tools/orefind.cpp`,
-                 D-H25, D-H26, Testszene `scenes/ores.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
+                 `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), Ores (Erzvorkommen: Gänge und Flöze, an Höhlen- und Felswänden mit eigener 3D-Form je Sorte, `ores`, `oresNear`, `find ore_coal|ore_copper|ore_tin|ore_iron|ore_lead|ore_sulfur|ore_silver|ore_gold|ore_tungsten|ore_obsidian|ore_mithril`, Werkzeug `docs/history/caves/tools/orefind.cpp`,
+                 D-H25 bis D-H28, Testszene `scenes/ores.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
                  kalten Fenstern, `belt`, `beltAt`/`layerDepth`, D-H9, Testszene `scenes/cave_climates.json`; flüssige Lava mit Seen, Strömen, Fällen, `belt.lava`, D-H10), WaterCaves (Bachschwinden, Seegrotten, Unterwasserhöhlen, D-H3)
                  Underwater (alles unter dem Wasserspiegel: Grund, Unterwasserbiome, Flora, Fundorte; D-U1,
                  `assets/underwater.json`, Abgrenzung `docs/UNDERWATER.md`; Schaar/Halde D-U2, Seecharaktere D-U3,
@@ -226,6 +226,11 @@ assets/          JSON-Daten (siehe README)
   `river_bar`; Klimavarianten über `planet.biomes.zones`), Pflanzen `RiverPlants.cpp`. Karte und Liste aller Ströme in Sekunden: `docs/history/worldgen/tools/rivermap.cpp`. Szene `scenes/rivers.json`.
 * **Moore** (D-G48, `engine/world/Bogs.cpp`, `worldgen.json` → `bogs`): Hochmoor, Strangmoor, Palsamoor, Niedermoor, Erlenbruch als Mikrobiome von `wetland` (Art nach Klima und
   Gegend, Form nach `Sample::ground`/`wetInside`), Deckenmoor als Klimabiom `blanket_bog` mit Torfrinnen. Fundorte: `docs/history/worldgen/tools/bogsites.cpp`, Szene `scenes/bogs.json`.
+* **Badlands, Kältewüste** (D-G49, `engine/world/DryLand.cpp`, `worldgen.json` → `dryLand`): Badlands je Gestein (`geology.types[].badlands`: Biom, Menge je Form), Rinnen nach dem
+  Gefälle (`rainGullies`, reine Funktion, für jeden Hang brauchbar), eigene Schichten je Biom (`"beds"`), ebene Becken `dryBasin`, Mikrobiome nur auf ebenem Boden (`"flat"`).
+  Pflanzen in `DryPlants.cpp`. Formen allein in Sekunden: `docs/history/worldgen/tools/formview.cpp`, Fundorte `tools/drysites.cpp`, Szene `scenes/dryland.json`.
+* **Vulkanland** (D-G49, `engine/world/Volcanic.cpp`, `worldgen.json` → `volcanic`): junge Lava und Asche in Basaltprovinzen (`volcanicYouth`, `lavaAt`), Klimavarianten über
+  `planet.biomes.zones`, große Vulkane des Planeten (`greatVolcano`, ohne Sperren, Teil von `landforms()`).
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome
@@ -276,6 +281,8 @@ assets/          JSON-Daten (siehe README)
   Baums zurückgebogen (Voxel bleiben stehen); je Baum ein gedämpfter Schwinger am Windfeld, Karte 256² × 0,75 m
   (Binding 33) aus `WorldGenerator::swayField`; beleuchtet wird die Ruhelage (`treeRestPos`). `structures.json` →
   `"sway"` (< 0 = starr, hält Kronen daneben fest); `renderer.treeSway.strength 0` = aus.
+* Büsche weichen Körpern aus (D-R32): Laub höchstens 2 m über Boden ist durchlässig (`World::isBrush`, bremst und raschelt; `blocks` statt `isSolid`
+  für Kollision nehmen), `brushPush`/`brushGap` in trace.glsl öffnen eine Lücke um die Körper (`A.pushers`, `pusherVel.z` = Höhe, `.w` = am Boden). Szene `scenes/bushes.json`.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;

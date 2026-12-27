@@ -109,6 +109,11 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
         const float sand = dunes_.enabled ? duneHeight(x, z, duneSea(r, x, z)) * (near ? 1.0f - great.plain : 1.0f) : 0.0f; // D-G43
         h += sand;
         lift += sand;
+        if (planet_ && static_cast<float>(step) * voxelSize_ <= 130.0f && lake[k] <= -1e29f) { // buttes and lava (D-G49)
+            DryPart part;
+            const float form = dryForm(r, x, z, h, 1e9f, part) + lavaForm(r, x, z, h, 1e9f);
+            h += form, lift += form;
+        }
         if (greatRivers_)
             if (const float river = greatRiverLevel(x, z, step); river > -1e29f) h = std::min(h, river - 1.0f), lake[k] = std::max(lake[k], river); // D-G47
         const float level = std::max(seaLevel_, lake[k]);
@@ -140,7 +145,8 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
             const int rock = b.ownRock ? -1 : rockTypeAt(static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step));
             MaterialId cliff = b.cliff;
             float limit = b.cliffSlope;
-            if (rock >= 0 && !rocks_[rock].strata.empty()) cliff = rocks_[rock].strata[0], limit *= rocks_[rock].cliffSlope;
+            if (b.beds >= 0) cliff = beds_[b.beds].strata[0];
+            else if (rock >= 0 && !rocks_[rock].strata.empty()) cliff = rocks_[rock].strata[0], limit *= rocks_[rock].cliffSlope;
             // Sampled this coarsely slopes look gentler than they are: rock shows earlier.
             const float bare = cliff != AIR ? glm::smoothstep(0.55f, 1.05f, slope / std::max(limit, 0.1f)) : 0.0f;
             if (look.cover > 0.02f && bare < 0.5f) {

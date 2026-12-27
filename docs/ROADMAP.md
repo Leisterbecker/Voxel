@@ -73,8 +73,7 @@
 - [x] Portalschreine: Live-Ansicht des Ziels als Voxel, auch in Höhlen (D-R26)
 - [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
-- [ ] Wind in Sträuchern/Laub (Vegetations-Instanzen, Rendering + Welt) und Wegdrücken beim Durchlaufen
-      (Interaktionskarte, Wetter), animiertes Wasser, Wasserfälle
+- [x] Büsche: durchlaufen, Blätter weichen aus und federn nach; Wind auch für Brombeere, Ginster, Palmen, Bambus … (D-R32)
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
 - [x] `AtmosphereState` als einzige Quelle für Dunst, Nebel, Wolken, Wind, Niederschlag; Voreinstellungen und
       Tagesablauf in `weather.json`, weiche Übergänge, F1-Regler (D-W1)
@@ -310,7 +309,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Feuchte Subtropen (Lorbeerwald, Hochgrasland, Zypressensumpf) und Küstenregenwald mit eigenen Kleinstellen (D-G46)
     - [x] Ströme, Deltas, Mangroven, Salzwiesen, Weichholzauen, Galeriewälder mit eigenen Kleinstellen (D-G47)
     - [x] Moortypen: Hochmoor, Niedermoor, Erlenbruch, Strangmoor, Palsamoor, Deckenmoor, Quellmoorkuppen (D-G48)
-    - [ ] Badlands, Mesa, Kältewüste, Vulkanland
+    - [x] Badlands je Gestein, Kältewüste, Hochwüste, Vulkanland mit großen Vulkanen (D-G49)
+    - [ ] Glühende Lava an der Oberfläche, Dampf über Fumarolen und Geysiren (Rendering)
     - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
@@ -481,7 +481,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schmugglerhöhle an Meeresgrotten: Steg, Boot, Waren, verborgener Gang mit Leiter zu einem Ausgang zwischen Felsen an Land (D-H24, Wunsch des Nutzers)
 - [x] Erze I: gemeinsames System mit eigener 3D-Form je Sorte; Kohle, Kupfer, Zinn in Höhlen und an Felswänden (D-H25, Wunsch des Nutzers)
 - [x] Erze II: Eisen, Blei, Schwefel (nahe der Lava) mit eigenen Formen (D-H26, Wunsch des Nutzers)
-- [ ] Erze III: Silber, Gold, Wolfram, Obsidian, Mithril (`docs/ideas/erze.md`)
+- [x] Erze III: Silber, Gold, Wolfram mit leuchtenden Kristallen (D-H27, Wunsch des Nutzers)
+- [x] Erze IV: Obsidian am Lavagürtel, Mithril im Unterreich (D-H28, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
@@ -497,7 +498,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Barriereriffe und Atolle (D-U16), blaue Löcher (D-U18), Kleinrelief gegen Voxelstufen auf Lagunenböden (D-U19)
 - [x] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen, D-U20)
 - [x] Schuttfächer an Canyonmündungen (D-U21)
-- [x] Kaltwasserkorallen bevorzugt an Canyonwänden (D-U24; lebende Korallen direkt an der Wand offen)
+- [x] Kaltwasserkorallen bevorzugt an Canyonwänden (D-U24), lebende Korallen direkt an der Wand (D-U26)
 - [x] Tangwälder als eigener Charakter, Flora-Masken auf 64 Bit (D-U22)
 - [x] Brackwasser vor kleineren Flussmündungen (D-U23; große Ströme: D-G47), Muschelbänke bis 20 m (D-U25)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)

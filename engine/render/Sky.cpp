@@ -318,6 +318,7 @@ void Sky::updateSnowTracks() {
     for (int i = 0; i < N * N; ++i) track_[i] = settle(track_[i]); // fill and follow melting (65k floats)
     if (snowDepth_ <= 0.0f) return;
     for (const PlantPusher& p : pushers_) {
+        if (!p.grounded) continue;
         const float r = p.radius;
         const ivec2 lo = ivec2(glm::floor(dvec2(p.position.x - 1.6 * r, p.position.z - 1.6 * r) / static_cast<double>(texel)));
         const ivec2 hi = ivec2(glm::floor(dvec2(p.position.x + 1.6 * r, p.position.z + 1.6 * r) / static_cast<double>(texel)));
@@ -745,8 +746,8 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.interactionRate = vec4(is.flattenRate, 0.0f, 0.0f, 0.0f);
     for (size_t i = 0; i < pushers_.size(); ++i) {
         const PlantPusher& p = pushers_[i];
-        a.pushers[i] = vec4(static_cast<float>(p.position.x), 0.0f, static_cast<float>(p.position.z), p.radius);
-        a.pusherVel[i] = vec4(p.velocity, 0.0f, 0.0f);
+        a.pushers[i] = vec4(static_cast<float>(p.position.x), static_cast<float>(p.position.y), static_cast<float>(p.position.z), p.radius);
+        a.pusherVel[i] = vec4(p.velocity, p.height, p.grounded ? 1.0f : 0.0f);
     }
     const float d = std::max(glm::length(rel), 100.0f);
     a.lightningShape = vec4(std::max(w.cloudBase + datum_, ground_ + 200.0f), static_cast<float>(strike_.position.y),

@@ -10,7 +10,7 @@
   "rankNames": ["Anfänger", "Lehrling", "Geübt", "Geselle", "Fortgeschritten", "Kundig", "Erfahren", "Meister",
                 "Großmeister", "Altmeister", "Legende"],
   "skills": [
-    { "id": "bergbau",     "name": "Bergbau",     "xp": { "mine": { "stein": 1.0, "eis": 1.0, "kristall": 2.0, "metall": 2.0, "kohle": 1.5, "kupfererz": 2.5, "zinnerz": 2.5, "eisenerz": 3.0, "bleierz": 2.5, "schwefel": 2.0 } }, "bonus": { "digSpeed": 0.08 } },
+    { "id": "bergbau",     "name": "Bergbau",     "xp": { "mine": { "stein": 1.0, "eis": 1.0, "kristall": 2.0, "metall": 2.0, "kohle": 1.5, "kupfererz": 2.5, "zinnerz": 2.5, "eisenerz": 3.0, "bleierz": 2.5, "schwefel": 2.0, "silbererz": 4.0, "golderz": 5.0, "wolframerz": 5.0, "obsidian": 2.0, "mithrilerz": 8.0 } }, "bonus": { "digSpeed": 0.08 } },
     { "id": "holzfaellen", "name": "Holzfällen",  "xp": { "mine": { "holz": 1.0, "stroh": 0.5 } },                              "bonus": { "digSpeed": 0.08 } },
     { "id": "graben",      "name": "Graben",      "xp": { "mine": { "erde": 0.5, "sand": 0.5, "kies": 0.6, "schnee": 0.3 } },  "bonus": { "digSpeed": 0.08 } },
     { "id": "sammeln",     "name": "Sammeln",     "xp": { "mine": { "pflanzen": 0.5 } },                                       "bonus": { "digSpeed": 0.10 } },

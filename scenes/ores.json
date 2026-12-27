@@ -1,12 +1,12 @@
 {
- "//": "Erzvorkommen (D-H25, D-H26), mit scenes/headless_mines.json: Startgegend (Kalk), Schiefer 47 km O / 64 km N, Granit 27 km W / 25 km S; Eisen, Blei, Schwefel unter dem Start.",
+ "//": "Erzvorkommen (D-H25 bis D-H28), mit scenes/headless_mines.json: Startgegend (Kalk), Schiefer 47 km O / 64 km N, Granit 27 km W / 25 km S; Eisen, Blei, Schwefel, Silber unter dem Start.",
  "size": [960, 540],
  "defaults": {"hour": 11, "debugView": 0},
  "shots": [
   {"name": "kohlefloez", "pos": [-26812.33, 461.22, 24868.95], "look": [-45.3, 0.6]},
-  {"name": "kohle_moos", "pos": [47420.8, -35.87, -63573.48], "look": [26.3, -10.4]},
+  {"name": "kohle_moos", "pos": [47474.89, -19.71, -63565.03], "look": [-90.6, -4.3]},
   {"name": "kohle_felswand", "pos": [47060.04, 166.73, -63283.91], "look": [-34.1, -74.8]},
-  {"name": "kupfergang", "pos": [-34.15, 205.42, 59.81], "look": [-137.4, 77.9]},
+  {"name": "kupfergang", "pos": [46.52, 235.32, 86.75], "look": [96.0, 62.4]},
   {"name": "kupfer_hell", "pos": [-26843.11, 410.85, 24718.38], "look": [-100.9, -37.3]},
   {"name": "kupfer_moos", "pos": [47434.97, 98.15, -63530.38], "look": [-49.0, -61.0]},
   {"name": "zinngang", "pos": [-26972.84, 551.12, 24838.54], "look": [-10.8, 20.7]},
@@ -16,6 +16,17 @@
   {"name": "bleiwuerfel", "pos": [-61.59, 260.34, -77.91], "look": [117.0, -60.7]},
   {"name": "blei_amethyst", "pos": [32.06, 231.31, 67.57], "look": [83.4, -42.5]},
   {"name": "schwefelnadeln", "pos": [-30.76, -164.57, -66.14], "look": [151.1, -19.7]},
-  {"name": "schwefel_rosa", "pos": [88.16, -38.02, -64.25], "look": [-77.2, -77.8]}
+  {"name": "schwefel_rosa", "pos": [88.16, -38.02, -64.25], "look": [-77.2, -77.8]},
+  {"name": "silberdraht", "pos": [-123.19, 238.5, -124.85], "look": [-68.8, -72.2]},
+  {"name": "silber_kringel", "pos": [-26935.81, 500.32, 24881.97], "look": [-154.1, -50.4]},
+  {"name": "goldquarz", "pos": [-26988.55, 169.36, 24726.75], "look": [10.3, -14.6]},
+  {"name": "gold_hell", "pos": [-26948.71, 121.83, 24722.56], "look": [5.3, -68.6]},
+  {"name": "wolframklingen", "pos": [-119.49, 96.7, -46.91], "look": [-95.9, 19.2]},
+  {"name": "wolfram_hell", "pos": [-26869.44, 434.8, 24811.54], "look": [158.2, -37.5]},
+  {"name": "obsidianplatten", "pos": [52.42, -81.99, 17.01], "look": [89.8, 0.7]},
+  {"name": "obsidian_hell", "pos": [-72.18, -70.08, 59.84], "look": [104.7, 22.9]},
+  {"name": "obsidian_glut", "pos": [-32.1, -145.13, -82.45], "look": [49.4, -13.6]},
+  {"name": "mithrilspitzen", "pos": [94.51, -521.45, 39.29], "look": [176.6, -28.6]},
+  {"name": "mithril_moos", "pos": [-44.82, -574.43, -55.39], "look": [-30.8, -26.0]}
  ]
 }

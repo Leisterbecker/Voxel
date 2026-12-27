@@ -151,6 +151,9 @@ float WorldGenerator::singleForms(double x, double z, float h, const Raw& r) con
         if (const ValleyIce v = valleyIce(r); v.ice > 0.0f || v.moraine > 0.0f) h += v.ice + v.moraine;
     if (dunes_.enabled) // sand seas fill wide basins: the hills under them are low (D-G43)
         if (const float sea = duneSea(r, x, z); sea > 0.0f) h = glm::mix(h, r.planet, smoothstep(0.0f, 0.6f, sea));
+    if (const float basin = dryBasin(r, x, z); basin > 0.0f) // wide level basins between the ranges of the cold deserts (D-G49)
+        h = glm::mix(h, r.planet + 0.12f * (h - r.planet), smoothstep(0.0f, 0.7f, basin));
+    if (!volcanic_.great.empty()) h = greatVolcanoHeight(x, z, h, r.planet); // D-G49
     const LandformParams& p = landforms_;
     if (rock.volcanoes > 0.0f && p.volcanoCell > 0.0) {
         const float ground = h;
@@ -219,9 +222,27 @@ float WorldGenerator::singleForms(double x, double z, float h, const Raw& r) con
     return h;
 }
 
-// Maars keep their water: the water style asks for it (D-G26).
+bool WorldGenerator::onYoungCone(double x, double z) const {
+    if (landforms_.volcanoCell <= 0.0) return false;
+    const i64 gx = static_cast<i64>(std::floor(x / landforms_.volcanoCell)), gz = static_cast<i64>(std::floor(z / landforms_.volcanoCell));
+    for (i64 cz = gz - 1; cz <= gz + 1; ++cz)
+        for (i64 cx = gx - 1; cx <= gx + 1; ++cx) {
+            dvec2 c;
+            volcanoCandidate(cx, cz, c);
+            const double d = glm::length(dvec2(x, z) - c);
+            if (d > landforms_.coneRadius.y) continue;
+            const Volcano& v = volcano(cx, cz);
+            if (v.valid && !v.maar && d < v.radius * (0.86f + 0.12f * vnoise(x, z, v.radius * 0.3f, v.seed + 7))) return true;
+        }
+    return false;
+}
+
+// Maars keep their water: the water style asks for it (D-G26). So do the craters of the great volcanoes (D-G49).
 bool WorldGenerator::inMaar(double x, double z) const {
     if (!rockMap_ || landforms_.volcanoCell <= 0.0) return false;
+    float q;
+    vec2 dir;
+    if (const GreatVolcano* v = greatVolcano(x, z, q, dir); v && q < 1.3f * v->crater / v->radius) return true;
     const i64 gx = static_cast<i64>(std::floor(x / landforms_.volcanoCell)), gz = static_cast<i64>(std::floor(z / landforms_.volcanoCell));
     for (i64 cz = gz - 1; cz <= gz + 1; ++cz)
         for (i64 cx = gx - 1; cx <= gx + 1; ++cx) {

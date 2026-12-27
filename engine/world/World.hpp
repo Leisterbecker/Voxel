@@ -98,6 +98,12 @@ public:
     bool hasIce() const { return hasIce_; } // any altitude with ice that carries
     bool isIce(i64vec3 p, MaterialId m) const;
     bool blocks(i64vec3 p, bool ice = true) const;
+    // Foliage that bodies push through (D-R32): leaves of bushes and low branches, with ground at most BRUSH_HEIGHT m
+    // below them. Higher up crowns stay solid, as do trunks and stems.
+    static constexpr float BRUSH_HEIGHT = 2.0f;
+    bool isBrush(i64vec3 p, MaterialId m) const;
+    // Share (0..1) of a box (level-0 voxels) filled with it, from a few samples.
+    float brushShare(dvec3 min, dvec3 max) const;
     bool isLoadedAround(dvec3 p) const;
     std::optional<RayHit> raycast(dvec3 origin, dvec3 dir, double maxDistance) const;
     // Sphere edit in level-0 voxels. `material == AIR` digs, anything else builds.

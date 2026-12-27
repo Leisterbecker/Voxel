@@ -1,7 +1,7 @@
 // Are shapes cut at chunk borders? Counts rock/air and visible material changes between neighbouring voxels across chunk
 // borders and across the middle of the same chunks, 20..400 m deep. Both must agree within noise; also generates every
 // chunk twice in different order and compares.
-// Usage: seamcheck [x z = 0 0 m] [chunks per side = 14]
+// Usage: seamcheck [x z = 0 0 m] [chunks per side = 14] [y m ...: around these heights instead of 25, 90, 200, 360 m below the surface]
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
 #include "world/Materials.hpp"
@@ -25,8 +25,11 @@ int main(int argc, char** argv) {
     const float top = gen.surfaceAt(X, Z).height;
     long border[3] = {}, middle[3] = {}, colB[3] = {}, colM[3] = {};
     long differ = 0, total = 0;
-    for (int depth : {250, 900, 2000, 3600}) {
-        const i64vec3 c0(i64(X) / 32, i64(top - depth) / 32 - 3, i64(Z) / 32);
+    std::vector<double> heights;
+    for (int i = 4; i < argc; ++i) heights.push_back(atof(argv[i]) * 10);
+    if (heights.empty()) for (int depth : {250, 900, 2000, 3600}) heights.push_back(top - depth);
+    for (const double y0 : heights) {
+        const i64vec3 c0(i64(X) / 32, i64(y0) / 32 - 3, i64(Z) / 32);
         const int h = 6;
         std::vector<WorldGenerator::Result> a(n * n * h), b(n * n * h);
         auto fill = [&](std::vector<WorldGenerator::Result>& v, bool back) {

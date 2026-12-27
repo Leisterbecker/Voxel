@@ -395,6 +395,7 @@ layout(std430, set = 0, binding = 33) readonly buffer TreeMap { vec4 treeMap[]; 
 const int TREE_MAP_SIZE = 256;
 const float TREE_WARP_STEP = 4.0; // level-0 units between two looks at the map along a ray
 bool gTreeWarp = false;           // set around the primary ray
+float gTreeHeight = 0.0;          // m, of the plants at the last place treeAt looked at
 
 // The trees at p (relative level-0 units): share h of their height, flutter of the foliage there. `change`: the sway
 // since the last frame instead of the sway (second half of the map). False where nothing moves.
@@ -420,6 +421,7 @@ bool treeAt(vec3 p, bool change, out vec2 sway, out float h, out float flutter) 
         known += w;
     }
     if (known <= 1e-4) return false;
+    gTreeHeight = height / known * U.camPos.w;
     h = clamp((p.y - ground / known) / (height / known), 0.0, 1.1);
     flutter *= U.treeFlutter.z * smoothstep(0.2, 0.55, h);
     return h > 0.0;
@@ -433,12 +435,74 @@ vec2 treeFlutter(vec3 p, float t) {
                 sin(dot(e, vec2(-41.0, 29.0)) + 2.7 * q.y + 6.1 * t + 1.3) + 0.6 * sin(dot(e, vec2(47.0, 31.0)) + 4.9 * q.y + 10.3 * t));
 }
 
+// Bodies walking through bushes part the leaves (D-R32): around the body a gap opens, the foliage beside it is pressed
+// together. `gBrushBodies`: bit per body (A.pushers) whose surroundings matter here, set by brushAlong / brushAround.
+const float BUSH_HEIGHT = 3.5;  // m, must match TreeWind::BUSH_HEIGHT; taller plants only lose the leaves in the gap
+const float BRUSH_WIDTH = 0.9;  // m, the pressed foliage beside the gap
+const float BRUSH_RANGE = 40.0; // m
+const float BRUSH_PRESS = 0.45; // share of the gap that is pressed aside; more would stretch the leaves around the body to rings
+const float LEAF_NEAR = 0.35;   // m, leaves closer to the camera are not drawn
+uint gBrushBodies = 0u;
+
+// From body i to p (relative level-0 units), in m; far from the world's origin the rounding is the same for all pixels.
+vec3 brushOffset(int i, vec3 p) { return p * U.camPos.w - (A.pushers[i].xyz - vec3(U.origin.xyz) * U.camPos.w); }
+
+void brushAround(vec3 p) {
+    gBrushBodies = 0u;
+    for (int i = 0; i < int(A.interactionPrev.z); ++i) {
+        vec2 d = brushOffset(i, p).xz;
+        float r = A.pushers[i].w + BRUSH_WIDTH;
+        if (dot(d, d) < r * r) gBrushBodies |= 1u << i;
+    }
+}
+
+void brushAlong(vec3 ro, vec3 rd) {
+    gBrushBodies = 0u;
+    float len = max(dot(rd.xz, rd.xz), 1e-6);
+    for (int i = 0; i < int(A.interactionPrev.z); ++i) {
+        vec2 d = brushOffset(i, ro).xz;
+        float r = A.pushers[i].w + BRUSH_WIDTH + 0.2;
+        vec2 c = d + rd.xz * clamp(-dot(d, rd.xz) / len, 0.0, BRUSH_RANGE);
+        if (dot(c, c) < r * r) gBrushBodies |= 1u << i;
+    }
+}
+
+// Offset (level-0 units) of the foliage at p; `past` (s): with the bodies where they were that long ago.
+vec2 brushPush(vec3 p, float past) {
+    vec2 sum = vec2(0.0);
+    for (uint left = gBrushBodies; left != 0u; left &= left - 1u) {
+        int i = findLSB(left);
+        vec3 d = brushOffset(i, p);
+        d.xz += A.pusherVel[i].xy * past;
+        float r = A.pushers[i].w, len = length(d.xz);
+        if (len >= r + BRUSH_WIDTH || len < 1e-3 || d.y < 0.0) continue;
+        float top = 1.0 - smoothstep(A.pusherVel[i].z, A.pusherVel[i].z + 0.5, d.y);
+        sum += d.xz / len * (BRUSH_PRESS * r * min((r + BRUSH_WIDTH - len) / BRUSH_WIDTH, 1.0) * smoothstep(0.0, 0.3, d.y) * top);
+    }
+    return sum / U.camPos.w;
+}
+
+// Inside the gap: no leaves are seen here, and light gets in.
+bool brushGap(uint m, ivec3 v, int L, vec3 p) {
+    if (gBrushBodies == 0u || (materialFlags(m) & MAT_FOLIAGE) == 0u) return false;
+    // Every leaf reaches in a little less or more, so the gap has no smooth wall.
+    float ragged = 0.7 + 0.6 * float(hash3i((v << L) + U.origin.xyz) & 255u) / 255.0;
+    for (uint left = gBrushBodies; left != 0u; left &= left - 1u) {
+        int i = findLSB(left);
+        vec3 d = brushOffset(i, p);
+        float r = A.pushers[i].w * ragged;
+        if (d.y > -0.1 && d.y < A.pusherVel[i].z + 0.1 && dot(d.xz, d.xz) < r * r) return true;
+    }
+    return false;
+}
+
 // Sideways offset (level-0 units, x/z) of whatever is seen at p (relative level-0 units).
 vec2 treeBend(vec3 p) {
     vec2 sway;
     float h, flutter;
     if (!treeAt(p, false, sway, h, flutter)) return vec2(0.0);
     sway *= h * sqrt(h);
+    if (gBrushBodies != 0u && gTreeHeight < BUSH_HEIGHT) sway += brushPush(p, 0.0);
     if (flutter > 0.0) sway += flutter * treeFlutter(p, U.swayTime.x);
     return sway;
 }
@@ -449,6 +513,7 @@ vec2 treeMotion(vec3 p) {
     float h, flutter;
     if (!treeAt(p, true, sway, h, flutter)) return vec2(0.0);
     sway *= h * sqrt(h);
+    if (gBrushBodies != 0u && gTreeHeight < BUSH_HEIGHT) sway += brushPush(p, 0.0) - brushPush(p, U.swayTime.x - U.swayTime.y);
     if (flutter > 0.0 && U.swayTime.y != U.swayTime.x) sway += flutter * (treeFlutter(p, U.swayTime.x) - treeFlutter(p, U.swayTime.y));
     return sway;
 }
@@ -503,7 +568,7 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
                 nextWarp = rd.y < 0.0 ? t + max(above / -rd.y, 0.5) : 1e30;
             } else {
                 bend = treeBend(seen / unit);
-                nextWarp = t + max(max(TREE_WARP_STEP * unit, 1.0), 0.02 * t); // coarser where a voxel covers less than a pixel
+                nextWarp = t + max(max((gBrushBodies != 0u ? 1.5 : TREE_WARP_STEP) * unit, 1.0), 0.02 * t); // coarser where a voxel covers less than a pixel
             }
             vec3 to = straight - vec3(bend.x, 0.0, bend.y) * unit;
             moved = to != ro;
@@ -611,7 +676,8 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
             int ax;
             if (icicleHit(v, m, ro, rd, invDir, t, cellExit(ro, invDir, vec3(v), 1.0, ax), normal, h)) return true;
         }
-        if (skipMaterial(m, skipMask) || leafBare(m, L, v) || (L == 0 && !gSway && grassLetsThrough(m, v))) { // bare deciduous leaves count as air (D-R12)
+        if (skipMaterial(m, skipMask) || leafBare(m, L, v) || (L == 0 && !gSway && grassLetsThrough(m, v)) || brushGap(m, v, L, (straight + rd * t) / unit) ||
+            (gTreeWarp && t < LEAF_NEAR * unit / U.camPos.w && (materialFlags(m) & MAT_FOLIAGE) != 0u)) { // bare deciduous leaves count as air (D-R12)
             float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
             normal = ivec3(0); normal[axis] = -sgn[axis];
             if (tExit >= t) {
