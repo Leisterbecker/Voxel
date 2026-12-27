@@ -616,6 +616,46 @@ Terrassenebenen, Dächer als Gassen und Plätze der nächsten Ebene. Gilt besond
   Handelsposten am kalten Fenster, Badeplatz an der Glut. Interieur: Steinbänke über Glutrinnen, Lavabecken als Herd,
   Gussformen, Ambosse, Obsidianspiegel.
 
+### Gruppe 6: Unter der Erde und im Wasser (abgestimmt 2026-12-27)
+
+Selkhar siehe Gruppe 2.
+
+* **Sirrith** – Bausatz: nicht gebaut, sondern gezüchtet; Kristalle wachsen zu Säulen, Bögen und Waben, die klingen, wenn
+  Luft oder Wasser durchzieht; Licht aus dem Kristall selbst, Farbe je Kammer; keine Möbel, nur Formen zum Ruhen und Klingen.
+  Gebäude: Wohnwabe, Klanghalle, Saatgarten junger Kristalle, Resonanzturm (Botschaften durch den Fels), Ruhekammer der
+  Ältesten (fast ganz versteinert), Schwingungsschwelle als Tor. Ortsformen: Kristallkammer (häufig), Dornenhorst an den
+  Kristalldornen der Schlünde, einzelner Ältester in einer Ader, junger Garten, der noch ohne Bewohner wächst. Interieur:
+  glatte Mulden, Stimmgabeln aus Kristall, wachsende Splitter in Reihen, Klangschalen, Echowände.
+* **Olmar** – Bausatz: Pfahlstege über dem Wasser, Grotten mit glattgeschliffenen Wänden, Netze und Reusen aus Fasern, Boote
+  aus Häuten; nach Tastsinn gebaut: Rillenmuster an den Wänden zur Orientierung, kaum Licht (nur zufällig Leuchtmoos).
+  Gebäude: Grottenhaus, Steghaus, Reusenbank, Bootsgrotte, Trockenplatz für Fisch, Trommelstein (Erschütterungsruf),
+  Tauchkammer, Halle der Ältesten mit Wasserbecken. Ortsformen: Stegdorf am Untergrundsee (häufig), Grottenweiler am
+  Höhlenfluss, Fischerplatz an der Seegrotte, Einsiedler im Siphon. Interieur: Liegebänke aus Stein im Halbwasser,
+  Tastschnüre an den Wänden, Körbe mit blinden Fischen, Knochenhaken, Klangsteine – kein einziges Licht.
+* **Talpen** – Bausatz: gegrabene Gänge, Wände aus gestampftem Lehm, Wurzeln als Decke, Stützen aus gefundenen Hölzern,
+  runde Kammern, Lüftungshügel an der Oberfläche; Licht aus Glühwürmchentöpfen oder durch Schächte. Gebäude: Wohnkammer,
+  Vorratskammer, Wurmgarten, Lüftungshügel, Kinderstube, Sammelkammer mit Fundstücken aus Kellern und Stollen, Ratskammer
+  unter dem größten Baum. Ortsformen: Bau unter einer Wiese (häufig, oben nur Hügel), Bau unter einem Feld (Streit mit
+  Bauern), Bau am Rand eines Zwergenstollens (Streit mit Zwergen), einzelner Gräber, verlassener eingestürzter Bau.
+  Interieur: Nester aus Gras, Wurzelregale, Krüge, Grabkrallen-Werkzeug, Kram aus angegrabenen Kellern.
+* **Vhoss** – Bausatz: Schlotgestein und Kalk aus den Schloten, organisch gewachsene Röhren und Türme, schleimige Häute als
+  Wände, Leuchtorgane in allen Farben; fremdartige Formen ohne Symmetrie. Gebäude: Röhrenwohnung, Leuchtturm (Signale durch
+  Lichtfolgen), Schlotgarten mit Röhrenwürmern, Brutblase, Ratshalle am heißesten Schlot. Ortsformen: Leuchtgarten am
+  Schlotfeld (häufig), Grabenposten, einzelner Wächter an einem Seeberg. Interieur: Ruhehöhlen in Röhren, Lichtschalen,
+  Sammlungen aus herabgesunkenem Schiffsgut, das ihnen unverständlich ist.
+* **Karkinen** – Bausatz: Wracks, Schiffsplanken, Taue, Segeltuch, Muschelschalen, Treibgut; Rümpfe übereinandergetürmt und
+  mit Stegen verbunden, mit Schlick abgedichtet, alles schief und geflickt. Gebäude: Rumpfhaus, Wracklager, Tauschmarkt,
+  Ausguck im Mast, Häutungshöhle (geschützt, solange der Panzer weich ist), Fundkammer der Ältesten. Ortsformen: Wrackdorf
+  im Watt (häufig), Strandlager unter einem umgekippten Rumpf, Plündertrupp am frischen Wrack, Tauchposten im Wrackfeld.
+  Interieur: Fundstücke in Haufen nach Glanz sortiert, Kisten, Fässer, Galionsfiguren, Kompasse ohne Nutzen, Schlafmulden
+  im Sand.
+* **Nöcken** – keine Bauten; Orte am Wasser mit kleinen Spuren: Steinbank am Fall, Gaben am Ufer, Grotte hinter dem
+  Wasserfall. Ortsformen: Wasserfallgrotte, Mühlteich mit Seerosenkreis, Flussschwelle mit Gabenstein, Brückenpfeiler.
+  Interieur: Grotte hinter dem Fall mit Harfe oder Geige, Muscheln, ein verlorener Gegenstand je Opfer, Wasserlicht.
+* **Umbren** – bewusst ein Rätsel, nur Spuren: dunkle Steinsetzungen an den Titanengerippen, glattpolierte Knochen, Linien,
+  die man erst im Licht sieht. Ortsformen: ein Ort am Grund des Schlunds (Gerücht), verwaiste Rastplätze in den tiefsten
+  Hallen. Kein Interieur.
+
 ### Interieur (Nutzer 2026-12-27: bei allen Völkern bedenken)
 
 Jedes Gebäude ist begehbar und eingerichtet; Einrichtung aus Bauregeln wie das Haus (Raumaufteilung nach Gebäudeart,
