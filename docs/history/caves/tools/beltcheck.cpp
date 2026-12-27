@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
             std::vector<int> run(size_t(n) * n); std::atomic<int> next{0}; std::vector<std::thread> pool;
             for (int t = 0; t < 4; ++t) pool.emplace_back([&] { for (int j; (j = next++) < n;) for (int i = 0; i < n; ++i) {
                 const double px = c.x - R + 40 * i, pz = c.z - R + 40 * j; const auto cl = gen.climateAt(px, pz); const vec2 b = gen.beltAt(px, pz);
-                std::vector<double> x(S, px), y(S), z(S, pz); std::vector<float> h(S, cl.height); std::vector<u8> u(S, u8(cl.surfaceBiome)); std::vector<CaveSample> o(S);
+                std::vector<double> x(S, px), y(S), z(S, pz); std::vector<float> h(S, cl.height); std::vector<BiomeId> u(S, BiomeId(cl.surfaceBiome)); std::vector<CaveSample> o(S);
                 for (int k = 0; k < S; ++k) y[k] = cl.height - (b.x + b.y - 14 + k) * 10;
                 gen.sampleCaves(S, x.data(), y.data(), z.data(), h.data(), u.data(), o.data());
                 int best = 0, now = 0; for (auto& q : o) now = q.state == CaveSample::ROCK ? now + 1 : 0, best = std::max(best, now);

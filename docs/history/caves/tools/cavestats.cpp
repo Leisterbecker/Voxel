@@ -18,11 +18,11 @@ int main(int argc, char** argv) {
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, levels, vs);
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, vs, levels);
-    std::vector<double> xs, zs; std::vector<float> hs; std::vector<u8> bs;
+    std::vector<double> xs, zs; std::vector<float> hs; std::vector<BiomeId> bs;
     for (double z = -radius; z <= radius; z += stepM)
         for (double x = -radius; x <= radius; x += stepM) {
             const auto s = gen.surfaceAt(x / vs, z / vs);
-            xs.push_back(x / vs); zs.push_back(z / vs); hs.push_back(s.height); bs.push_back(u8(s.biome));
+            xs.push_back(x / vs); zs.push_back(z / vs); hs.push_back(s.height); bs.push_back(BiomeId(s.biome));
         }
     const int n = int(xs.size()), nb = gen.undergroundBiomeCount();
     printf("depth  air%%  liquid%%  | biome shares %%\n");

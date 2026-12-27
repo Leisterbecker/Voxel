@@ -57,9 +57,9 @@ int main(int argc, char** argv) {
             std::uniform_real_distribution<double> U(0, 1);
             auto air = [&](const std::vector<dvec3>& p, std::vector<CaveSample>& out) {
                 const size_t n = p.size();
-                std::vector<double> x(n), y(n), z(n); std::vector<float> h(n); std::vector<u8> b(n);
+                std::vector<double> x(n), y(n), z(n); std::vector<float> h(n); std::vector<BiomeId> b(n);
                 const auto c = gen.climateAt(f.origin.x, f.origin.z);
-                for (size_t i = 0; i < n; ++i) x[i] = p[i].x, y[i] = p[i].y, z[i] = p[i].z, h[i] = c.height, b[i] = u8(c.surfaceBiome);
+                for (size_t i = 0; i < n; ++i) x[i] = p[i].x, y[i] = p[i].y, z[i] = p[i].z, h[i] = c.height, b[i] = BiomeId(c.surfaceBiome);
                 out.resize(n);
                 gen.sampleCaves(int(n), x.data(), y.data(), z.data(), h.data(), b.data(), out.data());
             };

@@ -540,6 +540,20 @@
     { "id": "trail_finger_1", "//": "steinerner Finger (Vorzeichen, D-H30)", "generator": "trail_finger", "variants": 4, "sink": 0, "params": {"stone": "limestone", "dark": "limestone_dark", "nail": "flowstone_white", "ring": "bronze_green", "moss": "cave_moss"} },
     { "id": "trail_print_1", "//": "Abdruck einer riesigen Fingerkuppe (Vorzeichen, D-H30)", "generator": "trail_print", "variants": 3, "sink": 0, "params": {"stone": "limestone", "dark": "limestone_dark", "vein": "gold_coin"} },
     { "id": "trail_finger_2", "//": "steinerner Finger (Vorzeichen, D-H30)", "generator": "trail_finger", "variants": 4, "sink": 0, "params": {"stone": "gneiss", "dark": "gneiss_dark", "nail": "slate", "ring": "gold_coin", "moss": "cave_moss"} },
-    { "id": "trail_print_2", "//": "Abdruck einer riesigen Fingerkuppe (Vorzeichen, D-H30)", "generator": "trail_print", "variants": 3, "sink": 0, "params": {"stone": "gneiss", "dark": "gneiss_dark", "vein": "ember_crystal"} }
+    { "id": "trail_print_2", "//": "Abdruck einer riesigen Fingerkuppe (Vorzeichen, D-H30)", "generator": "trail_print", "variants": 3, "sink": 0, "params": {"stone": "gneiss", "dark": "gneiss_dark", "vein": "ember_crystal"} },
+    {"id": "quiver_tree", "//": "Koecherbaum (D-G53)", "generator": "forked_tree", "variants": 9, "hanging": 0, "sway": 0.15, "sink": 0.2, "settle": 0.6},
+    {"id": "dragon_tree", "//": "Drachenbaum mit Schirmkrone (D-G53)", "generator": "forked_tree", "variants": 9, "hanging": 0, "sway": 0.15, "sink": 0.2, "settle": 0.6, "params": {"flat": 1.0, "forks": 5, "height": [3.6, 7.2], "trunkRadius": [0.24, 0.42], "bole": [0.46, 0.6], "bark": "dragon_bark", "barkLight": "dragon_bark_light", "leaves": "dragon_leaf", "leavesAlt": "dragon_leaf_dark", "leaf": 3.6, "flower": 0.05, "bloom": "berry_orange"}},
+    {"id": "puya", "//": "Riesenbromelie der Anden (D-G53)", "generator": "puya", "variants": 10, "hanging": 0, "sway": 0.1, "sink": 0.1, "settle": 0.5},
+    {"id": "welwitschia", "//": "Welwitschia (D-G53)", "generator": "welwitschia", "variants": 9, "sink": 0.05},
+    {"id": "pitcher_plant", "//": "Schlauchpflanzen (D-G53)", "generator": "pitcher_plant", "variants": 9, "sink": 0.0},
+    {"id": "whale_bones", "//": "Walskelett im Wuestensand (D-G53)", "generator": "whale_bones", "variants": 8, "sink": 0.05, "settle": 2.0, "maxSlope": 0.35, "sway": -1},
+    {"id": "lava_mould", "//": "Lavabaum: Hohlform eines verbrannten Stamms (D-G53)", "generator": "lava_mould", "variants": 9, "sink": 0.3, "sway": -1},
+    {"id": "lava_mould_mossy", "//": "Bemooste Hohlform (D-G53)", "generator": "lava_mould", "variants": 7, "sink": 0.3, "sway": -1, "params": {"mossAmount": 0.7, "height": [0.8, 2.4]}},
+    {"id": "salt_spires", "//": "Salztuerme (D-G53)", "generator": "salt_spires", "variants": 9, "sink": 0.0, "sway": -1},
+    {"id": "chalk_mushroom", "//": "Kreidepilz der Weissen Wueste (D-G53)", "generator": "balanced_rock", "variants": 10, "sink": 0.3, "sway": -1, "params": {"stone": "chalk_white", "dark": "chalk_grey", "light": "chalk_white", "height": [1.8, 6.0]}},
+    {"id": "chalk_lump", "//": "Kreidebrocken (D-G53)", "generator": "rock", "variants": 8, "sink": 0.2, "params": {"size": [0.4, 1.8], "stone": "chalk_white", "stoneAlt": "chalk_grey", "mossAmount": 0, "facets": 3}},
+    {"id": "obsidian_block", "//": "Glasblock eines Obsidianstroms (D-G53)", "generator": "rock", "variants": 9, "sink": 0.25, "params": {"size": [0.8, 2.4], "stone": "obsidian", "stoneAlt": "obsidian_sheen", "mossAmount": 0, "facets": 8}},
+    {"id": "royal_fern", "//": "Koenigsfarn (D-G53)", "generator": "fern", "variants": 7, "sink": 0.0, "params": {"radius": [0.9, 1.6], "curlChance": 0.1}},
+    {"id": "wild_allium", "//": "Wilder Lauch der Steppe (D-G53)", "generator": "herb_stalks", "variants": 8, "sink": 0.0, "params": {"height": [0.2, 0.4], "radius": [0.2, 0.45], "stalks": [5, 11], "leaf": "grass_blade_cold", "leafAlt": "herb_leaves", "leafLength": 0.12, "head": "ball", "bloom": "allium_bloom", "bloomAlt": "allium_bloom", "every": 2}}
   ]
 }

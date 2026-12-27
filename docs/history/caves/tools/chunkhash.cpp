@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
         const auto s = gen.surfaceAt(x / vs, z / vs);
         const dvec3 pv(x / vs, s.height - d / vs, z / vs);
         hq = fnv(hq, u64(gen.undergroundBiomeAt(pv) + 1));
-        const double px = pv.x, py = pv.y, pz = pv.z; const float sh = s.height; const u8 sb = u8(s.biome);
+        const double px = pv.x, py = pv.y, pz = pv.z; const float sh = s.height; const BiomeId sb = BiomeId(s.biome);
         CaveSample cs; gen.sampleCaves(1, &px, &py, &pz, &sh, &sb, &cs);
         hq = fnv(hq, u64(cs.state) * 256 + cs.underground);
     }

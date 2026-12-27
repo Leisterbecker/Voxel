@@ -1,0 +1,20 @@
+{
+  "//": "Seltene Mikrobiome (D-G53). Weitere Orte: docs/history/worldgen/tools/raresites.cpp, Moore: bogsites.cpp.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "gipsduenen", "pos": [57520.0, 602.7, 350992.0], "look": [174, -6] },
+    { "name": "feenkreise", "pos": [30248.0, 723.8, 364938.0], "look": [128, -22], "hour": 9 },
+    { "name": "koecherbaeume", "pos": [67356.0, 472.5, 340248.0], "look": [290, -3] },
+    { "name": "tal_der_wale", "pos": [51984.0, 391.4, 357480.0], "look": [127, -14], "hour": 9 },
+    { "name": "weisse_wueste", "pos": [80000.0, 764.7, 351984.0], "look": [200, -4] },
+    { "name": "drachenbaeume", "pos": [62395.0, 625.8, 342695.0], "look": [341, -14] },
+    { "name": "wollgrasmeer", "pos": [567496.0, 193.3, -132861.0], "look": [45, -10] },
+    { "name": "schlauchpflanzenmoor", "pos": [9000.0, 457.5, -116318.0], "look": [45, -20] },
+    { "name": "moltebeerenmoor", "pos": [496085.0, 383.0, -125008.0], "look": [45, -14] },
+    { "name": "lupinenmeer", "pos": [83891.0, 457.1, 222064.0], "look": [32, -6] },
+    { "name": "schwefelhang", "pos": [246267.0, 794.0, 215510.0], "look": [191, -8] },
+    { "name": "silberschwertgarten", "pos": [243078.0, 741.6, 215558.0], "look": [229, -8] },
+    { "name": "kakteenlava", "pos": [54347.0, 407.1, 309844.0], "look": [211, -25] }
+  ]
+}

@@ -32,14 +32,14 @@ int main(int argc, char** argv) {
     const double G = 50, H = 15, deepest = 4200;
     const int n = int(2 * half / G), m = int(deepest / H);
     std::vector<CaveSample> s(size_t(n) * n * m);
-    std::vector<float> ground(n * n); std::vector<u8> biome(n * n);
+    std::vector<float> ground(n * n); std::vector<BiomeId> biome(n * n);
     std::atomic<int> row{0};
     { std::vector<std::thread> pool;
-      for (int t = 0; t < 4; ++t) pool.emplace_back([&] { std::vector<double> x(m), y(m), z(m); std::vector<float> h(m); std::vector<u8> b(m);
+      for (int t = 0; t < 4; ++t) pool.emplace_back([&] { std::vector<double> x(m), y(m), z(m); std::vector<float> h(m); std::vector<BiomeId> b(m);
         for (int j; (j = row++) < n;) for (int i = 0; i < n; ++i) {
             const double wx = X - half + i * G, wz = Z - half + j * G; const auto c = gen.climateAt(wx, wz);
-            ground[i + j * n] = c.height, biome[i + j * n] = u8(c.surfaceBiome);
-            for (int k = 0; k < m; ++k) x[k] = wx, z[k] = wz, y[k] = std::floor(top) - k * H, h[k] = c.height, b[k] = u8(c.surfaceBiome);
+            ground[i + j * n] = c.height, biome[i + j * n] = BiomeId(c.surfaceBiome);
+            for (int k = 0; k < m; ++k) x[k] = wx, z[k] = wz, y[k] = std::floor(top) - k * H, h[k] = c.height, b[k] = BiomeId(c.surfaceBiome);
             gen.sampleCaves(m, x.data(), y.data(), z.data(), h.data(), b.data(), &s[size_t(i + j * n) * m]);
         } });
       for (auto& t : pool) t.join(); }

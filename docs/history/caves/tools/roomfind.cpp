@@ -37,11 +37,11 @@ int main(int argc, char** argv) {
     auto run = [&](auto f) { std::vector<std::thread> p; for (int t = 0; t < 4; ++t) p.emplace_back(f); for (auto& t : p) t.join(); };
     run([&] {
         const int n = int(deep / 5);
-        std::vector<double> xs(n), ys(n), zs(n); std::vector<float> h(n); std::vector<u8> b(n); std::vector<CaveSample> out(n);
+        std::vector<double> xs(n), ys(n), zs(n); std::vector<float> h(n); std::vector<BiomeId> b(n); std::vector<CaveSample> out(n);
         for (int c; (c = next++) < cells * cells;) {
             const double x = std::floor(X - half + (c % cells) * grid) + 0.5, z = std::floor(Z - half + (c / cells) * grid) + 0.5;
             const auto s = gen.climateAt(x, z);
-            for (int i = 0; i < n; ++i) xs[i] = x, zs[i] = z, ys[i] = std::floor(s.height) - 5 * i, h[i] = s.height, b[i] = u8(s.surfaceBiome);
+            for (int i = 0; i < n; ++i) xs[i] = x, zs[i] = z, ys[i] = std::floor(s.height) - 5 * i, h[i] = s.height, b[i] = BiomeId(s.surfaceBiome);
             gen.sampleCaves(n, xs.data(), ys.data(), zs.data(), h.data(), b.data(), out.data());
             int head = 0;
             for (int i = 0; i < n; ++i) {

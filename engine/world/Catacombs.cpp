@@ -338,7 +338,7 @@ void WorldGenerator::probeRock(const std::vector<dvec3>& pts, RockProbe& out, do
     const size_t n = pts.size();
     std::vector<double> x(n), y(n), z(n);
     std::vector<float> ground(n);
-    std::vector<u8> top(n);
+    std::vector<BiomeId> top(n);
     std::vector<CaveSample> got(n);
     out.what.resize(n), out.cover.resize(n);
     dvec2 last(1e300);
@@ -357,7 +357,7 @@ void WorldGenerator::probeRock(const std::vector<dvec3>& pts, RockProbe& out, do
             } else
                 c = compose(sampleRaw(at.x, at.y), at.x, at.y, false);
         }
-        ground[i] = c.rawHeight, top[i] = static_cast<u8>(c.biome);
+        ground[i] = c.rawHeight, top[i] = static_cast<BiomeId>(c.biome);
         out.cover[i] = c.rawHeight - static_cast<float>(y[i]) - (std::max(c.water, seaLevel_) > c.rawHeight ? 90.0f : 0.0f);
     }
     sampleRockCaves(static_cast<int>(n), x.data(), y.data(), z.data(), ground.data(), top.data(), got.data());

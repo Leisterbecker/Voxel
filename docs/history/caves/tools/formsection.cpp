@@ -49,14 +49,14 @@ int main(int argc, char** argv) {
             const dvec3 u = f.to != dvec3(0.0) ? glm::normalize(dvec3(f.to.x - f.origin.x, 0, f.to.z - f.origin.z)) : dvec3(f.dir.x, 0, f.dir.y), v(-u.z, 0, u.x);
             const double plan = (f.to != dvec3(0.0) ? (f.origin.y + f.to.y) * 0.5 : f.port.y) + 12.0;
             if (f.to == dvec3(0.0)) mid.x = f.origin.x, mid.z = f.origin.z;
-            std::vector<double> x, y, z; std::vector<float> h; std::vector<u8> b;
+            std::vector<double> x, y, z; std::vector<float> h; std::vector<BiomeId> b;
             for (int py = 0; py < H; ++py) for (int i = 0; i < 2 * W; ++i) {
                 const double a = (i % W - W / 2) * px, c = (H / 2 - py) * px;
                 const dvec3 p = i < W ? mid + u * a + dvec3(0, c, 0) : dvec3(mid.x, plan, mid.z) + u * a - v * c;
                 x.push_back(p.x), y.push_back(p.y), z.push_back(p.z);
             }
             const auto cl = gen.climateAt(mid.x, mid.z);
-            h.assign(x.size(), cl.height), b.assign(x.size(), u8(cl.surfaceBiome));
+            h.assign(x.size(), cl.height), b.assign(x.size(), BiomeId(cl.surfaceBiome));
             std::vector<CaveSample> s(x.size());
             gen.sampleCaves(int(x.size()), x.data(), y.data(), z.data(), h.data(), b.data(), s.data());
             std::vector<unsigned char> img(x.size() * 3);
