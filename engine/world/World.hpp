@@ -174,7 +174,7 @@ public:
         std::shared_ptr<const Chunk> base; // null: uniform
         MaterialId baseUniform = AIR;
         float sandShift = 0.0f, sandGap = -1.0f; // as in Entry
-        float waterStage = 0.0f;
+        float waterStage = 0.0f, waterMark = 0.0f;
         bool waterMoves = false;
     };
     using ModifiedChunks = std::unordered_map<i64vec3, Modified, I64Vec3Hash>;
@@ -193,7 +193,7 @@ private:
         bool submitted = false;   // a generation job runs or waits in the job system
         bool stale = false;       // to be made again: the dunes have moved (D-G51)
         float sandShift = 0.0f, sandGap = -1.0f; // see WorldGenerator::Result
-        float waterStage = 0.0f; // D-W51, likewise
+        float waterStage = 0.0f, waterMark = 0.0f; // D-W51, likewise
         bool waterMoves = false;
     };
     // Chunk to generate, nearest first (D-T11). Entries can go stale (box moved, chunk evicted): checked on pop.

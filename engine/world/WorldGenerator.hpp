@@ -404,7 +404,7 @@ public:
         // Wandering dunes (D-G51): how far (voxels) the dunes had moved when the chunk was made, and how far above or below
         // their surface it lies; < 0 = no dunes here, the chunk never changes.
         float sandShift = 0.0f, sandGap = -1.0f;
-        float waterStage = 0.0f; // stage (m) it was made with (D-W51)
+        float waterStage = 0.0f, waterMark = 0.0f; // stage and flood mark (m) it was made with (D-W51)
         bool waterMoves = false; // it shows water, or ground a flood can reach
     };
     Result generate(int level, i64vec3 chunkCoord) const;
@@ -416,8 +416,12 @@ public:
     float sandShift() const { return sandShift_.load() * voxelSize_; }
     // High and low water (D-W51, WaterStage.hpp): m above the normal level of the rivers. Everything else stays a pure
     // function of seed and place. Thread-safe. World::waterMoved() refreshes the loaded chunks.
-    void setWaterStage(float meters) { waterStage_ = std::clamp(meters, WaterStage::LOW, WaterStage::HIGH); }
+    // `mark`: how high the last flood stood; up to there silt lies on the ground until it is 0 again.
+    void setWaterStage(float meters, float mark = 0.0f) {
+        waterStage_ = std::clamp(meters, WaterStage::LOW, WaterStage::HIGH), waterMark_ = std::clamp(mark, 0.0f, WaterStage::HIGH);
+    }
     float waterStage() const { return waterStage_.load(); }
+    float waterMark() const { return waterMark_.load(); }
     WaterStage waterStageAt(double x, double z) const;
     // 0..1: share of dunes that move at a position (0 outside sand seas and around places), a hint for the game.
     float movingSand(double x, double z) const;
@@ -1881,7 +1885,8 @@ private:
     static float scopeShift();
     float sandFree(double x, double z) const; // 0 at places, 1 where the dunes move freely
     std::atomic<float> sandShift_{0.0f}; // voxels
-    std::atomic<float> waterStage_{0.0f}; // m (D-W51)
+    std::atomic<float> waterStage_{0.0f}, waterMark_{0.0f}; // m (D-W51)
+    MaterialId dryBed(MaterialId bed, double x, double z, int step, bool& crack) const; // bed of a lake or brook that fell dry
     float sandDrift(int biome, i64 x, i64 z) const; // voxels of sand against a place there, 0 outside the desert
     // Sand on dry ground: thins out towards streams and lakes (waterDist in voxels).
     float dunesAt(const Raw& r, double x, double z, float waterDist, float* still = nullptr) const {
@@ -1892,7 +1897,7 @@ private:
     }
     // `still`: the height where the dunes began.
     float dunesNow(double x, double z, float sea, float* still) const;
-    Result makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col, float& made) const; // `made`: stage of the water in it (D-W51)
+    Result makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col, vec2& made) const; // `made`: stage and mark of the water in it (D-W51)
     float sinkholes(double x, double z, float amount) const;
     float rockCity(double x, double z, float amount) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
@@ -2076,6 +2081,8 @@ private:
     MaterialId turfOf_ = 0; // replaced by the surface of the biome in "localGround" structures (D-G35)
     // Same look, different ice (D-W25): rivers and the sea freeze late, springs and caves never.
     MaterialId waterFlow_, waterWarm_;
+    MaterialId floodSilt_ = AIR, mudDry_ = AIR, mudDryLight_ = AIR; // D-W51
+    std::vector<u8> muddy_; // per material: a bed that cracks when it dries
     MaterialId waterOf(const Column& c, int ci) const {
         return c.spring[ci] > 90 ? waterWarm_ : c.waterKind[ci] == 2 ? water_ : waterFlow_;
     }
@@ -2108,6 +2115,7 @@ private:
     WaterMedium mediumByKind_[3];           // sea, river, lake
     std::vector<std::optional<WaterMedium>> mediumByCharacter_; // of the lake characters, first choice
     std::vector<std::optional<WaterMedium>> mediumBySea_;       // of the sea characters (D-U7)
+    std::optional<WaterMedium> flood_;                          // rivers in flood (D-W51)
     std::optional<WaterMedium> abyss_;                          // deep sea medium, blended in by bed depth (D-U10)
     float abyssFrom_ = 0.0f, abyssTo_ = 1.0f;                   // voxels
     std::vector<std::optional<WaterMedium>> mediumByBiome_; // of the surface biomes, overrides the kind (not at sea)

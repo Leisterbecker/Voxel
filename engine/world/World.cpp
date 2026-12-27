@@ -193,7 +193,7 @@ void World::update(dvec3 camera) {
         e.stale = false;
         e.sandShift = c.result.sandShift * generator_.voxelSize();
         e.sandGap = c.result.sandGap;
-        e.waterStage = c.result.waterStage, e.waterMoves = c.result.waterMoves; // D-W51
+        e.waterStage = c.result.waterStage, e.waterMark = c.result.waterMark, e.waterMoves = c.result.waterMoves; // D-W51
         e.uniform = c.result.uniform;
         if (!unchanged) e.chunk = std::shared_ptr<Chunk>(std::move(c.result.chunk));
         if (c.level > 0) applyModifications(c.level, c.key, e);
@@ -241,7 +241,7 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                         e.ready = true;
                         e.chunk = m->second.chunk;
                         e.sandShift = m->second.sandShift, e.sandGap = m->second.sandGap;
-                        e.waterStage = m->second.waterStage, e.waterMoves = m->second.waterMoves;
+                        e.waterStage = m->second.waterStage, e.waterMark = m->second.waterMark, e.waterMoves = m->second.waterMoves;
                         ensureGpu(l, key, e);
                         continue;
                     }
@@ -273,7 +273,12 @@ bool World::sandSettled() const {
 
 // A step of the water is one voxel of the level (D-W51).
 bool World::behindWater(int l, const Entry& e) const {
-    return e.waterMoves && std::abs(generator_.waterStage() - e.waterStage) >= 0.95f * generator_.voxelSize() * static_cast<float>(1 << std::min(l, 3));
+    if (!e.waterMoves) return false;
+    const float step = 0.95f * generator_.voxelSize() * static_cast<float>(1 << std::min(l, 3));
+    if (std::abs(generator_.waterStage() - e.waterStage) >= step) return true;
+    // Silt shows where the water has gone again.
+    const float now = std::max(generator_.waterMark(), generator_.waterStage()), then = std::max(e.waterMark, e.waterStage);
+    return std::abs(now - then) >= 2.0f * step || (now - generator_.waterStage() < 0.05f) != (then - e.waterStage < 0.05f);
 }
 
 void World::waterMoved() {
@@ -318,7 +323,7 @@ void World::keepEdits(const i64vec3& key, Entry& e, std::shared_ptr<Chunk> fresh
     m.chunk = merged;
     m.base = std::move(fresh), m.baseUniform = uniform;
     m.sandShift = e.sandShift, m.sandGap = e.sandGap;
-    m.waterStage = e.waterStage, m.waterMoves = e.waterMoves;
+    m.waterStage = e.waterStage, m.waterMark = e.waterMark, m.waterMoves = e.waterMoves;
     e.chunk = std::move(merged);
 }
 
@@ -614,7 +619,7 @@ void World::editSphere(dvec3 center, float radius, MaterialId material) {
                 Entry& e = it->second;
                 Modified before; // the ground without the player's work, where dunes will move it (D-G51)
                 const bool keep = (e.sandGap >= 0.0f || e.waterMoves) && !modified_.count(key);
-                if (keep) before = {nullptr, e.chunk ? std::shared_ptr<const Chunk>(e.chunk->clone()) : nullptr, e.uniform, e.sandShift, e.sandGap, e.waterStage, e.waterMoves};
+                if (keep) before = {nullptr, e.chunk ? std::shared_ptr<const Chunk>(e.chunk->clone()) : nullptr, e.uniform, e.sandShift, e.sandGap, e.waterStage, e.waterMark, e.waterMoves};
                 if (!e.chunk) {
                     e.chunk = std::make_shared<Chunk>();
                     if (e.uniform != AIR)

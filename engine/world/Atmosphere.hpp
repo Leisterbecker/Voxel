@@ -66,6 +66,8 @@ struct AtmosphereState {
     float frost = 0.0f;     // hoarfrost 0..1
     float icicles = 0.0f;   // icicles 0..1 of their full length (D-W26)
     float seaIce = 0.0f;     // m of ice on the sea around (D-W45, world/SeaIce.hpp)
+    float waterStage = 0.0f; // m the rivers stand above (rain, thaw) or below (drought) their normal level (D-W51, world/WaterStage.hpp)
+    float waterMark = 0.0f;  // m the last flood reached; its silt lies there until rain and grass have taken it
     float seaIceOpen = 0.0f; // 0 = closed sheet .. 1 = open water between the last floes
 };
 

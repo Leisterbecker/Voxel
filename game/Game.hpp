@@ -244,6 +244,7 @@ private:
     SandPlumes sandPlumes_; // sand blowing off their crests (D-G52)
     double duneClock_ = -1.0; // game days at the last update
     void updateDunes(float dt);
+    void updateWaterStage(); // D-W51
     Tornado tornado_;     // in severe thunderstorms, waterspouts over the sea (D-W43)
     Tornado::Ground tornadoGround(dvec2 xz) const;
     Tornado::Place tornadoPlace() const;

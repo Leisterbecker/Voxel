@@ -2,7 +2,7 @@
  "//": "Unterwasser (D-U1, docs/UNDERWATER.md): alles unter dem Wasserspiegel von Meer, Seen und Flüssen. Gelesen von engine/world/Underwater.cpp.",
  "media": {
   "//": "Wasser als Medium (D-R19): absorb = verschluckter, scatter = gestreuter Anteil je m (rot, grün, blau). Sichtweite ≈ 4 / (absorb + scatter) der klarsten Farbe. Auswahl: Seecharakter (lakes.characters), sonst Biom der Wasserspalte, sonst Gewässerart.",
-  "types": { "strom": {"absorb": [0.5, 0.3, 0.34], "scatter": [0.42, 0.4, 0.3]},
+  "types": { "flood": {"absorb": [0.9, 1.35, 2.2], "scatter": [1.7, 1.25, 0.72]}, "strom": {"absorb": [0.5, 0.3, 0.34], "scatter": [0.42, 0.4, 0.3]},
    "alpine": {
     "absorb": [
      0.3,

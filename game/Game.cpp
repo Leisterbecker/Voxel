@@ -1372,6 +1372,7 @@ int Game::run() {
         renderer_.setFarField(farField_.rings());
         updateFogBase(eye, dt);
         updateDunes(dt);
+        updateWaterStage();
         world_->update(eye);
         updateEditing(input, eye, fwd);
         if (inspector_.open) inspector_.update(inspectorContext());
@@ -1515,6 +1516,22 @@ void Game::updateDunes(float dt) {
     if (std::abs(shift - generator_->sandShift()) < 0.5f * duneMotion_.step || !world_->sandSettled()) return; // one step at a time
     generator_->setSandShift(shift);
     world_->sandMoved();
+}
+
+// High and low water (D-W51): one step after the other, so that the rivers rise and fall smoothly.
+void Game::updateWaterStage() {
+    if (!world_->sandSettled()) return;
+    const AtmosphereState& a = weather_.state();
+    const float now = generator_->waterStage(), mark = generator_->waterMark();
+    float stage = std::round(a.waterStage * 10.0f) * 0.1f;
+    if (std::abs(a.waterStage - now) < 0.08f) stage = now;
+    else if (weather_.source() == WeatherController::Source::Simulation && std::abs(stage - now) < 0.45f) stage = now + (stage > now ? 0.1f : -0.1f);
+    float silt = std::ceil(a.waterMark * 5.0f - 0.25f) * 0.2f; // in steps of 20 cm
+    if (silt <= stage + 0.05f) silt = 0.0f;
+    if (std::abs(stage - now) < 0.01f && std::abs(silt - mark) < 0.01f) return;
+    generator_->setWaterStage(stage, silt);
+    waterView_.at.x += 1.0 / voxelSize_; // its colour changes, too
+    world_->waterMoved();
 }
 
 void Game::updatePlaceMood(dvec2 p, float dt) {
