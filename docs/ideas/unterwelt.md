@@ -29,6 +29,14 @@ unbegrenzt. Durchgänge nur durch kalte Fenster und den Schlund. Ideen für Unte
   zerfressen und er fräße sich nach oben durch. Weitere Bedrohungen können aus ihm kommen.
 * **Randgebiete** des Unterreichs: eigene fremdartige Biome.
 
+**Nachtrag des Nutzers (2026-12-27)**
+* Die Sonne der Aurdun wird über **Spiegel** weitergereicht, damit im Reich der Aurdun mehr Licht ist.
+* Die Gedanken zur Witterung gefallen.
+* **Einer der Schlünde** reicht bis ins Unterreich und noch weiter: durch die Innere Welt bis in den Abgrund und unten ins
+  weite Nichts.
+* Offene Frage: Wird der Abgrund später gefüllt? Etwa eine zerklüftete Landschaft mit schwebenden Fragmenten, ausbaubar zu
+  einer bedrohlichen Reise zum zerrütteten Kern der Welt.
+
 ## Gedanken dazu (Entwurf factions)
 
 **Aufbau von oben nach unten**
@@ -53,6 +61,10 @@ unbegrenzt. Durchgänge nur durch kalte Fenster und den Schlund. Ideen für Unte
   Schreinbauer, das auch das Siegel hält (Zeit läuft dort langsamer). Variante: Das Relikt selbst schwebt in Ringen aus
   Bronze und ist die Sonne. Beides schließt sich nicht aus – die Blüte stirbt, das Relikt hält sie.
 
+**Spiegel der Aurdun**: Spiegeltürme und an Ketten hängende Spiegel aus poliertem Messing fangen das Licht der Sonne und
+werfen es als Lichtbahnen über die Stadt, in Seitentäler und auf Felder hinter den Säulen. Von oben sieht man die Bahnen
+im Dunst; wo ein Spiegel erblindet oder zerbrochen ist, liegt ein Streifen Dunkel.
+
 **Witterung und Effekte**
 * Deckenregen und Tropfschleier unter Feuchtzonen, Nebel aus Flüssen, Dunst, der die Weite verbirgt.
 * Sporenstürme, treibender Leuchtstaub, warme Aufwinde aus den Rissen, Ascheregen nahe am Lavagürtel.
@@ -65,6 +77,22 @@ unbegrenzt. Durchgänge nur durch kalte Fenster und den Schlund. Ideen für Unte
   (deterministisch je Epoche). Bedrohungen steigen auf (später, mit den Verderbten).
 * Frage für die Vorgeschichte: Sind die Schlünde der Oberfläche (D-H11) frühe Durchbrüche des Abgrunds? Hängt er mit der
   Entscheidungsschlacht, den Schreinbauern oder der Leere (`docs/ideas/hoehlen.md`) zusammen? Umbren wohnen am Rand.
+
+**Der Schlund bis zum Grund** (Nutzer): Einer der beiden Schlünde (D-H11) durchstößt Lavagürtel, Kruste und eine Weite
+und reicht bis in den Abgrund. Wer im Schlund hinabsteigt, kommt an der Wand einer Weite heraus und sieht unter sich
+weiter das Nichts. Er ist damit der eine große, sichtbare Weg in die Tiefe – und zugleich das Tor, durch das der Abgrund
+nach oben greift.
+
+**Füllt sich der Abgrund? (Vorschlag)** Ja, später, als eigene Stufe – vorerst bleibt er leer (Wunsch des Nutzers):
+* **Die Zerrüttung**: Unter den Rissen beginnt eine zerbrochene Zone. Schwebende Bruchstücke von Metern bis Kilometern
+  (Fels, Stücke der Inneren Welt mit Wald darauf, Trümmer alter Bauten), zwischen ihnen Leere. Schwerkraft nicht überall
+  gleich: Fragmente drehen langsam, Wasser fällt seitwärts. Wege entstehen aus Ketten von Fragmenten, Wurzelbrücken,
+  Resten von Treppen der Schreinbauer.
+* **Tiefer**: Die Fragmente werden kleiner, dunkler, angefressener; Licht nimmt ab, nur Glimmen aus Rissen im Gestein.
+* **Der zerrüttete Kern**: ganz unten ein gebrochenes Herz der Welt – ein riesiger Körper aus Fels und Glut, gesprungen,
+  aus dem der Abgrund wächst. Ziel einer Reise am Ende des Spiels; was er ist, bleibt offen (Vorgeschichte).
+* Technik: Schwebende Fragmente sind Voxel wie alles andere (Generator-Funktion), nur ohne Boden darunter; „seitwärts
+  fallendes Wasser“ und eigene Schwerkraft brauchen Physik (player) und Shader (rendering) – erst viel später.
 
 **Zugänge**
 * Selten und bedeutsam: der Schlund, erweiterte kalte Fenster, alte Tiefenwege der Zwerge, eine Treppe der Schreinbauer.

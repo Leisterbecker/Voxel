@@ -52,6 +52,7 @@ Qualitativer Katalog in eigenem Abschnitt unten. **Keine Zuordnung zu Gebieten**
 
 Ausgearbeitet in **`docs/SETTLEMENTS.md`** (Vorgaben des Nutzers vom 2026-12-27 und ihr Entwurf), dazu die Tiefenwege
 (unterirdisches Wegenetz zwischen den Städten unter Tage). Kein Urschrein; Turmstädte zurückgestellt.
+Verbreitung je Volk und passende Landschaften (Entwurf): `docs/DISTRIBUTION.md`.
 Die Innere Welt unter dem Lavagürtel (Weiten mit Sonnenblüten, Abgrund; Ort der Aurdun): `docs/ideas/unterwelt.md`.
 
 ## Katalog der Völker und Fraktionen (qualitativ)
