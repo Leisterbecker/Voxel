@@ -76,20 +76,20 @@
     {
       "name": "pegel_5_risse",
       "pos": [
-        -1920,
-        307.8,
-        212
+        -1914,
+        308.6,
+        218
       ],
       "look": [
         315,
-        -28
+        -30
       ],
       "commands": [
         "waitframes 2"
       ]
     },
     {
-      "name": "pegel_6_regenflut",
+      "name": "pegel_6_birken",
       "pos": [
         -1776,
         309.6,
@@ -100,7 +100,6 @@
         -9
       ],
       "commands": [
-        "weather rain",
         "set weather.waterStage 1.2",
         "set weather.waterMark 1.2",
         "waitframes 6"
