@@ -667,8 +667,8 @@ Büsche waren für Körper fest wie eine Mauer, ihre Blätter bewegten sich nur 
 * **Durchlaufen** (`World::isBrush`): Laub (`MAT_FOLIAGE`) hält Körper nicht auf, wenn höchstens 2 m darunter Boden liegt. Das trifft Büsche und
   tief hängende Zweige; höhere Kronen, Stämme und Stängel aus Holz bleiben fest. Kein neues Material, keine Änderung an den Voxeln.
   Je nach Anteil Laub im Körper bis 50 % langsamer (`brushShare`), Schritte rascheln. Der Pfadsucher der Tiere umgeht Büsche weiter.
-* **Lücke** (`brushPush`, `brushGap` in `trace.glsl`): Um jeden Körper (`A.pushers`) öffnet sich das Laub, die Blätter daneben sind auf 0,9 m
-  zusammengeschoben. Gerechnet wie der Wind: Der Primärstrahl wird zurückgebogen, die Voxel bleiben stehen. Blätter ragen verschieden weit in
+* **Lücke** (`brushPush`, `brushGap` in `trace.glsl`): Um jeden Körper (`A.pushers`) öffnet sich das Laub, die Blätter daneben rücken auf 0,9 m
+  halb so weit zur Seite, der Rest in der Lücke fällt weg (ganz verschoben verzogen sie sich zu Ringen). Gerechnet wie der Wind: Der Primärstrahl wird zurückgebogen, die Voxel bleiben stehen. Blätter ragen verschieden weit in
   die Lücke (Hash je Voxel). Lichtstrahlen gehen durch die Lücke, sonst wäre sie schwarz. Nur Pflanzen unter 3,5 m verbiegen sich.
   Je Strahl wird vorab geprüft, welche Körper in 40 m überhaupt nah genug sind (`brushAlong`), je Bildpunkt danach `brushAround`.
 * **Nachfedern**: Körper ziehen den Schwinger des Buschs in Laufrichtung mit (`TreeWind::update`), dahinter schwingt er aus.
@@ -677,4 +677,7 @@ Büsche waren für Körper fest wie eine Mauer, ihre Blätter bewegten sich nur 
   hielten sogar Büsche daneben fest; sie haben jetzt Vorgaben je Generator (`Structures.cpp`).
 * Springende Körper öffnen Büsche auch, hinterlassen aber keine Spur im Gras (`pusherVel.w`).
 * Grenzen: Der Schatten am Boden zeigt den ungestörten Busch (wie D-R18). Höchstens 16 Körper (D-W8).
-* Test: `--pos 15.1,317.7,-48.5 --look 180,-14`, `set player.flying 0`, `set player.camera.thirdPerson 1`.
+* Gemessen (lavapipe, 640 × 360, Körper im Busch gegen keinen Körper): Bildzeit 625 gegen 662 ms bei ± 45 ms Streuung, also keine messbaren Mehrkosten.
+  Schwinger ohne Wind: bis 10 cm mitgezogen, nach etwa 1 s ruhig. Echte GPU noch nicht gemessen.
+* Test: Szene `scenes/bushes.json`; Rascheln `--audio-test 6 --pos 15.1,316.2,-51 --move 0,0,1`.
+* Vergleiche mit `--compare`: Hängt die Bildzahl beim Laden anders, weichen Kanten auch ohne Änderung um 2–7 % ab. Zur Kontrolle alt gegen alt messen.
