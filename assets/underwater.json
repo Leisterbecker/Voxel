@@ -2929,6 +2929,12 @@
     "steepMaterial": "sea_mud_dark"
    }
   ],
+  "coralWalls": {
+   "//": "Kaltwasserkorallen an Canyonwänden (D-U24): steiler Grund (vor allem die Wände der Canyons, D-U14) nimmt im Tiefen- und Temperaturfenster von character fleckweise diesen Charakter statt nackten Fels; share = Anteil, scale = Fleckengröße (m).",
+   "character": "kaltkorallen",
+   "share": 0.55,
+   "scale": 300
+  },
   "estuaries": {
    "//": "Flussmündungen (D-U23): Vor jedem Fluss, der das Meer erreicht (Hydrologie, mouthsNear), liegt eine Fahne mit dem Charakter character. Reichweite reach + perWidth × halbe Flussbreite (m), höchstens maxReach; stretch = so viel weiter hinaus in Fließrichtung, back = zurück zum Land. Bäche unter minHalfWidth (m) machen kein Brackwasser. Nur bis maxDepth m Grundtiefe (weicher Rand depthFade). edge = ausgefranster Rand (Rauschen auf der Stärke 0..1, Maßstab edgeScale m).",
    "enabled": true,

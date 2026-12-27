@@ -320,6 +320,15 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             }
         }
         if (d.sea.size() > UnderwaterDef::MAX_SEA) throw std::runtime_error("underwater.json: at most 46 sea characters"); // bits 16..61
+        if (l.contains("coralWalls")) { // D-U24
+            const auto& j = l["coralWalls"];
+            const std::string n = j.at("character").get<std::string>();
+            for (size_t i = 0; i < d.sea.size(); ++i)
+                if (d.sea[i].name == n) d.coralWalls.character = static_cast<int>(i);
+            if (d.coralWalls.character < 0) throw std::runtime_error("underwater.json: sea.coralWalls.character: unknown sea character '" + n + "'");
+            d.coralWalls.share = j.value("share", 0.5f);
+            d.coralWalls.scale = j.value("scale", 400.0f) * toVox;
+        }
         if (l.contains("estuaries")) { // D-U23, lengths in m
             const auto& j = l["estuaries"];
             auto& e = d.estuary;
@@ -531,6 +540,10 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
         float bw = 0.0f;
         for (size_t i = 0; i < d.sea.size(); ++i)
             if (d.sea[i].onSteep && w[i] > bw) bw = w[i], best = static_cast<int>(i);
+        if (const int cw = d.coralWalls.character; cw >= 0 && last >= 0 && w[cw] > 0.0f) { // corals on canyon walls (D-U24)
+            const float n = 0.5f + 0.5f * vnoise(x, z, d.coralWalls.scale, 0xC0A1);
+            if (n < d.coralWalls.share * std::min(1.0f, 2.0f * w[cw] / d.sea[cw].weight)) return cw;
+        }
         return best;
     }
     const bool summit = d.seamounts.summitCharacter >= 0 && depth > d.seamounts.summitDepth.x && depth < d.seamounts.summitDepth.y;

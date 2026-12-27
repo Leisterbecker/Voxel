@@ -196,6 +196,12 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.nestRadius = js.at("wade").value("nestRadius", s.nestRadius);
             if (!s.nestSite.empty() && s.nestSite != "top") throw std::runtime_error("creatures.json: unbekannter Horst '" + s.nestSite + "' bei " + s.id);
         }
+        if (js.contains("ledges")) {
+            const auto& l = js.at("ledges");
+            s.ledges = l.value("places", std::vector<std::string>{});
+            s.ledgeRadius = l.value("radius", 150.0f);
+            s.ledgeShare = l.value("share", s.ledgeShare);
+        }
         s.spawnRadius = js.value("spawnRadius", s.spawnRadius);
         if (js.contains("senses")) {
             const auto& se = js.at("senses");
