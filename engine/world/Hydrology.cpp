@@ -819,7 +819,8 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     for (size_t k = 0; k < N; ++k)
         if (isRiver[k] && recv[k] >= 0) donors[recv[k]]++;
 
-    buildStage(*t, h, filled, area, recv, isRiver, outlet, great); // D-W51
+    std::vector<float> stageGain, stageLow; // D-W51
+    buildStage(*t, h, filled, area, recv, isRiver, outlet, great, stageGain, stageLow);
 
     // Site context (D-G5): drainage index, coarse gradient and distance to water, per grid cell.
     {
@@ -1163,6 +1164,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             addSegment(s);
         }
     }
+    finishStage(*t, stageGain, stageLow);
     // Oxbow lakes (D-G28): horseshoes of standing water beside the river, chosen by the world position of a river cell.
     if (!t->flood.empty() && oxbowChance_ > 0.0f) {
         std::vector<vec3> placed; // centre, radius
@@ -1560,7 +1562,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     float flow = 0.0f, waterDist = 0.0f, scree = 0.0f, flood = 0.0f, position = 0.0f;
     vec2 grad(0.0f);
     float ground = 0.0f, groundW = 0.0f; // D-G48
-    float stage = 0.0f, stageW = 0.0f;   // D-W51
+    float stage = 0.0f, stageW = 0.0f, stageLo = 1e30f, stageHi = -1e30f, share = 1.0f; // D-W51
     for (int c = 0; c < count; ++c) {
         const Tile& t = *tiles[c];
         const float tw = weights[c];
@@ -1592,7 +1594,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
                 if (t.stage[ks[q]] != NONE) sw += bw[q], ss += bw[q] * t.stage[ks[q]];
                 out.stage.gain += tw * bw[q] * t.stageGain[ks[q]] / 255.0f, out.stage.low += tw * bw[q] * t.stageLow[ks[q]] / 255.0f;
             }
-            if (sw > 0.001f) stage += tw * ss / sw, stageW += tw;
+            if (sw > 0.001f) stage += tw * ss / sw, stageW += tw, stageLo = std::min(stageLo, ss / sw), stageHi = std::max(stageHi, ss / sw), share = std::min(share, tw);
         }
         if (!t.wetInside.empty() && !t.coarse.empty()) { // quadratic B-spline: bilinear ground would show the cells as facets in a level mire
             const int ci = std::clamp(static_cast<int>(std::lround(gx)), 1, n - 2), cj = std::clamp(static_cast<int>(std::lround(gz)), 1, n - 2);
@@ -1637,6 +1639,10 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     // Water stage (D-W51): close to the water its own level counts, further out the one of the cells. A river is known for at
     // least bankWidth + a cell beyond its zone (addSegment).
     const float m = 1.0f / voxelSize_, away = std::max(shore.edge, 0.0f);
+    if (stageHi > stageLo) { // tiles that put the same brook at different heights: the water stays as it is there
+        const float calm = 1.0f - smooth01(0.4f * m, 1.2f * m, stageHi - stageLo) * smooth01(0.0f, 0.01f, share);
+        out.stage.gain *= calm, out.stage.low *= calm;
+    }
     if (shore.water > -1e29f) {
         out.stage.base = shore.water, out.stage.own = true;
     } else if (shore.weights > 0.0f || stageW > 0.0f) {

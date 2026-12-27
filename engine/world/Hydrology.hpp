@@ -195,7 +195,9 @@ private:
     void sampleRivers(const Tile& t, double x, double z, float weight, Sample& out, Shore& shore) const;
     std::shared_ptr<Tile> buildTile(i64 tx, i64 tz) const;
     void buildStage(Tile& t, const std::vector<float>& h, const std::vector<float>& level, const std::vector<float>& area, const std::vector<int>& recv,
-                    const std::vector<u8>& isRiver, const std::vector<float>& outlet, const std::vector<float>& great) const;
+                    const std::vector<u8>& isRiver, const std::vector<float>& outlet, const std::vector<float>& great, std::vector<float>& gain,
+                    std::vector<float>& low) const;
+    void finishStage(Tile& t, std::vector<float>& gain, std::vector<float>& low) const; // once the rivers and falls are known
 
     bool enabled_ = false;
     float voxelSize_, sea_;

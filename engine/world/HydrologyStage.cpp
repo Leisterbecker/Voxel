@@ -17,12 +17,14 @@ float smooth(float a, float b, float x) {
 } // namespace
 
 void Hydrology::buildStage(Tile& t, const std::vector<float>& h, const std::vector<float>& level, const std::vector<float>& area, const std::vector<int>& recv,
-                           const std::vector<u8>& isRiver, const std::vector<float>& outlet, const std::vector<float>& great) const {
+                           const std::vector<u8>& isRiver, const std::vector<float>& outlet, const std::vector<float>& great, std::vector<float>& gain,
+                           std::vector<float>& low) const {
     const int n = t.n;
     const size_t N = h.size();
     const float cell = static_cast<float>(cellVox_) * voxelSize_, m = 1.0f / voxelSize_; // m per cell, voxels per m
-    std::vector<float> dist(N, 1e9f), reach(N, 0.0f), gain(N, 1.0f), low(N, 1.0f);
+    std::vector<float> dist(N, 1e9f), reach(N, 0.0f);
     std::vector<int> src(N, -1);
+    gain.assign(N, 1.0f), low.assign(N, 1.0f);
     t.stage.assign(N, NONE);
     using Item = std::pair<float, int>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
@@ -72,10 +74,39 @@ void Hydrology::buildStage(Tile& t, const std::vector<float>& h, const std::vect
         }
     }
     for (size_t k = 0; k < N; ++k) {
-        if (src[k] < 0) t.stage[k] = h[k] - 4.0f * m; // no water near: well below the ground, so that every cell has a level
+        if (src[k] < 0) { // no water near: well below the ground around, so that every cell has a level
+            const int i = static_cast<int>(k) % n, j = static_cast<int>(k) / n;
+            float ground = h[k];
+            for (int dj = -1; dj <= 1; ++dj)
+                for (int di = -1; di <= 1; ++di)
+                    if (i + di >= 0 && j + dj >= 0 && i + di < n && j + dj < n) ground = std::min(ground, h[k + di + dj * n]);
+            t.stage[k] = ground - 4.0f * m;
+        }
         if (src[k] < 0 || src[k] == static_cast<int>(k)) continue;
         const float far = dist[k] * cell / reach[src[k]];
         t.stage[k] = t.stage[src[k]] - 4.0f * m * smooth(0.7f, 1.0f, far); // dives into the ground where a flood ends
+    }
+}
+
+void Hydrology::finishStage(Tile& t, std::vector<float>& gain, std::vector<float>& low) const {
+    if (t.stage.empty()) return;
+    const int n = t.n;
+    const size_t N = gain.size();
+    const float cell = static_cast<float>(cellVox_) * voxelSize_, m = 1.0f / voxelSize_;
+    // Where a brook falls or shoots down a step the level stays: water would stand above the lip or beside the pool.
+    for (const Segment& s : t.segs) {
+        const float len = std::max(glm::length(s.b - s.a), 0.5f * m);
+        const float calm = s.step ? 0.0f : 1.0f - smooth(0.05f, 0.16f, (s.wa - s.wb) / len);
+        if (calm >= 1.0f) continue;
+        for (const vec2 p : {s.a, s.b}) {
+            const int i = static_cast<int>(std::lround((p.x - static_cast<float>(t.x0)) / cellVox_)), j = static_cast<int>(std::lround((p.y - static_cast<float>(t.z0)) / cellVox_));
+            for (int dj = -1; dj <= 1; ++dj)
+                for (int di = -1; di <= 1; ++di)
+                    if (i + di >= 0 && j + dj >= 0 && i + di < n && j + dj < n) {
+                        const int k = i + di + (j + dj) * n;
+                        gain[k] = std::min(gain[k], calm), low[k] = std::min(low[k], calm);
+                    }
+        }
     }
     // Neighbouring places never differ much: 1 m of rise takes at least 70 m of way to vanish.
     const auto even = [&](std::vector<float>& f) {

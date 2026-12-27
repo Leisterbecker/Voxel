@@ -1,6 +1,6 @@
 // High and low water (D-W51) without a GPU.
 //   stagetest find x z radius            : places (m) by a river where a flood of 1.5 m covers most ground
-//   stagetest check x z [stage ...]      : makes the level-0 chunks around a place at each stage; counts water that stands open to the
+//   stagetest check x z[,x z ...] [stage ...] : makes the level-0 chunks around a place at each stage; counts water that stands open to the
 //                                          air at its side or below (must stay what it is at stage 0), flooded ground, time per chunk
 //   stagetest follow x z                 : a loaded world follows the stage up, down and back; its chunks against freshly made ones
 // Exit code 1 if something is wrong. Build with docs/history/worldgen/tools/build.sh.
@@ -16,6 +16,7 @@
 #include <cstring>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <sstream>
 #include <thread>
 
 using namespace vox;
@@ -38,8 +39,23 @@ static void parallel(size_t n, const std::function<void(size_t)>& f) {
 
 int main(int argc, char** argv) {
     if (argc < 4) return 2;
+    // "check x z,x z,x z stage stage": several places share the slow start
+    std::vector<dvec2> places;
+    std::vector<float> list;
+    {
+        std::string all;
+        for (int i = 2; i < argc; ++i) all += std::string(argv[i]) + " ";
+        const size_t last = all.rfind(',');
+        std::string head = last == std::string::npos ? "" : all.substr(0, last), tail = last == std::string::npos ? all : all.substr(last + 1);
+        std::replace(head.begin(), head.end(), ',', ' ');
+        std::istringstream a(head), b(tail);
+        double px, pz;
+        while (a >> px >> pz) places.push_back({px * 10, pz * 10});
+        if (b >> px >> pz) places.push_back({px * 10, pz * 10});
+        for (float v; b >> v;) list.push_back(v);
+    }
     const std::string mode = argv[1];
-    const double x = atof(argv[2]) * 10, z = atof(argv[3]) * 10;
+    const double x = places.back().x, z = places.back().y;
     auto load = [](const char* n) { return nlohmann::json::parse(paths::readText(paths::asset(n)), nullptr, true, true); };
     MaterialRegistry mats;
     mats.loadFromJson(load("materials.json"));
@@ -47,7 +63,7 @@ int main(int argc, char** argv) {
     structures.load(load("structures.json"), mats, 6, 0.1f);
     WorldGenerator gen(load("worldgen.json"), load("biomes.json"), load("caves.json"), load("underwater.json"), mats, structures, 0.1f, 6);
     if (mode == "find") {
-        const double r = (argc > 4 ? atof(argv[4]) : 1000) * 10, step = 160;
+        const double r = (list.empty() ? 1000.0 : list[0]) * 10, step = 160;
         const int n = static_cast<int>(2 * r / step);
         std::vector<int> wet(static_cast<size_t>(n) * n);
         std::vector<vec4> info(wet.size());
@@ -82,15 +98,16 @@ int main(int argc, char** argv) {
         printf("FOUND flooded at +1.5 m: %.2f %% of the ground\n", 100.0 * all / wet.size());
         return 0;
     }
-    const float ground = gen.climateAt(x, z).height;
-    const i64vec3 mid(static_cast<i64>(std::floor(x / 32)), static_cast<i64>(std::floor(ground / 32)), static_cast<i64>(std::floor(z / 32)));
     if (mode == "check") {
+        int wrong = 0;
+        for (const dvec2 place : places) {
+        const i64vec3 mid(static_cast<i64>(std::floor(place.x / 32)), static_cast<i64>(std::floor(gen.climateAt(place.x, place.y).height / 32)), static_cast<i64>(std::floor(place.y / 32)));
+        printf("PLACE %.0f %.0f\n", place.x * 0.1, place.y * 0.1);
         constexpr int R = 9, H = 3;
         const int side = 2 * R + 1, high = 2 * H + 1;
         std::vector<float> stages{0.0f};
-        for (int i = 4; i < argc; ++i) stages.push_back(static_cast<float>(atof(argv[i])));
+        stages.insert(stages.end(), list.begin(), list.end());
         size_t normal = 0, normalWater = 0;
-        int wrong = 0;
         for (float stage : stages) {
             gen.setWaterStage(stage);
             std::vector<WorldGenerator::Result> r(static_cast<size_t>(side) * side * high);
@@ -132,9 +149,11 @@ int main(int argc, char** argv) {
                     printf("   at %.1f %.1f %.1f: level %.1f gain %.2f dip %.2f %s\n", p.x * 0.1, p.y * 0.1, p.z * 0.1, s.base * 0.1f, s.gain, s.dip, s.own ? "bed" : "land");
                 }
         }
+        }
         return wrong ? 1 : 0;
     }
     // follow
+    const float ground = gen.climateAt(x, z).height;
     WorldGenerator other(load("worldgen.json"), load("biomes.json"), load("caves.json"), load("underwater.json"), mats, structures, 0.1f, 6);
     JobSystem jobs(0);
     Sink sink;
