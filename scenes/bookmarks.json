@@ -198,6 +198,8 @@
     {"name": "kratersee", "pos": [187400.0, 2150.0, 707733.0], "look": [270.0, -19.0], "hour": 10.0, "note": "Großer Vulkan mit Kratersee (D-G49)"},
     {"name": "silberdraht", "pos": [-123.19, 238.5, -124.85], "look": [-68.8, -72.2], "hour": 11.0, "note": "Silberdraehte 80 m unter dem Start (D-H27)"},
     {"name": "goldquarz", "pos": [-26988.55, 169.36, 24726.75], "look": [10.3, -14.6], "hour": 11.0, "note": "Goldblaettchen auf Quarz im Granit (D-H27)"},
-    {"name": "wolframklingen", "pos": [-119.49, 96.7, -46.91], "look": [-95.9, 19.2], "hour": 11.0, "note": "Wolframklingen mit leuchtenden Kristallen (D-H27)"}
+    {"name": "wolframklingen", "pos": [-119.49, 96.7, -46.91], "look": [-95.9, 19.2], "hour": 11.0, "note": "Wolframklingen mit leuchtenden Kristallen (D-H27)"},
+    {"name": "obsidianplatten", "pos": [52.42, -81.99, 17.01], "look": [89.8, 0.7], "hour": 11.0, "note": "Obsidianplatten am Rand des Lavaguertels, 395 m unter dem Start (D-H28)"},
+    {"name": "mithrilspitzen", "pos": [94.51, -521.45, 39.29], "look": [176.6, -28.6], "hour": 11.0, "note": "Mithril im Unterreich, 836 m unter dem Start (D-H28)"}
   ]
 }

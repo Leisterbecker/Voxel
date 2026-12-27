@@ -14,7 +14,7 @@
 namespace vox {
 
 struct OreKind {
-    enum class Form : u8 { Ledge, Branch, Stub, Knob, Cube, Needle, Wire, Flake, Blade } form = Form::Ledge;
+    enum class Form : u8 { Ledge, Branch, Stub, Knob, Cube, Needle, Wire, Flake, Blade, Shard, Spire } form = Form::Ledge;
     std::string name, label;
     MaterialId ore = AIR, second = AIR, crust = AIR; // the pieces: main colour, facets or bands, what they sit in
     MaterialId gangue = AIR, stain = AIR;            // the sheet between the ore, coloured rock around it
@@ -29,6 +29,8 @@ struct OreKind {
     std::vector<u8> rocks;  // full weight on these rock types, `elsewhere` on others (0 = never)
     float elsewhere = 0.0f;
     float margin() const { return std::max(14.0f, 0.8f * size.y + 6.0f); } // how far pieces at the rim stand out beyond the radius
+    float room = 0.0f;      // least mean free distance around it, for kinds with tall pieces
+    vec2 under{0.0f};       // m below the lava belt: none, full weight, instead of `depth`; 0 = no matter
     vec2 heat{0.0f};        // m above the lava belt (D-H9): there and in the belt full weight on any rock, fading out up to the second value; 0 = no matter
 };
 
