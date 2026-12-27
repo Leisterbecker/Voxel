@@ -481,6 +481,33 @@ Je Volk: Bausatz (Baustoffe, Dach, Merkmale), Gebäudearten, Ortsformen der klei
   Lagerkeller, Gasthaus mit Bierkeller, kleiner Uhrturm. Ortsformen: Hangdorf in Terrassen, Werkweiler mit Wasserrädern,
   Kellerdorf fast unter der Erde, Viertel in Menschenstädten; Hopfengärten, Obstbaumreihen, kleine Steinbrüche.
 
+### Gruppe 2: Küste und Norden (abgestimmt 2026-12-27)
+
+* **Seyrin** – Bausatz: schmale hohe Häuser aus hellem Stein, obere Geschosse Holz in Rot/Weiß/Blau, Schiefer oder rote
+  Ziegel, Treppengiebel, Treppe mit Bootsanleger zum Wasser, Schiffsfiguren über Türen, Eckenlaternen, Wetterfahnen als
+  Schiff, Netze an den Wänden. Gebäude: Kaufmannshaus mit Kran, Lagerhäuser, Werft mit Helling, Seilerbahn, Segelmacherei,
+  Räucherei, Leuchtturm, Seefahrerkapelle mit Votivschiffen, Hafenkneipe, Zollhaus, Admiralität, Wachtürme. Ortsformen:
+  Fischerdorf in der Bucht, gestaffelt am Hang (häufig), Kanalort auf Inseln, Hafen mit Mole, befestigter Handelsposten an
+  fremder Küste, Salzgarten mit Siedehütten, Leuchtturmwärterhaus auf der Schäre; Seezeichen, Reusen, Boote am Strand.
+* **Skarren** – Bausatz: geteertes Kiefernholz auf Feldsteinsockel, Langhäuser mit gebogenem First und Rasendach, gekreuzte
+  Giebelbretter mit Drachenköpfen, Flechtmuster-Schnitzwerk, Schilde an den Wänden. Gebäude: Langhaus, Jarlshalle,
+  Bootshaus, Schmiede, Räucherhaus, Grubenhaus, Badehaus, Pfostenspeicher, Thingplatz, Runensteine, Grabhügel,
+  Schiffssetzungen. Ortsformen: Fjordhof auf Terrasse, Langhausdorf mit Bootshäusern, Almhof, Wachposten mit Signalfeuer an
+  der Fjordmündung, Handelsplatz mit Stegen, Schmiedeweiler am Erzweg; Weideterrassen, Steinmauern, Stege. Selten Wälle mit
+  Palisade quer über ein Tal an Wegen zu Feinden.
+* **Nauri** – Bausatz: halb eingegrabene Häuser aus Soden und Stein, Gerüst aus Walrippen und Kiefern, Felle, Kältegang
+  als Eingang, Steinmänner, Knochen- und Elfenbeinschmuck. Gebäude: Sodenhaus, Walknochen-Gemeinschaftshaus, Vorratsgrube
+  im Dauerfrost, Trockengestelle, Bootsplatz für Hautboote, Hundezwinger, im Winter Schneehäuser auf dem Meereis.
+  Ortsformen: Sodendorf in geschützter Bucht (häufig), Winter-Jagdlager auf dem Eis, Sommerzelte an Flussmündungen,
+  Einzelhaus auf der Landzunge; Steinmänner in Reihen, Steinfallen.
+* **Kaerlen** – Bausatz: Filzjurten auf Holzgitter, bemalte Türen in Rot/Blau, Webbänder; im Winter Höhlen und Überhänge
+  mit Fellen und Trockenmauern; Totempfähle, Geweihe. Gebäude: Wohnjurte, Versammlungsjurte, Vorratshöhle, Pferche,
+  Schlachtplatz, Ahnenhöhle mit Malereien, Opferplatz. Ortsformen: Winterlager mit Höhlen (fest), Sommerlager am See,
+  Zuglager für eine Nacht, Hirtenwacht auf der Kuppe; Weidepfade, Steinhaufen, Bänderbäume an Pässen. Lager je Jahreszeit
+  voll oder verlassen (im Sommer nur Wächter im Winterlager).
+* **Selkhar** – kaum Bauten: Grotten mit geglätteten Liegeplätzen, Muschel- und Treibholzschmuck, verborgene Kammern für
+  die Robbenfelle. Ortsformen: Robbengrotte, Steinkreis am Strand (nur bei Mondlicht), Sodenhaus am Rand eines Nauri-Dorfs.
+
 ## Offen
 
 * Aurdun: wie man die Feste öffnet (Zeitsiegel gefällt dem Nutzer).
