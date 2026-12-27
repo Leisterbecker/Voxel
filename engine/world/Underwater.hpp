@@ -108,15 +108,17 @@ struct UnderwaterDef {
         float share = 0.0f, scale = 4000.0f;
     };
     CoralWalls coralWalls;
-    // Seagrass meadows (D-U27): sea bed whose character is one of `replace` (bit mask over sea characters) takes `character`
-    // in patches (`share` of a noise field of `scale` voxels) down to `maxDepth` (soft edge `depthFade`, voxels) and inside the
-    // character's temperature window. An overlay like the coral walls, so the shares of all other characters stay as they were.
-    struct Meadows {
+    // Overlays (D-U27 seagrass meadows, D-U28 maerl): sea bed whose character is one of `replace` (bit mask over sea
+    // characters) takes `character` in patches (`share` of a noise field of `scale` voxels) between `minDepth` and `maxDepth`
+    // (soft edges `depthFade`, voxels) and inside the character's temperature window. Overlays leave the shares of all other
+    // characters as they were; the first that claims a spot wins.
+    struct Overlay {
         int character = -1;
         u64 replace = 0;
-        float share = 0.0f, scale = 6000.0f, maxDepth = 120.0f, depthFade = 30.0f;
+        float share = 0.0f, scale = 6000.0f, minDepth = -1e30f, maxDepth = 120.0f, depthFade = 30.0f;
+        u64 seed = 0;
     };
-    Meadows meadows;
+    std::vector<Overlay> overlays;
     // River mouths (D-U23): a brackish character in a plume in front of every river that reaches the sea; the plume
     // reaches `reach` + `perWidth` x the river's half width, `stretch` times as far out along the flow as across it.
     struct Estuary {
