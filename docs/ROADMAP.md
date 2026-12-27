@@ -498,7 +498,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schuttfächer an Canyonmündungen (D-U21)
 - [x] Kaltwasserkorallen bevorzugt an Canyonwänden (D-U24; lebende Korallen direkt an der Wand offen)
 - [x] Tangwälder als eigener Charakter, Flora-Masken auf 64 Bit (D-U22)
-- [x] Brackwasser vor kleineren Flussmündungen (D-U23; große Ströme: D-G47)
+- [x] Brackwasser vor kleineren Flussmündungen (D-U23; große Ströme: D-G47), Muschelbänke bis 20 m (D-U25)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

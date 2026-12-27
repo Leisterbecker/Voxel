@@ -422,3 +422,13 @@ ohne Steilheit).
   das die Canyons nicht kennt; ein Flora-Eintrag mit Mindeststeilheit wirkte deshalb kaum (+1 600 Korallenvoxel) und ist wieder entfernt.
   Dafür bräuchte die Flora-Wahl die echte Steilheit des fertigen Grundes (`WorldGenerator.cpp`, gemeinsame Datei).
 - In 1000 m Tiefe sind die Bilder fast schwarz (D-U11); Aufnahmen `canyonwand`, `canyonwand_weit` in `scenes/deep.json` nur mit Laterne.
+
+## D-U25 – Brackwasser in der Tiefe
+Offener Punkt aus D-U23: Muschelbänke und Seegras fehlten in den Testbildern. Die Fahne liegt an steilen Küsten fast ganz auf 8–22 m Grund
+(Werkzeug `plume.cpp`: unter 5 m kaum Fläche), Seegras war aber nur bis 5 m, Muschelbänke bis 12 m erlaubt – der tiefe Teil der Fahne war
+nackter Schlick. Jetzt Muschelbänke und Muscheln bis 20 m (wie in der Ostsee), Seegras bis 7 m (trübes Wasser), neu Rotalgen 4–18 m.
+- Wirkung (Zählung über 40 × 40 m): tiefer Teil der Fahne vorher keine Muschelvoxel, jetzt ≈ 100 000; an der flacheren Stelle
+  `brackwasser_grund` erscheint Seegras (≈ 20 000 Voxel).
+- Szene `estuary.json`: `brackwasser_unter` näher am Grund und steiler geneigt, neu `brackwasser_tief` (19 m Grund). Bei 15–19 m ist das
+  trübe Wasser dunkel; die Muschelbänke sieht man am besten in `brackwasser_grund`.
+
