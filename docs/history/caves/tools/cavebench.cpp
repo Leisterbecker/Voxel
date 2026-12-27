@@ -22,9 +22,14 @@ int main(int argc, char** argv) {
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), mats, st, vs, levels);
 #else
     nlohmann::json caves = loadAsset("caves.json");
-    const std::string without = argc > 1 ? argv[1] : ""; // "forms", "growth", "wonders" or several: what they cost
+    const std::string without = argc > 1 ? argv[1] : ""; // "forms", "growth", "wonders", "states", "trails" or several: what they cost; "bridge" = beside two wonders
     if (without.find("forms") != std::string::npos) caves.erase("forms");
+    if (without.find("trails") != std::string::npos) caves.erase("trails");
     if (without.find("wonders") != std::string::npos) caves.erase("wonders");
+    if (without.find("states") != std::string::npos) { // every small place as it was left (D-H29)
+        for (auto& [name, s] : caves["places"]["states"].items()) if (s.is_object() && s.contains("weight")) s["weight"] = name == "left" ? 1.0 : 0.0;
+        for (auto& k : caves["places"]["kinds"]) k.erase("states");
+    }
     if (without.find("growth") != std::string::npos)
         for (auto& u : caves["underground"]) u["features"] = nlohmann::json::array(), u.erase("rooms");
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), caves, loadAsset("underwater.json"), mats, st, vs, levels);
@@ -32,6 +37,7 @@ int main(int argc, char** argv) {
     const bool deep = argc > 1 && std::string(argv[1]).find("deep") != std::string::npos;
     std::vector<dvec2> places = {{0, 0}, {-667.2, -1485.9}, {215.3, -1383.2}};
     if (deep) places = {{0, 0}, {900, 500}, {44000, 418000}, {-436200, -252280}};
+    if (argc > 1 && std::string(argv[1]).find("bridge") != std::string::npos) places = {{709, -1055}, {2270, -500}}; // trails (D-H30)
     for (auto p : places) gen.surfaceAt(p.x / vs, p.y / vs);
     double best = 1e30;
     for (int run = 0; run < 5; ++run) {

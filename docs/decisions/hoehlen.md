@@ -500,3 +500,36 @@ Vierte Stufe der Erzvorkommen (D-H25), auf Wunsch des Nutzers: zwei Sorten, die 
   Überleben abgebaut und von der Oberfläche aus gefunden, keine Schnitte an Chunkgrenzen. Alle elf Erze zusammen kosten rund 6 % Rechenzeit je Höhlenchunk.
 - Suche `find ore_obsidian|ore_mithril`, Testszene `scenes/ores.json`, Bookmarks `obsidianplatten`, `mithrilspitzen`.
 - Offen: die übrigen Sorten aus `docs/ideas/erze.md`; Verwendung; metallischer Glanz. Auf echter GPU nicht gemessen.
+
+## D-H29 – Orte im Wandel
+Wunsch des Nutzers (2026-12-27): Derselbe Ort soll benutzt, eingestürzt, überwachsen oder überflutet sein können. Daten `caves.json` → `places.states` und
+`places.growth`, Code `CavePlaceStates.cpp`.
+- **Fünf Zustände** für alle Spuren und kleinen Orte aus D-H13: unverändert, **gerade erst verlassen** (Glut in der Feuerstelle, brennende Laterne oder Kerzen),
+  **überwachsen**, **halb verschüttet**, **überflutet**. Knapp die Hälfte der Orte ist verändert. Je Art lässt sich das Gewicht überschreiben (`states`).
+- **Überwachsen heißt in jeder Höhle etwas anderes** (`growth` je Untergrundbiom): versintert, bereift, vom Pilzgeflecht überzogen, von Kristallen durchwachsen,
+  halb verweht, eingesponnen … Ein fleckiger Belag legt sich auf alles, was offen liegt, auch auf die Gegenstände; dazwischen wachsen kleine Formen des
+  Bioms (`drawCaveFeature`), in Sand und Asche kommt eine Verwehung dazu.
+- **Verschüttet**: ein Haufen aus ganzen Blöcken des Gesteins ringsum, 0,8–1,4 m hoch, nur mit genug Luft darüber, damit kein Gang zufällt.
+- **Überflutet**: ein eigenes flaches Becken mit festem Grund und Rand, der Ort steht 30–50 cm tief darin. So kann nichts auslaufen, egal was darunter liegt.
+  In Eishöhlen und Frostbasalt ist er eingefroren. Nicht an Höhleneingängen, die sonst den Rand anschneiden könnten.
+- **Kein Ort ist umgezogen**: Der Zustand wird erst nach der Platzsuche aus dem eigenen Samen des Ortes gewürfelt.
+- `inspect` nennt den Zustand („Opferstelle (versintert)“). Werkzeug `placefind.cpp` zählt je Art und Zustand, Testszene `scenes/cave_states.json`.
+- **Geprüft**: Unter dem Start (200 × 200 × 500 m) 250 Orte, 124 davon unverändert, in der Kälte 211 und 106. Alle zwölf Orte der Testszene im echten Renderer
+  gerendert, keine Schnitte an Chunkgrenzen, das Wasser von acht Becken grenzt nirgends an Luft (`poolcheck.cpp`), keine messbare Rechenzeit (`cavebench states`).
+  Dabei nachgeholt: Silbererz im Überleben abgebaut (D-H27).
+- Offen: Zustände für Katakomben, Schmugglerhöhlen und Wunder; Orte verändern sich nicht, während man spielt. Auf echter GPU nicht gemessen.
+
+## D-H30 – Vorzeichen und Spurenketten zu den Wundern
+Wunsch des Nutzers (2026-12-27): Zu Wundern soll etwas hinführen, statt dass man zufällig darauf stößt. Daten `caves.json` → `trails`, Code `CaveTrails.cpp`, Modelle
+`TrailModels.cpp`.
+- **Die Spur folgt dem Gangnetz** (D-H6): Von beiden Enden des Wunders aus die kürzesten Wege über die Knoten des Netzes, bis 420 m. Drei Arme: zuerst zu den
+  Enden von Höhleneingängen, sonst zu den Enden des Netzes, die der Oberfläche am nächsten liegen: Man kommt meist von oben. Kein Gang entsteht oder ändert sich dafür.
+- **Jedes Wunder hat eigene Zeichen**, in den Baustoffen seines Stils: Laternenpfosten, Wegsteine und Pflasterreste (Zwergenbrücke), Wurzeln und Triebe mit Leuchtsaft
+  (Wurzelherz), weiße Blüten, Wasserschalen und Schößlinge (Spiegelsee), steinerne Finger und Abdrücke riesiger Fingerkuppen (Titanenhand).
+- **Je näher, desto dichter** (alle 38 m am fernen Ende, alle 13 m am Wunder), und die auffälligen Zeichen werden häufiger (`near`).
+- **Kreidepfeile** an jedem Knoten, an dem man in den nächsten Gang abbiegen muss. Finger und Wurzeln weisen in dieselbe Richtung.
+- Einmal je Wunder angelegt und gemerkt; Zeichen sind gewöhnliche Orte (`CavePlace`) und halten Abstand von den Spuren aus D-H13. `inspect` nennt sie („Spur zum Spiegelsee“).
+- **Geprüft** an fünf Wundern: 44 bis 57 Zeichen, davon 11 bis 16 Pfeile; die Spuren reichen bis 17–49 m unter die Oberfläche (ohne den Vorzug nach oben waren es 41–113 m). Bis zu einem
+  Eingang kam keine davon. Die zwölf Plätze von `scenes/trails.json` im echten Renderer gerendert, keine Schnitte an Chunkgrenzen, keine messbare Rechenzeit je Chunk (`cavebench bridge` gegen
+  `bridge,trails`); das Anlegen einer Spur dauert einmalig rund 0,5 s. Werkzeug `trailcheck.cpp`.
+- Offen: Spuren zu Katakomben, Bergwerken und Schmugglerhöhlen; Klänge als Vorzeichen (Bereich Sound). Auf echter GPU nicht gemessen.

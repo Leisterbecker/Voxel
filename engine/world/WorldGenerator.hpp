@@ -242,6 +242,7 @@ struct CaveForm {
     bool stream = false;          // lava tube with a stream of lava along its floor (D-H10), canyon with a river (D-H14)
     const CaveSky* sky = nullptr; // D-H7
     float deck = 0.0f;            // > 0: canyon of a dwarven bridge (D-H17), its height above the floor
+    int axis = -1;                // passage of the net (D-H6): to the next cell in 0 = x, 1 = z, 2 = y
     bool wonder = false;          // belongs to a wonder: port, to = caves at both ends, passages always lead there
 };
 
@@ -339,6 +340,44 @@ struct CavePlaceKind {
     vec2 height{6.0f, 12.0f};
     float pictureChance = 1.0f;
     bool onFloor = false;
+    // What became of it (D-H29, CavePlaceStates.cpp): weight per state.
+    enum State : u8 { LEFT, FRESH, OVERGROWN, BURIED, FLOODED, STATES };
+    std::array<float, STATES> states{1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+};
+struct PlaceState {
+    std::string label, frozenLabel;
+    std::vector<float> biomes;               // factor per underground biome
+    std::vector<std::pair<int, int>> swap;   // structures replaced (fire pit -> burning fire)
+    std::vector<int> frozen;                 // biomes where water is ice
+    MaterialId ice = AIR, bed = AIR;         // bed = silt on the ground of the water
+};
+struct PlaceGrowth { // per underground biome: how it takes a place back
+    std::string label;                       // empty = it does not
+    std::vector<MaterialId> skin;            // on everything that lies open
+    float share = 0.5f;
+    MaterialId drift = AIR;                  // sand or ash blown over it
+    std::vector<CaveFeature> features;       // sprout around the things
+    ivec2 count{3, 7};
+    std::vector<MaterialId> blocks;          // of a rock fall (default: the rock around)
+    MaterialId floor = AIR;                  // ground of the rooms
+    CaveFeature rubble;
+};
+// Trails to the wonders (D-H30, CaveTrails.cpp): signs along the passages that lead there. Lengths in voxels.
+struct CaveTrails {
+    struct Sign {
+        std::vector<int> structures;  // one per style of the wonder
+        float weight = 1.0f;
+        vec2 near{1.0f};              // factor on it: far .. close to the wonder
+        float side = 0.6f;            // off the middle of the passage, in half widths
+    };
+    struct Look {
+        CavePlaceKind kind, arrow;
+        std::vector<Sign> signs;
+    };
+    float reach = 0.0f;               // way along the passages, 0 = none
+    int arms = 3;
+    vec2 spacing{160.0f, 420.0f};     // between two signs: at the wonder .. at the far end
+    std::array<Look, 4> looks;        // per Wonder::Kind
 };
 struct CavePlaceInfo {
     std::string kind, label;
@@ -346,6 +385,8 @@ struct CavePlaceInfo {
     vec3 normal;     // of the wall, 0 = none
     dvec3 wall;
     bool mark = false;
+    CavePlaceKind::State state = CavePlaceKind::LEFT;
+    std::string stateLabel;
 };
 
 // Cave entrance (D-G1): a tunnel/shaft from the surface down into the cave layer, carved after everything else.
@@ -635,6 +676,8 @@ public:
     void caveSightsNear(dvec3 center, double r, std::vector<CaveSight>& out) const;
     // Traces and small places in caves (D-H13).
     void cavePlacesNear(dvec3 center, double radius, std::vector<CavePlaceInfo>& out) const;
+    // Signs on the trail to a wonder (D-H30), from the far ends inwards; `normal` points the way.
+    void trailSigns(const Wonder& w, std::vector<CavePlaceInfo>& out) const;
     // Wonders (D-H17): large named places under the earth; name of the one at a position, empty outside.
     void wondersNear(dvec3 center, double radius, std::vector<WonderInfo>& out) const;
     std::string wonderLabelAt(dvec3 p) const;
@@ -1387,13 +1430,45 @@ private:
         bool picture = false, valid = false;
         int biome = 0;
         u64 seed = 0;
+        // State (D-H29); heap and pool are relative to pos.
+        struct Sprout {
+            dvec3 pos;
+            const CaveFeature* feature;
+            float size;
+            u64 seed;
+        };
+        CavePlaceKind::State state = CavePlaceKind::LEFT;
+        std::string stateLabel;
+        std::vector<Sprout> sprouts;
+        float reach = 0.0f;           // overgrown or flooded up to here
+        vec2 heap{0.0f};
+        float heapRadius = 0.0f, heapHeight = 0.0f;
+        int depth = 0;                // of the water (voxels)
+        MaterialId liquid = AIR;
     };
+    void loadCavePlaceStates(const nlohmann::json& j);
+    void settleCavePlace(CavePlace& p, const std::function<double(double, double, double, int, int, int)>& floorAt) const;
+    void digCavePlace(MaterialId* ws, int level, i64vec3 origin, const CavePlace& p) const;
+    void weatherCavePlace(MaterialId* ws, int level, i64vec3 origin, const CavePlace& p) const;
     void loadCavePlaces(const nlohmann::json& j);
     CavePlace buildCavePlace(int grid, i64vec3 cell) const;
     const CavePlace& cavePlace(int grid, i64vec3 cell) const; // cached
     void cavePlacesNear(dvec3 lo, dvec3 hi, std::vector<const CavePlace*>& out, int grid) const; // grid < 0: both
     void drawCavePlace(MaterialId* ws, int level, i64vec3 origin, const CavePlace& p) const;
     void drawCavePlaces(MaterialId* ws, int level, i64vec3 origin, std::vector<const CavePlace*>& near) const;
+    // Height of the cave floor near p: lower edge of the lowest air above rock with `room` above it, from `up` over p down to
+    // `down` below; -1e30 = none.
+    double caveFloorAt(dvec3 p, int up, int down, int room) const;
+    // Trails to the wonders (CaveTrails.cpp, D-H30).
+    void loadCaveTrails(const nlohmann::json& j);
+    static dvec3 linkSpot(const CaveForm& link, float e);
+    struct Trail {
+        std::once_flag once;
+        std::vector<CavePlace> signs;
+    };
+    std::vector<CavePlace> buildTrail(const Wonder& w) const;
+    const std::vector<CavePlace>& trailOf(const Wonder& w) const; // cached
+    void trailSignsNear(dvec3 lo, dvec3 hi, std::vector<const CavePlace*>& out) const;
     // Wonders (Wonders.cpp, D-H17).
     struct WonderSite {
         Wonder wonder;
@@ -2130,10 +2205,15 @@ private:
     mutable std::unordered_map<u64, RoomPiece> roomPieces_; // by room hash
     std::vector<CavePlaceKind> placeKinds_;                 // D-H13
     std::vector<CavePattern> cavePatterns_;
+    std::array<PlaceState, CavePlaceKind::STATES> placeStates_; // D-H29
+    std::vector<PlaceGrowth> placeGrowth_;                      // per underground biome
     std::array<dvec3, 2> placeCell_{dvec3(300.0), dvec3(200.0)};
     std::array<float, 2> placeChance_{0.5f, 0.5f};
     mutable std::mutex placeMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<CavePlace>> cavePlaces_;
+    CaveTrails trails_; // D-H30
+    mutable std::mutex trailMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<Trail>> trailCache_; // by seed of the wonder
     WonderSettings wonders_; // D-H17
     mutable std::mutex wonderMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<WonderSite>> wonderCache_;

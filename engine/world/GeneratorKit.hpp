@@ -159,5 +159,6 @@ GenFn hillPlantGenerator(const std::string& name);
 GenFn ruinGenerator(const std::string& name);
 // Traces in caves (CaveModels.cpp, D-H13): nullptr likewise.
 GenFn caveGenerator(const std::string& name);
+GenFn trailGenerator(const std::string& name);
 
 } // namespace vox::generators::kit

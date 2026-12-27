@@ -1167,6 +1167,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
         for (const CavePlace* q : places) {
             if (std::abs(p.y - q->pos.y) > 30.0) continue;
             if (glm::length(dvec2(p.x - q->pos.x, p.z - q->pos.z)) < q->kind->radius + margin) return true;
+            if (q->state == CavePlaceKind::FLOODED && glm::length(dvec2(p.x - q->pos.x, p.z - q->pos.z)) < 1.25f * q->reach + 4.0f + margin) return true; // its rim
             for (const CavePlace::Item& i : q->items)
                 if (glm::length(dvec2(p.x - static_cast<double>(i.at.anchor.x), p.z - static_cast<double>(i.at.anchor.z))) < 1.5f * i.radius + 2.0f + margin) return true;
         }

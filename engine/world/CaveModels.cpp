@@ -41,6 +41,16 @@ VoxelModel firepit(Ctx& c) {
         b.blob(vec3(0, 5.4f, 0), vec3(2.3f, 1.9f, 2.3f), iron, 0.0f, 0.1f, 1, false);
         b.box({-1, 6, -1}, {1, 7, 1}, coal);
     }
+    if (c.num("lit", 0.0f) > 0.0f) { // somebody was here a moment ago: embers and a few small flames (D-H29)
+        const MaterialId ember = c.mats.id("ember_crystal"), flame = c.mats.id("lantern_glow");
+        for (int z = -2; z <= 2; ++z)
+            for (int x = -2; x <= 2; ++x)
+                if (x * x + z * z <= 6 && rng.chance(0.6f)) b.set({x, 0, z}, ember);
+        for (int i = rng.rangeInt(3, 5); i > 0; --i) {
+            const int x = rng.rangeInt(-1, 1), z = rng.rangeInt(-1, 1), h = rng.rangeInt(1, 3);
+            for (int y = 1; y <= h; ++y) b.set({x, y, z}, y == h && h > 1 ? ember : flame);
+        }
+    }
     return b.build();
 }
 
@@ -242,7 +252,9 @@ VoxelModel offerings(Ctx& c) {
     for (int i = rng.rangeInt(4, 9); i > 0; --i) {
         const float a = rng.range(0.0f, 2.0f * PI), d = rng.range(5.0f, 9.0f);
         const ivec3 p(static_cast<int>(std::cos(a) * d), 0, static_cast<int>(std::sin(a) * d * 0.8f));
-        b.box(p, p + ivec3(0, rng.rangeInt(0, 2), 0), wax);
+        const int h = rng.rangeInt(0, 2);
+        b.box(p, p + ivec3(0, h, 0), wax);
+        if (c.num("lit", 0.0f) > 0.0f) b.set(p + ivec3(0, h + 1, 0), c.mats.id("lantern_glow"));
     }
     for (int i = rng.rangeInt(3, 7); i > 0; --i) b.setIfAir({rng.rangeInt(-6, 6), 0, rng.rangeInt(-5, 5)}, gold);
     return b.build();
