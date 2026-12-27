@@ -271,3 +271,4 @@ ihnen noch nicht zugeordnet. Start (Mühlbach) in Gebiet 6. Schlünde: „Der Sc
 * Wodurch die zwei Zwergenfraktionen ausgelöscht wurden.
 * Lage der Turmstädte im Planeten (Konzept steht in `docs/SETTLEMENTS.md`); erste elementare Region.
 * Namen, Magiesystem im Spiel, Technikstufen.
+* Nach der Vorgeschichte (Nutzer 2026-12-27): Verhalten der Fraktionen und Möglichkeiten der NPCs besprechen.
