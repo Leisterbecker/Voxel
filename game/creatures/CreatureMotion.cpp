@@ -3387,7 +3387,12 @@ void CreatureSystem::actWaterBird(entt::registry& reg, const CreatureContext& ct
     const float scale = sp.ageScale(c.age);
     const double draft = sp.draft * scale * toV, minDepth = sp.swimDepth * scale;
     Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0)));
-    if (!loaded(ctx, tr.position)) return;
+    // Flights over the sea, a plunge and swallowing afloat need no voxels (gannet, D-C51).
+    if (!loaded(ctx, tr.position) && m.mode != Motion::Mode::Air && !sp.diet.plunges()) return;
+    if (c.age == Age::Baby && sp.ageDef(Age::Baby).nest) { // chicks in the colony: sit, watch, beg (gannet)
+        if (a.type == ActionType::Alert) tr.yaw = turnTowards(tr.yaw, yawOf(flat(per.threatPos - tr.position)), 1.5f * dt);
+        return;
+    }
 
     if (m.moving) {
         const bool flying = m.mode == Motion::Mode::Air;
@@ -3409,6 +3414,8 @@ void CreatureSystem::actWaterBird(entt::registry& reg, const CreatureContext& ct
         }
         return;
     }
+    if (sp.diet.plunges() && seaBird(reg, ctx, e)) return;
+    if (!loaded(ctx, tr.position)) return;
     // Follow the real surface (or notice that the water ended here).
     double surf = 0, depth = 0;
     const bool afloat = waterColumn(ctx, tr.position + dvec3(0, draft, 0), surf, depth) && depth >= minDepth * 0.5;
@@ -3505,6 +3512,149 @@ void CreatureSystem::actWaterBird(entt::registry& reg, const CreatureContext& ct
         b.hasTarget = false;
         b.pauseIn = dabbling ? rng.range(3.0f, 8.0f) : rng.range(0.5f, 3.0f);
     }
+}
+
+// Gannet (D-C51): cruises 10-35 m over the open sea, climbs above a school it sees, folds its wings and plunges
+// head first; a few seconds under water (a fish with `diet.plungeCatch`), up again, swallowing afloat. Other actions
+// started in the air glide down onto the sea (or back to the colony on the cliff). True if it took this frame.
+bool CreatureSystem::seaBird(entt::registry& reg, const CreatureContext& ctx, entt::entity e) {
+    const auto& c = reg.get<Creature>(e);
+    const SpeciesDef& sp = cfg_.species[c.species];
+    auto& tr = reg.get<Transform>(e);
+    auto& m = reg.get<Motion>(e);
+    auto& b = reg.get<Brain>(e);
+    const auto& per = reg.get<Perception>(e);
+    auto& an = reg.get<CreatureAnim>(e).state;
+    const ActionDef& a = sp.actions[b.action];
+    const double toV = 1.0 / voxelSize_;
+    const float dt = ctx.dt;
+    const double draft = sp.draft * sp.ageScale(c.age) * toV;
+    Rng rng(hashCombine(c.seed, static_cast<u64>(ctx.time * 1000.0) + 77));
+    const entt::entity prey = per.prey;
+    const bool preyOk = prey != entt::null && reg.valid(prey) && !reg.get<Creature>(prey).caught && reg.all_of<School>(prey);
+    auto seaLevel = [&](dvec3 p) {
+        const auto cl = ctx.generator->climateAt(p.x, p.z, false);
+        return cl.waterKind == 0 && cl.water > cl.height + 2.0 * toV ? static_cast<double>(cl.water) : -1e30;
+    };
+    auto fly = [&](dvec3 to, Motion::Mode landing, float speed) {
+        m.mode = Motion::Mode::Air;
+        m.landing = landing;
+        tr.yaw = yawOf(to - tr.position);
+        const double dist = glm::length(to - tr.position) * voxelSize_;
+        beginSegment(m, tr.position, to, static_cast<float>(dist / speed + 0.6), 0.0f);
+    };
+
+    if (m.plunge == 2) { // the dive ended at the school: under water now
+        m.plunge = 3;
+        m.mode = Motion::Mode::Water;
+        m.plungeLeft = rng.range(2.0f, 5.0f);
+        ++plunges_;
+        if (preyOk && rng.chance(sp.diet.plungeCatch)) {
+            catchPrey(reg, e, prey, &tr.position);
+            ++plungeCatches_;
+        }
+        return true;
+    }
+    if (m.plunge == 3) { // swimming on with the wings, then up
+        an.bodyPitch = -0.5f;
+        tr.position += forwardOf(tr.yaw) * static_cast<double>(0.8f * dt) * toV;
+        if ((m.plungeLeft -= dt) > 0) return true;
+        const double sea = seaLevel(tr.position);
+        const double top = sea > -1e29 ? sea : tr.position.y + 2.0 * toV;
+        m.plunge = 4;
+        m.mode = Motion::Mode::Water;
+        beginSegment(m, tr.position, dvec3(tr.position.x, top - draft, tr.position.z), static_cast<float>(std::max(0.6, (top - tr.position.y) * voxelSize_ / 3.0)), 0.0f);
+        return true;
+    }
+    if (m.plunge == 4) { // surfaced
+        m.plunge = 0;
+        m.water = tr.position + dvec3(0, draft, 0);
+        m.hasWater = true;
+        playSound(reg, e, "splash");
+    }
+    if (m.plunge == 1 && m.mode == Motion::Mode::Air) { // above the school: aim at the nearest fish and fold the wings
+        m.plunge = 0;
+        if (preyOk && b.eatIn <= 0 && a.type == ActionType::Hunt) {
+            const auto& s = reg.get<School>(prey);
+            const dvec3* fish = nullptr;
+            for (const SchoolFish& f : s.fish)
+                if (!fish || flatLen(f.pos - tr.position) < flatLen(*fish - tr.position)) fish = &f.pos;
+            if (fish && flatLen(*fish - tr.position) * voxelSize_ < 14.0) {
+                const double surface = s.surface;
+                const double y = std::clamp(fish->y, surface - sp.diet.dive * toV, surface - 1.0 * toV);
+                const dvec3 to(fish->x, y, fish->z);
+                fly(to, Motion::Mode::Water, 22.0f); // about 80 km/h when it hits the water
+                m.duration = static_cast<float>(std::max(0.4, glm::length(to - tr.position) * voxelSize_ / 22.0));
+                m.plunge = 2;
+                playSound(reg, e, "plunge");
+                return true;
+            }
+        }
+    }
+    if (a.type == ActionType::Hunt) {
+        if (b.actionTime < dt * 1.5f && m.plunge == 0) b.rushTime = 0; // a new hunt
+        if (b.eatIn > 0) { // swallowing afloat
+            b.eatIn -= dt;
+            if (b.eatIn <= 0) b.actionTime = b.actionDuration;
+            return m.mode == Motion::Mode::Water;
+        }
+        if (!preyOk || b.rushTime > 3.5f) { // gone, or too many tries
+            b.huntPause = preyOk ? 25.0f : 8.0f;
+            b.rushTime = 0;
+            b.actionTime = b.actionDuration;
+            return m.mode == Motion::Mode::Air;
+        }
+        // Up above the school, a little behind it, at the height it dives from.
+        const auto& s = reg.get<School>(prey);
+        const dvec3 sc = reg.get<Transform>(prey).position;
+        const dvec3 back = flatLen(sc - tr.position) > 1e-3 ? glm::normalize(flat(sc - tr.position)) : forwardOf(tr.yaw);
+        const dvec3 aim = dvec3(sc.x, s.surface + rng.range(sp.diet.plunge.x, sp.diet.plunge.y) * toV, sc.z) - back * (rng.range(1.0f, 3.0f) * toV);
+        if (m.mode != Motion::Mode::Air && !pathClear(ctx, tr.position + dvec3(0, 0.9 * toV, 0), aim)) {
+            b.pauseIn = 1.0f;
+            b.rushTime += 1.0f;
+            return false;
+        }
+        fly(aim, Motion::Mode::Air, sp.speed(Gait::Fly));
+        m.plunge = 1;
+        b.rushTime += 1.0f; // tries at this school
+        playSound(reg, e, "flap");
+        return true;
+    }
+    if (a.type == ActionType::Wander && a.seaFlight.y > 0) {
+        if (b.pauseIn > 0 && m.mode != Motion::Mode::Air) return false;
+        // The next leg: over open sea within the range, near the last one first (it works a stretch of water).
+        for (int i = 0; i < 16; ++i) {
+            const double ang = rng.uniform() * 2 * PI, r = rng.range(30.0f, i < 8 ? 150.0f : sp.homeRadius) * toV;
+            const dvec3 base = (i < 8 ? tr.position : c.home) + dvec3(std::cos(ang) * r, 0, std::sin(ang) * r);
+            if (flatLen(base - c.home) * voxelSize_ > sp.homeRadius) continue;
+            const double sea = seaLevel(base);
+            if (sea < -1e29) continue;
+            const dvec3 to(base.x, sea + rng.range(a.seaFlight.x, a.seaFlight.y) * toV, base.z);
+            if (m.mode != Motion::Mode::Air && !pathClear(ctx, tr.position + dvec3(0, 0.9 * toV, 0), to)) continue;
+            fly(to, Motion::Mode::Air, sp.speed(Gait::Fly) * 0.8f);
+            ++seaFlights_;
+            if (rng.chance(0.3f)) playSound(reg, e, "call");
+            return true;
+        }
+        if (m.mode != Motion::Mode::Air) {
+            b.pauseIn = 2.0f;
+            return false;
+        }
+    }
+    if (m.mode == Motion::Mode::Air && !m.moving) {
+        // Any other action started in the air: down onto the sea ahead, or home to the colony to rest on land.
+        const double sea = seaLevel(tr.position + forwardOf(tr.yaw) * 20.0 * toV);
+        if ((a.water || a.type != ActionType::Rest || c.young) && sea > -1e29) {
+            const dvec3 to = tr.position + forwardOf(tr.yaw) * 20.0 * toV;
+            fly(dvec3(to.x, sea - draft, to.z), Motion::Mode::Water, sp.speed(Gait::Fly) * 0.7f);
+        } else {
+            double g = c.home.y;
+            if (loaded(ctx, c.home)) groundBelow(ctx, c.home + dvec3(0, 6.0 * toV, 0), 12.0 * toV, g);
+            fly(dvec3(c.home.x, g, c.home.z), Motion::Mode::Ground, sp.speed(Gait::Fly) * 0.8f);
+        }
+        return true;
+    }
+    return false;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
