@@ -688,6 +688,23 @@ Selkhar siehe Gruppe 2.
   Ruinenkobold. Ausstattung: winzige Türen in Mauerlücken, Nester aus Stoffresten, Schälchen mit Gaben, kleine Lichter,
   Werkzeug in Miniatur, geflickte Socken.
 
+### Gruppe 8: Ruinen der Morrdan (abgestimmt 2026-12-27)
+
+* **Bausatz**: dunkler glatter Stein mit eingelegten Messing- und Stahlbändern, Nieten, Rohre an den Wänden, Runenrinnen im
+  Boden (manchmal läuft noch Licht darin), streng geometrisch (Achtecke, Bögen aus Eisenträgern), Zahnradtore, Aufzüge mit
+  Gegengewichten, Lorenschienen, Standbilder mit Messingbärten. Verfall: Moos, Rost, Grünspan, Tropfstein über Maschinen,
+  eingestürzte Decken.
+* **Gebäude**: Wohnhalle, Ahnenhalle, Runenschmiede, Maschinenhalle, Gießerei, Lorenbahnhof, Aufzugsschacht, Wasserrad,
+  Pumpwerk, Archiv mit Metalltafeln, Konstruktwerkstatt, Runenkern-Lager (gefährlich), Grabkammer, Torfeste.
+* **Ortsformen der Spuren**: einzelne Maschinenreste in Stollen (häufig), eingestürztes Tor im Berghang, Außenwerkstatt mit
+  schlafendem Konstrukt, Lorentunnel, der irgendwo endet, Archivkammer, halb versunkene Halle in einem Untergrundsee,
+  überwachsenes Standbild an der Oberfläche. Nachnutzung: Vaskar plündern Pläne, Rattenvolk nistet, Goblins holen Schrott.
+* **Zustand**: etwa jeder zehnte Ort hat noch Strom aus einem Runenkern (Lichter flackern, ein Tor öffnet sich, ein
+  Konstrukt erwacht); der Rest ist tot und still.
+* **Interieur**: Werktische mit erstarrten Arbeiten, Metalltafeln mit Plänen, Gussformen, Werkzeug an Wandhaken, Wohnräume
+  mit Steinbetten (Staub in der Form der letzten Bewohner), erloschene Runenlampen, umgestürzte Konstrukte, ein Kern, der
+  noch summt.
+
 ### Interieur (Nutzer 2026-12-27: bei allen Völkern bedenken)
 
 Jedes Gebäude ist begehbar und eingerichtet; Einrichtung aus Bauregeln wie das Haus (Raumaufteilung nach Gebäudeart,
