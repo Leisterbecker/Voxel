@@ -40,6 +40,14 @@ Qualitativer Katalog in eigenem Abschnitt unten. **Keine Zuordnung zu Gebieten**
   Epochen, fein zur Gegenwart hin. Details werden deterministisch **nachsimuliert** (Startkontinent beim Erstellen der
   Welt, sonst beim Annähern). Regel: Nachsimulieren fügt nur Einzelheiten hinzu und widerspricht nie der groben Rechnung.
 
+### Verteilung und Siedlungen (Abstimmung ab 2026-12-27, Sitzung 2)
+
+* **Start** (Nutzer): nicht mehr Mühlbach, sondern in gemäßigter Zone an einem Lagerfeuer am oder im Wald. Mühlbach ist
+  nur ein Platzhalterdorf und spielt keine Rolle. Entfernungen vom Start zu Siedlungen sind egal; nur das **Meer** soll
+  vom Start gut erreichbar sein. Startwahl ist Sache von worldgen (D-G29) – Abstimmung nötig.
+* Die bisherigen Annahmen (nur ein Dorf, eine intakte Burg, eine wieder aufgebaute Stadt, Lage der Turmstädte) sind
+  vorerst zurückgestellt.
+
 ## Katalog der Völker und Fraktionen (qualitativ)
 
 Fest vom Nutzer: welche Völker es gibt. Beschreibung und Lebensraum sind **Entwurf** (mit „Vorschlag“ markiert, was nicht
