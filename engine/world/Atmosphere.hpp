@@ -59,6 +59,7 @@ struct AtmosphereState {
     float humidity = 0.6f;
     float snowLine = 10000.0f;
     float snowLineCover = 0.0f;
+    float driftX = 0.0f, driftZ = 0.0f; // wind that carried the snow (D-W48, world/SnowDrift.hpp): direction it blew to, length 0..1
     float snowDepth = 0.0f; // m of snow on open ground (D-W10: tracks, sinking in) // snow cover 0..1 above the snow line (precipitation fell as snow up there)
     float ice = 0.0f;       // m of ice on still water (D-W25); the simulation knows it per altitude (FrostProfile)
     float frost = 0.0f;     // hoarfrost 0..1

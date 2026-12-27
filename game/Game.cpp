@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include "world/SnowDrift.hpp"
 #include "world/Monsoon.hpp"
 #include "Movement.hpp"
 
@@ -610,6 +611,8 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         u.seaIce = vec4(f.level + glm::dot(f.levelAcross, at), f.levelAcross, f.carry);
         u.seaIceOpen = vec4(f.open + glm::dot(f.openAcross, at), f.openAcross, std::max(std::round(f.floeSize / voxelSize_), 1.0f));
         const float thaw = weather_.state().temperature; // melt ponds
+        const AtmosphereState& w = weather_.state(); // snowdrifts (D-W48)
+        renderer_.snowDrift = vec4(vec2(w.driftX, w.driftZ) * snowDrifts_, w.snowDepth > 0.004f && snowDrifts_ * glm::length(vec2(w.driftX, w.driftZ)) > 0.02f ? 1.0f : 0.0f, 0.0f);
         u.seaIceLook = vec4(f.seaLevel, f.any(65000.0) ? 1.0f : 0.0f, glm::smoothstep(0.0f, 4.0f, thaw) * glm::smoothstep(0.02f, 0.3f, f.open), 0.0f);
     }
     u.camForward = vec4(fwd, std::tan(glm::radians(fov) * 0.5f));
@@ -1312,7 +1315,8 @@ int Game::run() {
             // easier (the track is pressed down). Smaller bodies are slowed more.
             const double vs = voxelSize_;
             for (auto [entity, body, loco] : registry_.view<CharacterBody, Locomotion>().each()) {
-                const float depth = sky_.snowDepthAt(body.position * vs);
+                float depth = sky_.snowDepthAt(body.position * vs);
+                if (entity == player_ && depth > 0.0f) depth *= playerSnowDrift(body.position);
                 const float knee = static_cast<float>(body.height * vs) * 0.3f;
                 loco.groundSpeed = 1.0f - 0.55f * glm::smoothstep(0.0f, std::max(knee, 0.05f), depth);
                 loco.iceGrip = glm::mix(0.12f, 0.8f, glm::smoothstep(0.005f, 0.04f, depth)); // bare ice is slippery (D-W25)
@@ -1638,6 +1642,28 @@ Heat::Soil Game::dustSoil(dvec2 xz) const {
     // The color of the ground, of the earth below where grass grows; the finest dust is a little paler.
     s.color = glm::mix(materials_->get(b.grassDensity > 0.3f ? b.subsurface : b.surface).color, vec3(0.40f, 0.33f, 0.22f), 0.4f) * 0.8f;
     return s;
+}
+
+// How much deeper than the weather's snow it lies under the player after the wind (D-W48).
+float Game::playerSnowDrift(const dvec3& position) {
+    const AtmosphereState& w = weather_.state();
+    const vec2 drift = vec2(w.driftX, w.driftZ) * snowDrifts_;
+    if (w.snowDepth < 0.004f || glm::length(drift) < 0.02f) return 1.0f;
+    if (glm::length(position - snowDriftAsked_) * static_cast<double>(voxelSize_) < 0.15) return snowDriftHere_;
+    snowDriftAsked_ = position;
+    const double vs = voxelSize_;
+    const auto top = [&](dvec2 xz) {
+        const i64 x = static_cast<i64>(std::floor(xz.x / vs)), z = static_cast<i64>(std::floor(xz.y / vs));
+        const i64 from = static_cast<i64>(position.y + 9.0 / vs), to = static_cast<i64>(position.y - 12.0 / vs);
+        for (i64 y = from; y >= to; y -= 2) { // thinner layers than two voxels do not hold back snow
+            const MaterialId m = world_->voxel({x, y, z});
+            if (m == AIR || !(materials_->isSolid(m) || materials_->isWater(m))) continue;
+            if ((materials_->flags(m) & MAT_FOLIAGE) != 0) return -1e7f;
+            return static_cast<float>(static_cast<double>(world_->voxel({x, y + 1, z}) != AIR ? y + 2 : y + 1) * vs);
+        }
+        return -1e7f;
+    };
+    return snowDriftHere_ = snowDriftAt(top, dvec2(position.x, position.z) * vs, drift, w.snowDepth).depth(w.snowDepth) / w.snowDepth;
 }
 
 void Game::updateLocalClimate() {

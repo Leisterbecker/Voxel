@@ -248,6 +248,9 @@ private:
     } bodyShelter_;
     int bodyShelterAge_ = 1000;
     BodyClimate::Surroundings bodySurroundings();
+    float playerSnowDrift(const dvec3& position); // D-W48
+    float snowDrifts_ = 1.0f, snowDriftHere_ = 1.0f;
+    dvec3 snowDriftAsked_{1e18};
     void updateBodyClimate(float dt);
     void registerBodyCommands();
     PlaceMood placeMood_; // mist, haze, dew and fireflies by the place (D-W32)

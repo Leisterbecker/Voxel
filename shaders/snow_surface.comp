@@ -14,6 +14,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "trace.glsl"
 #include "snow.glsl"
 #include "seaice.glsl"
+#include "snowdrifts.glsl"
 
 shared float topOf[64];
 
@@ -83,8 +84,9 @@ void main() {
         groundRel = g.x - float(U.origin.y);
         vec3 w = vec3((float(cell.x) + 0.5) * vs, g.x * vs, (float(cell.y) + 0.5) * vs); // world meters
         float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, w.y) * A.climate.z);
-        float depth = A.snow.x * precipExposure(w + vec3(0.0, 0.02, 0.0));
-        if (depth > 0.004) depth = max(depth - snowTrackSmooth(w.xz), 0.0) * snowPattern(w.xz, cover);
+        float lies = driftedDepth(w.xz, A.snow.x);
+        float depth = lies * precipExposure(w + vec3(0.0, 0.02, 0.0));
+        if (depth > 0.004) depth = max(depth - snowTrackSmooth(w.xz) * lies / A.snow.x, 0.0) * snowPattern(w.xz, cover); // tracks go as deep as the snow
         vec2 edge = min(vec2(local), vec2(SNOW_MAP_SIZE - 1 - local));
         depth *= smoothstep(0.0, max(U.snowRelief.z, 1.0), min(edge.x, edge.y));
         if (depth > 0.004) top = groundRel + depth / vs;

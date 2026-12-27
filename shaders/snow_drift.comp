@@ -1,0 +1,85 @@
+#version 460
+// Snowdrifts (D-W48): where the wind of the last days left the snow. Same texels as the precipitation map (precip_map.comp),
+// whose heights it reads; a quarter of the rows per frame. x: share of the weather's snow depth, y: m piled up on top.
+// Twin of snowDriftAt in engine/world/SnowDrift.cpp.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common.glsl"
+#include "snowdrifts.glsl"
+
+const float NO_TOP = -1e7;
+float gHere;
+// Height (m) of the first solid surface; tree crowns do not count.
+float driftTop(vec2 xz) {
+    ivec2 cell = precipMapCell(xz);
+    vec4 t = imageLoad(precipMap, precipMapAddr(cell));
+    if (t.w < 0.5 || t.z != precipCellCode(cell) || precipKind(t.w) == PRECIP_CROWN) return NO_TOP;
+    float h = precipTop(t.w);
+    return h < -18000.0 ? NO_TOP : h;
+}
+float above(vec2 xz) {
+    float h = driftTop(xz);
+    return h <= NO_TOP ? 0.0 : h - gHere;
+}
+
+void main() {
+    ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 local = ivec2(id.x, id.y * 4 + int(uint(U.origin.w) & 3u));
+    if (any(greaterThanEqual(local, PRECIP_MAP_SIZE))) return;
+    ivec2 cell = precipMapCell(cameraWorldMeters().xz) - PRECIP_MAP_SIZE / 2 + local;
+    vec2 xz = (vec2(cell) + 0.5) * A.precipMap.x;
+    vec2 r = vec2(1.0, 0.0);
+    float s = min(length(U.snowDrifts.xy), 1.0), base = A.snow.x;
+    gHere = driftTop(xz);
+    if (s >= 0.02 && gHere > NO_TOP) {
+        vec2 w = normalize(U.snowDrifts.xy), side = vec2(-w.y, w.x);
+        vec3 lee = vec3(0.0);
+        float ahead = 0.0, share = 1.0, d = 0.35;
+        for (int i = 0; i < 6; ++i) {
+            float down = above(xz + w * d), up = above(xz - w * d);
+            // Behind an obstacle: a gap at its foot, the drift, then a long tail. A slope as a whole is none.
+            float slope = max(-down, 0.0);
+            for (int j = 0; j < 3; ++j) {
+                float H = min((j == 1 ? up : above(xz - (w + side * (0.3 * float(j - 1))) * d)) - slope, 6.0);
+                if (H < 0.12) continue;
+                float x = d / H;
+                lee[j] = max(lee[j], 0.5 * H * smoothstep(0.1, 0.9, x) * (1.0 - smoothstep(1.5, 6.0, x)));
+            }
+            // In front of one: the wind digs a moat along its foot and leaves a low bank further out.
+            float H = min(down - max(-up, 0.0), 6.0);
+            if (H >= 0.12) {
+                float x = d / H;
+                share = min(share, 1.0 - 0.8 * (1.0 - smoothstep(0.15, 0.5, x)));
+                ahead = max(ahead, 0.2 * H * smoothstep(0.4, 0.9, x) * (1.0 - smoothstep(1.2, 2.6, x)));
+            }
+            if (i == 2 || i == 4) share *= 1.0 - 0.7 * smoothstep(0.15, 0.9, -0.5 * (up + down)); // edges and crests are swept
+            d *= 1.9;
+        }
+        for (int i = 0; i < 2; ++i) { // the lie of the land: knolls bare, hollows filled
+            float far = i == 0 ? 14.0 : 30.0;
+            float bulge = -0.5 * (above(xz + w * far) + above(xz - w * far)) / far;
+            share *= bulge > 0.0 ? 1.0 - 0.55 * smoothstep(0.03, 0.18, bulge) : 1.0 + 0.5 * smoothstep(0.03, 0.18, -bulge);
+        }
+        // Open snow: ribs along the wind, long low waves across it.
+        float ribs = 0.0, waves = 0.0;
+        for (int k = -2; k <= 2; ++k) {
+            ribs += 0.2 * valueNoise2((xz + w * (0.7 * float(k))) / 0.55);
+            waves += 0.2 * valueNoise2((xz + side * (1.7 * float(k))) / 3.4);
+        }
+        share *= clamp(1.0 + 1.5 * (ribs - 0.5) + 2.6 * (waves - 0.5), 0.25, 2.0);
+        float extra = min(max(dot(lee, vec3(0.25, 0.5, 0.25)), ahead), min(6.0 * base, 1.2));
+        r = vec2(mix(1.0, share, s), extra * s);
+    }
+    // Snow slides to a slope it can keep: no drift stands higher than its neighbors allow (a few frames until it is settled).
+    if (r.y > 0.0) {
+        for (int k = 0; k < 4; ++k) {
+            ivec2 q = cell + ivec2(k == 0 ? 1 : k == 1 ? -1 : 0, k == 2 ? 1 : k == 3 ? -1 : 0);
+            vec4 t = imageLoad(precipMap, precipMapAddr(q));
+            if (t.w > 0.5 && t.z == precipCellCode(q) && precipTop(t.w) < gHere + 0.4) // what stands beside it holds it
+                r.y = min(r.y, max(imageLoad(snowDriftMap, precipMapAddr(q)).y, 0.0) + 0.55 * A.precipMap.x);
+        }
+    }
+    imageStore(snowDriftMap, precipMapAddr(cell), vec4(r, 0.0, 0.0));
+}

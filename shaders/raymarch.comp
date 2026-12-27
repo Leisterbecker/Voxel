@@ -81,10 +81,15 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     vec3 offsetPos = restPos + n * (0.02 * s);
 
     // Sun with a jittered direction inside the sun's disc: averaged over frames this gives penumbrae.
-    float ndl = max(dot(n, U.sunDir.xyz), 0.0);
+    float ndl = max(dot(n, U.sunDir.xyz), 0.0), step1 = 0.0;
+    if (h.mat == uint(U.snowRelief.x) && h.normal.y > 0 && snowReliefOn()) { // round shapes, not steps (D-W48)
+        vec2 g = snowSlope(pos);
+        ndl = max(dot(normalize(vec3(-g.x, 1.0, -g.y)), U.sunDir.xyz), 0.0);
+        step1 = 1.3 * max(abs(g.x), abs(g.y)); // height of a step from one column to the next: it does not shade the next one
+    }
     float shadow = ndl > 0.0 ? sunShadow(offsetPos, h.level, sample2(1u)) : 0.0;
     // The snow relief shades too (D-R7): same jittered direction as the voxel shadow ray.
-    if (shadow > 0.0) shadow *= snowShadow(offsetPos, coneDir(U.sunDir.xyz, sample2(1u), U.lighting.x));
+    if (shadow > 0.0) shadow *= snowShadow(offsetPos + vec3(0.0, step1, 0.0), coneDir(U.sunDir.xyz, sample2(1u), U.lighting.x));
     float under = waterDepth(pos); // m below the water surface (D-R19)
     vec3 sun = U.sunColor.rgb * U.sunDir.w * ndl * shadow * waterSunLight(under);
 
