@@ -1,5 +1,8 @@
 # Verbreitung der Völker und passende Landschaften (Bereich factions)
 
+> **Status (Nutzer 2026-12-27): Konzept, noch nicht zur Umsetzung freigegeben.** worldgen, caves und underwater fangen
+> damit erst an, wenn die Planung von factions steht (Verbreitung, Vorgeschichte, Siedlungen im Detail).
+
 Entwurf 2026-12-27, noch abzustimmen. Zugehörig zu `docs/FACTIONS.md` (Katalog) und `docs/SETTLEMENTS.md`
 (Hauptstätten). **Keine festen Gebiete**, solange der Weltaufbau umgebaut wird: Verbreitung wird hier als Regel
 beschrieben (wo ein Volk leben kann, wie dicht, in welchem Muster), aus der die Simulation später Gebiete macht.

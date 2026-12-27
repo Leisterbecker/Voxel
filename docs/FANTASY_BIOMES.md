@@ -1,5 +1,8 @@
 # Fantasy-Biome (Bereich factions, Abstimmung mit dem Nutzer)
 
+> **Status (Nutzer 2026-12-27): Konzept, noch nicht zur Umsetzung freigegeben.** worldgen, caves und underwater fangen
+> damit erst an, wenn die Planung von factions steht (Verbreitung, Vorgeschichte, Siedlungen im Detail).
+
 Neue Biome, die ins Setting passen (Vorgeschichte, Magie, Völker), dazu reine Wundernatur ohne Bezug zu Völkern. Stand
 2026-12-27. Gebaut wird mit worldgen (Oberwelt), caves (Höhlen, Unterreich), underwater (Meer); jedes Biom bekommt
 von Anfang an Kleinstellen (D-G44), Pflanzen, Tiere (creatures) und Klänge (sound). Völkerbezug: `docs/DISTRIBUTION.md`.
@@ -141,6 +144,24 @@ Fraßkante. Der Abgrund bleibt leer. Hintergrund: `docs/ideas/unterwelt.md`.
 *E. Kulturland*
 * **Spiegelgärten der Aurdun** – Terrassen und hängende Gärten unter den Lichtbahnen, dunkle Streifen mit Leuchtmoos dazwischen.
 
-## 4. Unterwasser
+## 4. Unterwasser (Vorschläge, offen)
 
-Vorschläge: siehe Chat 2026-12-27, offen.
+Bestand (underwater) hat Vorrang: Fels-/Sand-/Mischgrund, Riffe, Lagunen, Atolle, Tangwald, Brackwasser, Canyons, Seeberge,
+Tiefsee mit Schlotfeldern, Eismeer, blaue Löcher, Wracks, versunkene Schreine.
+
+* A. Schreinbauer: **Plattenstraßen** (Steinplatten-Wege zwischen versunkenen Schreinen), **Luftkuppeln** (Relikt hält
+  das Wasser zurück, trockene Ruinen, Handel der Nereth).
+* B. Krieg/Magie: **Flottengrab** (Seeschlacht, hunderte Wracks, Ertrunkene), **Faulriff** (verderbte Korallen),
+  **Funkengrund** (Magiemineral, glimmendes Wasser).
+* C. Völker: **Lichtriff** und **Perlengärten** (Nereth), **Leuchtgarten** (Vhoss), **Wrackwatt** (Karkinen),
+  **Robbenschären** (Selkhar).
+* D. Wundernatur: **Turmtang** (bis 100 m), **Leviathangrab**, **Glasschwammwald**, **Solebecken**, **Riesenmuschelfeld**,
+  **Farbanemonen**, **Eisdome** (unter Schelfeis), **Meeresleuchten**.
+* E. Abgrund: **Mahlstrom** (einmalig, das Meer läuft in den Abgrund), **Schwarzgraben** (Graben ohne sichtbaren Grund).
+
+## 3b. Unterreich, schön, fremd, friedlich (Vorschläge, offen)
+
+**Blasenhaine** (schwebende Blätter an Gasblasen), **Klangwiesen** (summende Röhrenpflanzen), **Kristallseen**,
+**Seidenauen** (Gespinste friedlicher Raupenwesen), **Lichtfälle** (leuchtende Wasserfälle), **Sternendecke** (Leuchtwürmer
+als Nachthimmel im Zwischenland), **Federfarnwälder**, **Perlmuttklippen**, **Wolkengärten** (schwebende Pflanzen im Dunst),
+**Laternenhain** (leuchtendes Harz), **Blütenschnee** (goldene Pollen), **Weidegründe der Sanften** (große friedliche Wesen).

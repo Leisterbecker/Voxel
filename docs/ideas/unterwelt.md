@@ -1,5 +1,8 @@
 # Die Innere Welt (Wunsch des Nutzers, 2026-12-27)
 
+> **Status (Nutzer 2026-12-27): Konzept, noch nicht zur Umsetzung freigegeben.** worldgen, caves und underwater fangen
+> damit erst an, wenn die Planung von factions steht (Verbreitung, Vorgeschichte, Siedlungen im Detail).
+
 Zum Merken; noch nichts entschieden oder gebaut. Aufgenommen von der Sitzung factions im Zuge der Aurdun-Feste
 (`docs/SETTLEMENTS.md`). Betrifft vor allem caves (Tiefenschichten, Lavagürtel), dazu worldgen, rendering, weather,
 creatures – vor jeder Umsetzung abstimmen. Name ist Platzhalter.

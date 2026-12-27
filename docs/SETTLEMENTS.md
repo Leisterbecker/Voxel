@@ -1,5 +1,8 @@
 # Hauptstätten der Völker (Bereich factions)
 
+> **Status (Nutzer 2026-12-27): Konzept, noch nicht zur Umsetzung freigegeben.** worldgen, caves und underwater fangen
+> damit erst an, wenn die Planung von factions steht (Verbreitung, Vorgeschichte, Siedlungen im Detail).
+
 Ausarbeitung der festen Orte, die in jeder Welt zur Spielzeit existieren. Zugehörig zu `docs/FACTIONS.md`.
 Stand 2026-12-27: Vorgaben des Nutzers (je Ort als **Vorgabe** zusammengefasst), daraus ausgemalt (**Entwurf**, noch
 abzustimmen). Namen sind Platzhalter, Größen grobe Richtwerte. Verweise (D-G…, D-H…, D-U…) nennen die vorhandene
