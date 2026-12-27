@@ -313,12 +313,18 @@ void World::queueStale(int l, dvec3 camera) {
 void World::keepEdits(const i64vec3& key, Entry& e, std::shared_ptr<Chunk> fresh, MaterialId uniform) {
     Modified& m = modified_[key];
     auto merged = std::make_shared<Chunk>();
+    const auto over = e.waterMoves ? levels_[0].chunks.find(key + i64vec3(0, 1, 0)) : levels_[0].chunks.end();
+    const Entry* above = over != levels_[0].chunks.end() && over->second.ready ? &over->second : nullptr;
     for (int z = 0; z < CHUNK_SIZE; ++z)
-        for (int y = 0; y < CHUNK_SIZE; ++y)
-            for (int x = 0; x < CHUNK_SIZE; ++x) {
+        for (int x = 0; x < CHUNK_SIZE; ++x) {
+            MaterialId top = above ? above->chunk ? above->chunk->get(x, 0, z) : above->uniform : AIR;
+            for (int y = CHUNK_SIZE - 1; y >= 0; --y) {
                 const MaterialId now = m.chunk->get(x, y, z), was = m.base ? m.base->get(x, y, z) : m.baseUniform;
-                merged->set(x, y, z, now != was ? now : fresh ? fresh->get(x, y, z) : uniform);
+                MaterialId v = now != was ? now : fresh ? fresh->get(x, y, z) : uniform;
+                if (v == AIR && e.waterMoves && materials_.isWater(top)) v = top; // a flood runs into pits (D-W51), and stays there
+                merged->set(x, y, z, top = v);
             }
+        }
     merged->optimize();
     m.chunk = merged;
     m.base = std::move(fresh), m.baseUniform = uniform;

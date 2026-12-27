@@ -382,6 +382,8 @@ void Game::registerCommands() {
                                "Feuchte {:.0f} %, Wind {:.1f} m/s, Wolken {:.2f}, Nebel {:.4f}",
                                w.rain, w.snow, w.wetness, w.snowCover, w.snowLine, w.humidity * 100.0f, w.windSpeed,
                                w.cloudCover, w.fogDensity);
+                     log::info("  Pegel (D-W51): {:+.2f} m, letzte Flut bis {:.2f} m; die Fluesse hier stehen bei {:+.1f} m, Chunks im Rueckstand {}", w.waterStage, w.waterMark,
+                               generator_->waterStage(), world_->stats().staleChunks);
                      // Sun path (D-W14): sunrise, sunset and noon elevation of this day.
                      float rise = -1.0f, set = -1.0f;
                      for (float h = 0.0f; h < 24.0f; h += 1.0f / 60.0f) {

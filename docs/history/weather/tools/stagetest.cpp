@@ -2,7 +2,8 @@
 //   stagetest find x z radius            : places (m) by a river where a flood of 1.5 m covers most ground
 //   stagetest check x z[,x z ...] [stage ...] : makes the level-0 chunks around a place at each stage; counts water that stands open to the
 //                                          air at its side or below (must stay what it is at stage 0), flooded ground, time per chunk
-//   stagetest follow x z                 : a loaded world follows the stage up, down and back; its chunks against freshly made ones
+//   stagetest follow x z                 : a loaded world follows the stage up, down and back; its chunks against freshly made ones,
+//                                          and a pit and a block of the player must outlast it
 // Exit code 1 if something is wrong. Build with docs/history/worldgen/tools/build.sh.
 #include "core/JobSystem.hpp"
 #include "core/Paths.hpp"
@@ -163,6 +164,27 @@ int main(int argc, char** argv) {
     const dvec3 cam(x, ground + 16, z);
     size_t wrong = 0;
     world.update(cam);
+    // Work of the player on ground that a flood reaches: a pit and a block of stone.
+    dvec3 pit(0.0);
+    for (double r = 0; r < 200 && pit.y == 0.0; r += 5)
+        for (double a = 0; a < 6.28 && pit.y == 0.0; a += 0.4) {
+            const double px = x + std::cos(a) * r, pz = z + std::sin(a) * r;
+            const auto c = gen.climateAt(px, pz);
+            if (c.water > c.height || gen.climateAt(px + 25, pz).water > c.height + 25) continue;
+            if (const float up = gen.waterStageAt(px, pz).surface(c.water, c.height, 1.2f, 0.1f); up > c.height + 4) pit = {px, c.height, pz};
+        }
+    std::vector<i64vec3> touched;
+    size_t pitVoxels = 0, blockVoxels = 0;
+    const auto work = [&](size_t& air, size_t& wet, size_t& block) {
+        air = wet = block = 0;
+        for (int dz = -5; dz <= 5; ++dz)
+            for (int dy = -5; dy <= 5; ++dy)
+                for (int dx = -5; dx <= 5; ++dx) {
+                    if (dx * dx + dy * dy + dz * dz > 20) continue;
+                    const MaterialId a = world.voxel(i64vec3(glm::floor(pit)) + i64vec3(dx, dy - 5, dz)), b = world.voxel(i64vec3(glm::floor(pit)) + i64vec3(dx + 25, dy + 12, dz));
+                    air += a == AIR, wet += mats.isWater(a), block += b == mats.id("stone");
+                }
+    };
     for (float stage : {0.0f, 0.4f, 1.2f, 1.3f, -0.6f, 0.0f}) {
         gen.setWaterStage(stage), other.setWaterStage(stage);
         const auto t0 = std::chrono::steady_clock::now();
@@ -173,12 +195,27 @@ int main(int argc, char** argv) {
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         } while (world.stats().pendingJobs || world.stats().chunkJobs || world.stats().staleChunks);
         const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (touched.empty() && pit.y > 0.0) { // once all is loaded
+            world.editSphere(pit - dvec3(0, 5, 0), 6.0f, AIR), world.editSphere(pit + dvec3(25, 12, 0), 6.0f, mats.id("stone"));
+            for (const auto& [key, m] : world.modifiedChunks()) touched.push_back(key);
+            size_t wet;
+            work(pitVoxels, wet, blockVoxels);
+            printf("FOLLOW pit at %.1f %.1f %.1f: %zu voxels of air, %zu of stone, %zu chunks\n", pit.x * 0.1, pit.y * 0.1, pit.z * 0.1, pitVoxels, blockVoxels, touched.size());
+        }
+        size_t air, wet, block;
+        work(air, wet, block);
+        if (pit.y > 0.0) {
+            const bool lost = air + wet != pitVoxels || block != blockVoxels || (stage > 1.1f && wet == 0);
+            wrong += lost;
+            printf("FOLLOW   the pit holds %zu air, %zu water, the block %zu stone%s\n", air, wet, block, lost ? "  WRONG" : "");
+        }
         std::vector<i64vec3> keys;
         for (i64 k = 0; k < ws.grid.z; ++k)
             for (i64 j = 0; j < ws.grid.y; ++j)
                 for (i64 i = 0; i < ws.grid.x; ++i) keys.push_back(world.levelView(0).gridMin + i64vec3(i, j, k));
         std::atomic<size_t> differ{0};
         parallel(keys.size(), [&](size_t n) {
+            if (std::find(touched.begin(), touched.end(), keys[n]) != touched.end()) return;
             const auto r = other.generate(0, keys[n]);
             MaterialId u;
             bool loaded;
