@@ -518,3 +518,18 @@ Wunsch des Nutzers (2026-12-27): Derselbe Ort soll benutzt, eingestürzt, überw
   gerendert, keine Schnitte an Chunkgrenzen, das Wasser von acht Becken grenzt nirgends an Luft (`poolcheck.cpp`), keine messbare Rechenzeit (`cavebench states`).
   Dabei nachgeholt: Silbererz im Überleben abgebaut (D-H27).
 - Offen: Zustände für Katakomben, Schmugglerhöhlen und Wunder; Orte verändern sich nicht, während man spielt. Auf echter GPU nicht gemessen.
+
+## D-H30 – Vorzeichen und Spurenketten zu den Wundern
+Wunsch des Nutzers (2026-12-27): Zu Wundern soll etwas hinführen, statt dass man zufällig darauf stößt. Daten `caves.json` → `trails`, Code `CaveTrails.cpp`, Modelle
+`TrailModels.cpp`.
+- **Die Spur folgt dem Gangnetz** (D-H6): Von beiden Enden des Wunders aus die kürzesten Wege über die Knoten des Netzes, bis 420 m. Drei Arme: zuerst zu den
+  Enden von Höhleneingängen, sonst zu den Enden des Netzes, die der Oberfläche am nächsten liegen: Man kommt meist von oben. Kein Gang entsteht oder ändert sich dafür.
+- **Jedes Wunder hat eigene Zeichen**, in den Baustoffen seines Stils: Laternenpfosten, Wegsteine und Pflasterreste (Zwergenbrücke), Wurzeln und Triebe mit Leuchtsaft
+  (Wurzelherz), weiße Blüten, Wasserschalen und Schößlinge (Spiegelsee), steinerne Finger und Abdrücke riesiger Fingerkuppen (Titanenhand).
+- **Je näher, desto dichter** (alle 38 m am fernen Ende, alle 13 m am Wunder), und die auffälligen Zeichen werden häufiger (`near`).
+- **Kreidepfeile** an jedem Knoten, an dem man in den nächsten Gang abbiegen muss. Finger und Wurzeln weisen in dieselbe Richtung.
+- Einmal je Wunder angelegt und gemerkt; Zeichen sind gewöhnliche Orte (`CavePlace`) und halten Abstand von den Spuren aus D-H13. `inspect` nennt sie („Spur zum Spiegelsee“).
+- **Geprüft** an fünf Wundern: 44 bis 57 Zeichen, davon 11 bis 16 Pfeile; die Spuren reichen bis 17–49 m unter die Oberfläche (ohne den Vorzug nach oben waren es 41–113 m). Bis zu einem
+  Eingang kam keine davon. Die zwölf Plätze von `scenes/trails.json` im echten Renderer gerendert, keine Schnitte an Chunkgrenzen, keine messbare Rechenzeit je Chunk (`cavebench bridge` gegen
+  `bridge,trails`); das Anlegen einer Spur dauert einmalig rund 0,5 s. Werkzeug `trailcheck.cpp`.
+- Offen: Spuren zu Katakomben, Bergwerken und Schmugglerhöhlen; Klänge als Vorzeichen (Bereich Sound). Auf echter GPU nicht gemessen.
