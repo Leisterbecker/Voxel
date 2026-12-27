@@ -58,28 +58,30 @@ vec3 applySandPlumes(vec3 col, vec3 rd, float dist, float grain) {
     if (end <= t) return col;
     float tau = 0.0, first = 0.0;
     const float block = float(PLUME_BLOCK) * PLUME_CELL;
-    for (int i = 0; i < 40 && t < end && tau < 4.0; ++i) {
-        vec2 c = (rd.xz * (t + 0.01) - corner) / block;
-        ivec2 q = clamp(ivec2(floor(c)), ivec2(0), ivec2(PLUME_BLOCKS - 1));
-        vec2 next = (corner + (vec2(q) + step(0.0, h)) * block) * inv;
-        float t1 = min(max(min(next.x, next.y), t + 0.02), end);
-        uint w = plumeWords[PLUME_SIZE * PLUME_SIZE + q.x + q.y * PLUME_BLOCKS];
-        if ((w & 0xFFFFu) != 0xFFFFu) {
-            float y0 = min(rd.y * t, rd.y * t1), y1 = max(rd.y * t, rd.y * t1);
-            float low = float(w & 0xFFFFu) * 0.05 + plumeHead[0].z - 8.0, high = float(w >> 16) * 0.05 + plumeHead[0].z + 8.0;
-            if (y1 > low && y0 < high) {
-                // Steps of about a cell; the grain hides where they end.
-                int n = clamp(int(ceil((t1 - t) * length(rd.xz) / 3.0)), 1, 16);
-                float dt = (t1 - t) / float(n);
-                for (int k = 0; k < n; ++k) {
-                    float s = t + dt * float(k), d = plumeTau(rd, s, s + dt, corner);
-                    d *= amount * plumeHead[2].x * (1.0 - smoothstep(0.6, 1.0, (s + dt * grain) / plumeHead[2].y)) * smoothstep(0.4, 3.0, s + dt);
-                    first += d * (s + 0.5 * dt);
-                    tau += d;
-                }
-            }
+    // Steps that grow with the distance (1.5 m .. 10 m) and lie at the same distances for every ray, so the blocks that
+    // are left out leave no edges in the picture. t(k) = A (e^(B k) - 1).
+    const float SA = 75.0, SB = 0.02;
+    float k = floor(log(1.0 + t / SA) / SB) + grain;
+    for (int i = 0; i < 140 && tau < 4.0; ++i) {
+        float s0 = SA * (exp(SB * k) - 1.0), s1 = SA * (exp(SB * (k + 1.0)) - 1.0), s = 0.5 * (s0 + s1);
+        if (s0 >= end) break;
+        vec2 q = floor((rd.xz * s - corner) / block);
+        if (any(lessThan(q, vec2(0.0))) || any(greaterThanEqual(q, vec2(PLUME_BLOCKS)))) {
+            k += 1.0;
+            continue;
         }
-        t = t1;
+        vec2 next = (corner + (q + step(0.0, h)) * block) * inv;
+        float leave = min(next.x, next.y); // of this block
+        uint w = plumeWords[PLUME_SIZE * PLUME_SIZE + int(q.x) + int(q.y) * PLUME_BLOCKS];
+        float y0 = min(rd.y * s0, rd.y * leave), y1 = max(rd.y * s0, rd.y * leave);
+        if ((w & 0xFFFFu) == 0xFFFFu || y1 < float(w & 0xFFFFu) * 0.05 + plumeHead[0].z - 10.0 || y0 > float(w >> 16) * 0.05 + plumeHead[0].z + 10.0) {
+            k += max(1.0, floor(log(1.0 + leave / SA) / SB - k + 0.5)); // nothing here: on to the next block
+            continue;
+        }
+        float d = plumeTau(rd, s0, min(s1, end), corner) * amount * plumeHead[2].x * (1.0 - smoothstep(0.6, 1.0, s / plumeHead[2].y)) * smoothstep(0.4, 3.0, s1);
+        first += d * s;
+        tau += d;
+        k += 1.0;
     }
     if (tau <= 2e-3) return col;
     // Dust in the sun (as in the storm, D-W42): glowing against the light, pale with it.

@@ -204,6 +204,7 @@
     {"name": "hasengloeckchen", "pos": [2200.0, 328.6, 2990.0], "look": [320.0, -4.0], "hour": 10.0, "note": "Hasenglöckchenwald, selten (D-G50)"},
     {"name": "eibenhain", "pos": [-3415.0, 474.6, -545.0], "look": [110.0, -1.0], "hour": 10.0, "note": "Eibenhain, selten (D-G50)"},
     {"name": "zitterpappeln", "pos": [2510.0, 334.8, -2690.0], "look": [300.0, 0.0], "hour": 10.0, "note": "Zitterpappelhain, selten (D-G50)"},
-    {"name": "schluchtwald", "pos": [-4040.0, 341.4, -1240.0], "look": [60.0, 1.0], "hour": 10.0, "note": "Schluchtwald mit Bärlauch am Hangfuß (D-G50)"}
+    {"name": "schluchtwald", "pos": [-4040.0, 341.4, -1240.0], "look": [60.0, 1.0], "hour": 10.0, "note": "Schluchtwald mit Bärlauch am Hangfuß (D-G50)"},
+    {"name": "duenenkamm", "pos": [79774.0, 292.0, 423840.0], "look": [10.0, -4.0], "hour": 17.0, "note": "Dünenkamm mit Sandfahnen ab etwa 6 m/s Wind (D-G52)"}
   ]
 }

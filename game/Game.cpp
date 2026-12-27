@@ -1504,9 +1504,8 @@ void Game::updateDunes(float dt) {
     if (!generator_->movesDunes()) return;
     const double now = weather_.day() + hour_ / 24.0;
     const bool simulated = weather_.source() == WeatherController::Source::Simulation;
+    if (simulated && duneClock_ >= 0.0 && std::abs(now - duneClock_) > 0.2) duneMotion_.skip(static_cast<float>(now - duneClock_)); // the day was set
     if (simulated && timeRuns_) {
-        const double jump = duneClock_ < 0.0 ? 0.0 : now - duneClock_;
-        if (std::abs(jump) > 0.2) duneMotion_.skip(static_cast<float>(jump)); // the day was set
         // Sand only flies where it is dry; elsewhere the dunes far away have their ordinary wind.
         const float hours = dt / 60.0f * timeSpeed_;
         duneMotion_.advance(hours, sandStorm_.dryness() > 0.3f ? weather_.state().windSpeed : duneMotion_.usual);

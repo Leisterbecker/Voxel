@@ -439,7 +439,7 @@
   "dunes": {
     "//": "Duenenmeere heisser Wuesten (D-G43): share = Anteil der trockenen Gegend unter Sand, fieldKm = Groesse der Sandfelder, mean = ab diesem Jahresmittel (Grad), humidity = bis zu diesem Verhaeltnis Niederschlag / Trockengrenze; ridge, dune, ripple = [Wellenlaenge, Hoehe] m der grossen Ruecken, Duenen und Windrippel; windDeg = Richtung, in die der Wind weht; drift = Verwehung an Bauwerken von..bis m (Steinwueste gut die Haelfte); motion (Wanderduenen, D-G51): perDay = Weg in m je Spieltag bei gewoehnlichem Wind, wind = [Sand fliegt ab, gewoehnlicher Wind] m/s, most = hoechstens das so Vielfache im Sturm",
     "biome": "desert_sand", "stone": "desert_stone", "drift": [0.8, 2.6], "share": 0.55, "fieldKm": 26, "mean": 14, "humidity": 0.42, "windDeg": 25, "ridge": [820, 34], "dune": [150, 17], "ripple": [2.2, 0.1],
-    "motion": { "perDay": 0.6, "wind": [4, 6.5], "most": 25 }
+    "motion": { "perDay": 0.6, "wind": [3.5, 5.2], "most": 25 }
   },
   "landforms": {
     "//": "Einzelformen je Gestein (D-G33, Landforms.cpp; Menge je Gestein unter geology.types[].forms, Laengen in m). volcanoes: ein Kandidat je cellSize, gehaeuft in Feldern (fieldScale, fieldShare); maarShare Anteil Maare, craterShare Anteil der Kegel mit Krater, coneSlope Hoehe je Radius, maarRim Hoehe des Tuffrings. drumlins: Schwaerme (swarmScale, swarmShare) stromlinienfoermiger Huegel, width als Anteil der Laenge. sinkholes: Dolinenfelder (fieldScale, fieldShare), depth als Anteil des Radius, shaftShare = Einsturzschaechte. rockCity: Felsenstadt aus Bloecken (block) mit Gassen (alley), auf share der Flaeche in Flecken von scale. Dolinen und Felsenstaedte halten Abstand zu Wasser.",

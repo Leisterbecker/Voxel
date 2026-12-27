@@ -96,7 +96,7 @@ shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surf
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
                  seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl,
-                 sandstorm.glsl, sandwall.glsl, tornado.glsl, avalanche.glsl
+                 sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -216,6 +216,9 @@ assets/          JSON-Daten (siehe README)
   Pflanzen in `WarmPlants.cpp`. Orte je Landschaft: `docs/history/worldgen/tools/warmsites.cpp`, Szene `scenes/warm.json`.
   Wüste, Steppe, Tropenwald (D-G43): Dünenmeere `Dunes.cpp` (`worldgen.json` → `dunes`; `duneSea`/`dunesAt`, auch in der Fernsicht), Verwehungen an Orten
   (`Pad::drift`, `sandPad`), Regenwald aus `stands` (`jungle_*`), Pflanzen in `JunglePlants.cpp`, `rootTree` je Biom. Szene `scenes/tropics.json`.
+  Lebendige Wüste (D-G51, D-G52): Dünen wandern mit dem Wind (`WorldGenerator::setSandShift`, `DuneMotion`, `World::sandMoved` erzeugt betroffene Chunks neu; um Orte ruhen sie, `sandFree`). Wer etwas je Zelle
+  aus Geländehöhen merkt, setzt davor `SandScope still(0)`, Höhlentiefe zählt ab `caveGround`. Sandfahnen an den Kämmen: `SandPlumes`, `sandplume.glsl` (Bindung 37), `weather.json` → `sandPlumes`. Befehl `dunes [m | +m]`,
+  `dunes.perDay|plumes` (0 = aus); Prüfung `tools/dunetest.cpp`, Kämme `tools/plumeview.cpp`, Szene `scenes/dunes.json`. Test: `weather.windDir 115`, `weather.windSpeed 13`.
 * **Norden und Hochgebirge** (D-G45, `engine/world/ColdLand.cpp`, `worldgen.json` → `coldLand`): Talgletscher (`valleyIce`, Funktion der Geländeabfrage, auch in der
   Fernsicht) mit Moränen und Spalten, Frostmuster (`patterns`); Zonen `cold_taiga`, `mountain_forest`, `alpine_meadow`, `alpine_scree`; `standMean`/`standAbove` je
   Biom. Szene `scenes/north.json`.

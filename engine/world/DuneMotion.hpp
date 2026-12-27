@@ -11,7 +11,7 @@ namespace vox {
 
 struct DuneMotion {
     float perDay = 0.6f;               // m per game day of ordinary desert wind, 0 = the dunes stand still
-    float from = 4.0f, usual = 6.5f;   // m/s: sand begins to fly; wind that moves the dunes `perDay`
+    float from = 3.5f, usual = 5.2f;   // m/s: sand begins to fly; wind that moves the dunes `perDay`
     float most = 25.0f;                // times `perDay` at most
     float step = 0.3f;                 // m: the ground is made again after so much
     double distance = 0.0;             // m so far

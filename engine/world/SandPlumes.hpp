@@ -24,10 +24,10 @@ public:
 
     struct Params {
         float strength = 1.0f;     // 0 = off
-        vec2 wind{5.5f, 13.0f};    // m/s at the ground: first wisps, full banners
-        float length = 16.0f;      // m: the veil thins to a third
-        float density = 0.35f;     // extinction 1/m in the middle of a full banner at the edge
-        float range = 420.0f;      // m from the camera
+        vec2 wind{4.2f, 9.5f};    // m/s at the ground: first wisps, full banners
+        float length = 26.0f;      // m: the veil thins to a third
+        float density = 0.55f;     // extinction 1/m in the middle of a full banner at the edge
+        float range = 460.0f;      // m from the camera
         vec2 drop{0.12f, 0.45f};   // slope behind the edge: begins to count as a crest, full
         void load(const nlohmann::json& j);
     } params;
