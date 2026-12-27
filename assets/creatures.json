@@ -1490,7 +1490,7 @@
       "diet": { "prey": { "atlantic_herring": 1.0, "pollack": 0.5, "european_squid": 0.3, "ballan_wrasse": 0.2 }, "huntRange": 30, "pounce": 8, "catch": 0.6, "rushTime": 10, "eat": 8, "satiety": 0.3 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
-          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.1], [0.5, 0.8], [1, 1]]]] },
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 60,
           "considerations": [["random", [[0, 0.6], [1, 1]]]] },
         { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 30,
@@ -1521,7 +1521,7 @@
       "diet": { "prey": { "atlantic_mackerel": 1.0, "atlantic_herring": 0.8, "pollack": 0.6, "european_squid": 0.5, "cuttlefish": 0.3 }, "huntRange": 40, "pounce": 10, "catch": 0.7, "rushTime": 12, "eat": 10, "satiety": 0.3 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
-          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.1], [0.5, 0.8], [1, 1]]]] },
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 60,
           "considerations": [["random", [[0, 0.6], [1, 1]]]] },
         { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 30,
@@ -1664,7 +1664,7 @@
       "diet": { "prey": { "harbour_seal": 0.9, "grey_seal": 0.7, "atlantic_mackerel": 0.8, "atlantic_herring": 0.8, "harbour_porpoise": 0.5 }, "huntRange": 60, "pounce": 15, "catch": 1.2, "rushTime": 15, "eat": 30, "satiety": 0.5 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
-          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.1], [0.5, 0.8], [1, 1]]]] },
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 80,
           "considerations": [["random", [[0, 0.6], [1, 1]]]] },
         { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 40,
@@ -1723,7 +1723,7 @@
       "diet": { "prey": { "harbour_seal": 1.0, "grey_seal": 0.9, "harbour_porpoise": 0.5, "atlantic_mackerel": 0.3 }, "huntRange": 50, "pounce": 12, "catch": 1.0, "rushTime": 10, "eat": 40, "satiety": 0.7, "stealth": 0.6 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
-          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.1], [0.5, 0.8], [1, 1]]]] },
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 80,
           "considerations": [["random", [[0, 0.6], [1, 1]]]] },
         { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 40,
@@ -1754,7 +1754,7 @@
       "diet": { "prey": { "atlantic_mackerel": 1.0, "atlantic_herring": 0.9, "european_squid": 0.8 }, "huntRange": 30, "pounce": 8, "catch": 0.6, "rushTime": 8, "eat": 12, "satiety": 0.35 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
-          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.1], [0.5, 0.8], [1, 1]]]] },
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 80,
           "considerations": [["random", [[0, 0.6], [1, 1]]]] },
         { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 40,
@@ -1995,7 +1995,7 @@
       "diet": { "prey": { "atlantic_herring": 1.0, "pollack": 0.7, "ballan_wrasse": 0.5, "atlantic_mackerel": 0.5, "european_squid": 0.3 }, "huntRange": 20, "pounce": 6, "catch": 0.6, "rushTime": 10, "eat": 10, "satiety": 0.3, "dive": 20 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
-          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.1], [0.5, 0.8], [1, 1]]]] },
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
         { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 120], "gait": "swim", "radius": 20, "water": true, "dive": true,
           "considerations": [["hunger", [[0, 0.3], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [20, 60], "gait": "swim", "radius": 30, "water": true,
@@ -2034,7 +2034,7 @@
       "diet": { "prey": { "pollack": 1.0, "ballan_wrasse": 0.7, "atlantic_herring": 0.8, "atlantic_mackerel": 0.5, "european_squid": 0.3 }, "huntRange": 22, "pounce": 6, "catch": 0.7, "rushTime": 10, "eat": 12, "satiety": 0.3, "dive": 25 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
-          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.1], [0.5, 0.8], [1, 1]]]] },
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
         { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 120], "gait": "swim", "radius": 20, "water": true, "dive": true,
           "considerations": [["hunger", [[0, 0.3], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [20, 60], "gait": "swim", "radius": 30, "water": true,
