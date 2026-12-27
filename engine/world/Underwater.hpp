@@ -76,6 +76,7 @@ struct UnderwaterDef {
     float seaScale = 15000.0f;         // voxels
     int riverMouth = -1;               // character of the muddy sea off a great river (D-G47)
     float seaSteep = 1e30f;            // slope above which the sea floor is always rocky (the onSteep character)
+    bool bedSlopeFlora = true;         // sea flora chooses by the steepness of the finished bed, not the coarse terrain (D-U25)
     float seaTempDefault = 10.0f;      // deg C: water temperature without the planet map (D-U7)
     float ridgeKm = 40.0f;             // km: width of a mid-ocean ridge zone around diverging plate borders (D-U10)
     // Submarine canyons (D-U14): valleys cut into the continental slope, running downslope (along the gradient of the
@@ -224,6 +225,7 @@ struct UnderwaterDef {
         float density = 0.1f;
         float clusterScale = 0.0f, clump = 0.0f; // voxels; groups and gaps like vegetation clusters
         float steepMax = 1e30f;        // only on gentler bed
+        float steepMin = -1.0f;        // D-U25: only on steeper bed (steepness of the finished bed, e.g. canyon walls)
         int reef = 0;                  // D-U7: +1 only on patch reefs, -1 only beside them (sand), 0 anywhere
         float tempMax = 1e30f;         // D-U13: only where the sea temperature is at most this (deg C), e.g. drift ice
         u64 seed = 0;

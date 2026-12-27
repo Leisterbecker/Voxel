@@ -1255,8 +1255,9 @@ private:
     // Bed materials under water: top layer and the layer below, `fallback` = the biome's bed (sea).
     void bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome, MaterialId fallback,
                       MaterialId& top, MaterialId& sub) const;
-    // Aquatic flora (D-U4): structure for a vegetation candidate in water, or -1. `roll` in [0, 1).
-    int chooseAquatic(int layer, const Composed& c, double x, double z, float depth, float roll) const;
+    // Aquatic flora (D-U4): structure for a vegetation candidate in water, or -1. `roll` in [0, 1). `bedSlope` = steepness of
+    // the finished bed at the spot (D-U25; < 0 = the coarse terrain's `c.gradient`, which does not know canyons).
+    int chooseAquatic(int layer, const Composed& c, double x, double z, float depth, float roll, float bedSlope = -1.0f) const;
     // Rotation of an aquatic placement: flora marked "alongFlow" points its +x downstream (water surface slope).
     int aquaticRotation(int structure, double x, double z, int rotation) const;
     // Caves and underground biomes (Caves.cpp).

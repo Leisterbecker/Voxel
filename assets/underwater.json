@@ -1926,6 +1926,11 @@
    "cluster": 8
   },
   {
+   "//": "D-U25: Korallen und Fächer direkt an steilen Wänden (vor allem Canyonwände, D-U24); steepMin = Mindeststeilheit des fertigen Grundes.",
+   "structure": "uw_cold_coral", "in": ["kaltkorallen"], "depth": [200, 1100], "density": 0.35, "steepMin": 0.9, "cluster": 6
+  },
+  { "structure": "uw_deep_sea_fan", "in": ["kaltkorallen"], "depth": [200, 1100], "density": 0.12, "steepMin": 0.9, "cluster": 6 },
+  {
    "structure": "uw_glow_pens",
    "in": [
     "hang",
@@ -2281,6 +2286,7 @@
   "//": "Meeresgrund (D-U5): ein Rauschfeld (characterScale m) wählt Felsgrund, Sandgrund oder Mischgrund; steile Hänge sind immer Fels. reef/ripple/dune in m formen den Grund unterhalb von shape.keepTop. Warmes Meer (D-U7): temperature = Fenster der Wassertemperatur (°C, Jahresmittel auf Meereshöhe aus der Planetenkarte, weicher Rand temperatureFade); die Gewichte gehen außerhalb auf 0. onSteep: steile Hänge nehmen den Charakter mit onSteep und dem größten Gewicht. fringe = Saumriff (Riffdach bis crest unter dem Spiegel, wo der Grund flacher als edge war; moat = Rinne hinter der Kante, wall = Steilheit der Riffkante, grooves = Sandrinnen), patchReefs = Fleckenriffe (Hügel mit flachem Dach, Anteil share). Tiefsee (D-U10): depth = Fenster der Grundtiefe (m, weicher Rand depthFade), ridgeOnly = nur an mittelozeanischen Rücken (auseinanderdriftende Plattengrenzen der Planetenkarte, ridgeKm breit). Eismeer (D-U12): polare Charaktere unter ≈ 2 °C, scour = Furchen gestrandeter Eisberge (depth m, scale m, width). mottle = Kleinrelief gegen gerade Voxelstufen auf fast ebenem Grund (D-U19): Buckel mottle m hoch auf mottleScale m.",
   "riverMouth": "muendung", "characterScale": 1200,
   "steep": 1.0,
+  "bedSlopeFlora": true, "//bedSlopeFlora": "D-U25: Die Meeresflora wählt Charakter und Steilheitsgrenzen nach der Steilheit des fertigen Grundes (Proben 1,2 m), nicht nach dem groben Gelände der Hydrologie; so sehen Canyonwände und steile Küsten die Flora des Wandcharakters. false = altes Verhalten.",
   "characters": [
    {
     "name": "riff",
