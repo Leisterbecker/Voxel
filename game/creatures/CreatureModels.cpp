@@ -93,6 +93,7 @@ auto solid(u16 c) {
 
 mat3 rotX(float a) { return mat3(glm::rotate(mat4(1.0f), a, vec3(1, 0, 0))); }
 mat3 rotZ(float a) { return mat3(glm::rotate(mat4(1.0f), a, vec3(0, 0, 1))); }
+mat3 rotY(float a) { return mat3(glm::rotate(mat4(1.0f), a, vec3(0, 1, 0))); }
 
 // Model under construction: palette + parts; offsets in meters until finish() converts to model voxels.
 struct Draft {
@@ -2489,7 +2490,13 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
     const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.97f : 1.03f);
     const std::string form = a.value("form", std::string("deep"));
     const bool deep = form == "deep", pollack = form == "pollack", wrasse = form == "wrasse", trout = form == "slender";
-    const bool herring = form == "herring", mackerel = form == "mackerel", forked = deep || herring || mackerel;
+    const bool herring = form == "herring", mackerel = form == "mackerel";
+    // Cool sea and brackish water (D-C48): "cod", "flat" (plaice, flounder: lying on the left side, both eyes up), "mullet", "tuna".
+    const bool cod = form == "cod", flat = form == "flat", mullet = form == "mullet", tuna = form == "tuna";
+    // Warm reefs (D-C49): "parrot" (parrotfish: big scales, beak), "tang" (palette surgeonfish: tall disc, blue with a black
+    // band, yellow tail), "barracuda" (long, silver with dark bars, jutting jaw).
+    const bool parrot = form == "parrot", tang = form == "tang", barracuda = form == "barracuda";
+    const bool forked = deep || herring || mackerel || mullet || tuna || barracuda;
     const float L = a.value("length", 0.22f); // m, grown
     const float deepK = deep ? rng.range(0.95f, 1.08f) : 1.0f;
     Palette& pal = d.m.palette;
@@ -2512,12 +2519,25 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
         pal.colors[back] = glm::mix(pal.colors[back], pickColor(a, "young", rng, 0.04f, "#3f7a3a"), 0.75f);
         pal.colors[flank] = glm::mix(pal.colors[flank], pickColor(a, "young", rng, 0.04f, "#3f7a3a"), 0.7f);
     }
+    if (parrot && male && !young && !juv && a.contains("maleBack")) { // terminal-phase males: bright green-blue with pink edges
+        pal.colors[back] = pickColor(a, "maleBack", rng, 0.04f);
+        pal.colors[flank] = pickColor(a, "maleFlank", rng, 0.04f);
+        pal.colors[net] = pickColor(a, "maleNet", rng, 0.04f);
+        pal.colors[fin] = pickColor(a, "maleFins", rng, 0.04f);
+    }
     const u64 fs = hashCombine(seed, 251);
     const vec3 R = deep      ? vec3(0.1f, 0.21f, 0.4f) * L * vec3(1, deepK, 1)
                    : pollack ? vec3(0.072f, 0.125f, 0.42f) * L
                    : wrasse  ? vec3(0.1f, 0.165f, 0.4f) * L
                    : herring ? vec3(0.06f, 0.115f, 0.42f) * L
                    : mackerel ? vec3(0.075f, 0.11f, 0.42f) * L
+                   : cod     ? vec3(0.085f, 0.14f, 0.42f) * L
+                   : flat    ? vec3(0.27f, 0.045f, 0.37f) * L // lying flat: wide, low
+                   : mullet  ? vec3(0.085f, 0.115f, 0.42f) * L
+                   : tuna    ? vec3(0.115f, 0.14f, 0.4f) * L
+                   : parrot  ? vec3(0.1f, 0.17f, 0.4f) * L
+                   : tang    ? vec3(0.06f, 0.24f, 0.34f) * L
+                   : barracuda ? vec3(0.05f, 0.07f, 0.45f) * L
                              : vec3(0.085f, 0.15f, 0.4f) * L; // half widths
     auto bodyCol = [&](vec3 p) -> u16 {
         const float y = p.y / R.y;
@@ -2544,6 +2564,62 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
             if (std::fmod(w + 100.0f, 2.0f) < (juv ? 0.5f : 0.7f)) return spot;
             return back;
         }
+        if (cod && !young) {
+            // Cod: olive to brown, densely freckled above, a pale lateral line arching over the pectoral fin, pale belly.
+            const float u = std::clamp((p.z / R.z + 0.6f) / 1.5f, 0.0f, 1.0f);
+            const float lineY = 0.35f - 0.35f * glm::smoothstep(0.0f, 0.6f, u);
+            if (std::abs(y - lineY) < 0.06f && p.z > -R.z * 0.55f) return net;
+            if (y < -0.45f) return belly;
+            const float n = valueNoise3(p / L * 55.0f, fs);
+            if (y > -0.25f && n > 0.58f) return spot;
+            return y > 0.3f ? back : flank;
+        }
+        if (flat) {
+            // Upper (eyed) side brown or olive and mottled, plaice with orange spots; the blind side white.
+            if (p.y < 0.0f) return belly;
+            const vec3 q = p / L * 18.0f;
+            const float n = valueNoise3(q, fs), n2 = valueNoise3(q * 1.7f + vec3(2.1f), fs ^ 0x39);
+            if (!young && n2 > (a.contains("redSpots") ? 0.7f : 2.0f)) return red;
+            if (n > 0.6f) return spot;
+            return n < 0.35f ? flank : back;
+        }
+        if (mullet && !young) {
+            // Grey mullet: grey-green back, silver flanks with thin dark stripes along the scale rows.
+            if (y > 0.45f) return back;
+            if (y < -0.5f) return belly;
+            if (y > -0.35f && std::fmod(y * 7.0f + 20.0f, 1.0f) < 0.18f) return line;
+            return flank;
+        }
+        if (tuna && !young) {
+            // Bluefin: dark blue back, a blue-grey band, silver flanks with pale dotted bars, white belly.
+            if (y > 0.38f) return back;
+            if (y > 0.22f) return line;
+            if (y < -0.4f) return belly;
+            if (!juv && std::fmod(p.z / L * 14.0f + 40.0f, 1.0f) < 0.14f && valueNoise3(p / L * 60.0f, fs) > 0.45f) return net;
+            return flank;
+        }
+        if (parrot && !young) {
+            // Big scales: each with a paler rim, darker above.
+            const float sz = p.z / L * 12.0f, sy = p.y / L * 12.0f + (std::fmod(std::floor(sz) + 20.0f, 2.0f) < 1.0f ? 0.5f : 0.0f);
+            const float fz = sz - std::floor(sz), fy = sy - std::floor(sy);
+            if (fz < 0.13f || fy < 0.11f) return net;
+            if (y < -0.55f) return belly;
+            return y > 0.3f ? back : flank;
+        }
+        if (tang && !young) {
+            // Palette surgeonfish: royal blue, a black band from the eye along the back that loops down to the tail.
+            const float u = std::clamp((p.z / R.z + 0.75f) / 1.6f, 0.0f, 1.0f);
+            const float upper = 0.42f - 0.1f * u, lower = 0.2f - 0.75f * u * u;
+            if (y < upper && y > lower - 0.1f && u > 0.12f && (y > lower + 0.15f ? y > upper - 0.22f || u > 0.75f : true)) return spot;
+            return flank;
+        }
+        if (barracuda && !young) {
+            // Dark grey back, silver flanks with slanting dark bars on the upper half, white belly.
+            if (y > 0.5f) return back;
+            if (y < -0.45f) return belly;
+            if (y > -0.05f && std::fmod(p.z / L * 11.0f - y * 0.8f + 40.0f, 1.0f) < 0.28f && p.z > -R.z * 0.5f) return spot;
+            return flank;
+        }
         if (herring && !young && y > 0.35f) return back;
         if ((herring || mackerel) && y < -0.35f) return belly;
         if (trout && !young) {
@@ -2559,13 +2635,33 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
         return flank;
     };
     {
-        Sculpt b(sp.modelVoxel, s, vec3(-R.x - 0.02f, -R.y * 1.6f, -R.z * 1.2f), vec3(R.x + 0.02f, R.y * 1.8f, R.z * 1.1f));
+        const float rim = flat ? 0.06f * L : 0.0f; // flatfish: the fin fringe around the disc
+        Sculpt b(sp.modelVoxel, s, vec3(-R.x - 0.02f - rim, -R.y * (flat ? 3.0f : 1.6f), -R.z * 1.2f), vec3(R.x + 0.02f + rim, R.y * (flat ? 4.0f : 1.8f), R.z * 1.1f));
+        if (flat) {
+            // Dorsal and anal fins run all around the two long edges of the disc.
+            b.ellipsoid(vec3(0, 0, 0.02f * L), vec3(R.x + rim, R.y * 0.25f, R.z * 0.95f), solid(fin));
+            b.ellipsoid(vec3(0), R, bodyCol);
+            for (int k = 0; k < 2; ++k) { // both eyes on the upper side, near the head, one a little behind the other
+                const vec3 ec(R.x * (k ? 0.12f : -0.1f), R.y * 0.85f, -R.z * (k ? 0.62f : 0.72f));
+                b.sphere(ec, 0.035f * L, solid(iris), false);
+                b.sphere(ec + vec3(0, 0.02f * L, 0), 0.018f * L, solid(pupil), false);
+            }
+            if (a.contains("redSpots")) // plaice: a row of bony knobs behind the eyes
+                for (int k = 0; k < 4; ++k) b.sphere(vec3(R.x * 0.05f, R.y * 0.9f, -R.z * (0.5f - 0.05f * k)), 0.012f * L, solid(back), false);
+            d.add("body", b.build(), -1, vec3(0));
+        } else {
         b.ellipsoid(vec3(0), R, bodyCol);
         // Head and snout.
         const vec3 hc(0, deep ? -0.02f * L : 0.0f, -R.z * 0.72f);
         b.ellipsoid(hc, vec3(R.x * 0.85f, R.y * 0.72f, R.z * 0.38f), bodyCol);
         if (pollack) // the lower jaw juts out beyond the upper
             b.ellipsoid(hc + vec3(0, -R.y * 0.3f, -R.z * 0.3f), vec3(R.x * 0.45f, R.y * 0.18f, R.z * 0.16f), solid(belly));
+        if (parrot) // the beak: fused teeth, pale
+            b.ellipsoid(hc + vec3(0, -R.y * 0.05f, -R.z * 0.36f), vec3(R.x * 0.45f, R.y * 0.3f, R.z * 0.08f), solid(lips));
+        if (barracuda) // the long lower jaw juts out
+            b.ellipsoid(hc + vec3(0, -R.y * 0.35f, -R.z * 0.3f), vec3(R.x * 0.5f, R.y * 0.22f, R.z * 0.13f), solid(belly));
+        if (cod) // a single barbel under the chin
+            b.capsule(hc + vec3(0, -R.y * 0.55f, -R.z * 0.22f), hc + vec3(0, -R.y * 0.85f, -R.z * 0.18f), 0.008f * L, 0.005f * L, solid(net));
         if (wrasse) // thick lips
             b.ellipsoid(hc + vec3(0, -R.y * 0.12f, -R.z * 0.36f), vec3(R.x * 0.5f, R.y * 0.25f, R.z * 0.07f), solid(lips));
         for (int side = -1; side <= 1; side += 2) {
@@ -2577,7 +2673,38 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
             b.ellipsoid(vec3(R.x * 0.35f * side, -R.y * 0.85f, R.z * 0.08f), vec3(0.008f * L, 0.03f * L, 0.06f * L), solid(fin), true, rotZ(0.4f * side));
         }
         // Dorsal and anal fins; trout with a small adipose fin.
-        if (pollack) { // three dorsal fins one after the other, two anal fins
+        if (tuna) { // a spiny first dorsal, tall sickle second dorsal and anal fin, yellow finlets, long pectoral fins
+            b.ellipsoid(vec3(0, R.y * 1.0f, -R.z * 0.22f), vec3(0.006f * L, R.y * 0.42f, 0.1f * L), solid(fin), true, rotX(-0.5f));
+            b.ellipsoid(vec3(0, R.y * 1.15f, R.z * 0.2f), vec3(0.006f * L, R.y * 0.6f, 0.05f * L), solid(fin), true, rotX(-0.55f));
+            b.ellipsoid(vec3(0, -R.y * 1.1f, R.z * 0.25f), vec3(0.006f * L, R.y * 0.55f, 0.05f * L), solid(fin), true, rotX(0.55f));
+            for (int k = 0; k < 6; ++k)
+                for (int sgn = -1; sgn <= 1; sgn += 2)
+                    b.ellipsoid(vec3(0, sgn * (R.y * std::sqrt(1.0f - (0.48f + 0.08f * k) * (0.48f + 0.08f * k)) + 0.012f * L), R.z * (0.48f + 0.08f * k)), vec3(0.006f * L, 0.016f * L, 0.012f * L), solid(red));
+            for (int side = -1; side <= 1; side += 2)
+                b.ellipsoid(vec3(R.x * 0.9f * side, -R.y * 0.15f, -R.z * 0.2f), vec3(0.008f * L, 0.015f * L, 0.12f * L), solid(fin), true, rotZ(0.35f * side));
+        } else if (tang) { // long dorsal and anal fins along the whole back and belly, black, edged in blue
+            for (int sgn = -1; sgn <= 1; sgn += 2)
+                b.fill(vec3(-0.008f * L, sgn > 0 ? R.y * 0.5f : -R.y * 1.3f, -R.z * 0.45f), vec3(0.008f * L, sgn > 0 ? R.y * 1.3f : -R.y * 0.5f, R.z * 0.85f), [&](vec3 q) -> u16 {
+                    if (std::abs(q.x) > 0.005f * L + 0.4f * sp.modelVoxel) return 0;
+                    const float x = q.z / R.z, body = R.y * std::sqrt(std::max(0.0f, 1.0f - x * x)), ay = std::abs(q.y);
+                    const float edge = body + R.y * 0.28f * std::sqrt(std::max(0.0f, 1.0f - ((x - 0.2f) / 0.75f) * ((x - 0.2f) / 0.75f)));
+                    if (ay < body - 0.01f * L || ay > edge) return 0;
+                    return ay > edge - 0.012f * L ? flank : spot;
+                });
+        } else if (barracuda) { // two small dorsal fins far apart
+            b.ellipsoid(vec3(0, R.y * 1.0f, -R.z * 0.05f), vec3(0.006f * L, R.y * 0.6f, 0.04f * L), solid(fin), true, rotX(-0.45f));
+            b.ellipsoid(vec3(0, R.y * 0.9f, R.z * 0.5f), vec3(0.006f * L, R.y * 0.5f, 0.035f * L), solid(fin), true, rotX(-0.35f));
+            b.ellipsoid(vec3(0, -R.y * 0.85f, R.z * 0.52f), vec3(0.006f * L, R.y * 0.45f, 0.035f * L), solid(fin), true, rotX(0.35f));
+        } else if (cod) { // three rounded dorsal fins, two anal fins
+            for (int k = 0; k < 3; ++k)
+                b.ellipsoid(vec3(0, R.y * 1.05f, R.z * (-0.42f + 0.4f * k)), vec3(0.007f * L, R.y * 0.42f, 0.09f * L), solid(fin), true, rotX(-0.15f));
+            for (int k = 0; k < 2; ++k)
+                b.ellipsoid(vec3(0, -R.y * 0.9f, R.z * (0.05f + 0.4f * k)), vec3(0.007f * L, R.y * 0.32f, 0.09f * L), solid(fin), true, rotX(0.15f));
+        } else if (mullet) { // two small dorsal fins well apart, the first spiny
+            b.ellipsoid(vec3(0, R.y * 1.0f, -R.z * 0.05f), vec3(0.006f * L, R.y * 0.4f, 0.05f * L), solid(fin), true, rotX(-0.4f));
+            b.ellipsoid(vec3(0, R.y * 0.95f, R.z * 0.4f), vec3(0.006f * L, R.y * 0.35f, 0.05f * L), solid(fin), true, rotX(-0.35f));
+            b.ellipsoid(vec3(0, -R.y * 0.85f, R.z * 0.42f), vec3(0.007f * L, R.y * 0.3f, 0.06f * L), solid(fin), true, rotX(0.35f));
+        } else if (pollack) { // three dorsal fins one after the other, two anal fins
             for (int k = 0; k < 3; ++k)
                 b.ellipsoid(vec3(0, R.y * 1.1f, R.z * (-0.45f + 0.42f * k)), vec3(0.007f * L, R.y * (0.62f - 0.1f * k), 0.08f * L), solid(fin), true, rotX(-0.3f));
             for (int k = 0; k < 2; ++k)
@@ -2604,24 +2731,45 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
         }
         if (trout) b.ellipsoid(vec3(0, R.y * 0.72f, R.z * 0.7f), vec3(0.007f * L, 0.022f * L, 0.03f * L), solid(back));
         d.add("body", b.build(), -1, vec3(0));
+        }
     }
     {
-        // Tail: narrowing stalk, then the fin (forked or square).
-        const float TL = (deep ? 0.32f : 0.3f) * L;
-        Sculpt t(sp.modelVoxel, s, vec3(-0.03f * L, -0.22f * L, -0.02f * L), vec3(0.03f * L, 0.22f * L, TL + 0.01f));
-        t.capsule(vec3(0), vec3(0, 0, TL * 0.5f), R.y * 0.42f, R.y * 0.22f, [&](vec3 p) { return p.y > R.y * 0.12f ? back : flank; });
-        t.fill(vec3(-0.012f * L, -0.22f * L, TL * 0.35f), vec3(0.012f * L, 0.22f * L, TL), [&](vec3 p) -> u16 {
+        // Tail: narrowing stalk, then the fin (forked or square). Flatfish: a flat fan beating up and down ("tail_flat").
+        const float TL = (deep ? 0.32f : 0.3f) * L * (flat ? 0.55f : 1.0f);
+        if (flat) {
+            Sculpt t(sp.modelVoxel, s, vec3(-0.15f * L, -0.03f * L, -0.02f * L), vec3(0.15f * L, 0.03f * L, TL + 0.01f));
+            t.fill(vec3(-0.15f * L, -0.012f * L, 0), vec3(0.15f * L, 0.012f * L, TL), [&](vec3 p) -> u16 {
+                const float u = p.z / TL;
+                if (std::abs(p.y) > 0.006f * L + 0.4f * sp.modelVoxel || std::abs(p.x) > (0.05f + u * 0.09f) * L) return 0;
+                return u < 0.25f ? (p.y < 0.0f ? belly : back) : fin;
+            });
+            d.add("tail_flat", t.build(), 0, vec3(0, 0, R.z * 0.95f) * s);
+            d.m.label = male ? "Maennchen" : "Weibchen";
+            return;
+        }
+        const float tailH = tuna ? 0.26f * L : 0.22f * L;
+        Sculpt t(sp.modelVoxel, s, vec3(-0.03f * L, -tailH, -0.02f * L), vec3(0.03f * L, tailH, TL + 0.01f));
+        t.capsule(vec3(0), vec3(0, 0, TL * 0.5f), tang ? 0.09f * L : R.y * 0.42f, tang ? 0.05f * L : R.y * 0.22f,
+                  [&](vec3 p) { return tang ? fin : p.y > R.y * 0.12f ? back : flank; }); // tang: the yellow tail starts at the stalk
+        t.fill(vec3(-0.012f * L, -tailH, TL * 0.35f), vec3(0.012f * L, tailH, TL), [&](vec3 p) -> u16 {
             const float u = (p.z - TL * 0.35f) / (TL * 0.65f), ay = std::abs(p.y) / L;
-            const float halfH = 0.03f + u * (deep ? 0.12f : 0.1f);
+            const float halfH = 0.03f + u * (deep ? 0.12f : tuna ? 0.2f : 0.1f);
             if (std::abs(p.x) > 0.006f * L + 0.4f * sp.modelVoxel || ay > halfH) return 0;
+            if (tuna) { // crescent: two long thin lobes swept back
+                const float lobe = 0.035f + u * 0.2f;
+                if (ay > lobe || (u > 0.3f && ay < (u - 0.3f) * 0.3f + 0.02f && u > 0.45f)) return 0;
+                return u < 0.25f ? (p.y > 0.0f ? back : flank) : fin;
+            }
             if (forked && u > (mackerel ? 0.4f : 0.45f) && ay < (u - (mackerel ? 0.4f : 0.45f)) * (mackerel ? 0.24f : 0.2f)) return 0; // forked: a V cut into the rear edge
+            if (cod && u > 0.85f && ay < 0.02f) return 0; // nearly square, a hint of a notch
             if (pollack && u > 0.8f && ay < (u - 0.8f) * 0.25f) return 0; // slightly notched
             if (wrasse && u > 0.6f && ay > halfH * (1.0f - 1.6f * (u - 0.6f) * (u - 0.6f) * 6.0f)) return 0; // rounded
-            return u < 0.2f ? (p.y > 0.0f ? back : flank) : fin;
+            if (tang && u > 0.75f && ay > halfH * (0.6f + (u - 0.75f) * 1.6f)) return 0; // shallow crescent
+            return u < 0.2f && !tang ? (p.y > 0.0f ? back : flank) : fin;
         });
         d.add("tail", t.build(), 0, vec3(0, 0, R.z * 0.92f) * s);
     }
-    d.m.label = wrasse ? (male ? "Maennchen" : "Weibchen") : male ? "Milchner" : "Rogner";
+    d.m.label = wrasse || tuna || parrot || tang || barracuda ? (male ? "Maennchen" : "Weibchen") : male ? "Milchner" : "Rogner";
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -3408,6 +3556,151 @@ void buildManta(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u6
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Sea turtle (green turtle, D-C49): a low domed carapace with a pattern of scutes (radiating streaks of brown, olive and
+// amber, pale seams), a pale yellow plastron, a blunt head with a short beak on a short neck, long paddle-like front
+// flippers (flipper_fl/fr, beat up and down like wings), small rear flippers (flipper_rl/rr, steer). Hatchlings dark.
+// ---------------------------------------------------------------------------------------------------------------
+void buildTurtle(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.97f : 1.03f);
+    const float L = a.value("length", 1.0f) * 0.5f; // half length of the carapace
+    const float vox = sp.modelVoxel;
+    const bool young = age == Age::Baby;
+    Palette& pal = d.m.palette;
+    const vec3 hatch = pickColor(a, "hatchling", rng, 0.03f, "#2a2a26");
+    auto col = [&](const char* key, float jit) { return young ? glm::mix(pickColor(a, key, rng, jit), hatch, 0.8f) : pickColor(a, key, rng, jit); };
+    const u16 shell = pal.add(col("shell", 0.05f), 0.06f);
+    const u16 streak = pal.add(col("streak", 0.05f), 0.06f);
+    const u16 seam = pal.add(col("seam", 0.04f), 0.04f);
+    const u16 plastron = pal.add(pickColor(a, "plastron", rng, 0.04f), 0.04f);
+    const u16 skin = pal.add(col("skin", 0.05f), 0.05f);
+    const u16 scale = pal.add(col("scales", 0.04f), 0.04f);
+    const u16 eye = pal.add(vec3(0.03f), 0.0f);
+    const u64 ns = hashCombine(seed, 0x7A1);
+    const vec3 C(L * 0.78f, L * 0.3f, L); // carapace half extents
+    {
+        Sculpt b(vox, s, vec3(-C.x - 0.05f, -C.y * 1.2f, -C.z * 1.65f), vec3(C.x + 0.05f, C.y * 1.3f, C.z * 1.25f));
+        // Carapace: upper half of a flattened ellipsoid, scutes from a coarse cell pattern, streaks inside each scute.
+        b.fill(vec3(-C.x, 0, -C.z), vec3(C.x, C.y, C.z), [&](vec3 p) -> u16 {
+            const vec3 q = p / C;
+            if (glm::dot(q, q) > 1.0f) return 0;
+            const float cx = std::abs(p.x) / C.x, cz = (p.z / C.z + 1.0f) * 2.5f;
+            const bool central = cx < 0.3f;
+            const float fz = std::fmod(cz + (central ? 0.0f : 0.5f), 1.0f);
+            if (fz < 0.07f || std::abs(cx - 0.3f) < 0.035f || std::abs(cx - 0.75f) < 0.03f) return seam;
+            return valueNoise3(vec3(std::atan2(p.x, p.z) * 4.0f, fz * 3.0f, cx * 3.0f), ns) > 0.55f ? streak : shell;
+        });
+        b.ellipsoid(vec3(0, -C.y * 0.05f, 0), vec3(C.x * 0.9f, C.y * 0.35f, C.z * 0.92f), solid(plastron)); // the flat belly plate
+        // Neck and head: blunt, with large scales on top and a short hooked beak.
+        b.capsule(vec3(0, 0, -C.z * 0.85f), vec3(0, C.y * 0.1f, -C.z * 1.2f), L * 0.14f, L * 0.13f, solid(skin));
+        const vec3 hc(0, C.y * 0.15f, -C.z * 1.35f);
+        b.ellipsoid(hc, vec3(L * 0.15f, L * 0.13f, L * 0.2f), [&](vec3 p) -> u16 { return p.y > hc.y + L * 0.04f ? scale : skin; });
+        b.ellipsoid(hc + vec3(0, -L * 0.04f, -L * 0.17f), vec3(L * 0.08f, L * 0.06f, L * 0.06f), solid(scale)); // beak
+        for (int side = -1; side <= 1; side += 2) b.sphere(hc + vec3(L * 0.12f * side, L * 0.03f, -L * 0.07f), L * 0.035f, solid(eye), false);
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        // Front flipper: long, narrow, swept back, scaled leading edge; pivot at the shoulder.
+        const float F = L * 1.25f;
+        Sculpt f(vox, s, vec3(x < 0 ? -F : -vox, -0.06f, -L * 0.3f), vec3(x < 0 ? vox : F, 0.06f, F * 0.75f));
+        f.fill(vec3(x < 0 ? -F : 0.0f, -0.05f, -L * 0.3f), vec3(x < 0 ? 0.0f : F, 0.05f, F * 0.75f), [&](vec3 p) -> u16 {
+            const float u = p.x * x / F;
+            if (u < 0 || u > 1) return 0;
+            const float lead = -L * 0.18f + F * 0.32f * u * u, width = L * (0.3f - 0.18f * u);
+            const float th = std::max(L * 0.05f * (1.0f - u) + L * 0.015f, vox * 0.55f);
+            if (p.z < lead || p.z > lead + width || std::abs(p.y) > th) return 0;
+            return p.z < lead + width * 0.3f ? scale : skin;
+        });
+        d.add(side < 0 ? "flipper_fl" : "flipper_fr", f.build(), 0, vec3(C.x * 0.7f * x, 0, -C.z * 0.5f) * s);
+        // Rear flipper: small and rounded.
+        Sculpt r(vox, s, vec3(-L * 0.35f, -0.05f, -L * 0.1f), vec3(L * 0.35f, 0.05f, L * 0.45f));
+        r.ellipsoid(vec3(L * 0.12f * x, 0, L * 0.18f), vec3(L * 0.14f, std::max(L * 0.03f, vox * 0.6f), L * 0.22f), solid(skin), true, rotY(0.5f * x));
+        d.add(side < 0 ? "flipper_rl" : "flipper_rr", r.build(), 0, vec3(C.x * 0.5f * x, 0, C.z * 0.8f) * s);
+    }
+    d.m.label = age == Age::Baby ? "Schluepfling" : age == Age::Juvenile ? "Jungtier" : male ? "Maennchen" : "Weibchen";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Crabs and lobsters (D-C50), `appearance.kind`: "crab" (edible crab: broad oval carapace with a crimped "pie-crust"
+// edge, red-brown, claws with black tips; built sideways, the face to +x, so that it walks sideways) or "lobster"
+// (European lobster: blue-black, long segmented tail with a tail fan, two big claws, long red antennae). Parts: body,
+// legs_l, legs_r (four walking legs a side, swing as one), claw_l, claw_r (open and close, wave when alarmed).
+// ---------------------------------------------------------------------------------------------------------------
+void buildCrab(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const auto& a = sp.appearance;
+    const bool lobster = a.value("kind", "crab") == "lobster";
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 1.05f : 0.95f);
+    const float W = a.value("length", 0.2f) * 0.5f, vox = sp.modelVoxel;
+    Palette& pal = d.m.palette;
+    const u16 shell = pal.add(pickColor(a, "shell", rng, 0.04f), 0.06f);
+    const u16 under = pal.add(pickColor(a, "under", rng, 0.04f), 0.05f);
+    const u16 tip = pal.add(pickColor(a, "tip", rng, 0.03f), 0.04f);
+    const u16 leg = pal.add(pickColor(a, "legs", rng, 0.04f), 0.05f);
+    const u16 eye = pal.add(vec3(0.02f), 0.0f);
+    const u64 ns = hashCombine(seed, 0xC4AB);
+    auto mottled = [&](vec3 p) -> u16 { return p.y < 0.0f ? under : lobster && valueNoise3(p * (10.0f / W), ns) > 0.72f ? under : shell; };
+    // Frame: "front" is the face. Crab: front = +x (walks along z, sideways); lobster: front = -z.
+    const vec3 F = lobster ? vec3(0, 0, -1) : vec3(1, 0, 0), S = lobster ? vec3(1, 0, 0) : vec3(0, 0, 1);
+    const float th = std::max(W * 0.06f, vox * 0.6f);
+    {
+        Sculpt b(vox, s, vec3(-W * 2.2f, -W * 0.5f, -W * 2.2f), vec3(W * 2.2f, W * 0.8f, W * 2.2f));
+        if (lobster) {
+            b.ellipsoid(vec3(0, W * 0.12f, -W * 0.35f), vec3(W * 0.32f, W * 0.28f, W * 0.55f), mottled);                  // carapace
+            for (int k = 0; k < 6; ++k)                                                                                    // tail segments
+                b.ellipsoid(vec3(0, W * 0.1f - 0.015f * k * W, W * (0.25f + 0.2f * k)), vec3(W * (0.28f - 0.02f * k), W * 0.18f, W * 0.13f), mottled);
+            b.fill(vec3(-W * 0.4f, -th, W * 1.3f), vec3(W * 0.4f, th, W * 1.65f), [&](vec3 p) -> u16 {               // tail fan
+                const float u = (p.z - W * 1.3f) / (W * 0.35f);
+                return std::abs(p.x) < W * (0.12f + 0.26f * u) && u <= 1.0f ? shell : u16(0);
+            });
+            b.capsule(vec3(0, W * 0.2f, -W * 0.85f), vec3(0, W * 0.24f, -W * 1.0f), W * 0.05f, W * 0.03f, solid(shell)); // rostrum
+            for (int side = -1; side <= 1; side += 2) {                                                                    // long antennae, swept back
+                b.capsule(vec3(W * 0.12f * side, W * 0.2f, -W * 0.85f), vec3(W * 0.7f * side, W * 0.35f, -W * 1.4f), W * 0.025f, vox * 0.5f, solid(tip));
+                b.capsule(vec3(W * 0.7f * side, W * 0.35f, -W * 1.4f), vec3(W * 1.0f * side, W * 0.25f, -W * 0.5f), vox * 0.55f, vox * 0.5f, solid(tip));
+                b.sphere(vec3(W * 0.12f * side, W * 0.32f, -W * 0.82f), W * 0.05f, solid(eye), false);
+            }
+        } else {
+            b.fill(vec3(-W * 0.75f, -W * 0.05f, -W * 1.05f), vec3(W * 0.75f, W * 0.45f, W * 1.05f), [&](vec3 p) -> u16 {
+                // A broad oval, wider than long, domed, the front edge crimped.
+                const float ex = p.x / (W * 0.72f), ez = p.z / W, r = ex * ex + ez * ez;
+                const float crimp = (p.x > W * 0.2f) ? 0.06f * std::sin(std::atan2(p.z, p.x) * 18.0f) : 0.0f;
+                if (r > 1.0f + crimp) return 0;
+                const float top = W * 0.38f * std::sqrt(std::max(0.0f, 1.0f - r)) + W * 0.03f;
+                if (p.y > top || p.y < -W * 0.02f) return 0;
+                return mottled(p);
+            });
+            for (int side = -1; side <= 1; side += 2) b.sphere(vec3(W * 0.68f, W * 0.3f, W * 0.12f * side), W * 0.05f, solid(eye), false);
+        }
+        d.add("body", b.build(), -1, vec3(0));
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = static_cast<float>(side);
+        // Four walking legs a side, bent down to the ground.
+        Sculpt l(vox, s, vec3(-W * 2.0f, -W * 0.6f, -W * 2.0f), vec3(W * 2.0f, W * 0.6f, W * 2.0f));
+        for (int k = 0; k < 4; ++k) {
+            const float along = (lobster ? -0.55f : -0.5f) + 0.32f * k;
+            const vec3 root = S * (lobster ? W * 0.28f * x : W * 0.6f * x) + (lobster ? vec3(0, 0, along * W) : vec3(-along * W * 0.9f, 0, 0)); // along the side
+            const vec3 knee = root + S * (W * (lobster ? 0.25f : 0.38f) * x) + vec3(0, W * (lobster ? 0.08f : 0.2f), 0);
+            const vec3 foot = knee + S * (W * 0.22f * x) + vec3(0, -W * (lobster ? 0.22f : 0.42f), 0);
+            l.capsule(root, knee, th, th * 0.8f, solid(leg));
+            l.capsule(knee, foot, th * 0.8f, vox * 0.5f, solid(leg));
+        }
+        d.add(side < 0 ? "legs_l" : "legs_r", l.build(), 0, vec3(0, W * 0.08f, 0) * s);
+        // Claw: arm forward, then the pincer (lobster: large, crab: stout with black tips).
+        const float CL = lobster ? W * 1.1f : W * 0.7f;
+        Sculpt c(vox, s, vec3(-W * 2.0f, -W * 0.8f, -W * 2.0f), vec3(W * 2.0f, W * 0.8f, W * 2.0f));
+        const vec3 r0 = S * (W * (lobster ? 0.2f : 0.45f) * x) + F * (lobster ? W * 0.8f : W * 0.6f), r1 = r0 + F * (CL * 0.45f) + S * (W * 0.2f * x), r2 = r1 + F * (CL * 0.55f) - S * (W * 0.15f * x);
+        c.capsule(r0, r1, th * 1.2f, th * 1.3f, solid(shell));
+        c.ellipsoid(glm::mix(r1, r2, 0.45f), vec3(W * 0.16f) * (lobster ? vec3(1.0f, 0.8f, 1.0f) : vec3(1.0f)) + glm::abs(F) * CL * 0.25f, mottled);
+        c.capsule(glm::mix(r1, r2, 0.75f), r2 + F * (W * 0.08f), W * 0.06f, vox * 0.5f, solid(tip));
+        d.add(side < 0 ? "claw_l" : "claw_r", c.build(), 0, vec3(0, W * 0.12f, 0) * s);
+    }
+    d.m.label = age == Age::Baby ? "Larve" : age == Age::Juvenile ? "Jungtier" : male ? "Maennchen" : "Weibchen";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Jellyfish (D-C33), `appearance.kind`: "moon" (moon jelly: pale bell with four lilac rings, short fringe and oral
 // arms), "lionsmane" (lion's mane: wide red-brown bell fading to yellow, a curtain of long fine tentacles and folded red
 // oral arms), "mauve" (mauve stinger: small pink bell with glowing warts, eight long tentacles; glows at night). Parts
@@ -3475,27 +3768,31 @@ void buildJelly(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u6
 // ---------------------------------------------------------------------------------------------------------------
 // Seals (D-C34), `appearance.kind`: "harbour" (harbour seal, 1.6 m: round head with a short dog-like muzzle, grey-brown
 // with fine dark spots, grey pups) or "grey" (grey seal, bulls 2.3 m: long straight "Roman nose", bulls dark with pale
-// blotches, cows pale with dark blotches, pups in a white fluffy coat). Parts: body (chest), hips (child), hind flippers
+// blotches, cows pale with dark blotches, pups in a white fluffy coat) or "walrus" (D-C50, 3 m: fat, wrinkled pinkish-brown
+// skin, broad whiskered muzzle, ivory tusks; calves without tusks). Parts: body (chest), hips (child), hind flippers
 // (child of hips), head (neck pivot), fore flippers. Lying on the belly, body along -z.
 // ---------------------------------------------------------------------------------------------------------------
 void buildSeal(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
     const auto& a = sp.appearance;
-    const bool grey = a.value("kind", "harbour") == "grey";
+    const bool grey = a.value("kind", "harbour") == "grey", walrus = a.value("kind", "harbour") == "walrus";
     const bool pup = age == Age::Baby;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
     const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? (grey ? 1.12f : 1.05f) : 0.95f);
-    const float L = a.value("length", 1.6f), R = L * 0.13f * (pup ? 1.15f : 1.0f);
+    const float L = a.value("length", 1.6f), R = L * (walrus ? 0.17f : 0.13f) * (pup ? 1.15f : 1.0f);
     Palette& pal = d.m.palette;
     vec3 baseC = pickColor(a, grey ? (male ? "bull" : "cow") : "fur", rng, 0.05f);
     if (pup) baseC = pickColor(a, "pup", rng, 0.03f);
     const u16 fur = pal.add(baseC, 0.08f);
     const u16 spot = pal.add(grey ? (male ? glm::mix(baseC, vec3(0.75f), 0.45f) : baseC * 0.45f) : baseC * 0.55f, 0.08f);
-    const u16 belly = pal.add(pup ? baseC : glm::mix(baseC, vec3(0.85f, 0.83f, 0.78f), 0.45f), 0.06f);
+    const u16 belly = pal.add(pup || walrus ? baseC * (walrus ? 0.88f : 1.0f) : glm::mix(baseC, vec3(0.85f, 0.83f, 0.78f), 0.45f), 0.06f);
     const u16 dark = pal.add(pickColor(a, "dark", rng, 0.03f), 0.04f);
     const u16 eye = pal.add(pickColor(a, "eye", rng, 0.02f), 0.02f);
     const u64 ns = hashCombine(seed, 0x5EA1);
     const float spotK = grey ? 18.0f : 45.0f, spotT = grey ? 0.6f : 0.68f;
+    const u16 ivory = pal.add(pickColor(a, "tusk", rng, 0.03f, "#e8dcc0"), 0.03f);
+    const u16 whisker = pal.add(pickColor(a, "whisker", rng, 0.03f, "#d8c8a8"), 0.04f);
     auto coat = [&](vec3 p) -> u16 {
+        if (walrus) return std::fmod(p.z / L * 30.0f + valueNoise3(p * (12.0f / L), ns) * 2.0f + 50.0f, 1.0f) < 0.18f ? spot : p.y < R * 0.3f ? belly : fur; // folds
         if (p.y < R * 0.35f) return belly;
         if (pup && grey) return fur; // white lanugo, plain
         return valueNoise3(p * (spotK / L), ns) > spotT ? spot : fur;
@@ -3523,13 +3820,22 @@ void buildSeal(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
         d.add("hind", f.build(), hips, vec3(0, 0, L * 0.38f) * s);
     }
     {
-        const float nose = grey ? 0.21f : 0.12f; // grey seal: long straight muzzle
-        Sculpt h(sp.modelVoxel, s, vec3(-R * 1.1f, -R * 0.8f, -L * (0.12f + nose) - 0.05f), vec3(R * 1.1f, R * 1.1f, R * 0.6f));
+        const float nose = grey ? 0.21f : walrus ? 0.08f : 0.12f; // grey seal: long straight muzzle
+        Sculpt h(sp.modelVoxel, s, vec3(-R * 1.1f, -R * (walrus ? 2.3f : 0.8f), -L * (0.12f + nose) - 0.05f), vec3(R * 1.1f, R * 1.1f, R * 0.6f));
         h.ellipsoid(vec3(0, 0, 0), vec3(R * 0.8f, R * 0.75f, R * 0.7f), coat); // neck
         const vec3 hc(0, R * 0.15f, -L * 0.07f);
         h.ellipsoid(hc, vec3(R * 0.72f, R * 0.66f, R * (grey ? 0.75f : 0.72f)), coat); // skull: round (harbour) or flat
         h.capsule(hc + vec3(0, grey ? R * 0.15f : -R * 0.05f, -R * 0.3f), vec3(0, grey ? R * 0.05f : -R * 0.05f, -L * (0.07f + nose)), R * (grey ? 0.42f : 0.4f), R * (grey ? 0.32f : 0.3f), coat);
         h.sphere(vec3(0, grey ? R * 0.18f : R * 0.05f, -L * (0.07f + nose) - R * 0.22f), R * 0.16f, solid(dark), false); // nostrils
+        if (walrus) { // the broad bristly muzzle pad and, but for calves, two long tusks pointing down
+            h.ellipsoid(vec3(0, -R * 0.12f, -L * (0.07f + nose) - R * 0.05f), vec3(R * 0.62f, R * 0.42f, R * 0.35f), solid(whisker));
+            if (!pup) {
+                const float tl = R * (age == Age::Juvenile ? 0.45f : male ? 1.25f : 0.9f);
+                for (int side = -1; side <= 1; side += 2)
+                    h.capsule(vec3(R * 0.22f * side, -R * 0.35f, -L * (0.07f + nose) - R * 0.05f), vec3(R * 0.26f * side, -R * 0.35f - tl, -L * (0.07f + nose) + R * 0.1f),
+                              R * 0.09f, R * 0.06f, solid(ivory));
+            }
+        }
         for (int side = -1; side <= 1; side += 2)
             h.sphere(hc + vec3(R * 0.5f * side, R * 0.22f, -R * 0.42f), R * 0.17f, solid(eye), false); // big dark eyes
         d.add("head", h.build(), 0, vec3(0, R * 1.15f, -L * 0.38f) * s);
@@ -3541,7 +3847,8 @@ void buildSeal(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
         f.ellipsoid(vec3(R * 0.62f * x, -R * 0.48f, R * 0.45f), vec3(R * 0.14f, R * 0.07f, R * 0.3f), solid(dark)); // claws
         d.add(side < 0 ? "flipper_l" : "flipper_r", f.build(), 0, vec3(R * 0.75f * x, R * 0.75f, -L * 0.22f) * s);
     }
-    if (grey) d.m.label = pup ? "Welpe (weiss)" : age == Age::Juvenile ? "Jungtier" : male ? "Bulle" : "Kuh";
+    if (walrus) d.m.label = pup ? "Kalb" : age == Age::Juvenile ? "Jungtier" : male ? "Bulle" : "Kuh";
+    else if (grey) d.m.label = pup ? "Welpe (weiss)" : age == Age::Juvenile ? "Jungtier" : male ? "Bulle" : "Kuh";
     else d.m.label = pup ? "Heuler" : age == Age::Juvenile ? "Jungtier" : male ? "Bulle" : "Kuh";
 }
 
@@ -4094,6 +4401,8 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "squid") buildSquid(d, sp, rng, male, age, vs);
         else if (sp.body == "serpent") buildSerpent(d, sp, rng, male, age, vs);
         else if (sp.body == "manta") buildManta(d, sp, rng, male, age, vs);
+        else if (sp.body == "turtle") buildTurtle(d, sp, rng, male, age, vs);
+        else if (sp.body == "crab") buildCrab(d, sp, rng, male, age, vs);
         else if (sp.body == "seal") buildSeal(d, sp, rng, male, age, vs);
         else if (sp.body == "cuttle") buildCuttle(d, sp, rng, male, age, vs);
         else if (sp.body == "jelly") buildJelly(d, sp, rng, male, age, vs);
@@ -4834,9 +5143,14 @@ void poseBeaver(const CreatureModel& m, const AnimState& an, std::vector<PartPos
 
 void poseFish(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
     // Tail beats around y, faster and wider when swimming fast; the body swings a little against it.
-    const int tail = m.find("tail"), body = m.find("body");
+    const int tail = m.find("tail"), body = m.find("body"), flatTail = m.find("tail_flat");
     const float amp = 0.25f + 0.35f * std::clamp(an.speed / 0.6f, 0.0f, 1.0f);
     if (tail >= 0) p[static_cast<size_t>(tail)].r = ry(amp * std::sin(an.phase));
+    if (flatTail >= 0) { // flatfish (D-C48): the body ripples up and down, lying flat
+        p[static_cast<size_t>(flatTail)].r = rx(0.8f * amp * std::sin(an.phase));
+        if (body >= 0) p[static_cast<size_t>(body)].r = rx(an.bodyPitch - 0.08f * amp * std::sin(an.phase));
+        return;
+    }
     if (body >= 0) p[static_cast<size_t>(body)].r = ry(-0.12f * amp * std::sin(an.phase)) * rx(an.bodyPitch);
 }
 
@@ -4942,6 +5256,29 @@ void poseManta(const CreatureModel& m, const AnimState& an, std::vector<PartPose
     if (const int r = m.find("wing_r"); r >= 0) p[static_cast<size_t>(r)].r = rz(beat);
     if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch * 0.6f);
     if (const int t = m.find("tail"); t >= 0) p[static_cast<size_t>(t)].r = ry(0.15f * std::sin(an.phase - 1.0f));
+}
+
+void poseTurtle(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // The front flippers row up and down like slow wings (and twist), the rear ones steer; the head nods a little.
+    const float beat = 0.55f * std::sin(an.phase), twist = 0.3f * std::cos(an.phase);
+    if (const int l = m.find("flipper_fl"); l >= 0) p[static_cast<size_t>(l)].r = rz(-beat) * rx(twist);
+    if (const int r = m.find("flipper_fr"); r >= 0) p[static_cast<size_t>(r)].r = rz(beat) * rx(twist);
+    if (const int l = m.find("flipper_rl"); l >= 0) p[static_cast<size_t>(l)].r = ry(0.2f * std::sin(an.phase * 0.5f));
+    if (const int r = m.find("flipper_rr"); r >= 0) p[static_cast<size_t>(r)].r = ry(-0.2f * std::sin(an.phase * 0.5f));
+    if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch * 0.7f);
+}
+
+void poseCrab(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
+    // Walking: the legs of each side swing and lift against the other side; the claws open and close now and then and
+    // are raised when alarmed.
+    const bool walks = an.speed > 0.01f, alarm = an.pose == PoseKind::Alert;
+    const float sw = walks ? 0.3f * std::sin(an.phase) : 0.0f, lift = walks ? 0.15f * std::cos(an.phase) : 0.0f;
+    if (const int l = m.find("legs_l"); l >= 0) p[static_cast<size_t>(l)].r = ry(sw) * rz(-lift);
+    if (const int r = m.find("legs_r"); r >= 0) p[static_cast<size_t>(r)].r = ry(-sw) * rz(lift);
+    const float pinch = alarm ? 0.45f : 0.12f * std::sin(an.time * 1.3f);
+    if (const int l = m.find("claw_l"); l >= 0) p[static_cast<size_t>(l)].r = rx(-pinch) * ry(0.1f * std::sin(an.time * 0.9f));
+    if (const int r = m.find("claw_r"); r >= 0) p[static_cast<size_t>(r)].r = rx(-pinch) * ry(-0.1f * std::sin(an.time * 0.9f + 1.0f));
+    if (const int b = m.find("body"); b >= 0) p[static_cast<size_t>(b)].r = rx(an.bodyPitch * 0.3f);
 }
 
 void poseJelly(const CreatureModel& m, const AnimState& an, std::vector<PartPose>& p) {
@@ -5272,6 +5609,8 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     else if (sp.body == "squid") poseSquid(m, an, p);
     else if (sp.body == "serpent") poseSerpent(m, an, p);
     else if (sp.body == "manta") poseManta(m, an, p);
+    else if (sp.body == "turtle") poseTurtle(m, an, p);
+    else if (sp.body == "crab") poseCrab(m, an, p);
     else if (sp.body == "seal") poseSeal(m, an, p);
     else if (sp.body == "cuttle") poseCuttle(m, an, p);
     else if (sp.body == "jelly") poseJelly(m, an, p);

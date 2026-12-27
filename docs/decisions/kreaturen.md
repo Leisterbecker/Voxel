@@ -461,3 +461,31 @@ Die Beute wehrt sich als Schwarm: Fische nahe dem Jäger schießen von ihm weg (
 drängen sich dabei zu einem engen, kreisenden Köderball zusammen und steigen nach oben, statt wie die anderen auseinanderzustieben und
 abzutauchen. `--creature-test` meldet „Meeresjagd: n Angriffe, m× Köderball“ und die Fänge je Paar.
 Offen: Robben fliehen vor dem Orca noch ins Wasser statt an Land, Robben tauchen beim Jagen nicht sichtbar ab, Schwärme höchstens 40 Fische.
+
+## D-C48 – Fische des kühlen Meers und des Brackwassers
+Neue Arten: Kabeljau (Grundtrupps an Fels, Tang, Muschelbänken und im Eismeer), Scholle (Sand, Seegras, Maërl) und Flunder (Brackwasser,
+Mündung, Sand) als Plattfische, Meeräsche (Schwärme im Brackwasser, in Mündungen, Lagunen und auf Seegraswiesen) und Roter Thun (seltene, schnelle
+Trupps im offenen Meer ab 15 m, jagt Hering, Makrele und Kalmar mit der Meeresjagd aus D-C47). Alle sind Formen des Fischmodells (`cod`, `flat`,
+`mullet`, `tuna`). Plattfische liegen auf der Seite: Das Modell ist flach und breit, beide Augen liegen oben, ein Flossensaum läuft rundum, und der
+Schwanz ist ein eigenes Teil `tail_flat`, das auf und ab schlägt statt seitlich. Sie leben am Grund (`school.bottom`) wenige Zentimeter darüber und
+liegen lange still. Robben fressen Kabeljau und Plattfische, Schweinswal und Tümmler Kabeljau, der Tümmler Meeräschen; der Orca jagt den Thun.
+Der Thun ist 2,2 m lang; damit kein Teil länger als 64 Voxel wird, hat er Voxel zu 4 cm.
+
+## D-C49 – Warme Riffe: Papageifisch, Doktorfisch, Barrakuda, Meeresschildkröte
+Für Saumriff, Korallengarten und Lagune: Signal-Papageifisch (kleine Gruppen am Grund, große Schuppen, Schnabel; Endphasen-Männchen grün mit rosa
+Rändern über `appearance.maleBack`/`maleFlank`/`maleNet`/`maleFins`, Weibchen rotbraun-grau), Paletten-Doktorfisch (lose Schwärme über den Korallen,
+hoher flacher Körper, blau mit schwarzem Band, gelber Schwanz) und Großer Barrakuda (Lauerjäger: ruht reglos im freien Wasser und jagt mit der
+Meeresjagd aus D-C47 Rifffische, Meeräschen, Makrelen). Alle drei sind Formen des Fischmodells (`parrot`, `tang`, `barracuda`).
+Die Grüne Meeresschildkröte hat einen eigenen Körper `turtle`: flacher Panzer mit Schildern und strahligem Muster, heller Bauchpanzer, Kopf mit
+Schnabel, lange Vorderflossen (`flipper_fl/fr`, schlagen langsam auf und ab wie Flügel), kleine Hinterflossen. Sie ist ein Schwarm aus einem Tier
+und atmet wie die Wale über `school.breathe` (alle 1–3 Minuten an die Oberfläche). Sie weidet auf Seegraswiesen, in Lagunen und am Riff; der Weiße
+Hai jagt sie selten.
+
+## D-C50 – Walross, Taschenkrebs und Hummer
+Das Walross ist eine dritte Robbenform (`appearance.kind: "walrus"` im Körper `seal`): 3 m, dicke, faltige rosabraune Haut, breites Borstenpolster an
+der Schnauze und Stoßzähne (Bullen länger, Kälber ohne). Es lebt in Gruppen von 3–8 an kalten Küsten (Meer bis 6 °C), liegt an Land und taucht
+nach Muscheln (die `fish`-Aktion der Robben, ohne Fischfang aus Schwärmen und ohne `diet`).
+Taschenkrebs und Europäischer Hummer haben einen gemeinsamen Körper `crab` (`kind`: `crab` oder `lobster`): Beine je Seite als ein Teil
+(`legs_l`, `legs_r`, schwingen beim Laufen gegeneinander), Scheren `claw_l`, `claw_r` (zwicken ab und zu, erhoben bei Alarm). Der Krebs ist seitlich
+gebaut (Gesicht nach +x), damit er seitwärts läuft, wenn das Tier geradeaus zieht. Beide sind Bodenschwärme (`school.bottom`) wenige Zentimeter über
+dem Grund, nachts unterwegs, tagsüber in Spalten versteckt (Ruhe); Felsgrund, Muschelbänke, Tang, Sand. Die Kegelrobbe frisst selten Taschenkrebse.

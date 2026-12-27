@@ -94,6 +94,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   (`uw_posidonia`); Flora-Feld `temperatureMin`. Testszene `scenes/seagrass.json`.
 - D-U28: Maërl-Grund (Rotalgenkies) als zweite Auflage auf Sand- und Mischgrund 8–30 m (`sea.overlays`, Charakter `maerl`,
   Knollen `uw_maerl`). Testszene `scenes/maerl.json`.
+- D-U29: Schwammgärten als dritte Auflage auf dem Kontinentalhang 220–1300 m (Charakter `schwammgarten`, Kugelschwämme
+  `uw_ball_sponge|_large`, Glasschwämme). Testszene `scenes/sponges.json`.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 

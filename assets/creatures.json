@@ -1487,7 +1487,7 @@
       "variants": 3,
       "appearance": { "kind": "porpoise", "length": 1.6, "girth": 0.125, "scale": [0.92, 1.08], "back": "#3e4248", "flank": "#7c828a", "belly": "#d8dcdc", "eye": "#101214", "blow": "#e8ecef" },
       "sounds": {},
-      "diet": { "prey": { "atlantic_herring": 1.0, "pollack": 0.5, "european_squid": 0.3, "ballan_wrasse": 0.2 }, "huntRange": 30, "pounce": 8, "catch": 0.6, "rushTime": 10, "eat": 8, "satiety": 0.3 },
+      "diet": { "prey": { "atlantic_herring": 1.0, "pollack": 0.5, "european_squid": 0.3, "ballan_wrasse": 0.2, "atlantic_cod": 0.4 }, "huntRange": 30, "pounce": 8, "catch": 0.6, "rushTime": 10, "eat": 8, "satiety": 0.3 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
           "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
@@ -1518,7 +1518,7 @@
       "variants": 3,
       "appearance": { "kind": "dolphin", "length": 2.8, "girth": 0.11, "scale": [0.92, 1.1], "back": "#59616a", "flank": "#8f979e", "belly": "#e2e4e2", "eye": "#101214", "blow": "#e8ecef" },
       "sounds": {},
-      "diet": { "prey": { "atlantic_mackerel": 1.0, "atlantic_herring": 0.8, "pollack": 0.6, "european_squid": 0.5, "cuttlefish": 0.3 }, "huntRange": 40, "pounce": 10, "catch": 0.7, "rushTime": 12, "eat": 10, "satiety": 0.3 },
+      "diet": { "prey": { "atlantic_mackerel": 1.0, "atlantic_herring": 0.8, "pollack": 0.6, "european_squid": 0.5, "cuttlefish": 0.3, "thicklip_mullet": 0.5, "atlantic_cod": 0.3 }, "huntRange": 40, "pounce": 10, "catch": 0.7, "rushTime": 12, "eat": 10, "satiety": 0.3 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
           "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
@@ -1661,7 +1661,7 @@
       "variants": 3,
       "appearance": { "kind": "orca", "length": 7.0, "girth": 0.12, "scale": [0.92, 1.05], "back": "#121314", "flank": "#7a7c80", "belly": "#ecece8", "mark": "#f2f2ee", "eye": "#060606", "blow": "#eef1f3" },
       "sounds": {},
-      "diet": { "prey": { "harbour_seal": 0.9, "grey_seal": 0.7, "atlantic_mackerel": 0.8, "atlantic_herring": 0.8, "harbour_porpoise": 0.5 }, "huntRange": 60, "pounce": 15, "catch": 1.2, "rushTime": 15, "eat": 30, "satiety": 0.5 },
+      "diet": { "prey": { "harbour_seal": 0.9, "grey_seal": 0.7, "atlantic_mackerel": 0.8, "atlantic_herring": 0.8, "harbour_porpoise": 0.5, "bluefin_tuna": 0.4 }, "huntRange": 60, "pounce": 15, "catch": 1.2, "rushTime": 15, "eat": 30, "satiety": 0.5 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
           "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
@@ -1720,7 +1720,7 @@
       "variants": 3,
       "appearance": { "kind": "white", "length": 5.5, "girth": 0.1, "scale": [0.85, 1.1], "back": "#5c6268", "flank": "#5c6268", "belly": "#ecece8", "dark": "#141618", "eye": "#050505", "blow": "#ffffff" },
       "sounds": {},
-      "diet": { "prey": { "harbour_seal": 1.0, "grey_seal": 0.9, "harbour_porpoise": 0.5, "atlantic_mackerel": 0.3 }, "huntRange": 50, "pounce": 12, "catch": 1.0, "rushTime": 10, "eat": 40, "satiety": 0.7, "stealth": 0.6 },
+      "diet": { "prey": { "harbour_seal": 1.0, "grey_seal": 0.9, "harbour_porpoise": 0.5, "atlantic_mackerel": 0.3, "green_sea_turtle": 0.3 }, "huntRange": 50, "pounce": 12, "catch": 1.0, "rushTime": 10, "eat": 40, "satiety": 0.7, "stealth": 0.6 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
           "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
@@ -1992,7 +1992,7 @@
       "variants": 6,
       "appearance": { "kind": "harbour", "length": 1.6, "scale": [0.92, 1.08], "fur": ["#8e877a", "#7a756c", "#9a8f80", "#6e6a64"], "pup": "#9a9488", "dark": "#2a2622", "eye": "#0c0a0a" },
       "sounds": { "call": "creature.seal.call", "splash": "creature.seal.splash" },
-      "diet": { "prey": { "atlantic_herring": 1.0, "pollack": 0.7, "ballan_wrasse": 0.5, "atlantic_mackerel": 0.5, "european_squid": 0.3 }, "huntRange": 20, "pounce": 6, "catch": 0.6, "rushTime": 10, "eat": 10, "satiety": 0.3, "dive": 20 },
+      "diet": { "prey": { "atlantic_herring": 1.0, "pollack": 0.7, "ballan_wrasse": 0.5, "atlantic_mackerel": 0.5, "european_squid": 0.3, "atlantic_cod": 0.6, "european_plaice": 0.4, "european_flounder": 0.5 }, "huntRange": 20, "pounce": 6, "catch": 0.6, "rushTime": 10, "eat": 10, "satiety": 0.3, "dive": 20 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
           "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
@@ -2031,10 +2031,46 @@
       "variants": 6,
       "appearance": { "kind": "grey", "length": 2.1, "scale": [0.9, 1.08], "bull": ["#4a4744", "#57524c", "#3e3c3a"], "cow": ["#b8b2a6", "#a8a296", "#c2bcb0"], "pup": "#f0ece2", "dark": "#24201e", "eye": "#0c0a0a" },
       "sounds": { "call": "creature.seal.call", "splash": "creature.seal.splash" },
-      "diet": { "prey": { "pollack": 1.0, "ballan_wrasse": 0.7, "atlantic_herring": 0.8, "atlantic_mackerel": 0.5, "european_squid": 0.3 }, "huntRange": 22, "pounce": 6, "catch": 0.7, "rushTime": 10, "eat": 12, "satiety": 0.3, "dive": 25 },
+      "diet": { "prey": { "pollack": 1.0, "ballan_wrasse": 0.7, "atlantic_herring": 0.8, "atlantic_mackerel": 0.5, "european_squid": 0.3, "atlantic_cod": 0.9, "european_plaice": 0.5, "european_flounder": 0.4, "edible_crab": 0.2 }, "huntRange": 22, "pounce": 6, "catch": 0.7, "rushTime": 10, "eat": 12, "satiety": 0.3, "dive": 25 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
           "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
+        { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 120], "gait": "swim", "radius": 20, "water": true, "dive": true,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [20, 60], "gait": "swim", "radius": 30, "water": true,
+          "considerations": [["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "haulout", "type": "rest", "weight": 1.0, "duration": [120, 400],
+          "considerations": [["fatigue", [[0, 0.2], [0.5, 0.7], [1, 1]]], ["daylight", [[0, 0.6], [0.5, 1]]]] },
+        { "id": "bask", "type": "idle", "weight": 0.5, "duration": [20, 60],
+          "considerations": [["random", [[0, 1], [0.6, 0.4], [1, 0.2]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "call", "type": "call", "from": "adult", "weight": 0.25, "duration": [4, 10], "sound": "call", "interval": [2, 5], "water": true,
+          "considerations": [["random", [[0, 0], [0.6, 0.2], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.3, "duration": [2, 6],
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [8, 20], "gait": "swim", "distance": 30,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "swim",
+          "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
+      ]
+    },
+
+    {
+      "id": "walrus", "label": "Walross",
+      "//": "Walross (D-C50, Odobenus rosmarus): Robbe des Eismeers, Bullen 3,2 m und 1,2 t; massig, faltige rosabraune Haut, breite Schnauze mit Borstenpolster, lange Stosszaehne (Bullen laenger, Kaelber ohne). Gruppen liegen dicht gedraengt an Straenden und Felsen kalter Kuesten, tauchen nach Muscheln am Grund und fliehen bei Stoerung ins Wasser.",
+      "body": "seal", "locomotion": "swimmer", "modelVoxel": 0.045,
+      "collider": { "width": 0.9, "height": 0.9 },
+      "speeds": { "walk": 0.45, "run": 1.3, "swim": 1.8, "turn": 3.0 },
+      "swim": { "//": "draft: Koerper bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 0.4, "depth": 0.9 },
+      "habitat": { "sea": true, "seaTemp": [-2, 6], "waterDistance": 8, "spawnSites": [1, 1], "siteChance": 0.18 },
+      "density": 0, "group": [3, 8], "homeRadius": 60,
+      "senses": { "alert": 45, "flee": 18, "hearing": 1.3, "nightVision": 1.0, "groupAlarm": 0.9, "heardAlarm": 0.3, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.05 },
+      "sexes": [ { "id": "male", "label": "Bulle", "share": 0.4 }, { "id": "female", "label": "Kuh", "share": 0.6 } ],
+      "ages": { "baby": { "label": "Kalb", "scale": 0.4, "chance": 0.3, "count": [1, 1], "follows": true }, "juvenile": { "label": "Jungtier", "scale": 0.8, "chance": 0.3, "count": [1, 1], "follows": true } },
+      "variants": 6,
+      "appearance": { "kind": "walrus", "length": 3.0, "scale": [0.9, 1.08], "fur": ["#9a6a56", "#a8765e", "#8c6252"], "pup": "#5a4a40", "dark": "#3a2a24", "eye": "#0c0a0a", "tusk": ["#e8dcc0", "#dccfb0"], "whisker": "#d8c4a0" },
+      "sounds": { "call": "creature.seal.call", "splash": "creature.seal.splash" },
+      "actions": [
         { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 120], "gait": "swim", "radius": 20, "water": true, "dive": true,
           "considerations": [["hunger", [[0, 0.3], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [20, 60], "gait": "swim", "radius": 30, "water": true,
@@ -2254,6 +2290,416 @@
       ]
     },
 
+    {
+      "id": "atlantic_cod", "label": "Kabeljau",
+      "//": "Kabeljau (D-C48, Gadus morhua): Grundfisch des kuehlen Kuestenmeers, 80 cm; kraeftig, olivgruen bis braun dicht gesprenkelt, helle Seitenlinie im Bogen, Bartfaden am Kinn, drei Rueckenflossen, fast gerader Schwanz. Lose Trupps knapp ueber dem Grund an Fels, Tang und Muschelbaenken, nachts weiter oben.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.016,
+      "collider": { "width": 0.15, "height": 0.15 },
+      "speeds": { "swim": 0.6, "turn": 3.5 },
+      "school": { "size": [3, 9], "fry": 2.5, "radius": 2.5, "depth": [0.5, 3.0], "bottom": true, "minDepth": 6 },
+      "habitat": { "sea": true, "seaTemp": [-1, 14], "seaCharacters": ["riff", "misch", "tangwald", "kaltkorallen", "eisfels"], "waterDistance": 25, "spawnSites": [1, 2], "siteChance": 0.5 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 50,
+      "senses": { "alert": 8, "flee": 3.5, "hearing": 1.0, "nightVision": 0.8, "groupAlarm": 0.7, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Milchner", "share": 0.5 }, { "id": "female", "label": "Rogner", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.08, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Dorsch", "scale": 0.35, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Kabeljau: oliv- bis rotbraun mit dichten dunklen Punkten, Seitenlinie hell, Bauch weisslich, Flossen wie der Ruecken",
+        "form": "cod", "length": 0.8, "scale": [0.8, 1.2],
+        "back": ["#5a5a34", "#6a5434", "#4e5532"], "flank": ["#8a8456", "#94805a", "#7e8456"], "belly": "#e2ddc8",
+        "fins": ["#5e5636", "#665234"], "eye": "#b8a868", "spots": "#3a3420", "net": "#e8e2cc", "fry": "#b0a888"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "hold", "type": "wander", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 15,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 20,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.6, "duration": [30, 90],
+          "considerations": [["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 6], "gait": "swim", "distance": 8,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "european_plaice", "label": "Scholle",
+      "//": "Scholle (D-C48, Pleuronectes platessa): Plattfisch des Sandgrunds, 40 cm; liegt auf der linken Seite, beide Augen oben, Oberseite braun mit leuchtend orangen Flecken, Knochenhoecker hinter den Augen, Unterseite weiss. Liegt meist still und halb eingegraben, gleitet mit wellendem Koerper dicht ueber den Grund, frisst nachts Wuermer und Muscheln.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.008,
+      "collider": { "width": 0.2, "height": 0.04 },
+      "speeds": { "swim": 0.3, "turn": 3.0 },
+      "school": { "size": [1, 3], "fry": 3.0, "radius": 1.2, "depth": [0.03, 0.15], "bottom": true, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [2, 18], "seaCharacters": ["sand", "misch", "seegraswiese", "maerl"], "waterDistance": 15, "spawnSites": [1, 3], "siteChance": 0.5 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 15,
+      "senses": { "alert": 4, "flee": 1.5, "hearing": 1.0, "nightVision": 0.7, "groupAlarm": 0.3, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.1, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Scholle: Oberseite braun bis graubraun, orange Flecken, Unterseite weiss",
+        "form": "flat", "length": 0.4, "scale": [0.8, 1.2],
+        "back": ["#6a5a40", "#5e5440", "#74603e"], "flank": ["#80704e", "#786a4c"], "belly": "#eeeae0",
+        "fins": ["#6e5e44"], "eye": "#c8b060", "spots": "#4a3e2c", "redSpots": ["#d86a20", "#e07a28"], "fry": "#c8c0a8"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "glide", "type": "wander", "weight": 0.6, "duration": [10, 25], "gait": "swim", "radius": 6,
+          "considerations": [["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 8,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 1], [0.4, 0.4]]]] },
+        { "id": "lie", "type": "rest", "weight": 1.0, "duration": [40, 150],
+          "considerations": [["random", [[0, 0.5], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 4], "gait": "swim", "distance": 4,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "european_flounder", "label": "Flunder",
+      "//": "Flunder (D-C48, Platichthys flesus): Plattfisch des Brackwassers und der Flussmuendungen, 35 cm; Oberseite olivbraun, matt gefleckt, rauhe Hoecker an den Flossenansaetzen, Unterseite weiss. Liegt auf Schlick und Sand, zieht mit der Flut in die Muendung.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.007,
+      "collider": { "width": 0.18, "height": 0.04 },
+      "speeds": { "swim": 0.3, "turn": 3.0 },
+      "school": { "size": [1, 3], "fry": 3.0, "radius": 1.2, "depth": [0.03, 0.15], "bottom": true, "minDepth": 0.8 },
+      "habitat": { "sea": true, "seaTemp": [0, 22], "seaCharacters": ["brackwasser", "muendung", "sand"], "waterDistance": 10, "spawnSites": [1, 3], "siteChance": 0.55 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 15,
+      "senses": { "alert": 4, "flee": 1.5, "hearing": 1.0, "nightVision": 0.7, "groupAlarm": 0.3, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.1, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Flunder: olivbraun bis grau, matte helle und dunkle Flecken, Unterseite weiss",
+        "form": "flat", "length": 0.35, "scale": [0.8, 1.15],
+        "back": ["#5a5440", "#544e3c", "#625a42"], "flank": ["#6e6850", "#68624a"], "belly": "#ebe8de",
+        "fins": ["#5e5844"], "eye": "#b8a868", "spots": "#3e3a2c", "fry": "#c0b8a0"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "glide", "type": "wander", "weight": 0.6, "duration": [10, 25], "gait": "swim", "radius": 6,
+          "considerations": [["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 8,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 1], [0.4, 0.4]]]] },
+        { "id": "lie", "type": "rest", "weight": 1.0, "duration": [40, 150],
+          "considerations": [["random", [[0, 0.5], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 4], "gait": "swim", "distance": 4,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "thicklip_mullet", "label": "Meeraesche",
+      "//": "Dicklippige Meeraesche (D-C48, Chelon labrosus): Schwarmfisch des Brackwassers, der Muendungen und Lagunen, 50 cm; walzenfoermig, breiter stumpfer Kopf, graugruener Ruecken, silberne Flanken mit feinen dunklen Laengsstreifen, zwei kleine Rueckenflossen. Schwaerme ziehen dicht unter der Oberflaeche und weiden Algen vom Grund.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.01,
+      "collider": { "width": 0.1, "height": 0.1 },
+      "speeds": { "swim": 0.7, "turn": 4.0 },
+      "school": { "size": [8, 24], "fry": 2.0, "radius": 2.0, "depth": [0.3, 2.0], "minDepth": 1.0 },
+      "habitat": { "sea": true, "seaTemp": [6, 26], "seaCharacters": ["brackwasser", "muendung", "lagune", "seegraswiese"], "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.6 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 40,
+      "senses": { "alert": 8, "flee": 3.5, "hearing": 1.0, "nightVision": 0.6, "groupAlarm": 0.9, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Milchner", "share": 0.5 }, { "id": "female", "label": "Rogner", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.1, "chance": 0.25, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.35, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Meeraesche: Ruecken graugruen, Flanken silbergrau mit dunklen Laengsstreifen, Bauch weiss",
+        "form": "mullet", "length": 0.5, "scale": [0.8, 1.2],
+        "back": ["#4a5650", "#44504c", "#505a52"], "flank": ["#a8b0b0", "#b0b6b4"], "belly": "#e4e6e2",
+        "fins": ["#6a7270"], "eye": "#c0b890", "line": "#4a5250", "fry": "#a8aea8"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 30,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "graze", "type": "forage", "weight": 1.0, "duration": [20, 50], "gait": "swim", "radius": 15,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.4], [0.3, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 8,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "bluefin_tuna", "label": "Roter Thun",
+      "//": "Roter Thun (D-C48, Thunnus thynnus): grosser Jaeger des offenen Meers, 2,2 m; spindelfoermig, Ruecken tiefblau, Flanken silbern mit hellen Punktreihen, gelbe Floesschen, sichelfoermiger Schwanz. Trupps von 4 bis 10 ziehen schnell 2-25 m tief und jagen Hering und Makrele (D-C47); selten.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.04,
+      "collider": { "width": 0.4, "height": 0.4 },
+      "speeds": { "swim": 2.6, "turn": 2.0 },
+      "school": { "size": [4, 10], "fry": 1.0, "radius": 5.0, "depth": [2.0, 25.0], "beat": 3.0, "minDepth": 15 },
+      "habitat": { "sea": true, "seaTemp": [10, 26], "waterDistance": 60, "spawnSites": [1, 1], "siteChance": 0.08 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 300,
+      "senses": { "alert": 20, "flee": 6, "hearing": 1.3, "nightVision": 0.9, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.05, "chance": 0.05, "count": [1, 1] },
+        "juvenile": { "label": "Jungthun", "scale": 0.4, "chance": 0.3, "count": [1, 1] }
+      },
+      "variants": 3,
+      "appearance": {
+        "//": "Roter Thun: Ruecken blauschwarz, blaugraues Band, Flanken silbern mit hellen Punkten, Bauch weiss, Floesschen gelb",
+        "form": "tuna", "length": 2.2, "scale": [0.85, 1.05],
+        "back": ["#141c34", "#18203a"], "flank": ["#a8b2bc", "#b4bcc4"], "belly": "#eceeee",
+        "fins": ["#28304a", "#303448"], "eye": "#5a6270", "line": "#4a5a78", "net": "#dfe4e8", "redSpots": "#e8c42a", "fry": "#b0b8c0"
+      },
+      "sounds": {},
+      "diet": { "prey": { "atlantic_mackerel": 1.0, "atlantic_herring": 1.0, "european_squid": 0.6, "thicklip_mullet": 0.3 }, "huntRange": 45, "pounce": 12, "catch": 0.8, "rushTime": 10, "eat": 8, "satiety": 0.3 },
+      "actions": [
+        { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 120,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 0.6, "duration": [20, 50], "gait": "swim", "radius": 60,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 8], "gait": "swim", "distance": 30,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+    {
+      "id": "stoplight_parrotfish", "label": "Signal-Papageifisch",
+      "//": "Signal-Papageifisch (D-C49, Sparisoma viride): Rifffisch warmer Meere, 45 cm; grosse Schuppen, schnabelartig verwachsene Zaehne, Weibchen und Junge rotbraun-grau mit hellen Schuppenraendern, Endphasen-Maennchen leuchtend gruen mit rosa Raendern und gelbem Fleck. Kleine Gruppen weiden tagsueber Algen von den Korallen, nachts schlafen sie in Spalten.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.009,
+      "collider": { "width": 0.1, "height": 0.12 },
+      "speeds": { "swim": 0.45, "turn": 4.0 },
+      "school": { "size": [2, 6], "fry": 3.0, "radius": 1.8, "depth": [0.4, 2.5], "bottom": true, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [21, 32], "seaCharacters": ["saumriff", "korallengarten", "lagune"], "waterDistance": 15, "spawnSites": [1, 3], "siteChance": 0.6 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 25,
+      "senses": { "alert": 6, "flee": 2.5, "hearing": 1.0, "nightVision": 0.4, "groupAlarm": 0.7, "heardAlarm": 0.0, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.3 }, { "id": "female", "label": "Weibchen", "share": 0.7 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.1, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 6,
+      "appearance": {
+        "//": "Weibchen: Ruecken rotbraun, Flanken grau mit hellen Schuppenraendern, Bauch rot; Maennchen: gruen mit rosa Schuppenraendern",
+        "form": "parrot", "length": 0.45, "scale": [0.8, 1.15],
+        "back": ["#6a3a32", "#5e3a34"], "flank": ["#8a7a74", "#7e706c"], "belly": "#c04a3a",
+        "fins": ["#b04a3a", "#a84434"], "eye": "#d0b050", "net": ["#d8ccc4", "#cfc2b8"], "lips": "#e0e4d8", "fry": "#b8a898",
+        "maleBack": ["#1e7a5a", "#1a7066"], "maleFlank": ["#28a07a", "#2a9a84"], "maleNet": ["#e07aa0", "#e88aa8"], "maleFins": ["#3aa0b0", "#d86a8a"]
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "graze", "type": "forage", "weight": 1.2, "duration": [20, 50], "gait": "swim", "radius": 10,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "roam", "type": "wander", "weight": 0.6, "duration": [15, 30], "gait": "swim", "radius": 15,
+          "considerations": [["daylight", [[0, 0], [0.2, 1]]], ["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "sleep", "type": "rest", "weight": 0.8, "duration": [60, 200],
+          "considerations": [["daylight", [[0, 1], [0.2, 0.1], [0.4, 0]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 6,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "palette_tang", "label": "Paletten-Doktorfisch",
+      "//": "Paletten-Doktorfisch (D-C49, Paracanthurus hepatus): Rifffisch warmer Meere, 25 cm; hochrueckig und seitlich flach, koenigsblau mit schwarzem Band in Form einer Malerpalette, gelber Schwanz. Lose Schwaerme ueber den Korallen, fluechten bei Gefahr zwischen die Aeste.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.005,
+      "collider": { "width": 0.05, "height": 0.1 },
+      "speeds": { "swim": 0.5, "turn": 5.0 },
+      "school": { "size": [6, 20], "fry": 2.0, "radius": 1.6, "depth": [0.6, 3.0], "bottom": true, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [22, 32], "seaCharacters": ["saumriff", "korallengarten"], "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.6 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 20,
+      "senses": { "alert": 5, "flee": 2.0, "hearing": 1.0, "nightVision": 0.4, "groupAlarm": 0.9, "heardAlarm": 0.0, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.15, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.15, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.45, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "koenigsblau, schwarzes Palettenband, Schwanz und Brustflossen gelb",
+        "form": "tang", "length": 0.25, "scale": [0.85, 1.15],
+        "back": ["#1a48b8", "#1c4cc0"], "flank": ["#2058d0", "#1e54c8"], "belly": "#2a60d0",
+        "fins": ["#f0c820", "#e8c018"], "eye": "#101418", "spots": "#0a0c14", "fry": "#7a90c0"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "pick", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 8,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "roam", "type": "wander", "weight": 0.7, "duration": [15, 30], "gait": "swim", "radius": 12,
+          "considerations": [["daylight", [[0, 0], [0.2, 1]]], ["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "sleep", "type": "rest", "weight": 0.8, "duration": [60, 200],
+          "considerations": [["daylight", [[0, 1], [0.2, 0.1], [0.4, 0]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 5], "gait": "swim", "distance": 4,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "great_barracuda", "label": "Grosser Barrakuda",
+      "//": "Grosser Barrakuda (D-C49, Sphyraena barracuda): Lauerjaeger warmer Meere, 1,4 m; lang und schlank, silbern mit schraegen dunklen Balken, vorstehender Unterkiefer, zwei weit getrennte Rueckenflossen. Steht einzeln oder zu wenigen fast reglos im freien Wasser ueber dem Riff und schiesst blitzschnell auf Rifffische und Meeraeschen (D-C47); Jungtiere in kleinen Trupps in der Lagune.",
+      "body": "fish", "locomotion": "fish", "modelVoxel": 0.024,
+      "collider": { "width": 0.15, "height": 0.15 },
+      "speeds": { "swim": 0.6, "turn": 3.0 },
+      "school": { "size": [1, 3], "fry": 4.0, "radius": 2.5, "depth": [1.0, 8.0], "minDepth": 4 },
+      "habitat": { "sea": true, "seaTemp": [20, 32], "seaCharacters": ["saumriff", "korallengarten", "lagune", "seegraswiese"], "waterDistance": 30, "spawnSites": [1, 1], "siteChance": 0.25 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 60,
+      "senses": { "alert": 12, "flee": 4, "hearing": 1.2, "nightVision": 0.8, "groupAlarm": 0.5, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Brut", "scale": 0.1, "chance": 0.15, "count": [1, 1] },
+        "juvenile": { "label": "Jungfisch", "scale": 0.35, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Ruecken dunkelgrau-gruen, Flanken silbern mit schraegen dunklen Balken und einzelnen Flecken, Flossen dunkel",
+        "form": "barracuda", "length": 1.4, "scale": [0.85, 1.1],
+        "back": ["#3a4448", "#38423e"], "flank": ["#b8c0c4", "#c0c6c8"], "belly": "#e8eaea",
+        "fins": ["#2a3034", "#30363a"], "eye": "#c8c8b0", "spots": "#4a5458", "fry": "#a8b0a8"
+      },
+      "sounds": {},
+      "diet": { "prey": { "palette_tang": 0.8, "stoplight_parrotfish": 0.6, "thicklip_mullet": 1.0, "atlantic_mackerel": 0.6, "european_squid": 0.4 }, "huntRange": 20, "pounce": 5, "catch": 0.4, "rushTime": 4, "eat": 15, "satiety": 0.4, "stealth": 0.6 },
+      "actions": [
+        { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [10, 25],
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
+        { "id": "lurk", "type": "rest", "weight": 1.0, "duration": [20, 60],
+          "considerations": [["random", [[0, 0.5], [1, 1]]]] },
+        { "id": "patrol", "type": "wander", "weight": 0.6, "duration": [15, 40], "gait": "swim", "radius": 30,
+          "considerations": [["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 6], "gait": "swim", "distance": 15,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "green_sea_turtle", "label": "Gruene Meeresschildkroete",
+      "//": "Gruene Meeresschildkroete (D-C49, Chelonia mydas): 1 m Panzerlaenge, flacher Panzer mit braun-oliv-bernsteinfarbenen Strahlen in jedem Schild, heller Bauchpanzer, stumpfer Kopf mit kurzem Schnabel, lange Vorderflossen. Weidet einzeln Seegras und Algen in Lagunen und am Riff, gleitet mit langsamen Flossenschlaegen und kommt alle ein bis drei Minuten zum Atmen an die Oberflaeche. Schluepflinge dunkel.",
+      "body": "turtle", "locomotion": "fish", "modelVoxel": 0.026,
+      "collider": { "width": 0.8, "height": 0.4 },
+      "speeds": { "swim": 0.6, "turn": 1.5 },
+      "school": { "size": [1, 1], "fry": 1.0, "radius": 1.0, "depth": [0.8, 6.0], "beat": 1.2, "breathe": [60, 180], "arcTime": 4.0, "crest": -0.05, "minDepth": 2 },
+      "habitat": { "sea": true, "seaTemp": [20, 32], "seaCharacters": ["seegraswiese", "lagune", "saumriff", "korallengarten"], "waterDistance": 30, "spawnSites": [1, 2], "siteChance": 0.2 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 80,
+      "senses": { "alert": 10, "flee": 3, "hearing": 1.0, "nightVision": 0.7, "groupAlarm": 0.2, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.4 }, { "id": "female", "label": "Weibchen", "share": 0.6 } ],
+      "ages": {
+        "baby": { "label": "Schluepfling", "scale": 0.06, "chance": 0.1, "count": [1, 1] },
+        "juvenile": { "label": "Jungtier", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "Panzer braun bis oliv mit bernsteinfarbenen Strahlen, Naehte hell; Haut grau-braun, grosse Kopfschuppen mit hellen Raendern; Bauchpanzer hellgelb",
+        "length": 1.0, "scale": [0.85, 1.1],
+        "shell": ["#5a4a2a", "#4e4a2e", "#62502e"], "streak": ["#a87a3a", "#b08440", "#8a6a34"], "seam": "#cdbf96",
+        "plastron": "#e2d6a2", "skin": ["#6e6656", "#5e5a4c"], "scales": ["#8a7a58", "#7a6e50"], "hatchling": "#2a2a26"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "graze", "type": "forage", "weight": 1.2, "duration": [40, 120], "gait": "swim", "radius": 15,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0.3], [0.3, 1]]]] },
+        { "id": "glide", "type": "wander", "weight": 0.8, "duration": [30, 80], "gait": "swim", "radius": 50,
+          "considerations": [["random", [[0, 0.5], [1, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.7, "duration": [60, 200],
+          "considerations": [["daylight", [[0, 1], [0.3, 0.3]]], ["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 8], "gait": "swim", "distance": 15,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+    {
+      "id": "edible_crab", "label": "Taschenkrebs",
+      "//": "Taschenkrebs (D-C50, Cancer pagurus): Krebs des Felsgrunds im kuehlen Kuestenmeer, Panzer 20 cm breit; oval, gewellter Vorderrand wie ein Kuchenrand, rotbraun, Scheren mit schwarzen Spitzen. Laeuft seitwaerts ueber Fels, Sand und Muschelbaenke, nachts unterwegs, tagsueber in Spalten.",
+      "body": "crab", "locomotion": "fish", "modelVoxel": 0.006,
+      "collider": { "width": 0.2, "height": 0.08 },
+      "speeds": { "swim": 0.12, "turn": 3.0 },
+      "school": { "size": [1, 2], "fry": 2.0, "radius": 0.8, "depth": [0.03, 0.06], "beat": 6.0, "bottom": true, "minDepth": 1.5 },
+      "habitat": { "sea": true, "seaTemp": [2, 18], "seaCharacters": ["riff", "misch", "tangwald", "sand", "maerl"], "waterDistance": 10, "spawnSites": [1, 3], "siteChance": 0.5 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 10,
+      "senses": { "alert": 3, "flee": 1.2, "hearing": 0.8, "nightVision": 0.8, "groupAlarm": 0.2, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Jungkrebs (klein)", "scale": 0.12, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungkrebs", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "rotbraun, unten cremefarben, Scherenspitzen schwarz",
+        "kind": "crab", "length": 0.2, "scale": [0.8, 1.2],
+        "shell": ["#9a4a2a", "#a4542e", "#8e4628"], "under": "#e0c8a0", "tip": "#1a1612", "legs": ["#a85a34", "#9c5232"]
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "scavenge", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 5,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.4, 0.3]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 200],
+          "considerations": [["daylight", [[0, 0.2], [0.4, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 4], "gait": "swim", "distance": 2,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "european_lobster", "label": "Europaeischer Hummer",
+      "//": "Europaeischer Hummer (D-C50, Homarus gammarus): Krebs des Felsgrunds, 45 cm; blauschwarz gesprenkelt, unten gelblich, zwei grosse Scheren, langer gegliederter Schwanz mit Faecher, lange rote Fuehler. Lebt einzeln in Hoehlen zwischen Felsen, kommt nachts heraus, schnellt bei Gefahr mit dem Schwanz rueckwaerts.",
+      "body": "crab", "locomotion": "fish", "modelVoxel": 0.014,
+      "collider": { "width": 0.15, "height": 0.08 },
+      "speeds": { "swim": 0.15, "turn": 2.5 },
+      "school": { "size": [1, 1], "fry": 2.0, "radius": 0.5, "depth": [0.04, 0.08], "beat": 5.0, "bottom": true, "minDepth": 3 },
+      "habitat": { "sea": true, "seaTemp": [4, 18], "seaCharacters": ["riff", "misch", "tangwald"], "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.35 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 8,
+      "senses": { "alert": 3, "flee": 1.2, "hearing": 0.8, "nightVision": 0.9, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Jungkrebs (klein)", "scale": 0.1, "chance": 0.15, "count": [1, 1] },
+        "juvenile": { "label": "Junghummer", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "blauschwarz mit hellen Sprenkeln, unten gelblich, Fuehler rot",
+        "kind": "lobster", "length": 0.45, "scale": [0.8, 1.2],
+        "shell": ["#1e2a44", "#22304a", "#1a2440"], "under": "#d8c890", "tip": "#a83a2a", "legs": ["#2a3a5a", "#30405e"]
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "scavenge", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 4,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.1]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 300],
+          "considerations": [["daylight", [[0, 0.1], [0.3, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [1, 3], "gait": "swim", "distance": 3,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
     {
       "id": "red_deer", "label": "Rothirsch",
       "body": "red_deer", "locomotion": "walker",

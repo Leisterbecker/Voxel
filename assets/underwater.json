@@ -1027,6 +1027,15 @@
   { "structure": "uw_urchins_stars", "in": ["maerl"], "depth": [4, 40], "density": 0.05, "layer": "small" },
   { "structure": "uw_red_algae", "in": ["maerl"], "depth": [4, 30], "density": 0.05, "cluster": 8 },
   {
+   "//": "Schwammgarten (D-U29): Kugelschwämme dicht in Feldern, große einzeln dazwischen, Glasschwämme, Seefedern, Asselspinnen, Dreifußfische.",
+   "structure": "uw_ball_sponge", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.55, "cluster": 10, "clump": 0.55
+  },
+  { "structure": "uw_ball_sponge_large", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.25, "layer": "small", "cluster": 14, "clump": 0.5 },
+  { "structure": "uw_glass_sponges", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.12, "layer": "small", "cluster": 12 },
+  { "structure": "uw_glow_pens", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.03, "cluster": 12 },
+  { "structure": "uw_sea_spiders", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.01 },
+  { "structure": "uw_tripod_fish", "in": ["schwammgarten"], "depth": [400, 1500], "density": 0.006, "cluster": 30 },
+  {
    "//": "Tangwald (D-U22): hoher Riesentang je nach Tiefe, darunter Fingertang und Bodenbewuchs.",
    "structure": "uw_kelp_forest_low", "in": ["tangwald"], "depth": [3, 9], "density": 0.85, "cluster": 40, "clump": 0.3, "layer": "large"
   },
@@ -2985,6 +2994,22 @@
     "steep": 1.1,
     "steepMaterial": "sea_rock",
     "temperature": [7, 21]
+   },
+   {
+    "//": "Schwammgarten (D-U29): nie per Zufall gewählt (weight 0), nur als Auflage auf dem Kontinentalhang 200–1300 m (sea.overlays). Dichte Felder großer Kugelschwämme und Glasschwämme auf hellem Schlick mit Nadelfilz, dazwischen Steine.",
+    "name": "schwammgarten",
+    "label": "Schwammgarten",
+    "weight": 0,
+    "dune": 2.0,
+    "duneLength": 90,
+    "mottle": 0.35,
+    "mottleScale": 4,
+    "bands": [ { "depth": 9999, "top": "deep_ooze_light", "alt": "deep_ooze", "mix": 0.3 } ],
+    "patches": [ { "material": "sea_rock_dark", "depth": [0, 99999], "share": 0.06, "scale": 6 },
+                 { "material": "shell_gravel", "depth": [0, 99999], "share": 0.08, "scale": 3 } ],
+    "steep": 1.2,
+    "steepMaterial": "sea_rock_dark",
+    "temperature": [-10, 22]
    }
   ],
   "overlays": [
@@ -3006,6 +3031,16 @@
     "minDepth": 8,
     "maxDepth": 30,
     "depthFade": 4
+   },
+   {
+    "//": "Schwammgärten (D-U29): flacher Kontinentalhang wird fleckweise zum Feld großer Schwämme.",
+    "character": "schwammgarten",
+    "replace": ["hang"],
+    "share": 0.35,
+    "scale": 3000,
+    "minDepth": 220,
+    "maxDepth": 1300,
+    "depthFade": 60
    }
   ],
   "coralWalls": {
