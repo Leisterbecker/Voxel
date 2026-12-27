@@ -1,6 +1,11 @@
 {
   "//": "World generation. Distances in meters, noise frequencies in 1/m. A noise entry may also use {\"encoded\": \"...\"} from the FastNoise2 NoiseTool.",
   "seed": 1337,
+  "bogs": {
+    "//": "Moortypen (D-G48, Bogs.cpp): die Hydrologie sagt, wo es nass ist (hydrology.bogs, Verlandung, fen), Klima und Gegend entscheiden ueber die Art. raisedHumidity: Niederschlag / Trockengrenze, ab der Hochmoore statt Niedermoore wachsen; stringMean/palsaMean: Jahresmittel, unter dem Straenge bzw. Palsas entstehen; dome/mound: Woelbung der Hochmoore, Hoehe der Palsas m; gullyDepth: Torfrinnen im Deckenmoor m.",
+    "enabled": true, "raisedHumidity": 2.35, "stringMean": 2.5, "palsaMean": -3.0, "dome": [1.2, 3.4], "mound": [0.9, 2.8], "gullyDepth": [0.6, 1.6],
+    "biomes": { "raised": "raised_bog", "string": "string_bog", "palsa": "palsa_mire", "fen": "fen", "carr": "alder_carr", "blanket": "blanket_bog", "gully": "peat_gully" }
+  },
   "greatRivers": {
     "//": "Grosse Stroeme (D-G47) aus dem Flussnetz der Planetenkarte (planet.rivers.minDischarge, m3/s). width: Breite = width * Wurzel(Abfluss) m, depth: Tiefe = depth * Abfluss^0,38 m, plain: halbe Breite der Aue in halben Flussbreiten, deltaShare: Anteil der Muendungen an seichten Kuesten mit Delta (sonst Trichter).",
     "enabled": true, "width": 5.2, "depth": 0.42, "plain": [9, 22], "deltaShare": 0.65
@@ -52,6 +57,7 @@
         { "name": "mediterranean_rock", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.95, 1.7, 0.3], "scale": 900, "swaps": { "badlands": "garrigue" } },
         { "name": "mediterranean", "mean": [12.5, 21, 1.5], "coldest": [3, 14, 2.5], "warmest": [19, 99, 2], "humidity": [0.6, 1.7, 0.15], "scale": 1800, "swaps": { "mountains": "garrigue", "snow": "garrigue", "meadow": "garrigue", "forest": "macchia_wood", "birch_forest": "macchia_wood", "taiga": "macchia_wood", "shore": "olive_shore", "floodplain": "olive_shore", "wetland": "olive_shore" } },
         { "name": "steppe", "mean": [-4, 99, 2], "humidity": [-1, 0.95, 0.15], "scale": 1800, "swaps": { "meadow": "steppe", "forest": "steppe", "birch_forest": "steppe" } },
+        {"name": "blanket_bog", "mean": [2.2, 11, 1.2], "warmest": [8, 15.8, 1], "coldest": [-3.5, 99, 1.5], "humidity": [2.5, 99, 0.3], "precipitation": [950, 99999, 120], "coastKm": [-9, 75, 20], "scale": 1300, "swaps": {"meadow": "blanket_bog", "tundra": "blanket_bog"}},
         { "name": "alpine_scree", "aboveSea": [1000, 99999, 150], "warmest": [-99, 6.3, 1], "scale": 350, "swaps": { "tundra": "alpine_scree" } },
         { "name": "alpine_meadow", "aboveSea": [1000, 99999, 150], "warmest": [6.3, 14, 1], "scale": 350, "swaps": { "tundra": "alpine_meadow" } },
         { "name": "polar_barrens", "warmest": [-99, 3.2, 1], "scale": 900, "swaps": { "tundra": "alpine_scree" } },

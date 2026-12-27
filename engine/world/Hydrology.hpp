@@ -56,6 +56,8 @@ public:
         float river = 0.0f;   // 0..1 influence of a river channel/bank (biomes, vegetation, materials)
         float lake = 0.0f;    // 1 inside a lake or pond
         float width = 0.0f;   // river width (voxels) of the nearest river, 0 if none
+        float ground = -1e30f; // voxels: the eroded ground on the 8-m grid, smooth (D-G48); -inf without it
+        float wetInside = 0.0f; // voxels to the edge of the wet ground, up to 200 m, 0 on dry ground (D-G48)
         float wet = 0.0f;     // 0..1 silted-up basin (moor, swamp, wet meadow)
         // Site context (D-G5), from the coarse eroded grid:
         float flow = 0.0f;         // 0..1 drainage (log catchment between a ridge and a stream): valley floors, hollows
@@ -134,6 +136,7 @@ private:
         i64 x0 = 0, z0 = 0; // voxel coords of grid sample (0,0)
         int n = 0;          // samples per side
         std::vector<float> delta; // erosion delta (voxels)
+        std::vector<u8> wetInside; // cells * 10 to the nearest dry cell (D-G48), empty without wet ground
         std::vector<float> coarse; // eroded coarse terrain (voxels), only with gorges (D-G12)
         std::vector<float> lake;  // lake surface (voxels) or -inf
         std::vector<float> lakeDist;  // distance (grid cells) to the nearest lake cell, capped at lakeCap_
