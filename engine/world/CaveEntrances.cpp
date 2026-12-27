@@ -368,7 +368,7 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
         cavePlacesNear(pos, 4.0 / voxelSize_, places);
         double best = 1e300;
         for (const CavePlaceInfo& i : places)
-            if (const double d = glm::length(i.position - pos); d < best) best = d, p.cavePlace = i.label;
+            if (const double d = glm::length(i.position - pos); d < best) best = d, p.cavePlace = i.label + (i.stateLabel.empty() ? "" : " (" + i.stateLabel + ")");
     }
     std::vector<const CaveEntrance*> es;
     entrancesNear(pos.x - 1, pos.z - 1, pos.x + 1, pos.z + 1, es);

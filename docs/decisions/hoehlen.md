@@ -500,3 +500,21 @@ Vierte Stufe der Erzvorkommen (D-H25), auf Wunsch des Nutzers: zwei Sorten, die 
   Überleben abgebaut und von der Oberfläche aus gefunden, keine Schnitte an Chunkgrenzen. Alle elf Erze zusammen kosten rund 6 % Rechenzeit je Höhlenchunk.
 - Suche `find ore_obsidian|ore_mithril`, Testszene `scenes/ores.json`, Bookmarks `obsidianplatten`, `mithrilspitzen`.
 - Offen: die übrigen Sorten aus `docs/ideas/erze.md`; Verwendung; metallischer Glanz. Auf echter GPU nicht gemessen.
+
+## D-H29 – Orte im Wandel
+Wunsch des Nutzers (2026-12-27): Derselbe Ort soll benutzt, eingestürzt, überwachsen oder überflutet sein können. Daten `caves.json` → `places.states` und
+`places.growth`, Code `CavePlaceStates.cpp`.
+- **Fünf Zustände** für alle Spuren und kleinen Orte aus D-H13: unverändert, **gerade erst verlassen** (Glut in der Feuerstelle, brennende Laterne oder Kerzen),
+  **überwachsen**, **halb verschüttet**, **überflutet**. Knapp die Hälfte der Orte ist verändert. Je Art lässt sich das Gewicht überschreiben (`states`).
+- **Überwachsen heißt in jeder Höhle etwas anderes** (`growth` je Untergrundbiom): versintert, bereift, vom Pilzgeflecht überzogen, von Kristallen durchwachsen,
+  halb verweht, eingesponnen … Ein fleckiger Belag legt sich auf alles, was offen liegt, auch auf die Gegenstände; dazwischen wachsen kleine Formen des
+  Bioms (`drawCaveFeature`), in Sand und Asche kommt eine Verwehung dazu.
+- **Verschüttet**: ein Haufen aus ganzen Blöcken des Gesteins ringsum, 0,8–1,4 m hoch, nur mit genug Luft darüber, damit kein Gang zufällt.
+- **Überflutet**: ein eigenes flaches Becken mit festem Grund und Rand, der Ort steht 30–50 cm tief darin. So kann nichts auslaufen, egal was darunter liegt.
+  In Eishöhlen und Frostbasalt ist er eingefroren. Nicht an Höhleneingängen, die sonst den Rand anschneiden könnten.
+- **Kein Ort ist umgezogen**: Der Zustand wird erst nach der Platzsuche aus dem eigenen Samen des Ortes gewürfelt.
+- `inspect` nennt den Zustand („Opferstelle (versintert)“). Werkzeug `placefind.cpp` zählt je Art und Zustand, Testszene `scenes/cave_states.json`.
+- **Geprüft**: Unter dem Start (200 × 200 × 500 m) 250 Orte, 124 davon unverändert, in der Kälte 211 und 106. Alle zwölf Orte der Testszene im echten Renderer
+  gerendert, keine Schnitte an Chunkgrenzen, das Wasser von acht Becken grenzt nirgends an Luft (`poolcheck.cpp`), keine messbare Rechenzeit (`cavebench states`).
+  Dabei nachgeholt: Silbererz im Überleben abgebaut (D-H27).
+- Offen: Zustände für Katakomben, Schmugglerhöhlen und Wunder; Orte verändern sich nicht, während man spielt. Auf echter GPU nicht gemessen.
