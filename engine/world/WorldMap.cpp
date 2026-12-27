@@ -123,7 +123,7 @@ void renderMapTile(const WorldGenerator& gen, const MapLayerParams& params, i64 
         const int count = size * size;
         thread_local std::vector<double> xs, ys, zs;
         thread_local std::vector<float> hs;
-        thread_local std::vector<u8> bs;
+        thread_local std::vector<BiomeId> bs;
         thread_local std::vector<float> ws;
         xs.resize(count), ys.resize(count), zs.resize(count), hs.resize(count), bs.resize(count), ws.resize(count);
         caves.resize(count);

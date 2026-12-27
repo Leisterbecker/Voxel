@@ -362,7 +362,8 @@ Mine WorldGenerator::buildMine(i64 cellX, i64 cellZ) const {
     // What is at these points: 0 rock, 1 air, 2 liquid, 3 above the ground. `cover`: rock above each of them (voxels).
     std::vector<double> xs, ys, zs;
     std::vector<float> ground, cover;
-    std::vector<u8> top, got;
+    std::vector<BiomeId> top;
+    std::vector<u8> got;
     std::vector<CaveSample> raw;
     auto ask = [&](const std::vector<vec3>& pts) {
         xs.clear(), ys.clear(), zs.clear(), ground.clear(), top.clear(), cover.clear(), got.clear();
@@ -371,7 +372,7 @@ Mine WorldGenerator::buildMine(i64 cellX, i64 cellZ) const {
         for (const vec3& p : pts) {
             const dvec3 w = m.origin + dvec3(p);
             if (flat(p) != last) last = flat(p), c = compose(sampleRaw(w.x, w.z), w.x, w.z, false);
-            xs.push_back(w.x), ys.push_back(w.y), zs.push_back(w.z), ground.push_back(c.rawHeight), top.push_back(static_cast<u8>(c.biome));
+            xs.push_back(w.x), ys.push_back(w.y), zs.push_back(w.z), ground.push_back(c.rawHeight), top.push_back(static_cast<BiomeId>(c.biome));
             const bool wet = std::max(c.water, seaLevel_) > c.rawHeight;
             cover.push_back(c.rawHeight - static_cast<float>(w.y) - (wet ? 90.0f : 0.0f));
         }
@@ -890,7 +891,7 @@ std::string WorldGenerator::mineLabelAt(dvec3 p) const {
 
 // Point queries see the workings like any other cave.
 void WorldGenerator::sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
-                                 const u8* surfaceBiome, CaveSample* out, const float* waterLevel) const {
+                                 const BiomeId* surfaceBiome, CaveSample* out, const float* waterLevel) const {
     sampleRockCaves(count, x, y, z, surfaceHeight, surfaceBiome, out, waterLevel);
     sampleCatacombs(count, x, y, z, out);
     sampleSeaCaves(count, x, y, z, out);

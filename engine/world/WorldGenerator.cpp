@@ -621,7 +621,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             surface_.push_back(std::move(v));
         }
     }
-    if (surface_.size() > 255) throw std::runtime_error("Too many surface biomes (incl. patches): max 255");
+    if (surface_.size() > 65535) throw std::runtime_error("Too many surface biomes (incl. patches): max 65535"); // BiomeId
     // Climate selection only sees normal biomes; special ones are assigned from hydrology.
     for (size_t i = 0; i < surface_.size(); ++i)
         if (surface_[i].special.empty() && surface_[i].parent < 0) biomeOrder_.push_back(static_cast<int>(i));
@@ -2608,7 +2608,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             const int o = i + j * N;
             const float h = heights[k];
             col->height[o] = h;
-            col->biome[o] = static_cast<u8>(biomes[k]);
+            col->biome[o] = static_cast<BiomeId>(biomes[k]);
             col->strata[o] = strata[k];
             const float dx = (heights[k + 1] - heights[k - 1]) * 0.5f;
             const float dz = (heights[k + NP] - heights[k - NP]) * 0.5f;
@@ -3849,7 +3849,7 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
                                   : (s.height == c.rawHeight ? c.biome
                                                              : climateBiome(selectBiome(seenHeight(s.height, c.lift), s.temperature, s.humidity, r.detail * 0.03f),
                                                                             r, s.height, r.detail * 0.03f));
-            s.biome = static_cast<u8>(biome);
+            s.biome = static_cast<BiomeId>(biome);
             {
                 const SiteInfo si = site(r, c, x, z);
                 s.moisture = si.moisture;

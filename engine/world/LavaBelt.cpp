@@ -215,10 +215,10 @@ WorldGenerator::LavaFall WorldGenerator::buildLavaFall(i64vec3 cell) const {
     constexpr int S = 112;
     std::array<double, S> xs, ys, zs;
     std::array<float, S> hs;
-    std::array<u8, S> bs;
+    std::array<BiomeId, S> bs;
     std::array<CaveSample, S> out;
     const Composed c = compose(sampleRaw(x, z), x, z, false);
-    xs.fill(x), zs.fill(z), hs.fill(c.rawHeight), bs.fill(static_cast<u8>(c.biome));
+    xs.fill(x), zs.fill(z), hs.fill(c.rawHeight), bs.fill(static_cast<BiomeId>(c.biome));
     for (int i = 0; i < S; ++i) ys[i] = level - 6.0 + 4.0 * i;
     sampleCaves(S, xs.data(), ys.data(), zs.data(), hs.data(), bs.data(), out.data());
     if (wet && pools_.frozen[out[0].underground] != 0) return f;
