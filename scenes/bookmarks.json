@@ -211,6 +211,9 @@
     {"name": "tal_der_wale", "pos": [51984.0, 391.4, 357480.0], "look": [127.0, -14.0], "hour": 9.0, "note": "Tal der Wale: Walskelette in der Wüste (D-G53)"},
     {"name": "drachenbaeume", "pos": [62395.0, 625.8, 342695.0], "look": [341.0, -14.0], "hour": 10.0, "note": "Drachenbaumhain (D-G53)"},
     {"name": "schlauchpflanzenmoor", "pos": [9000.0, 457.5, -116318.0], "look": [45.0, -20.0], "hour": 10.0, "note": "Schlauchpflanzenmoor, 116 km nördlich (D-G53)"},
-    {"name": "lupinenmeer", "pos": [83891.0, 457.1, 222064.0], "look": [32.0, -6.0], "hour": 10.0, "note": "Lupinenmeer auf schwarzem Sand (D-G53)"}
+    {"name": "lupinenmeer", "pos": [83891.0, 457.1, 222064.0], "look": [32.0, -6.0], "hour": 10.0, "note": "Lupinenmeer auf schwarzem Sand (D-G53)"},
+    {"name": "inselberg", "pos": [467500.0, 727.2, 358300.0], "look": [63.0, 8.0], "hour": 10.0, "note": "Granitkuppeln in der Savanne, 590 km südöstlich (D-G54)"},
+    {"name": "roter_monolith", "pos": [249500.0, 412.0, 275380.0], "look": [62.0, 8.0], "hour": 10.0, "note": "Sandsteinmonolith über der roten Ebene (D-G54)"},
+    {"name": "zuckerhut", "pos": [405300.0, 269.6, 852900.0], "look": [48.0, 2.0], "hour": 10.0, "note": "Felskuppel im Regenwald am Meer (D-G54)"}
   ]
 }
