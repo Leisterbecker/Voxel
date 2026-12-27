@@ -1012,6 +1012,14 @@
   { "structure": "uw_branches", "in": ["brackwasser"], "depth": [0.4, 10], "density": 0.04, "layer": "small", "emerge": true },
   { "structure": "uw_rowboat", "in": ["brackwasser"], "depth": [1.5, 15], "density": 0.0004, "layer": "large", "find": "Versunkener Kahn" },
   {
+   "//": "Seegraswiese (D-U27): dichtes Seegras auf Sand im flachen Meer, mit sandigen Lücken; kühl Zostera (uw_seagrass), warm Neptungras (uw_posidonia, länger, braune Spitzen). Dazwischen Kammmuscheln, Seesterne, im Warmen Seegurken.",
+   "structure": "uw_seagrass", "in": ["seegraswiese"], "depth": [0.5, 12], "density": 0.85, "cluster": 9, "clump": 0.45, "temperatureMax": 15
+  },
+  { "structure": "uw_posidonia", "in": ["seegraswiese"], "depth": [0.8, 18], "density": 0.85, "cluster": 9, "clump": 0.45, "temperatureMin": 15 },
+  { "structure": "uw_scallops", "in": ["seegraswiese"], "depth": [1, 15], "density": 0.05, "layer": "small", "cluster": 10 },
+  { "structure": "uw_urchins_stars", "in": ["seegraswiese"], "depth": [1, 15], "density": 0.03, "layer": "small" },
+  { "structure": "uw_sea_cucumbers", "in": ["seegraswiese"], "depth": [2, 18], "density": 0.03, "layer": "small", "temperatureMin": 15 },
+  {
    "//": "Tangwald (D-U22): hoher Riesentang je nach Tiefe, darunter Fingertang und Bodenbewuchs.",
    "structure": "uw_kelp_forest_low", "in": ["tangwald"], "depth": [3, 9], "density": 0.85, "cluster": 40, "clump": 0.3, "layer": "large"
   },
@@ -2934,8 +2942,36 @@
                  { "material": "mud_wet", "depth": [0, 6], "share": 0.15, "scale": 12 } ],
     "steep": 1.2,
     "steepMaterial": "sea_mud_dark"
+   },
+   {
+    "//": "Seegraswiese (D-U27): nie per Zufall gewählt (weight 0), nur fleckweise anstelle von Sand- und Mischgrund (sea.meadows). Flacher Sandgrund mit Seegras (Arten nach Wassertemperatur in der Flora), flache Buckel der Wurzelmatte (reef), Lücken aus blankem Sand und Schill.",
+    "name": "seegraswiese",
+    "label": "Seegraswiese",
+    "weight": 0,
+    "ripple": 0.06,
+    "rippleLength": 1.0,
+    "rippleDepth": 8,
+    "reef": 0.5,
+    "reefScale": 14,
+    "mottle": 0.3,
+    "mottleScale": 6,
+    "bands": [ { "depth": 9999, "top": "sea_sand", "alt": "seagrass", "mix": 0.45, "sub": "sea_sand_dark" } ],
+    "patches": [ { "material": "sea_sand", "depth": [0, 20], "share": 0.12, "scale": 6 },
+                 { "material": "shell_gravel", "depth": [2, 20], "share": 0.06, "scale": 4 } ],
+    "steep": 1.0,
+    "steepMaterial": "sea_rock",
+    "temperature": [3, 26]
    }
   ],
+  "meadows": {
+   "//": "Seegraswiesen (D-U27): Sand- und Mischgrund (replace) wird im flachen Wasser bis maxDepth m (weicher Rand depthFade) fleckweise zur Seegraswiese: share = Anteil, scale = Fleckengröße (m); nur im Temperaturfenster der Seegraswiese. Eine Auflage wie die Korallenwände: alle anderen Orte behalten ihren Charakter.",
+   "character": "seegraswiese",
+   "replace": ["sand", "misch"],
+   "share": 0.45,
+   "scale": 700,
+   "maxDepth": 12,
+   "depthFade": 3
+  },
   "coralWalls": {
    "//": "Kaltwasserkorallen an Canyonwänden (D-U24): steiler Grund (vor allem die Wände der Canyons, D-U14) nimmt im Tiefen- und Temperaturfenster von character fleckweise diesen Charakter statt nackten Fels; share = Anteil, scale = Fleckengröße (m).",
    "character": "kaltkorallen",

@@ -1187,6 +1187,8 @@ public:
     // Mid-ocean ridge (D-U10): 0..1 near a diverging plate border of the planet map.
     float ridgeAt(double x, double z) const;
     const std::string& seaCharacterLabel(int c) const { return uw_.sea[c].label; }
+    const std::string& seaCharacterName(int c) const { return uw_.sea[c].name; } // id in underwater.json (fauna, D-C45)
+    int seaCharacterCount() const { return static_cast<int>(uw_.sea.size()); }
     // Sea water temperature (D-U7): annual mean at sea level from the planet map (deg C), the default without it.
     float seaTemperature(double x, double z) const;
     // Finds under water (D-U6): wrecks, ruins, treasure – placements whose flora entry has a "find" label, anchored

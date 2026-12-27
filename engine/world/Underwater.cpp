@@ -330,6 +330,21 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             d.coralWalls.share = j.value("share", 0.5f);
             d.coralWalls.scale = j.value("scale", 400.0f) * toVox;
         }
+        if (l.contains("meadows")) { // D-U27
+            const auto& j = l["meadows"];
+            auto seaIndex = [&](const std::string& n) {
+                for (size_t i = 0; i < d.sea.size(); ++i)
+                    if (d.sea[i].name == n) return static_cast<int>(i);
+                throw std::runtime_error("underwater.json: sea.meadows: unknown sea character '" + n + "'");
+            };
+            auto& m = d.meadows;
+            if (j.value("enabled", true)) m.character = seaIndex(j.at("character").get<std::string>());
+            for (const auto& r : j.at("replace")) m.replace |= 1ull << seaIndex(r.get<std::string>());
+            m.share = j.value("share", 0.3f);
+            m.scale = j.value("scale", 600.0f) * toVox;
+            m.maxDepth = j.value("maxDepth", 12.0f) * toVox;
+            m.depthFade = j.value("depthFade", 3.0f) * toVox;
+        }
         if (l.contains("estuaries")) { // D-U23, lengths in m
             const auto& j = l["estuaries"];
             auto& e = d.estuary;
@@ -381,6 +396,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         fl.steepMax = f.value("steepMax", 1e9f);
         fl.steepMin = f.value("steepMin", -1.0f);
         fl.tempMax = f.value("temperatureMax", 1e30f);
+        fl.tempMin = f.value("temperatureMin", -1e30f);
         if (f.contains("reef")) {
             const std::string r = f["reef"].get<std::string>();
             if (r != "on" && r != "off") throw std::runtime_error("underwater.json: flora " + id + ": reef must be on or off");
@@ -563,6 +579,17 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
         if (u < acc || i == last) {
             // How far inside its share of the noise range: 0 at a border to another character, 1 well inside.
             if (inside) *inside = smooth01(0.0f, 0.08f * total, std::min(i != first ? u - lo : 1e9f, i != last ? acc - u : 1e9f));
+            if (const auto& m = d.meadows; m.character >= 0 && (m.replace >> i & 1ull) && depth < m.maxDepth + m.depthFade) { // D-U27
+                const auto& mc = d.sea[m.character];
+                const float k = m.share * (1.0f - smooth01(m.maxDepth - m.depthFade, m.maxDepth + m.depthFade, depth)) *
+                                smooth01(mc.tempMin - mc.tempFade, mc.tempMin + mc.tempFade, t) *
+                                (1.0f - smooth01(mc.tempMax - mc.tempFade, mc.tempMax + mc.tempFade, t));
+                const float v = 0.5f + 0.5f * (vnoise(x, z, m.scale, 0x5E61) + 0.3f * vnoise(x, z, m.scale * 0.25f, 0x5E62)) / 1.1f;
+                if (v < k) {
+                    if (inside) *inside = std::min(*inside, smooth01(0.0f, 0.06f, k - v));
+                    return m.character;
+                }
+            }
             return i;
         }
     }
@@ -1038,11 +1065,17 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
             if (seaTemp > 1e29f) seaTemp = seaTemperature(x, z);
             if (seaTemp > f.tempMax) continue;
         }
+        float tempFade = 1.0f; // D-U27: fades in over 2 deg C above temperatureMin
+        if (f.tempMin > -1e29f) {
+            if (seaTemp > 1e29f) seaTemp = seaTemperature(x, z);
+            tempFade = smooth01(f.tempMin - 1.0f, f.tempMin + 1.0f, seaTemp);
+            if (tempFade <= 0.0f) continue;
+        }
         if (f.reef != 0) {
             if (!onReef) onReef = sea && patchReef(*sea, x, z) > 0.3f ? 1 : -1;
             if (onReef != f.reef) continue;
         }
-        float w = f.density * smooth01(f.depth.x, f.depth.x + f.fade, depth) * (1.0f - smooth01(f.depth.y - f.fade, f.depth.y, depth));
+        float w = tempFade * f.density * smooth01(f.depth.x, f.depth.x + f.fade, depth) * (1.0f - smooth01(f.depth.y - f.fade, f.depth.y, depth));
         if (f.clusterScale > 0.0f && f.clump > 0.0f) {
             const float u = vnoise(x, z, f.clusterScale, f.seed) * 0.5f + 0.5f;
             w *= (1.0f - f.clump) + f.clump * smooth01(0.35f, 0.75f, u) / clusterNorm_;

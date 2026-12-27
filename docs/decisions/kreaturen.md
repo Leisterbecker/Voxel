@@ -432,3 +432,11 @@ wird die Mitte des Orts, er sitzt meist (75 %) und schläft fast immer auf desse
 kosten beim ersten Mal in einer Gegend bis 8 s, weil sie dann erst erzeugt werden; deshalb läuft die Abfrage als Job (`CreatureContext::jobs`),
 eine je Art und 100-m-Zelle, und der Falke zieht um, sobald sie fertig ist. Bis dahin lebt er wie bisher. Die Simsplätze sucht `findLedge` erst, wenn
 die Voxel am Ort geladen sind (von oben, erster fester Voxel ohne Pflanzen, Laub, Holz der Bäume und Wasser, mindestens 3,5 m über dem Boden).
+
+## D-C45 – Fische des Tangwalds: Lebensraum nach Meeres-Charakter
+Bisher wählten Meerestiere ihren Ort nur nach Tiefe und Wassertemperatur. Für Fische, die an eine Unterwasserlandschaft gebunden sind, gibt es
+jetzt `habitat.seaCharacters`: Ids der Meeres-Charaktere aus `underwater.json` (Tangwald `tangwald`, Felsriff `riff` …). Ein Schwarm entsteht nur,
+wo `WorldGenerator::seaCharacter` einen davon meldet; dafür gibt der Generator den Namen eines Charakters heraus (`seaCharacterName`, eine Zeile
+neben `seaCharacterLabel`). Die ersten Arten sind Pollack (Schwarm im freien Wasser zwischen den Stängeln) und Gefleckter Lippfisch (einzeln am
+Grund, `bottom`). Beide sind neue Formen des vorhandenen Fischmodells statt eigener Körper: Sie schwimmen und schlagen mit dem Schwanz wie
+Rotauge und Forelle. Robben, Delfine und Schweinswal jagen sie noch nicht; die Meeresjäger haben noch keine Beutelisten.

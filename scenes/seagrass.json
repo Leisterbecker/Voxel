@@ -1,0 +1,73 @@
+{
+  "//": "Seegraswiesen (D-U27): kühle Wiese mit Zostera ≈ 12 km O / 6 km S des Starts (Grund 5–9 m, 10,6 °C) von oben, im Flachen, in 9 m Tiefe; warme Wiese mit Neptungras an der Mittelmeerküste ≈ 175 km S (Grund 6 m, 16 °C).",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "seegras_oben",
+      "pos": [
+        12370.0,
+        6.0,
+        6170.0
+      ],
+      "look": [
+        45,
+        -45
+      ]
+    },
+    {
+      "name": "seegras_flach",
+      "pos": [
+        12392.0,
+        -3.6,
+        6200.0
+      ],
+      "look": [
+        90,
+        -30
+      ]
+    },
+    {
+      "name": "seegras_tief",
+      "pos": [
+        12004.0,
+        -7.3,
+        6200.0
+      ],
+      "look": [
+        180,
+        -30
+      ]
+    },
+    {
+      "name": "neptungras",
+      "pos": [
+        400.0,
+        -4.2,
+        174812.0
+      ],
+      "look": [
+        180,
+        -30
+      ]
+    },
+    {
+      "name": "neptungras_oben",
+      "pos": [
+        380.0,
+        5.0,
+        174830.0
+      ],
+      "look": [
+        160,
+        -45
+      ]
+    }
+  ]
+}

@@ -433,6 +433,12 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                     if (!sea) continue;
                     const float temp = ctx.generator->seaTemperature(p.x, p.z); // warm-water species (D-C33)
                     if (temp < sp.seaTemp.x || temp > sp.seaTemp.y) continue;
+                    if (!sp.seaCharacters.empty()) { // kelp forest, reef ... (D-C45)
+                        const int ch = ctx.generator->seaCharacter(p.x, p.z, 0.0f, static_cast<float>(cl.water - cl.height));
+                        if (ch < 0 || ch >= ctx.generator->seaCharacterCount() ||
+                            std::find(sp.seaCharacters.begin(), sp.seaCharacters.end(), ctx.generator->seaCharacterName(ch)) == sp.seaCharacters.end())
+                            continue;
+                    }
                 }
                 if (sp.needsTrees) {
                     dvec3 trunk;
