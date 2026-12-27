@@ -654,6 +654,14 @@
     {"name": "asphodel_bloom", "color": "#e2a93a", "variation": 0.1, "acoustic": "foliage"},
     {"name": "bog_shrub", "color": "#5d6f4a", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"},
     {"name": "bog_shrub_red", "color": "#8d5a48", "variation": 0.12, "tint": 0.14, "acoustic": "foliage"},
-    {"name": "sundew", "color": "#b5432f", "variation": 0.12, "acoustic": "foliage"}
+    {"name": "sundew", "color": "#b5432f", "variation": 0.12, "acoustic": "foliage"},
+    {"name": "ore_iron", "color": "#8c3b26", "variation": 0.14, "acoustic": "metal"},
+    {"name": "ore_iron_dark", "color": "#35292b", "variation": 0.12, "acoustic": "metal"},
+    {"name": "ore_iron_crust", "color": "#b06a2e", "variation": 0.16, "tint": 0.12, "acoustic": "stone"},
+    {"name": "ore_lead", "color": "#5f6976", "variation": 0.1, "acoustic": "metal"},
+    {"name": "ore_lead_light", "color": "#a3b0be", "variation": 0.1, "emissive": 0.03, "acoustic": "metal"},
+    {"name": "ore_lead_crust", "color": "#dfd8c6", "variation": 0.08, "acoustic": "stone"},
+    {"name": "ore_sulfur", "color": "#e6c72c", "variation": 0.12, "emissive": 0.04, "acoustic": "stone"},
+    {"name": "ore_sulfur_light", "color": "#f4ea92", "variation": 0.08, "emissive": 0.06, "acoustic": "stone"}
   ]
 }
