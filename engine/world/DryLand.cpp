@@ -62,7 +62,7 @@ float WorldGenerator::badlandShare(const Raw& r, float h) const {
     float taken = 0.0f; // climates that turn the badlands into something else (savanna, rain forest)
     const float t = r.tSea - lapseVox_ * std::max(h, 0.0f);
     for (const auto& [id, to] : zonesOf_[dry_.source]) taken = std::max(taken, zoneWeight(zones_[id], r, t, h));
-    return w * std::clamp(1.0f - 3.0f * taken, 0.0f, 1.0f);
+    return w * std::clamp(1.0f - 3.0f * taken, 0.0f, 1.0f) * awayFromInselberg(r, r.x, r.z);
 }
 
 // Where the air is cold and dry the ranges stand around wide basins filled up with their own rubble. Regional climate only.

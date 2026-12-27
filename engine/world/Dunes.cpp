@@ -63,7 +63,7 @@ float WorldGenerator::duneSea(const Raw& r, double x, double z) const {
     const float n = vnoise(x, z, d.fieldScale, 0xD0E1) + 0.35f * vnoise(x, z, d.fieldScale * 0.22f, 0xD0E2) + 0.08f * vnoise(x, z, d.fieldScale * 0.03f, 0xD0E3);
     w *= smooth(d.threshold, d.threshold + 0.22f, n);
     // The sand comes to rest in the lowlands, not on plateaus and jagged ranges.
-    return w * (1.0f - smooth(0.25f, 0.6f, r.rock.rugged)) * (1.0f - smooth(500.0f, 1000.0f, r.planet * voxelSize_));
+    return w * awayFromInselberg(r, x, z) * (1.0f - smooth(0.25f, 0.6f, r.rock.rugged)) * (1.0f - smooth(500.0f, 1000.0f, r.planet * voxelSize_));
 }
 
 // Height of the sand (voxels) on top of the ground. `shift`: the dunes and ripples have moved so far with the wind; the

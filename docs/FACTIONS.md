@@ -51,7 +51,7 @@ Qualitativer Katalog in eigenem Abschnitt unten. **Keine Zuordnung zu Gebieten**
 #### Hauptstätten je Volk
 
 Ausgearbeitet in **`docs/SETTLEMENTS.md`** (Vorgaben des Nutzers vom 2026-12-27 und ihr Entwurf), dazu die Tiefenwege
-(unterirdisches Wegenetz zwischen den Städten unter Tage). Kein Urschrein; Turmstädte zurückgestellt.
+(unterirdisches Wegenetz zwischen den Städten unter Tage). Kein Urschrein. Turmstädte: fünf, weit verstreut (`docs/SETTLEMENTS.md`, „Turmstädte der Magier“).
 Verbreitung je Volk und passende Landschaften (Entwurf): `docs/DISTRIBUTION.md`.
 Die Innere Welt unter dem Lavagürtel (Weiten mit Sonnenblüten, Abgrund; Ort der Aurdun): `docs/ideas/unterwelt.md`.
 
@@ -66,7 +66,7 @@ keine konkreten Orte.
 | Kultur | Beschreibung | Lebensraum |
 |---|---|---|
 | Schreinbauer | Uralte Hochkultur; Portalschreine, Relikte, Stätten. Verschwunden. | überall, auch in Höhlen und unter Wasser (Schreine) |
-| Turmmagier | Ausbeuter der Schreinbauer-Relikte; Magie, Alchemie, dunkle Magie, wollen das Göttliche an sich reißen; Turmstädte, Akademien, unterirdische Versuchsanlagen. Im großen Krieg fast ausgelöscht. | Turmstädte in heute magiegetränkter Region |
+| Turmmagier | Ausbeuter der Schreinbauer-Relikte; Magie, Alchemie, dunkle Magie, wollen das Göttliche an sich reißen; Turmstädte, Akademien, unterirdische Versuchsanlagen. Im großen Krieg fast ausgelöscht. | fünf Turmstädte, weit verstreut, je mit verderbtem Umland |
 
 ### Gliederung
 
@@ -269,5 +269,5 @@ ihnen noch nicht zugeordnet. Start (Mühlbach) in Gebiet 6. Schlünde: „Der Sc
 * Zuordnung der Völker zu Orten – erst nach dem Umbau des Weltaufbaus.
 * Woher die Schlünde kommen (Vorschlag: Wunden der Entscheidungsschlacht).
 * Wodurch die zwei Zwergenfraktionen ausgelöscht wurden.
-* Lage der Turmstädte und des Schlachtfelds; erste elementare Region.
+* Lage der Turmstädte im Planeten (Konzept steht in `docs/SETTLEMENTS.md`); erste elementare Region.
 * Namen, Magiesystem im Spiel, Technikstufen.
