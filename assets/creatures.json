@@ -34,7 +34,8 @@
       "savanna": { "meadow": 0.3 }, "savanna_woodland": { "forest": 0.2, "meadow": 0.2 }, "palm_grove": { "meadow": 0.3 }, "palm_beach": { "beach": 1.0 }, "warm_shore": { "shore": 0.5 }, "oasis": { "shore": 0.5 },
       "steppe": { "meadow": 0.6 }, "rainforest": { "forest": 0.15 }, "cloud_forest": { "forest": 0.3 }, "jungle_shore": { "shore": 0.5 },
       "cold_taiga": { "taiga": 0.8 }, "mountain_forest": { "taiga": 0.9, "forest": 0.2 }, "alpine_meadow": { "mountains": 0.9, "krummholz": 0.9, "meadow": 0.4 }, "alpine_scree": { "mountains": 0.8, "tundra": 0.8 }, "moraine": { "mountains": 0.4 }, "polygon_trough": { "wetland": 0.4 }, "stone_ring": { "tundra": 1.0 },
-      "laurel_forest": { "forest": 0.5 }, "subtropic_meadow": { "meadow": 0.5 }, "cypress_swamp": { "wetland": 0.8, "shore": 0.4 }, "subtropic_shore": { "shore": 0.8 }, "rainy_forest": { "forest": 0.8, "taiga": 0.8 }
+      "laurel_forest": { "forest": 0.5 }, "subtropic_meadow": { "meadow": 0.5 }, "cypress_swamp": { "wetland": 0.8, "shore": 0.4 }, "subtropic_shore": { "shore": 0.8 }, "rainy_forest": { "forest": 0.8, "taiga": 0.8 },
+      "salt_marsh": { "shore": 0.5, "meadow": 0.2 }, "mangrove": { "wetland": 0.2 }, "delta_reeds": { "wetland": 0.8, "shore": 0.8 }, "papyrus_swamp": { "shore": 0.5 }, "willow_bank": { "shore": 0.6, "forest": 0.4 }, "river_bar": { "shore": 0.4 }, "gallery_forest": { "forest": 0.3, "shore": 0.3 }, "varzea": { "forest": 0.15 }
     }
   },
 

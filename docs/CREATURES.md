@@ -322,12 +322,12 @@ vergessen. Ruhen: durch alte Gänge (`mole.tunnel` m/s) ins Nest am Heimpunkt; A
 schnell). Babys bleiben im Nest. `creature look european_mole 3 hill` zeigt den Hügel, der gerade wächst (sonst den neuesten); der Tiertest zählt
 Schübe, sichtbare Schübe, fertige Hügel und Auftauchen.
 
-**Gämse** (D-C41): Läufer mit eigenem Körper `chamois` (Posen wie Reh, `poseDeer`), Rudel über `herds` (Geißen, Bock, Brunft), Winterfell über
+**Gämse** (D-C41): Läufer mit eigenem Körper `chamois` (Posen wie Reh, `poseDeer`; eigenes Halsteil `neck` zum Äsen, D-C43), Rudel über `herds` (Geißen, Bock, Brunft), Winterfell über
 `appearance.winter`. Neu ist nur die Flucht bergauf: `"uphill": true` an einer Flucht-Aktion wählt von sieben Richtungen bis 1,5 rad neben „weg von der
 Gefahr“ die, deren Gelände in halber Fluchtweite am höchsten liegt (`terrainHeight`). Kommt die Gefahr von oben, weichen sie seitlich oder talwärts aus.
 Pfiff = Alarm-Aktion mit `warn` (D-C12), Ruhe auf Felskanzeln = `lookout` (D-C29). `jumpHeight` 2 m für Felsstufen.
 
-**Murmeltier** (D-C42): Läufer mit Körper `marmot` aus den Teilen der Maus (Posen `poseMouse`: Männchen beim Sichern), Bau als Heim-Ort
+**Murmeltier** (D-C42): Läufer mit Körper `marmot` aus den Teilen der Maus (Posen `poseMouse`: beim Sichern ganz aufrecht, D-C43), Bau als Heim-Ort
 `sett` zwischen Steinen. Warnrufe nach Art der Gämse und des Murmeltiers: Gepfiffen wird nur auf eigene Gefahr (`threat`), ein gehörter Pfiff
 hebt nur den Alarm und führt zum Sichern (`listen`/`watch`) – sonst schaukeln sich Rufer gegenseitig auf. Ausguckplätze (`findLookout`, auch
 Luchs) liegen auf Fels oder Boden, nicht mehr auf Büschen und Laub.

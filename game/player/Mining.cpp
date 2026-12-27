@@ -21,6 +21,7 @@ void MiningRules::load(const nlohmann::json& j, const MaterialRegistry& material
         m.id = g.at("id").get<std::string>();
         m.name = g.value("name", m.id);
         m.sounds = g.value("sounds", std::vector<std::string>{});
+        for (const std::string& n : g.value("materials", std::vector<std::string>{})) m.materials.push_back(materials.id(n));
         const std::string mat = g.value("material", std::string());
         m.material = mat.empty() ? MaterialId(0) : materials.id(mat); // throws with the name if missing
         m.hardness = std::max(g.value("hardness", m.hardness), 0.01f);
@@ -44,6 +45,8 @@ void MiningRules::load(const nlohmann::json& j, const MaterialRegistry& material
         }
         const std::string& snd = materials.get(id).acoustic;
         int g = -1;
+        for (size_t i = 0; i < groups_.size() && g < 0; ++i)
+            if (std::find(groups_[i].materials.begin(), groups_[i].materials.end(), id) != groups_[i].materials.end()) g = static_cast<int>(i);
         for (size_t i = 0; i < groups_.size() && g < 0; ++i)
             if (std::find(groups_[i].sounds.begin(), groups_[i].sounds.end(), snd) != groups_[i].sounds.end()) g = static_cast<int>(i);
         if (g < 0 && snd.empty()) g = fallbackSolid;

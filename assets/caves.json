@@ -239,10 +239,11 @@
     "drift": [28, 80],
     "ores": [
       { "name": "iron", "label": "Eisenerz", "weight": 1.2, "ore": "rust_rock", "rich": "iron_rust_dark", "gangue": "ochre_rock", "specks": 0.3 },
-      { "name": "copper", "label": "Kupfererz", "weight": 1.1, "ore": "verdigris", "rich": "bronze_green", "gangue": "ochre_rock", "specks": 0.3, "rocks": ["slate", "gneiss", "dolomite", "basalt", "bunter"] },
+      { "name": "copper", "label": "Kupfererz", "weight": 1.1, "ore": "ore_copper_crust", "rich": "ore_copper", "gangue": "ochre_rock", "specks": 0.3, "rocks": ["slate", "gneiss", "dolomite", "basalt", "bunter"] },
       { "name": "silver", "label": "Silbererz", "weight": 0.8, "ore": "slate_light", "rich": "pyrite", "gangue": "quartz", "specks": 0.25, "rocks": ["granite", "gneiss", "slate", "limestone"] },
       { "name": "gold", "label": "Goldquarz", "weight": 0.4, "ore": "quartz", "rich": "gold_coin", "gangue": "ochre_rock", "specks": 0.12, "rocks": ["granite", "gneiss", "slate"] },
-      { "name": "coal", "label": "Kohle", "weight": 0.7, "ore": "charcoal", "rich": "obsidian", "gangue": "shale", "specks": 0.2, "rocks": ["bunter", "limestone", "slate"] }
+      { "name": "tin", "label": "Zinnerz", "weight": 0.9, "ore": "ore_tin", "rich": "ore_tin_light", "gangue": "quartz", "specks": 0.3, "rocks": ["granite"] },
+      { "name": "coal", "label": "Kohle", "weight": 0.7, "ore": "ore_coal", "rich": "ore_coal_bright", "gangue": "shale", "specks": 0.2, "rocks": ["bunter", "limestone", "slate"] }
     ]
   },
   "catacombs": {
@@ -254,6 +255,22 @@
     "nodes": [13, 20],
     "materials": { "bone": "bone", "boneDark": "bone_dark", "socket": "charcoal", "slab": "statue_stone", "mark": "timber_dark", "cloth": "sail_rot", "web": "cobweb", "dirt": "clay", "gravel": "gravel",
       "plaster": "plaster_cream", "paint": "iron_rust", "wax": "plaster_white", "glow": "lantern_glow", "iron": "iron_dark", "bronze": "bronze_green", "statue": "plaster_white" }
+  },
+  "ores": {
+    "//": "Erzvorkommen (D-H25): Gaenge und Floeze als duenne, gebogene Lagen im Fels; wo sie eine Hoehlenwand oder Felswand treffen, wachsen Stuecke heraus. cell = Raster unter Tage [waagerecht, senkrecht] m, je Zelle hoechstens ein Vorkommen (chance), outcropCell = Raster an der Oberflaeche m (nur an Waenden steiler als outcropSlope, outcropChance). kinds: weight = Anteil unter Tage und outcrop = Anteil an Felswaenden (Summe unter 1 laesst Plaetze leer), depth = Tiefe m [von, bis], rocks = volle Haeufigkeit in diesen Gesteinen (worldgen.json geology), elsewhere = Faktor in allen anderen. radius, thick (halbe Dicke), gap (Abstand der Lagen), size (Stuecke), spacing (Abstand der Stuecke) in m, sheets = Zahl der Lagen, dip = Neigung 0 waagerecht .. 1 senkrecht. form: ledge = Kanten eines Floezes, branch = veraestelte Baeumchen, stub = kurze Kristalle. ore, second = Farben der Stuecke, crust = Kruste oder Sockel, gangue = taubes Gestein der Lage (share = Anteil Erz), stain = verfaerbter Fels daneben (stainShare).",
+    "cell": [40, 26], "chance": 0.45,
+    "outcropCell": 170, "outcropChance": 0.6, "outcropSlope": 0.85,
+    "kinds": [
+      { "name": "coal", "label": "Kohle", "form": "ledge", "ore": "ore_coal", "second": "ore_coal_bright", "crust": "charcoal", "gangue": "shale", "stain": "ash_rock",
+        "share": 0.72, "stainShare": 0.3, "weight": 0.5, "outcrop": 0.6, "depth": [0, 160], "rocks": ["bunter", "quader", "limestone", "slate", "marl"], "elsewhere": 0.12,
+        "radius": [5.5, 9], "thick": [0.25, 0.5], "size": [0.5, 1.1], "spacing": 0.75, "sheets": [2, 3], "gap": 1.5, "dip": [0, 0.22] },
+      { "name": "copper", "label": "Kupfer", "form": "branch", "ore": "ore_copper", "second": "ore_copper_dark", "crust": "ore_copper_crust", "gangue": "ore_copper_crust", "stain": "verdigris",
+        "share": 0.38, "stainShare": 0.42, "weight": 0.35, "outcrop": 0.35, "depth": [0, 200], "rocks": ["slate", "gneiss", "dolomite", "basalt", "bunter"], "elsewhere": 0.2,
+        "radius": [4, 7.5], "thick": [0.18, 0.35], "size": [0.7, 1.9], "spacing": 0.95, "dip": [0.5, 1] },
+      { "name": "tin", "label": "Zinn", "form": "stub", "ore": "ore_tin", "second": "ore_tin_light", "crust": "quartz", "gangue": "quartz", "stain": "stone_light",
+        "share": 0.36, "stainShare": 0.15, "weight": 0.45, "outcrop": 0.4, "depth": [0, 220], "rocks": ["granite"], "elsewhere": 0.05,
+        "radius": [4, 7], "thick": [0.2, 0.35], "size": [0.4, 1.05], "spacing": 0.7, "sheets": [1, 2], "gap": 1.8, "dip": [0.55, 1] }
+    ]
   },
   "seaCaves": {
     "//": "Hoehlen des Meeres (D-H23), nur mit Planetenkarte: hinter der Wand der blauen Loecher und Karstloecher (immer), in Steilkuesten (grotto), in Haengen unter Wasser (cliff) und unter dem offenen Meeresgrund (pit), je Zelle von cell m hoechstens eine; grotto/cliff/pit = Anteil der Zellen, die einen passenden Ort haben. coastRise, bedRise = m Anstieg auf 8 m, ab denen eine Kueste oder ein Hang steil genug ist. dome = Anteil der Hallen mit gefangener Luft und Ufer, camp = Anteil davon mit einem Lager, shrine = Chance auf einen versunkenen Schrein je grosser Halle (hoechstens einer je Hoehle). heatNear = m ueber dem Lavaguertel, bis zu denen heisse Raeume (heat) haeufig sind. looks = Unterwasser-Hoehlenbiome: Felder wie ein Raum der Hoehlenbiome (wall/floor/ceiling, sonst das Gestein der Gegend; rock, features, centre), dazu weight = als Halle, mouth = als Eingang, kinds = wo, depth = m unter dem Meeresspiegel, temperature = Jahresmittel des Meeres in Grad, finds = Strukturen am Grund (onShore: am Ufer einer Halle mit Luft).",

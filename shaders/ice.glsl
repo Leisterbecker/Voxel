@@ -1,5 +1,10 @@
 // Ice on open water (D-W25). The thickness follows the altitude (waterIce in atmosphere.glsl); the physics lets
-// bodies stand on it from A.frostRange.z m on (World::isIce), where the sheet is closed everywhere.
+// bodies stand on it from A.frostRange.z m on (World::isIce), where the sheet is closed everywhere. The sea freezes on
+// its own terms (D-W45, seaice.glsl).
+#include "seaice.glsl"
+
+// Is the water at this altitude, of a material with these flags, the sea?
+bool seaWater(float altitudeM, uint flags) { return (flags & MAT_FLOWS) != 0u && isSea(altitudeM); }
 
 // Whether the sheet is closed at a point of the water surface: thin ice starts in the shallows and in patches.
 bool iceClosed(vec3 worldM, float ice, float depthM) {
@@ -62,10 +67,16 @@ vec4 iceLook(vec2 xz, float ice, float footprint) {
 // The sheet from below (D-R23): daylight glows through it, dimmed by thickness and snow, cracks and white ice scatter
 // it; clear ice shows what lies above. rgb: its glow in daylight `day`, a: opacity. `deep`: the water it mirrors in air
 // pockets, bubbles flattened against its underside.
-vec4 iceFromBelow(vec3 worldM, float ice, float footprint, vec3 day, vec3 deep) {
+vec4 iceFromBelow(vec3 worldM, float ice, bool sea, float footprint, vec3 day, vec3 deep) {
     vec2 xz = worldM.xz;
     float snow = snowDepthAt(worldM);
-    vec4 look = iceLook(xz, ice, 1.0); // without its fine cracks and frozen-in bubbles
+    vec4 look;
+    if (sea) {
+        look = seaIceLook(max(footprint, 0.3));
+        // Algae grow on the underside when the light comes back: brown and green in patches.
+        float algae = smoothstep(0.45, 0.75, valueNoise2(xz * 0.21 + 3.0) * 0.6 + valueNoise2(xz * 1.7 + 13.0) * 0.4) * smoothstep(0.2, 0.7, ice) * smoothstep(0.05, 0.35, U.sunDir.y);
+        look.rgb = mix(look.rgb, vec3(0.42, 0.4, 0.14), 0.6 * algae);
+    } else look = iceLook(xz, ice, 1.0); // without its fine cracks and frozen-in bubbles
     // Cracks seen against the light: a thin bright line of uneven strength in a faint, wide band of healed ice.
     vec2 bent = xz + 0.25 * vec2(valueNoise2(xz * 1.1), valueNoise2(xz * 1.1 + 50.0)) + 0.03 * vec2(valueNoise2(xz * 9.0), valueNoise2(xz * 9.0 + 20.0));
     float uneven = smoothstep(0.15, 0.75, valueNoise2(xz * 2.3 + 9.0));

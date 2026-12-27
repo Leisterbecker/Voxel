@@ -1,4 +1,4 @@
-# Erze und abbaubare Vorkommen (Idee, noch nichts gebaut)
+# Erze und abbaubare Vorkommen (Stufe 1 gebaut: Kohle, Kupfer, Zinn, D-H25)
 
 Stand aus dem Gespräch mit dem Nutzer am 26.12.2026. Seine Vorgaben: Verteilung nach Tiefe unter dem Gelände und Gestein; auch an der
 Oberfläche; plastische Modelle mit herausragenden Zacken und Adern, je Erz verschieden; andere abbaubare Dinge genauso.

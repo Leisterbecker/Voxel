@@ -3,6 +3,7 @@
 // Einheit der Gruppe (Gegenstand "block_<id>", Stapel "stack"). Gebaut wird mit "material" der Gruppe ("material": ""
 // = nicht baubar). "hardness": Sekunden je Biss mit dem passenden Werkzeug ("tool", items.json) bei digSpeed 1;
 // ein anderes Werkzeug zählt "wrongTool", die bloße Hand "hand" (Faktoren auf das Tempo).
+// "materials": einzelne Materialien, die unabhängig vom Klang zu dieser Gruppe gehören (Erze, D-H25).
 // Kategorien ohne Gruppe (Wasser, Lava) lassen sich nicht abbauen.
 {
   "digRadius": 0.16,
@@ -21,6 +22,9 @@
     { "id": "eis",      "name": "Eis",      "sounds": ["ice"],                  "material": "ice",         "hardness": 0.8,  "tool": "pickaxe" },
     { "id": "kristall", "name": "Kristall", "sounds": ["glass"],                "material": "amethyst_crystal", "hardness": 1.6, "tool": "pickaxe" },
     { "id": "metall",   "name": "Metall",   "sounds": ["metal"],                "material": "iron_rust",   "hardness": 2.5,  "tool": "pickaxe" },
+    { "id": "kohle",    "name": "Kohle",    "materials": ["ore_coal", "ore_coal_bright"], "material": "ore_coal", "hardness": 1.0, "tool": "pickaxe" },
+    { "id": "kupfererz", "name": "Kupfererz", "materials": ["ore_copper", "ore_copper_dark", "ore_copper_crust"], "material": "ore_copper", "hardness": 1.5, "tool": "pickaxe" },
+    { "id": "zinnerz",  "name": "Zinnerz",  "materials": ["ore_tin", "ore_tin_light"], "material": "ore_tin", "hardness": 1.6, "tool": "pickaxe" },
     { "id": "holz",     "name": "Holz",     "sounds": ["wood"],                 "material": "planks",      "hardness": 0.8,  "tool": "axe" },
     { "id": "stroh",    "name": "Stroh",    "sounds": ["thatch"],               "material": "thatch",      "hardness": 0.3,  "tool": "axe" },
     { "id": "pflanzen", "name": "Pflanzen", "sounds": ["foliage", "leaves", "fungus"], "material": "",     "hardness": 0.12, "tool": "axe" }

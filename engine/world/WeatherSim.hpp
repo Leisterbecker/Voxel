@@ -14,6 +14,7 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -35,11 +36,14 @@ public:
         double latitude = 50.0;
         float continentality = 0.5f; // 0 maritime .. 1 deep inland: days and nights differ more inland (D-W30)
         float monsoon = 0.0f;        // 0..1 (world/Monsoon.hpp)
+        float elevation = 0.0f;      // m of the datum above the sea (sea ice, D-W45)
         bool operator==(const LocalClimate&) const = default;
     };
     // A different climate rebuilds the regime timeline (weights by local temperature and precipitation) and spins
     // the ground state up again at the next advance, as after a jump in time.
     void setClimate(const LocalClimate& c);
+    // Climate `distance` m west, east, north and south of `at` (world xz, m): shows where the ice on the sea ends (D-W45).
+    void setSeaAround(dvec2 at, const std::array<LocalClimate, 4>& around, float distance);
     const LocalClimate& climate() const { return climate_; }
     const LocalClimate& defaultClimate() const { return defaultClimate_; }
     // Distance (m) the observer may move before the game samples the climate again.
@@ -77,6 +81,8 @@ public:
     float drought() const { return drought_; }
     // Ice and hoarfrost in the altitude bands (D-W25), altitudes relative to the climate's datum.
     const FrostProfile& frostProfile() const { return frost_; }
+    const SeaIceState& seaIce() const { return sea_; }
+    const SeaIceParams& seaIceParams() const { return seaParams_; }
 
     // For display and tests.
     struct Info {
@@ -163,6 +169,14 @@ private:
     float water_[FrostProfile::SIZE] = {}; // water temperature (°C) before it freezes
     float iceGrowth_ = 0.025f, iceMelt_ = 0.008f, iceDays_ = 4.0f; // m per sqrt(°C day), m per °C day
     float waterLagHours_ = 24.0f, frostHours_ = 5.0f, icicleHours_ = 20.0f;
+    SeaIceParams seaParams_;
+    SeaIceState sea_;
+    dvec2 seaAt_{0.0};
+    std::array<LocalClimate, 4> seaAround_{};
+    float seaDistance_ = 0.0f; // 0 = the same everywhere
+    float seaDays(double hours) const { return static_cast<float>(hours / 24.0 * 365.0) / daysPerYear_; } // real days, by the season
+    SeaIceState seaSeason(const LocalClimate& c, double t) const;
+    void updateSeaField(double t);
     vec2 hailGate_{0.78f, 0.9f};  // noise 0..1: hail begins, full
     float hailHours_ = 0.6f, hailRate_ = 5.0f, hailMelt_ = 0.06f; // length of a burst, cover per hour, loss per °C and hour
     float hailCover_ = 0.0f;

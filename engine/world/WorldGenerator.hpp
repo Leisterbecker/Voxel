@@ -14,12 +14,14 @@
 //   5. Structure stamping from the pre-baked StructureLibrary.
 #include "world/Chasm.hpp"
 #include "world/Chunk.hpp"
+#include "world/GreatRivers.hpp"
 #include "world/Hydrology.hpp"
 #include "world/Landscape.hpp"
 #include "world/Materials.hpp"
 #include "world/Catacombs.hpp"
 #include "world/SeaCaves.hpp"
 #include "world/Mines.hpp"
+#include "world/Ores.hpp"
 #include "world/Wonders.hpp"
 #include "world/Noise.hpp"
 #include "world/Planet.hpp"
@@ -51,6 +53,7 @@ struct SurfaceBiome {
     float cliffSlope = 1.5f; // slope (rise per voxel) above which the cliff material shows ("cliffSlope", D-G24)
     float subsurfaceDepth = 0.6f; // meters
     std::vector<MaterialId> strata;
+    bool sandyRiver = false; // rivers here flow over sand and silt (D-G47)
     bool ownRock = false; // keeps its strata on every rock (D-G32), e.g. badlands
     float strataThickness = 2.0f; // meters
     float grassDensity = 0.0f;
@@ -431,6 +434,7 @@ public:
         std::string caveLayer;        // depth layer label (D-H2) below caves.minDepth
         std::string caveForm;         // placed cave form (D-H6) that contains the point, else ""
         std::string chasm;            // zone of the chasm (D-H11), else ""
+        std::string ore;              // ore deposit (D-H25) that contains the point, else ""
         std::string cavePlace;        // trace or small place within a few metres (D-H13), else ""
         std::string caveRoom;         // character of the cave room (D-H5) below caves.minDepth
         SiteInfo site;                // site conditions of the column (D-G5)
@@ -534,6 +538,11 @@ public:
     dvec2 planetPosition(double x, double z) const {
         return {planetOrigin_.x + x * voxelSize_, planetOrigin_.y + planetNorth_ * z * voxelSize_};
     }
+    dvec2 worldPosition(dvec2 p) const { // the inverse
+        return {(p.x - planetOrigin_.x) / voxelSize_, (p.y - planetOrigin_.y) / (planetNorth_ * voxelSize_)};
+    }
+    // Great rivers (D-G47), null without them; the river at a position (nullptr-like false = none near).
+    const GreatRivers* greatRivers() const { return greatRivers_.get(); }
     // Altitude (m) the climate of the weather simulation refers to (its "sea level" climate holds there): the regional
     // ground of the start area minus the old lowland base, 0 without the planet map. Until weather reads the local
     // climate (planet-klima.md C), snow line, phenology bands and cloud base are shifted by this datum.
@@ -618,6 +627,10 @@ public:
     void seaCavesNear(dvec3 center, double radius, std::vector<SeaCaveInfo>& out) const;
     std::string seaCaveLabelAt(dvec3 p) const;
     std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind, then the smugglers
+    // Ore deposits (Ores.cpp, D-H25) in a box around a position (voxels); label of the one at a position, empty outside.
+    void oresNear(dvec3 center, dvec3 radius, std::vector<OreInfo>& out) const;
+    std::string oreLabelAt(dvec3 p) const;
+    std::vector<std::pair<std::string, std::string>> oreKinds() const; // name, label; the order of OreInfo::kind
     float catacombAir(const Catacomb& c, dvec3 p, const Catacomb::Part** part = nullptr) const; // > 0 inside
     float mineAir(const Mine& m, dvec3 p, const Mine::Part** part = nullptr) const; // voxels, > 0 inside the workings
     const std::vector<CaveLayer>& caveLayers() const { return caveLayers_; }
@@ -683,6 +696,7 @@ private:
         float fallTop = -1e30f, fallDist = 1e9f, foam = 0.0f; // waterfall curtain and pool foam (D-G13)
         float spring = 0.0f;                                  // karst spring pot and rim (D-G14)
         float crag = 0.0f;    // voxels: height of a rock tower, < 0 depth of a sinkhole (D-G33)
+        float greatPlain = 0.0f, brine = 0.0f; // great rivers (D-G47): on the flood plain; salt water
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
@@ -1156,6 +1170,8 @@ public:
     // `inside` (optional) is 0 at the border to another character, 1 well inside.
     // `depth` = bed depth below sea level in voxels (deep-sea characters, D-U10).
     int seaCharacter(double x, double z, float slope, float depth, float* inside = nullptr) const;
+    // 0..1 brackish plume in front of river mouths (D-U23); riverHalfWidth = half width (voxels) of the river it comes from.
+    float estuaryAt(double x, double z, float* riverHalfWidth = nullptr) const;
     // Mid-ocean ridge (D-U10): 0..1 near a diverging plate border of the planet map.
     float ridgeAt(double x, double z) const;
     const std::string& seaCharacterLabel(int c) const { return uw_.sea[c].label; }
@@ -1366,7 +1382,7 @@ private:
         std::vector<u8> what;     // 0 rock, 1 air, 2 liquid, 3 above the ground
         std::vector<float> cover; // rock above (voxels)
     };
-    void probeRock(const std::vector<dvec3>& pts, RockProbe& out) const;
+    void probeRock(const std::vector<dvec3>& pts, RockProbe& out, double raster = 0.0) const; // raster > 0: the ground is taken from points this far apart (deep down)
     void loadCatacombs(const nlohmann::json& j);
     Catacomb buildCatacomb(i64 cellX, i64 cellZ) const;
     const Catacomb& catacombOf(i64 cellX, i64 cellZ) const;
@@ -1390,6 +1406,12 @@ private:
     float seaCaveAir(const SeaCaveSite& s, vec3 p, const SeaCave::Part* const* parts, size_t n, const SeaCave::Part** at, float wall) const;
     void sampleSeaCaves(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
     void drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, const Column& col) const;
+    // Ore deposits (Ores.cpp, D-H25).
+    void loadOres(const nlohmann::json& j);
+    int pickOre(double x, double z, float depth, bool outcrop, float roll) const;
+    void buildOre(i64vec3 cell, bool outcrop, OreDeposit& out) const;
+    void oresNear(dvec3 lo, dvec3 hi, std::vector<const OreDeposit*>& out) const;
+    void drawOres(MaterialId* ws, int level, i64vec3 origin) const;
     void sampleRockCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
                          const u8* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the mines
     void roomPiecesNear(i64vec3 origin, int extent, std::vector<RoomPiece>& out) const;
@@ -1690,7 +1712,21 @@ private:
     const Volcano& volcano(i64 cx, i64 cz) const;
     bool inMaar(double x, double z) const;
     std::vector<std::pair<dvec3, bool>> volcanoesNear(double x0, double z0, double x1, double z1) const; // summit or crater, maar?
-    float landforms(double x, double z, float h, const Raw& r) const; // base terrain: volcanoes, drumlins
+    float landforms(double x, double z, float h, const Raw& r, bool rivers = true) const; // single forms, then the great rivers
+    float singleForms(double x, double z, float h, const Raw& r) const;
+    // Great rivers (D-G47); h = ground without them. Level: water surface in voxels, -1e30 off their channels.
+    bool greatRiverAt(double x, double z, float h, GreatRivers::Site& s, float minHalf = 0.0f) const;
+    float greatRiverLevel(double x, double z, int step) const;
+    bool lastGreatRiver(double x, double z, GreatRivers::Site& s) const; // of the column landforms() saw last on this thread
+    std::unique_ptr<GreatRivers> greatRivers_;
+    struct RiverLand { // biomes along great rivers and on flat shores (RiverLand.cpp, D-G47), -1 without them
+        int marsh = -1, delta = -1, bank = -1, bar = -1;
+        std::vector<int> frozen;   // biomes that keep their own banks
+        float marshShare = 0.0f;   // share of the coasts with tidal flats that lie sheltered enough for a marsh
+    } riverLand_;
+    float marshCoast(double x, double z, const Raw& r) const; // 0..1
+    // Biome of a column near a great river (`s`) or on a flat shore (null), -1 = as the climate says. Voxels.
+    int riverLandBiome(double x, double z, float h, float water, const Raw& r, const GreatRivers::Site* s, int biome) const;
     float crags(double x, double z, float h, const RockRelief& rock, float waterDist) const; // added on dry ground
     // Cold country (D-G45, ColdLand.cpp): valley glaciers with crevasses and moraines, patterned ground.
     struct ValleyIce { float ice = 0.0f, moraine = 0.0f; bool debris = false; }; // voxels
@@ -1991,6 +2027,9 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<Catacomb>> catacombCache_; // mineMutex_
     SeaCaveSettings seaCaves_; // D-H23
     mutable std::unordered_map<u64, std::unique_ptr<SeaCaveCell>> seaCaveCells_; // mineMutex_
+    OreSettings ores_; // D-H25
+    mutable std::mutex oreMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<OreCell>> oreCells_;
     mutable std::mutex shrineMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<ShrineCell>> shrineCells_;                     // D-U9
     mutable std::mutex blueHoleMutex_;

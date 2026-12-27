@@ -111,10 +111,10 @@ void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::ve
 }
 
 Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, BaseFn regionalBase,
-                     WaterStyleFn style)
-    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)) {
+                     WaterStyleFn style, RiverLevelFn rivers)
+    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)), rivers_(std::move(rivers)) {
     if (regionalBase && cfg.contains("regional") && cfg["regional"].value("enabled", false) && cfg.value("enabled", false))
-        regional_ = std::make_unique<RegionalWater>(cfg["regional"], voxelSize, seaLevelVox, std::move(regionalBase), style_);
+        regional_ = std::make_unique<RegionalWater>(cfg["regional"], voxelSize, seaLevelVox, std::move(regionalBase), style_, rivers_);
     static std::atomic<u64> instances{0};
     instanceId_ = ++instances;
     enabled_ = cfg.value("enabled", false);
@@ -338,6 +338,13 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         }
     }
 
+    std::vector<float> great(N); // great rivers (D-G47): outlets as well, their beds and banks are part of the terrain
+    if (!rivers_ || !rivers_(great.data(), t->x0, t->z0, n, cellVox_)) great.clear();
+    if (!great.empty()) {
+        for (size_t k = 0; k < N; ++k) outlet[k] = std::max(outlet[k], great[k]);
+        outletPtr = outlet.data();
+    }
+
     // Water style of the landscape (D-G26) on a grid every 8 cells (world-aligned, so neighbouring tiles agree),
     // bilinear in between. Without a style function every factor is exactly 1.
     constexpr int SS = 8;
@@ -535,7 +542,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             const float breachDepth = breachDepth_ * styleAt(p).breach;
             bool ok = false;
             for (int k = recv[p], steps = 0; k >= 0 && steps < maxSteps; k = recv[k], ++steps) {
-                level -= fall;
+                level = std::max(level - fall, std::min(level, sea_)); // never cuts below the sea (D-G47)
                 // Runs downhill from here - but only outside every basin: a notch into a lower basin that keeps its
                 // water would just extend that lake along the notch, so it continues through it and over its rim.
                 if (h[k] < level && filled[k] - h[k] <= lakeMinDepth_) {
@@ -739,6 +746,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         t->delta[k] = h[k] - h0[k];
         if (keepWater[k] && h[k] >= sea_ && filled[k] - h[k] > lakeMinDepth_) t->lake[k] = filled[k];
         if (!regional.empty() && h[k] < regional[k] && regional[k] > sea_) t->lake[k] = regional[k];
+        if (!great.empty() && h[k] < great[k] && great[k] > sea_) t->lake[k] = great[k];
     }
     // Lakes need some area: drop single-cell puddles (their noise detail would make them look random).
     for (size_t k = 0; k < N; ++k) {
@@ -935,6 +943,13 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             k = recv[k];
         }
         if (chain.size() < 2) continue;
+        // River mouth (D-U23): the chain ends in the sea (not in a regional lake). Core cells only, so each is reported once.
+        if (k >= 0 && h[k] < outlet[k] && outlet[k] <= sea_ + 0.5f) {
+            const vec2 m = chain.back().p, d = m - chain[chain.size() - 2].p;
+            const i64 core = static_cast<i64>(coreCells_) * cellVox_;
+            if (m.x >= tx * core && m.x < (tx + 1) * core && m.y >= tz * core && m.y < (tz + 1) * core && glm::dot(d, d) > 1e-6f)
+                t->mouths.push_back({m, glm::normalize(d), halfWidth(chain.back().area)});
+        }
         // Karst spring (D-G14): a source at the foot of a slope (the ground rises steeply behind it in several
         // directions) sometimes wells up in a deep, round pot instead of trickling out of the hillside.
         // The stream must run off for a while (>= 8 cells, no lake or sea there), not drain straight into a lake.
@@ -1562,6 +1577,17 @@ void Hydrology::fallsNear(double x0, double z0, double x1, double z1, std::vecto
             const auto t = tile(tx, tz);
             for (const Fall& f : t->falls)
                 if (f.lip.x >= x0 && f.lip.x <= x1 && f.lip.y >= z0 && f.lip.y <= z1) out.push_back(f);
+        }
+}
+
+void Hydrology::mouthsNear(double x0, double z0, double x1, double z1, std::vector<Mouth>& out) const {
+    if (!enabled_) return;
+    const double tileVox = static_cast<double>(coreCells_) * cellVox_;
+    for (i64 tz = static_cast<i64>(std::floor(z0 / tileVox)); tz <= static_cast<i64>(std::floor(z1 / tileVox)); ++tz)
+        for (i64 tx = static_cast<i64>(std::floor(x0 / tileVox)); tx <= static_cast<i64>(std::floor(x1 / tileVox)); ++tx) {
+            const auto t = cachedTile(tx, tz);
+            for (const Mouth& m : t->mouths)
+                if (m.p.x >= x0 && m.p.x <= x1 && m.p.y >= z0 && m.p.y <= z1) out.push_back(m);
         }
 }
 

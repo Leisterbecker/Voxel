@@ -414,3 +414,12 @@ Murmeltier und Gämse nur auf eigene Gefahr (Eingabe `threat`, die gehörte Rufe
 Tier aufrecht sichern, bis es die Gefahr selbst sieht. Sonnenbaden ist Ruhe auf einem Ausguck wie beim Luchs; Ausguckplätze liegen jetzt nur auf
 Fels und Boden, nicht auf Büschen und Laub (vorher standen Tiere auf Kronen). Winterschlaf wie beim Igel als Ruhe im Bau nach Jahreszeit.
 
+
+## D-C43 – Gämse mit Halsgelenk, Murmeltier ganz aufrecht
+Die Gämse erreichte beim Äsen den Boden nicht: Hals und Kopf waren ein Teil mit einem Gelenk vorn an der Brust, und der kurze Hals reichte auch
+ganz nach unten gedreht nicht bis ins Gras (Maul ≈ 0,2 m darüber). Statt den Rumpf zu verbiegen, hat sie jetzt ein eigenes Teil `neck`, tief in der
+Brust angelenkt, und den Kopf am Genick daran. Beim Äsen schwingt der Hals weit hinunter, der Kopf hebt sich am Genick wieder, die Vorderläufe
+stehen etwas breiter; in allen anderen Posen dreht `poseDeer` Hals und Kopf weiter gemeinsam (die Kopfdrehung geht auf den Hals), so bleiben
+Reh und die übrigen Körper unberührt. Das Murmeltier macht beim Sichern und Pfeifen jetzt ganz Männchen: Der Rumpf kippt um den Punkt, auf dem
+das Hinterteil sitzt (statt um seine Mitte), Kopf waagerecht, Vorderpfoten hängen vor der Brust, der Schwanz liegt hinten am Boden. Die Maus behält
+ihr halbes Männchen (Schalter `upright` in `poseMouse`).
