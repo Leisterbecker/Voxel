@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 
@@ -331,6 +332,69 @@ void blade(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, R
     }
 }
 
+// Obsidian: sharp plates of black glass standing in a fan, their cutting edges pale where the light comes through.
+void shard(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, Rng rng) {
+    vec3 t, b;
+    tangents(normal, t, b);
+    const u64 seed = rng.next();
+    const float base = 0.42f * size;
+    c.draw(at - base, at + base, [&](vec3 p) -> MaterialId { // the pale crust they broke out of
+        const vec3 q = p - at;
+        const float h = glm::dot(q, normal), d = glm::length(q - normal * h) / (base * (0.65f + 0.5f * valueNoise3(p * 0.4f, seed)));
+        return h > -EMBED && d < 1.0f && h < 0.25f * base * (1.0f - d * d) + 0.4f * c.step ? k.crust : AIR;
+    });
+    const float turn = rng.range(0.0f, 2.0f * PI);
+    const vec3 row = t * std::cos(turn) + b * std::sin(turn), broadside = glm::cross(normal, row);
+    const int count = rng.rangeInt(2, 5);
+    for (int i = 0; i < count; ++i) { // side by side like the pages of an open book
+        const float s = count > 1 ? 2.0f * static_cast<float>(i) / static_cast<float>(count - 1) - 1.0f : 0.0f;
+        const vec3 up = glm::normalize(normal + row * (0.85f * s + rng.range(-0.15f, 0.15f)) + broadside * rng.range(-0.3f, 0.3f));
+        const vec3 flat = glm::normalize(glm::cross(up, row + broadside * rng.range(-0.35f, 0.35f))), face = glm::cross(up, flat);
+        const vec3 foot = at + row * (0.3f * size * s);
+        const float len = size * rng.range(0.6f, 1.0f) * (1.0f - 0.25f * std::abs(s)), broad = std::max(len * rng.range(0.34f, 0.5f), 2.2f * c.thin()), thick = std::max(0.045f * len, 0.9f * c.thin());
+        const float lean = rng.range(-0.8f, 0.8f) * broad; // where the point is
+        const vec3 from = foot - up * EMBED, tip = foot + up * len;
+        const float pad = 1.9f * broad + thick;
+        c.draw(glm::min(from, tip) - pad, glm::max(from, tip) + pad, [&](vec3 p) -> MaterialId {
+            const vec3 q = p - foot;
+            const float h = glm::dot(q, up), y = std::abs(glm::dot(q, face));
+            if (h < -EMBED || h > len || y > thick) return AIR;
+            const float along = std::max(h, 0.0f) / len, x = glm::dot(q, flat) - lean * along;
+            const float wide = std::max(broad * std::sqrt(1.0f - along), 0.7f * c.thin());
+            if (std::abs(x) > wide) return AIR;
+            return x * lean > 0.0f && std::abs(x) > wide - 0.9f * c.step ? k.second : k.ore;
+        });
+    }
+}
+
+// Mithril: slender spires, one tall between smaller ones, with a thread of light winding up around each.
+void spire(const Brush& c, const OreKind& k, vec3 at, vec3 normal, float size, Rng rng) {
+    vec3 t, b;
+    tangents(normal, t, b);
+    const u64 seed = rng.next();
+    const int count = rng.rangeInt(3, 6);
+    for (int i = 0; i < count; ++i) {
+        const float a = 2.39996f * static_cast<float>(i) + rng.range(-0.5f, 0.5f);
+        const vec3 side = t * std::cos(a) + b * std::sin(a), axis = glm::normalize(normal + side * (i == 0 ? rng.range(0.0f, 0.15f) : rng.range(0.2f, 0.65f)));
+        const vec3 foot = at + side * (i == 0 ? 0.0f : 0.12f * size);
+        const float len = size * (i == 0 ? 1.0f : rng.range(0.3f, 0.7f)), r = std::max(0.055f * len, 1.25f * c.thin());
+        vec3 u, v;
+        tangents(axis, u, v);
+        const float pitch = 2.0f * PI / std::max(5.5f * r, 6.0f), phase = rng.range(0.0f, 2.0f * PI);
+        const vec3 from = foot - axis * EMBED, tip = foot + axis * len;
+        c.draw(glm::min(from, tip) - 1.5f * r, glm::max(from, tip) + 1.5f * r, [&](vec3 p) -> MaterialId {
+            const vec3 q = p - foot;
+            const float h = glm::dot(q, axis), x = glm::dot(q, u), y = glm::dot(q, v);
+            if (h < -EMBED || h > len) return AIR;
+            const float along = std::max(h, 0.0f) / len;
+            const float wide = std::max(r * (1.35f - 0.5f * along) * std::min(1.0f, 2.6f * (1.0f - along)), 0.75f * c.thin());
+            if (std::max(std::abs(x) + 0.5f * std::abs(y), std::abs(y) + 0.5f * std::abs(x)) > 1.12f * wide) return AIR;
+            if (along > 0.93f || (std::cos(std::atan2(y, x) - h * pitch + phase) > 0.8f && x * x + y * y > 0.3f * wide * wide)) return k.second;
+            return hashToFloat(cellHash(p, seed)) < 0.6f * (1.0f - 5.0f * along) ? k.crust : k.ore; // dark at the foot
+        });
+    }
+}
+
 } // namespace
 
 float OreDeposit::bend(vec3 p) const {
@@ -348,7 +412,7 @@ void WorldGenerator::loadOres(const nlohmann::json& j) {
         OreKind k;
         k.name = o.at("name").get<std::string>(), k.label = o.value("label", k.name);
         const std::string form = o.at("form").get<std::string>();
-        k.form = form == "ledge" ? OreKind::Form::Ledge : form == "branch" ? OreKind::Form::Branch : form == "stub" ? OreKind::Form::Stub : form == "knob" ? OreKind::Form::Knob : form == "cube" ? OreKind::Form::Cube : form == "needle" ? OreKind::Form::Needle : form == "wire" ? OreKind::Form::Wire : form == "flake" ? OreKind::Form::Flake : form == "blade" ? OreKind::Form::Blade : throw std::runtime_error("ores: unknown form " + form);
+        k.form = form == "ledge" ? OreKind::Form::Ledge : form == "branch" ? OreKind::Form::Branch : form == "stub" ? OreKind::Form::Stub : form == "knob" ? OreKind::Form::Knob : form == "cube" ? OreKind::Form::Cube : form == "needle" ? OreKind::Form::Needle : form == "wire" ? OreKind::Form::Wire : form == "flake" ? OreKind::Form::Flake : form == "blade" ? OreKind::Form::Blade : form == "shard" ? OreKind::Form::Shard : form == "spire" ? OreKind::Form::Spire : throw std::runtime_error("ores: unknown form " + form);
         auto id = [&](const char* key) { return mats_.id(o.at(key).get<std::string>()); };
         k.ore = id("ore"), k.second = id("second"), k.crust = id("crust"), k.gangue = id("gangue"), k.stain = id("stain");
         k.share = o.value("share", k.share), k.stainShare = o.value("stainShare", k.stainShare);
@@ -357,6 +421,8 @@ void WorldGenerator::loadOres(const nlohmann::json& j) {
         k.radius = range(o, "radius", {4.0f, 8.0f}, m), k.thick = range(o, "thick", {0.2f, 0.4f}, m), k.size = range(o, "size", {0.4f, 0.9f}, m);
         k.dip = range(o, "dip", {0.0f, 0.3f}, 1.0f), k.sheets = ivec2(range(o, "sheets", {1.0f, 1.0f}, 1.0f));
         k.heat = range(o, "heat", {0.0f, 0.0f}, 1.0f);
+        k.room = o.value("room", 0.0f) * m;
+        k.under = range(o, "under", {0.0f, 0.0f}, 1.0f);
         k.gap = o.value("gap", 1.2f) * m, k.spacing = o.value("spacing", 0.5f) * m;
         for (const auto& r : o.value("rocks", std::vector<std::string>{})) {
             int found = -1;
@@ -383,7 +449,10 @@ int WorldGenerator::pickOre(double x, double z, float depth, bool outcrop, float
         if (std::find(k.rocks.begin(), k.rocks.end(), static_cast<u8>(rock)) == k.rocks.end()) w[i] *= k.elsewhere;
         if (!outcrop) {
             const float soft = 0.25f * (k.depth.y - k.depth.x);
-            w[i] *= std::clamp(1.0f + (depth - k.depth.x) / soft, 0.0f, 1.0f) * std::clamp(1.0f + (k.depth.y - depth) / soft, 0.0f, 1.0f);
+            if (k.under.y > 0.0f && belt_.enabled) {
+                const vec2 belt = beltAt(x, z);
+                w[i] *= std::clamp((depth * voxelSize_ - belt.x - belt.y - k.under.x) / (k.under.y - k.under.x), 0.0f, 1.0f);
+            } else w[i] *= std::clamp(1.0f + (depth - k.depth.x) / soft, 0.0f, 1.0f) * std::clamp(1.0f + (k.depth.y - depth) / soft, 0.0f, 1.0f);
             if (k.heat.y > 0.0f && belt_.enabled) { // metres left above the lava; nothing below the belt
                 const vec2 belt = beltAt(x, z);
                 const float above = std::max(belt.x - depth * voxelSize_, 4.0f * (depth * voxelSize_ - belt.x - belt.y));
@@ -415,7 +484,7 @@ void WorldGenerator::buildOre(i64vec3 cell, bool outcrop, OreDeposit& out) const
 
     // An open point: in a cave, or in front of the steepest place of the cell.
     dvec3 start(0.0);
-    float depth = 0.0f;
+    float depth = 0.0f, room = 0.0f;
     if (outcrop) {
         float steepest = ores_.outcropSlope;
         bool found = false;
@@ -447,18 +516,20 @@ void WorldGenerator::buildOre(i64vec3 cell, bool outcrop, OreDeposit& out) const
         float widest = ROOMY;
         size_t i = 0;
         for (const auto& [at, cover] : places) {
-            float room = 0.0f;
+            float mean = 0.0f;
             for (size_t q = 0; q < around.size(); ++q, i += far.size())
-                for (size_t f = 0; f < far.size() && open(i + f); ++f) room += (far[f] - (f ? far[f - 1] : 0.0f)) / static_cast<float>(around.size());
-            if (room > widest) widest = room, start = at, depth = cover;
+                for (size_t f = 0; f < far.size() && open(i + f); ++f) mean += (far[f] - (f ? far[f - 1] : 0.0f)) / static_cast<float>(around.size());
+            if (mean > widest) widest = mean, start = at, depth = cover;
         }
         if (widest <= ROOMY) return;
+        room = widest;
         raster = depth > 300.0f ? 32.0 : 0.0;
         if (!chasms_.sites().empty() && chasms_.rimDistance(start.x, start.z) < 900.0f) return;
     }
     const int kind = pickOre(start.x, start.z, depth, outcrop, rng.uniform());
     if (kind < 0) return;
     const OreKind& k = ores_.kinds[static_cast<size_t>(kind)];
+    if (!outcrop && room < k.room) return;
     OreDeposit d;
     d.kind = kind, d.outcrop = outcrop, d.seed = rng.next() >> 8;
     d.radius = rng.range(k.radius.x, k.radius.y), d.thick = rng.range(k.thick.x, k.thick.y), d.sheets = rng.rangeInt(k.sheets.x, k.sheets.y);
@@ -511,7 +582,7 @@ void WorldGenerator::buildOre(i64vec3 cell, bool outcrop, OreDeposit& out) const
     if (!best) return;
     const float walk = std::max(best->hit - 9.0f, 0.0f);
     d.origin = glm::floor(start + dvec3(best->dir * walk));
-    d.front = best->dir * -std::min(walk, 32.0f), d.wall = best->dir * std::min(best->hit, 9.0f);
+    d.front = best->dir * -std::min(walk, std::max(32.0f, 1.6f * k.size.y)), d.wall = best->dir * std::min(best->hit, 9.0f);
 
     // Where the sheets meet the rock around that point.
     rays.clear();
@@ -597,6 +668,14 @@ std::vector<std::pair<std::string, std::string>> WorldGenerator::oreKinds() cons
     return out;
 }
 
+double WorldGenerator::oreHeight(int kind, double x, double z) const {
+    const OreKind& k = ores_.kinds.at(static_cast<size_t>(kind));
+    if (!belt_.enabled || (k.under.y <= 0.0f && k.heat.y <= 0.0f)) return std::numeric_limits<double>::quiet_NaN();
+    const vec2 belt = beltAt(x, z);
+    const float depth = k.under.y > 0.0f ? belt.x + belt.y + k.under.y + 60.0f : belt.x + 0.5f * belt.y;
+    return static_cast<double>(surfaceAt(x, z).height - depth / voxelSize_);
+}
+
 std::string WorldGenerator::oreLabelAt(dvec3 p) const {
     std::vector<const OreDeposit*> near;
     oresNear(p, p, near);
@@ -670,6 +749,8 @@ void WorldGenerator::drawOres(MaterialId* ws, int level, i64vec3 origin) const {
             case OreKind::Form::Wire: wire(brush, k, p.at, p.normal, p.size, rng); break;
             case OreKind::Form::Flake: flake(brush, k, p.at, p.normal, p.size, rng); break;
             case OreKind::Form::Blade: blade(brush, k, p.at, p.normal, p.size, rng); break;
+            case OreKind::Form::Shard: shard(brush, k, p.at, p.normal, p.size, rng); break;
+            case OreKind::Form::Spire: spire(brush, k, p.at, p.normal, p.size, rng); break;
             }
         }
     }

@@ -488,3 +488,15 @@ Dritte Stufe der Erzvorkommen (D-H25), auf Wunsch des Nutzers: seltener, tiefer 
   kosten rund 7 % Rechenzeit je Höhlenchunk. Bookmark `kupfergang` und `kohle_moos` in der Testszene zeigen auf neue Stellen (Anteile, D-H26).
 - Suche `find ore_silver|ore_gold|ore_tungsten`, Testszene `scenes/ores.json`, Bookmarks `silberdraht`, `goldquarz`, `wolframklingen`.
 - Offen: Obsidian, Mithril und die übrigen Sorten aus `docs/ideas/erze.md`; Verwendung; metallischer Glanz. Auf echter GPU nicht gemessen.
+
+## D-H28 – Obsidian und Mithril
+Vierte Stufe der Erzvorkommen (D-H25), auf Wunsch des Nutzers: zwei Sorten, die am Lavagürtel hängen statt am Gestein.
+- **Obsidian** (`shard`): Fächer aus scharfen schwarzen Glasplatten mit einer helleren Schneide, in blasser Kruste, damit man es auch in dunklem Fels sieht. Bis 12 m über dem Lavagürtel und im Gürtel
+  voll, ab 50 m darüber keines; in Basalt auch bis an die Oberfläche. Der Obsidian der Höhlenwände (`obsidian`) ergibt beim Abbauen denselben Gegenstand.
+- **Mithril** (`spire`): hohe schlanke Spitzen (bis 4,6 m), um die sich ein leuchtender Faden windet. Nur im Unterreich: ab 35 m unter dem Lavagürtel, voll ab 110 m (`under`), in jedem Gestein. Wer es
+  will, muss durch ein kaltes Fenster (D-H9). Es braucht Platz (`room` = mittlerer freier Abstand), sonst stecken die Spitzen in der Wand gegenüber.
+- **Suche**: `find` sah nur 150 m um die eigene Tiefe; für Sorten am Gürtel sieht es jetzt auch dort nach (`oreHeight`).
+- **Geprüft**: Zählung unter dem Start (160 × 160 × 170 m am Gürtel 10 Obsidian; 200 × 200 × 330 m im Unterreich 8 Mithril), alle 25 Orte der Testszene, Bilder im echten Renderer, beide Erze im
+  Überleben abgebaut und von der Oberfläche aus gefunden, keine Schnitte an Chunkgrenzen. Alle elf Erze zusammen kosten rund 6 % Rechenzeit je Höhlenchunk.
+- Suche `find ore_obsidian|ore_mithril`, Testszene `scenes/ores.json`, Bookmarks `obsidianplatten`, `mithrilspitzen`.
+- Offen: die übrigen Sorten aus `docs/ideas/erze.md`; Verwendung; metallischer Glanz. Auf echter GPU nicht gemessen.

@@ -258,7 +258,7 @@
       "plaster": "plaster_cream", "paint": "iron_rust", "wax": "plaster_white", "glow": "lantern_glow", "iron": "iron_dark", "bronze": "bronze_green", "statue": "plaster_white" }
   },
   "ores": {
-    "//": "Erzvorkommen (D-H25): Gaenge und Floeze als duenne, gebogene Lagen im Fels; wo sie eine Hoehlenwand oder Felswand treffen, wachsen Stuecke heraus. cell = Raster unter Tage [waagerecht, senkrecht] m, je Zelle hoechstens ein Vorkommen (chance), outcropCell = Raster an der Oberflaeche m (nur an Waenden steiler als outcropSlope, outcropChance). kinds: weight = Anteil unter Tage und outcrop = Anteil an Felswaenden (Summe unter 1 laesst Plaetze leer), depth = Tiefe m [von, bis], rocks = volle Haeufigkeit in diesen Gesteinen (worldgen.json geology), elsewhere = Faktor in allen anderen. radius, thick (halbe Dicke), gap (Abstand der Lagen), size (Stuecke), spacing (Abstand der Stuecke) in m, sheets = Zahl der Lagen, dip = Neigung 0 waagerecht .. 1 senkrecht. form: ledge = Kanten eines Floezes, branch = veraestelte Baeumchen, stub = kurze Kristalle, knob = runde Knollen, cube = Wuerfeltreppen, needle = Nadelbueschel, wire = gebogene Draehte, flake = Blaettchen auf Quarz, blade = Klingen mit leuchtenden Kristallen (second). heat = Meter ueber dem Lavaguertel [voll, keines]: dort und im Guertel selbst in jedem Gestein. ore, second = Farben der Stuecke, crust = Kruste oder Sockel, gangue = taubes Gestein der Lage (share = Anteil Erz), stain = verfaerbter Fels daneben (stainShare).",
+    "//": "Erzvorkommen (D-H25): Gaenge und Floeze als duenne, gebogene Lagen im Fels; wo sie eine Hoehlenwand oder Felswand treffen, wachsen Stuecke heraus. cell = Raster unter Tage [waagerecht, senkrecht] m, je Zelle hoechstens ein Vorkommen (chance), outcropCell = Raster an der Oberflaeche m (nur an Waenden steiler als outcropSlope, outcropChance). kinds: weight = Anteil unter Tage und outcrop = Anteil an Felswaenden (Summe unter 1 laesst Plaetze leer), depth = Tiefe m [von, bis], rocks = volle Haeufigkeit in diesen Gesteinen (worldgen.json geology), elsewhere = Faktor in allen anderen. radius, thick (halbe Dicke), gap (Abstand der Lagen), size (Stuecke), spacing (Abstand der Stuecke) in m, sheets = Zahl der Lagen, dip = Neigung 0 waagerecht .. 1 senkrecht. form: ledge = Kanten eines Floezes, branch = veraestelte Baeumchen, stub = kurze Kristalle, knob = runde Knollen, cube = Wuerfeltreppen, needle = Nadelbueschel, wire = gebogene Draehte, flake = Blaettchen auf Quarz, blade = Klingen mit leuchtenden Kristallen (second), shard = Faecher aus Glasplatten, spire = hohe Spitzen mit Lichtfaden (second). under = Meter unter dem Lavaguertel [keines, voll], ersetzt depth. room = mittlerer freier Abstand m, den das Vorkommen braucht. heat = Meter ueber dem Lavaguertel [voll, keines]: dort und im Guertel selbst in jedem Gestein. ore, second = Farben der Stuecke, crust = Kruste oder Sockel, gangue = taubes Gestein der Lage (share = Anteil Erz), stain = verfaerbter Fels daneben (stainShare).",
     "cell": [40, 26], "chance": 0.45,
     "outcropCell": 170, "outcropChance": 0.6, "outcropSlope": 0.85,
     "kinds": [
@@ -288,7 +288,13 @@
         "radius": [4, 6.5], "thick": [0.2, 0.35], "size": [0.6, 1.3], "spacing": 1.3, "dip": [0.5, 1] },
       { "name": "tungsten", "label": "Wolfram", "form": "blade", "ore": "ore_tungsten", "second": "ore_tungsten_glow", "crust": "ore_tungsten_edge", "gangue": "quartz", "stain": "stone_dark",
         "share": 0.4, "stainShare": 0.2, "weight": 0.12, "outcrop": 0, "depth": [180, 520], "rocks": ["granite", "gneiss"], "elsewhere": 0.2,
-        "radius": [4, 7], "thick": [0.15, 0.3], "size": [1.3, 2.6], "spacing": 1.6, "dip": [0.4, 1] }
+        "radius": [4, 7], "thick": [0.15, 0.3], "size": [1.3, 2.6], "spacing": 1.6, "dip": [0.4, 1] },
+      { "name": "obsidian", "label": "Obsidian", "form": "shard", "ore": "ore_obsidian", "second": "ore_obsidian_edge", "crust": "ore_obsidian_crust", "gangue": "ore_obsidian_crust", "stain": "ash_rock",
+        "share": 0.6, "stainShare": 0.25, "weight": 0.25, "outcrop": 0.2, "depth": [0, 160], "heat": [12, 50], "rocks": ["basalt"], "elsewhere": 0,
+        "radius": [4.5, 8], "thick": [0.2, 0.4], "size": [1.0, 2.3], "spacing": 1.5, "dip": [0.1, 0.9] },
+      { "name": "mithril", "label": "Mithril", "form": "spire", "ore": "ore_mithril", "second": "ore_mithril_glow", "crust": "ore_mithril_dark", "gangue": "ore_mithril_dark", "stain": "slate_dark",
+        "share": 0.35, "stainShare": 0.3, "weight": 0.09, "outcrop": 0, "under": [35, 110], "room": 2.2, "elsewhere": 1,
+        "radius": [5, 7.5], "thick": [0.12, 0.22], "size": [2.2, 4.6], "spacing": 2.4, "dip": [0.3, 1] }
     ]
   },
   "seaCaves": {
