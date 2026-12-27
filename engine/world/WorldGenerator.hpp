@@ -111,6 +111,11 @@ struct SurfaceBiome {
         float scale = 0.0f, threshold = 1.0f;
         float share = 0.0f; // of the area (landscape types scale it, D-G23)
         float flat = 0.0f;  // only on ground up to this slope (salt flats, clay pans, D-G49), 0 = anywhere
+        // Where on the hill it lies (D-G50, "place"): soft windows [lo, hi, soft]; share then counts inside of them.
+        bool placed = false;
+        vec3 position{-2, 2, 0.15f}, north{-2, 2, 0.2f}, slope{-1, 9, 0.05f};
+        // Rare ones ("rare"): only inside a second, much wider noise, so several patches lie together and then none for kilometres.
+        float rareScale = 0.0f, rareThreshold = 2.0f;
         float steep = 0.0f; // more of it on steep ground (added to the noise): places that were never logged (D-G31)
         u64 seed = 0;
     };
@@ -281,6 +286,7 @@ struct MapSample {
     // Site conditions (D-G5)
     float moisture = 0;    // 0..1
     float north = 0;       // -1 south-facing .. 1 north-facing
+    float position = 0;    // -1 foot .. 1 crest (D-G50)
     u8 soil = 0;           // Soil
     // Landscape region (D-G23): strongest and second type (255 = none), weight of the strongest, region id.
     u8 land = 255, land2 = 255;
@@ -704,6 +710,7 @@ private:
         u8 waterKind = 0;     // 0 none/sea, 1 river, 2 lake/pond/bog pool
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
+        float position = 0.0f; // 1 crest .. -1 foot (D-G50)
         vec2 gradient{0.0f};
     };
     struct House {
@@ -1855,7 +1862,8 @@ private:
     // Terrain height (voxels) before special biomes: base terrain + relief + hydrology (erosion, rivers, shores).
     float terrainAt(double x, double z) const;
     // Micro-biome (patch variant) of `biome` at (x, z), or `biome` itself.
-    int patchBiome(int biome, double x, double z, const LandMix& land, float slope = 0.0f) const;
+    void patchWarp(double& x, double& z) const;
+    int patchBiome(int biome, double x, double z, const LandMix& land, vec2 gradient, float position) const;
     // The biome a patch variant belongs to (itself for normal biomes).
     int akinBiome(int biome) const { const int b = rootBiome(biome); return surface_[b].akin >= 0 ? surface_[b].akin : b; } // D-G42
     int rootBiome(int biome) const { return surface_[biome].parent >= 0 ? surface_[biome].parent : biome; }

@@ -25,6 +25,7 @@ struct SiteInfo {
     float scree = 0.0f;      // 0..1 foot of a steep slope (D-G8)
     float edge = 0.0f;       // 0..1 closeness to a border between forest and open land (D-G8); only computed where a
                              // rule asks for it (WorldGenerator::edgeAt), else 0
+    float position = 0.0f;   // place on the hill (D-G50): 1 crest, about 0 on the slope and in the plain, -1 foot, hollow
     float age = 0.5f;        // 0..1 stand age (D-G9): young growth after a disturbance .. old-growth forest
 };
 
@@ -38,7 +39,7 @@ struct SiteRule {
     bool active = false;
     vec3 moisture{-1, 2, 0.12f}, sand{-1, 2, 0.12f}, rock{-1, 2, 0.12f}, peat{-1, 2, 0.12f}, north{-2, 2, 0.12f};
     vec3 waterDist{-1, 1e12f, 8.0f};
-    vec3 scree{-1, 2, 0.12f}, edge{-1, 2, 0.12f}, age{-1, 2, 0.12f};
+    vec3 scree{-1, 2, 0.12f}, edge{-1, 2, 0.12f}, age{-1, 2, 0.12f}, position{-2, 2, 0.12f};
     bool usesEdge = false; // the edge value is costly: only computed for rules that have an "edge" window
     float inside = 1.0f, outside = 0.15f;
 

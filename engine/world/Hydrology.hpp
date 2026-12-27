@@ -63,6 +63,7 @@ public:
         float flow = 0.0f;         // 0..1 drainage (log catchment between a ridge and a stream): valley floors, hollows
         vec2 gradient{0.0f};       // coarse terrain gradient (rise per horizontal distance) over ~16 m: aspect, slope
         float waterDist = 1e9f;    // voxels to the nearest river/stream or lake cell (capped at waterCap, then 1e9)
+        float position = 0.0f;     // 1 crest, 0 slope or plain, -1 foot of the slope, hollow (D-G50)
         float scree = 0.0f;        // 0..1 foot of a steep slope: flat ground just below a steep, higher neighbour (D-G8)
         // Waterfalls (D-G13): a column in the curtain just below a lip gets falling water up to fallTop (voxels);
         // fallDist = distance (voxels) downstream of the lip, so the caller can choose the curtain thickness per LOD.
@@ -146,6 +147,7 @@ private:
         std::vector<u8> flow;     // 0..255 drainage index (D-G5)
         std::vector<i8> gradX, gradZ; // coarse gradient * 127 (clamped to +-1) (D-G5)
         std::vector<u8> scree;        // 0..255 foot of a steep slope (D-G8)
+        std::vector<i8> position;     // place on the hill * 127 (D-G50)
         std::vector<u8> waterDist;    // distance (grid cells * 16) to the nearest river or lake cell, 255 = beyond cap
         std::vector<Segment> segs;
         std::vector<Fall> falls; // lips in the tile core only (D-G13)

@@ -153,6 +153,8 @@ GenFn subtropicPlantGenerator(const std::string& name);
 GenFn riverPlantGenerator(const std::string& name);
 // Cacti, saxaul, yareta, hornitos (DryPlants.cpp, D-G49): nullptr likewise.
 GenFn dryPlantGenerator(const std::string& name);
+// Crooked trees, dead conifers (HillPlants.cpp, D-G50): nullptr likewise.
+GenFn hillPlantGenerator(const std::string& name);
 // Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
 GenFn ruinGenerator(const std::string& name);
 // Traces in caves (CaveModels.cpp, D-H13): nullptr likewise.

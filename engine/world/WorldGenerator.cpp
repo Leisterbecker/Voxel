@@ -593,7 +593,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             merged.erase("special");
             merged.erase("from");
             nlohmann::json patch = p;
-            for (const char* k : {"scale", "share", "steep", "flat", "planetOnly"}) patch.erase(k);
+            for (const char* k : {"scale", "share", "steep", "flat", "place", "rare", "planetOnly"}) patch.erase(k);
             merged.merge_patch(patch);
             if (!p.contains("mapColor")) merged.erase("mapColor");
             SurfaceBiome v = parseBiome(merged);
@@ -606,6 +606,16 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             sp.share = p.value("share", 0.1f);
             sp.steep = p.value("steep", 0.0f), sp.flat = p.value("flat", 0.0f);
             sp.threshold = shareThreshold(sp.share);
+            if (p.contains("place")) {
+                const auto read = [&](const char* key, vec3& w) {
+                    if (!p["place"].contains(key)) return;
+                    const auto& a = p["place"][key];
+                    w = vec3(a.at(0).get<float>(), a.at(1).get<float>(), a.size() > 2 ? a[2].get<float>() : w.z);
+                };
+                sp.placed = true;
+                read("position", sp.position), read("north", sp.north), read("slope", sp.slope);
+            }
+            if (p.contains("rare")) sp.rareScale = p["rare"].value("scale", 2500.0f) * toVox, sp.rareThreshold = shareThreshold(p["rare"].value("share", 0.05f));
             sp.seed = std::hash<std::string>{}(v.name) ^ 0x9A7C;
             surface_[bi].patches.push_back(sp);
             surface_.push_back(std::move(v));
@@ -1345,7 +1355,19 @@ float WorldGenerator::vegetationFactor(const SurfaceBiome::Vegetation& v, double
     return (1.0f - v.clump) + v.clump * smoothstep(0.35f, 0.75f, u) / clusterNorm_;
 }
 
-int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& land, float slope) const {
+// The noise of the micro-biomes lies on a square grid; swaying the position hides it (D-G50).
+void WorldGenerator::patchWarp(double& x, double& z) const {
+    if (!planet_) return;
+    const float mpv = 1.0f / voxelSize_;
+    const double dx = (17.0f * vnoiseTurned(x, z, 74.0f * mpv, 0xA7C1) + 6.0f * vnoiseTurned(x, z, 23.0f * mpv, 0xA7C2)) * mpv;
+    const double dz = (17.0f * vnoiseTurned(x, z, 74.0f * mpv, 0xA7C3) + 6.0f * vnoiseTurned(x, z, 23.0f * mpv, 0xA7C4)) * mpv;
+    x += dx, z += dz;
+}
+
+int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& land, vec2 gradient, float position) const {
+    const float slope = glm::length(gradient);
+    if (surface_[biome].patches.empty()) return biome;
+    patchWarp(x, z);
     for (const auto& p : surface_[biome].patches) {
         // Landscape type (D-G23): some regions have a micro-biome often, others hardly at all.
         float threshold = p.threshold;
@@ -1353,8 +1375,21 @@ int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& lan
             const float f = landBlend(land, [&](const LandFx& fx) { return fx.patch[p.biome]; });
             if (f != 1.0f) threshold = shareThreshold(p.share * f);
         }
+        float shift = 0.0f;
+        if (p.placed) { // place on the hill (D-G50): the border follows the terrain, the noise breaks it up
+            const auto window = [](const vec3& w, float v) { return std::min(std::clamp((v - w.x) / w.z + 1.0f, 0.0f, 1.0f), std::clamp((w.y - v) / w.z + 1.0f, 0.0f, 1.0f)); };
+            const float north = slope > 1e-4f ? gradient.y / slope * smoothstep(0.06f, 0.3f, slope) : 0.0f;
+            const float in = std::min({window(p.position, position), window(p.north, north), window(p.slope, slope)});
+            if (in <= 0.0f) continue;
+            shift = 1.6f * (1.0f - in);
+        }
+        if (p.rareScale > 0.0f) {
+            const float r = vnoise(x, z, p.rareScale, p.seed + 7) - p.rareThreshold;
+            if (r <= 0.0f) continue;
+            shift += std::max(0.4f - 6.0f * r, 0.0f);
+        }
         // Irregular outline: a smaller octave frays the edge of the patch.
-        float n = vnoise(x, z, p.scale, p.seed);
+        float n = vnoise(x, z, p.scale, p.seed) - shift;
         if (p.steep > 0.0f) n += p.steep * smoothstep(0.35f, 0.75f, slope);
         if (p.flat > 0.0f && slope > p.flat) n -= 2.0f * (slope / p.flat - 1.0f);
         if (n < threshold - 0.2f) continue;
@@ -1418,6 +1453,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         c.waterDist = hs.waterDist;
         c.gradient = hs.gradient;
         c.scree = hs.scree;
+        c.position = hs.position;
         c.waterKind = water > -1e29f ? (hs.lake > 0.0f ? 2 : 1) : 0;
         if (nearGreat) {
             c.greatPlain = great.plain, c.brine = great.brine;
@@ -1470,7 +1506,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
         } else if ((hs.flood > 0.4f || (c.greatPlain > 0.5f && c.brine < 0.6f)) && allowed(floodplainBiome_)) {
             c.biome = special(floodplainBiome_); // riparian woods and wet meadows (D-G28)
         } else {
-            c.biome = part == DryPart::None ? patchBiome(c.biome, x, z, r.land, glm::length(hs.gradient)) : dryBiome(c.biome, part);
+            c.biome = part == DryPart::None ? patchBiome(c.biome, x, z, r.land, hs.gradient, hs.position) : dryBiome(c.biome, part);
             if (water <= -1e29f && river <= 0.05f) {
                 coldForms(r, x, z, glm::length(hs.gradient), h, c.biome); // D-G45
                 blanketGullies(x, z, glm::length(hs.gradient), h, c.biome); // D-G48
@@ -1524,6 +1560,7 @@ SiteInfo WorldGenerator::site(const Raw& r, const Composed& c, double x, double 
     s.waterDist = c.waterDist < 1e8f ? c.waterDist * voxelSize_ : 1e9f;
     s.flow = c.flow;
     s.scree = c.scree;
+    s.position = c.position;
     s.slope = glm::length(c.gradient);
     // Aspect: a slope facing north rises towards the south (+z). Flat ground has no aspect.
     if (s.slope > 1e-4f) s.north = c.gradient.y / s.slope * smoothstep(0.06f, 0.3f, s.slope);
@@ -3756,6 +3793,7 @@ void WorldGenerator::sampleSurfaceGrid(i64 x0, i64 z0, int nx, int nz, int step,
                 const SiteInfo si = site(r, c, x, z);
                 s.moisture = si.moisture;
                 s.north = si.north;
+                s.position = si.position;
                 s.soil = static_cast<u8>(si.soil);
             }
             s.rock = static_cast<u8>(rockTypeAt(x, z)); // 255 = none

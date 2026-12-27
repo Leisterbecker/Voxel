@@ -236,11 +236,13 @@ float WorldGenerator::dryForm(const Raw& r, double x, double z, float h, float w
 float WorldGenerator::yardangs(int biome, double x, double z, const LandMix& land) const {
     if (biome != dry_.yardang || biome < 0) return 0.0f;
     const float mpv = 1.0f / voxelSize_;
+    double px = x, pz = z;
+    patchWarp(px, pz);
     float inside = 0.0f; // from the edge of the micro-biome, so the hulls grow out of the plain
     for (const auto& p : surface_[rootBiome(biome)].patches) {
         if (p.biome != biome) continue;
         const float f = land.n ? landBlend(land, [&](const LandFx& fx) { return fx.patch[p.biome]; }) : 1.0f;
-        inside = vnoise(x, z, p.scale, p.seed) + 0.2f * vnoise(x, z, p.scale * 0.2f, p.seed + 1) - (f != 1.0f ? shareThreshold(p.share * f) : p.threshold);
+        inside = vnoise(px, pz, p.scale, p.seed) + 0.2f * vnoise(px, pz, p.scale * 0.2f, p.seed + 1) - (f != 1.0f ? shareThreshold(p.share * f) : p.threshold);
     }
     const float ca = std::cos(dunes_.windAngle), sa = std::sin(dunes_.windAngle);
     const double bend = 9.0 * mpv * vnoiseTurned(x, z, 260.0f * mpv, 0xD960);

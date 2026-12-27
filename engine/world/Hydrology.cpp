@@ -837,6 +837,39 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                 t->gradX[i + j * n] = static_cast<i8>(std::lround(std::clamp(gx, -1.0f, 1.0f) * 127.0f));
                 t->gradZ[i + j * n] = static_cast<i8>(std::lround(std::clamp(gz, -1.0f, 1.0f) * 127.0f));
             }
+        // Place on the hill (D-G50): height above the mean of the surroundings, measured against how rough they are, once for
+        // the single hill and once for the ridge it belongs to. Level country has neither crest nor foot.
+        t->position.assign(N, 0);
+        {
+            std::vector<float> mean, rough, dev(N), sum(N, 0.0f);
+            const auto blur = [&](const std::vector<float>& in, int r, std::vector<float>& out) {
+                std::vector<float> mid(N);
+                out.resize(N);
+                const auto line = [&](const float* src, float* dst, int step) {
+                    double s = 0.0;
+                    for (int k = -r; k <= r; ++k) s += src[std::clamp(k, 0, n - 1) * step];
+                    for (int k = 0; k < n; ++k) {
+                        dst[k * step] = static_cast<float>(s / (2 * r + 1));
+                        s += src[std::min(k + r + 1, n - 1) * step] - src[std::max(k - r, 0) * step];
+                    }
+                };
+                for (int j = 0; j < n; ++j) line(in.data() + static_cast<size_t>(j) * n, mid.data() + static_cast<size_t>(j) * n, 1);
+                for (int i = 0; i < n; ++i) line(mid.data() + i, out.data() + i, n);
+            };
+            const float cell = static_cast<float>(cellVox_) * voxelSize_;
+            const std::vector<float> ground(h.begin(), h.end());
+            for (const auto& [radius, weight] : {std::pair{60.0f, 0.55f}, std::pair{190.0f, 0.7f}}) {
+                const int r = std::max(2, static_cast<int>(std::lround(radius / cell)));
+                blur(ground, r, mean);
+                for (size_t k = 0; k < N; ++k) dev[k] = std::abs(ground[k] - mean[k]);
+                blur(dev, r, rough);
+                for (size_t k = 0; k < N; ++k) {
+                    const float m = rough[k] * voxelSize_, high = (ground[k] - mean[k]) * voxelSize_;
+                    sum[k] += weight * std::clamp(high / (1.7f * m + 0.5f), -1.2f, 1.2f) * smooth01(0.012f * radius, 0.035f * radius, m);
+                }
+            }
+            for (size_t k = 0; k < N; ++k) t->position[k] = static_cast<i8>(std::lround(std::clamp(sum[k], -1.0f, 1.0f) * 127.0f));
+        }
         // Scree (D-G8): rock falls off steep slopes and collects at their foot. A cell is scree ground if it is fairly
         // flat itself and a higher neighbour within two cells is steep.
         t->scree.assign(N, 0);
@@ -1520,7 +1553,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
 
     // Coarse fields: erosion delta, wetness, lake distance and surface (bilinear, blended across tiles).
     float delta = 0.0f, wet = 0.0f, lakeDist = 0.0f, levelSum = 0.0f, levelW = 0.0f;
-    float flow = 0.0f, waterDist = 0.0f, scree = 0.0f, flood = 0.0f;
+    float flow = 0.0f, waterDist = 0.0f, scree = 0.0f, flood = 0.0f, position = 0.0f;
     vec2 grad(0.0f);
     float ground = 0.0f, groundW = 0.0f; // D-G48
     for (int c = 0; c < count; ++c) {
@@ -1541,6 +1574,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
             lakeDist += tw * bw[q] * t.lakeDist[ks[q]];
             flow += tw * bw[q] * t.flow[ks[q]] / 255.0f;
             scree += tw * bw[q] * t.scree[ks[q]] / 255.0f;
+            position += tw * bw[q] * t.position[ks[q]] / 127.0f;
             if (!t.flood.empty()) flood += tw * bw[q] * t.flood[ks[q]] / 255.0f;
             grad += tw * bw[q] * vec2(t.gradX[ks[q]], t.gradZ[ks[q]]) / 127.0f;
             waterDist += tw * bw[q] * (t.waterDist[ks[q]] == 255 ? waterCap_ + 2.0f : t.waterDist[ks[q]] / 16.0f);
@@ -1564,6 +1598,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     if (groundW > 0.999f) out.ground = ground;
     out.flow = flow;
     out.scree = scree;
+    out.position = position;
     out.flood = flood;
     out.gradient = grad;
     out.waterDist = waterDist >= waterCap_ ? 1e9f : waterDist * cellVox_;
