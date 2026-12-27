@@ -2031,10 +2031,46 @@
       "variants": 6,
       "appearance": { "kind": "grey", "length": 2.1, "scale": [0.9, 1.08], "bull": ["#4a4744", "#57524c", "#3e3c3a"], "cow": ["#b8b2a6", "#a8a296", "#c2bcb0"], "pup": "#f0ece2", "dark": "#24201e", "eye": "#0c0a0a" },
       "sounds": { "call": "creature.seal.call", "splash": "creature.seal.splash" },
-      "diet": { "prey": { "pollack": 1.0, "ballan_wrasse": 0.7, "atlantic_herring": 0.8, "atlantic_mackerel": 0.5, "european_squid": 0.3, "atlantic_cod": 0.9, "european_plaice": 0.5, "european_flounder": 0.4 }, "huntRange": 22, "pounce": 6, "catch": 0.7, "rushTime": 10, "eat": 12, "satiety": 0.3, "dive": 25 },
+      "diet": { "prey": { "pollack": 1.0, "ballan_wrasse": 0.7, "atlantic_herring": 0.8, "atlantic_mackerel": 0.5, "european_squid": 0.3, "atlantic_cod": 0.9, "european_plaice": 0.5, "european_flounder": 0.4, "edible_crab": 0.2 }, "huntRange": 22, "pounce": 6, "catch": 0.7, "rushTime": 10, "eat": 12, "satiety": 0.3, "dive": 25 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
           "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
+        { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 120], "gait": "swim", "radius": 20, "water": true, "dive": true,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [20, 60], "gait": "swim", "radius": 30, "water": true,
+          "considerations": [["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "haulout", "type": "rest", "weight": 1.0, "duration": [120, 400],
+          "considerations": [["fatigue", [[0, 0.2], [0.5, 0.7], [1, 1]]], ["daylight", [[0, 0.6], [0.5, 1]]]] },
+        { "id": "bask", "type": "idle", "weight": 0.5, "duration": [20, 60],
+          "considerations": [["random", [[0, 1], [0.6, 0.4], [1, 0.2]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "call", "type": "call", "from": "adult", "weight": 0.25, "duration": [4, 10], "sound": "call", "interval": [2, 5], "water": true,
+          "considerations": [["random", [[0, 0], [0.6, 0.2], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.3, "duration": [2, 6],
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [8, 20], "gait": "swim", "distance": 30,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "swim",
+          "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
+      ]
+    },
+
+    {
+      "id": "walrus", "label": "Walross",
+      "//": "Walross (D-C50, Odobenus rosmarus): Robbe des Eismeers, Bullen 3,2 m und 1,2 t; massig, faltige rosabraune Haut, breite Schnauze mit Borstenpolster, lange Stosszaehne (Bullen laenger, Kaelber ohne). Gruppen liegen dicht gedraengt an Straenden und Felsen kalter Kuesten, tauchen nach Muscheln am Grund und fliehen bei Stoerung ins Wasser.",
+      "body": "seal", "locomotion": "swimmer", "modelVoxel": 0.045,
+      "collider": { "width": 0.9, "height": 0.9 },
+      "speeds": { "walk": 0.45, "run": 1.3, "swim": 1.8, "turn": 3.0 },
+      "swim": { "//": "draft: Koerper bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 0.4, "depth": 0.9 },
+      "habitat": { "sea": true, "seaTemp": [-2, 6], "waterDistance": 8, "spawnSites": [1, 1], "siteChance": 0.18 },
+      "density": 0, "group": [3, 8], "homeRadius": 60,
+      "senses": { "alert": 45, "flee": 18, "hearing": 1.3, "nightVision": 1.0, "groupAlarm": 0.9, "heardAlarm": 0.3, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.05 },
+      "sexes": [ { "id": "male", "label": "Bulle", "share": 0.4 }, { "id": "female", "label": "Kuh", "share": 0.6 } ],
+      "ages": { "baby": { "label": "Kalb", "scale": 0.4, "chance": 0.3, "count": [1, 1], "follows": true }, "juvenile": { "label": "Jungtier", "scale": 0.8, "chance": 0.3, "count": [1, 1], "follows": true } },
+      "variants": 6,
+      "appearance": { "kind": "walrus", "length": 3.0, "scale": [0.9, 1.08], "fur": ["#9a6a56", "#a8765e", "#8c6252"], "pup": "#5a4a40", "dark": "#3a2a24", "eye": "#0c0a0a", "tusk": ["#e8dcc0", "#dccfb0"], "whisker": "#d8c4a0" },
+      "sounds": { "call": "creature.seal.call", "splash": "creature.seal.splash" },
+      "actions": [
         { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 120], "gait": "swim", "radius": 20, "water": true, "dive": true,
           "considerations": [["hunger", [[0, 0.3], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [20, 60], "gait": "swim", "radius": 30, "water": true,
@@ -2592,6 +2628,75 @@
         { "id": "rest", "type": "rest", "weight": 0.7, "duration": [60, 200],
           "considerations": [["daylight", [[0, 1], [0.3, 0.3]]], ["fatigue", [[0, 0.3], [1, 1]]]] },
         { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 8], "gait": "swim", "distance": 15,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+    {
+      "id": "edible_crab", "label": "Taschenkrebs",
+      "//": "Taschenkrebs (D-C50, Cancer pagurus): Krebs des Felsgrunds im kuehlen Kuestenmeer, Panzer 20 cm breit; oval, gewellter Vorderrand wie ein Kuchenrand, rotbraun, Scheren mit schwarzen Spitzen. Laeuft seitwaerts ueber Fels, Sand und Muschelbaenke, nachts unterwegs, tagsueber in Spalten.",
+      "body": "crab", "locomotion": "fish", "modelVoxel": 0.006,
+      "collider": { "width": 0.2, "height": 0.08 },
+      "speeds": { "swim": 0.12, "turn": 3.0 },
+      "school": { "size": [1, 2], "fry": 2.0, "radius": 0.8, "depth": [0.03, 0.06], "beat": 6.0, "bottom": true, "minDepth": 1.5 },
+      "habitat": { "sea": true, "seaTemp": [2, 18], "seaCharacters": ["riff", "misch", "tangwald", "sand", "maerl"], "waterDistance": 10, "spawnSites": [1, 3], "siteChance": 0.5 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 10,
+      "senses": { "alert": 3, "flee": 1.2, "hearing": 0.8, "nightVision": 0.8, "groupAlarm": 0.2, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Jungkrebs (klein)", "scale": 0.12, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungkrebs", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "rotbraun, unten cremefarben, Scherenspitzen schwarz",
+        "kind": "crab", "length": 0.2, "scale": [0.8, 1.2],
+        "shell": ["#9a4a2a", "#a4542e", "#8e4628"], "under": "#e0c8a0", "tip": "#1a1612", "legs": ["#a85a34", "#9c5232"]
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "scavenge", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 5,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.4, 0.3]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 200],
+          "considerations": [["daylight", [[0, 0.2], [0.4, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 4], "gait": "swim", "distance": 2,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "european_lobster", "label": "Europaeischer Hummer",
+      "//": "Europaeischer Hummer (D-C50, Homarus gammarus): Krebs des Felsgrunds, 45 cm; blauschwarz gesprenkelt, unten gelblich, zwei grosse Scheren, langer gegliederter Schwanz mit Faecher, lange rote Fuehler. Lebt einzeln in Hoehlen zwischen Felsen, kommt nachts heraus, schnellt bei Gefahr mit dem Schwanz rueckwaerts.",
+      "body": "crab", "locomotion": "fish", "modelVoxel": 0.014,
+      "collider": { "width": 0.15, "height": 0.08 },
+      "speeds": { "swim": 0.15, "turn": 2.5 },
+      "school": { "size": [1, 1], "fry": 2.0, "radius": 0.5, "depth": [0.04, 0.08], "beat": 5.0, "bottom": true, "minDepth": 3 },
+      "habitat": { "sea": true, "seaTemp": [4, 18], "seaCharacters": ["riff", "misch", "tangwald"], "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.35 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 8,
+      "senses": { "alert": 3, "flee": 1.2, "hearing": 0.8, "nightVision": 0.9, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Jungkrebs (klein)", "scale": 0.1, "chance": 0.15, "count": [1, 1] },
+        "juvenile": { "label": "Junghummer", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "blauschwarz mit hellen Sprenkeln, unten gelblich, Fuehler rot",
+        "kind": "lobster", "length": 0.45, "scale": [0.8, 1.2],
+        "shell": ["#1e2a44", "#22304a", "#1a2440"], "under": "#d8c890", "tip": "#a83a2a", "legs": ["#2a3a5a", "#30405e"]
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "scavenge", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 4,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.1]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 300],
+          "considerations": [["daylight", [[0, 0.1], [0.3, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [1, 3], "gait": "swim", "distance": 3,
           "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
       ]
     },

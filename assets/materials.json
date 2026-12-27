@@ -809,6 +809,15 @@
     {"name": "mud_dry_light", "color": "#86705a", "variation": 0.07, "tint": 0.06, "acoustic": "dirt"},
     {"name": "sponge_pale", "//": "Kugelschwamm (Geodia) der Schwammgärten (D-U29)", "color": "#d2c9a8", "variation": 0.08, "acoustic": "mud"},
     {"name": "sponge_grey", "//": "Kugelschwamm, grau (D-U29)", "color": "#aaa592", "variation": 0.08, "acoustic": "mud"},
+    {"name": "rock_fig_bark", "color": "#a79a86", "variation": 0.1, "tint": 0.06, "acoustic": "wood", "bark": true},
+    {"name": "rock_fig_bark_dark", "color": "#82745f", "variation": 0.12, "tint": 0.06, "acoustic": "wood", "bark": true},
+    {"name": "bromeliad_leaf", "color": "#5f8a43", "variation": 0.1, "tint": 0.12, "acoustic": "foliage"},
+    {"name": "bromeliad_pale", "color": "#8fa878", "variation": 0.1, "tint": 0.1, "acoustic": "foliage"},
+    {"name": "bromeliad_red", "color": "#b23a3a", "variation": 0.1, "tint": 0.08, "acoustic": "foliage"},
+    {"name": "rock_grit", "color": "#8b7a64", "variation": 0.16, "tint": 0.1, "acoustic": "gravel"},
+    {"name": "resurrection_brown", "color": "#7a6040", "variation": 0.14, "tint": 0.12, "acoustic": "foliage"},
+    {"name": "resurrection_green", "color": "#6f7f45", "variation": 0.14, "tint": 0.14, "acoustic": "foliage"},
+    {"name": "algae_black", "color": "#4b4a42", "variation": 0.12, "tint": 0.06, "acoustic": "stone"},
     {"name": "seep_carbonate", "//": "Karbonatkruste an Methanquellen (D-U30)", "color": "#8d8576", "variation": 0.1, "acoustic": "stone"},
     {"name": "bacteria_mat_orange", "//": "orange Bakterienmatte an Methanquellen (D-U30)", "color": "#d08a3e", "variation": 0.12, "acoustic": "mud"}
   ]

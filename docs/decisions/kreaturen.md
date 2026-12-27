@@ -480,3 +480,12 @@ Die Grüne Meeresschildkröte hat einen eigenen Körper `turtle`: flacher Panzer
 Schnabel, lange Vorderflossen (`flipper_fl/fr`, schlagen langsam auf und ab wie Flügel), kleine Hinterflossen. Sie ist ein Schwarm aus einem Tier
 und atmet wie die Wale über `school.breathe` (alle 1–3 Minuten an die Oberfläche). Sie weidet auf Seegraswiesen, in Lagunen und am Riff; der Weiße
 Hai jagt sie selten.
+
+## D-C50 – Walross, Taschenkrebs und Hummer
+Das Walross ist eine dritte Robbenform (`appearance.kind: "walrus"` im Körper `seal`): 3 m, dicke, faltige rosabraune Haut, breites Borstenpolster an
+der Schnauze und Stoßzähne (Bullen länger, Kälber ohne). Es lebt in Gruppen von 3–8 an kalten Küsten (Meer bis 6 °C), liegt an Land und taucht
+nach Muscheln (die `fish`-Aktion der Robben, ohne Fischfang aus Schwärmen und ohne `diet`).
+Taschenkrebs und Europäischer Hummer haben einen gemeinsamen Körper `crab` (`kind`: `crab` oder `lobster`): Beine je Seite als ein Teil
+(`legs_l`, `legs_r`, schwingen beim Laufen gegeneinander), Scheren `claw_l`, `claw_r` (zwicken ab und zu, erhoben bei Alarm). Der Krebs ist seitlich
+gebaut (Gesicht nach +x), damit er seitwärts läuft, wenn das Tier geradeaus zieht. Beide sind Bodenschwärme (`school.bottom`) wenige Zentimeter über
+dem Grund, nachts unterwegs, tagsüber in Spalten versteckt (Ruhe); Felsgrund, Muschelbänke, Tang, Sand. Die Kegelrobbe frisst selten Taschenkrebse.

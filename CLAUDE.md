@@ -241,6 +241,9 @@ assets/          JSON-Daten (siehe README)
   Szene `scenes/slopes.json`.
 * **Seltene Orte in Wüste, Lava, Mooren** (D-G53): 33 Mikrobiome mit `"rare"`, auch Mikrobiome von Mikrobiomen (Moortypen; `variantOf`), Modelle `RarePlants.cpp`. Biom-Nummern sind `BiomeId` (16 Bit), nie `u8`.
   Fundorte auf dem ganzen Planeten: `docs/history/worldgen/tools/raresites.cpp`, Szene `scenes/rare.json`.
+* **Inselberge** (D-G54, `engine/world/Inselbergs.cpp`, `worldgen.json` → `inselbergs`, Menge je Gestein `geology.types[].forms`): Kuppeln, Sandsteinmonolithe, Blockburgen, Walrücken in den Ebenen
+  warmer Länder; Teil von `singleForms`. Nackter Fels je Spalte `Composed::face`; was Abstand halten soll, nimmt `awayFromInselberg`. Fundorte: `docs/history/worldgen/tools/inselbergs.cpp`, Szene
+  `scenes/inselbergs.json`.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome
