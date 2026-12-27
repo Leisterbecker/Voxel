@@ -177,6 +177,14 @@ Grottenvölker sind günstiger. Gestaltwandel (Selkhar) ist ein Sonderfall.
 | Salzgeister | Salzpfannen | flimmernde Gestalten in der Hitze |
 | Glimmer | Hallen mit leuchtendem Himmel (D-H7) | winzige Lichtwesen |
 | Hausgeister | Höfe, Mühlen | helfen oder schaden, je nach Behandlung (neben den Kobolden) |
+| Wiedergänger | alte Schlachtfelder, Gräberfelder (D-G35) | Tote, die die freigesetzte Magie nicht ruhen lässt; verbreiten Verderbnis wie eine Seuche |
+| Echos der Schlacht | Ort der Entscheidungsschlacht | geisterhafte Wiederholungen des Kampfes zu bestimmten Zeiten; Fenster in die Vorgeschichte |
+| Ertrunkene | Wracks, versunkene Ruinen (D-U6) | Mannschaften versunkener Schiffe |
+| Baumgeister | Uraltbäume (D-G31) | an einzelne uralte Bäume gebunden, Verbündete der Vyrden (keine wandelnden Bäume) |
+| Drachen | Hochgebirge, Vulkane (D-G33), Lavagürtel | sehr selten, älter als der Krieg; Vorschlag: Zeugen der Schreinbauer-Zeit, horten Relikte |
+| Gestaltwandler (Mondverfluchte) | abgelegene Wälder | Fluch durch Magie; evtl. zu den Abtrünnigen |
+
+Tiere und Ungeheuer ohne Kultur (Greife, Lindwürmer, Kraken, Seeschlangen …) gehören zu creatures, nicht hierher.
 
 **Konstrukte und Elementare** (keine Völker):
 
