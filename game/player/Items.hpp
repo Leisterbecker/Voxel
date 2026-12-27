@@ -29,6 +29,14 @@ struct ItemDef {
     vec3 hold{-60.0f, 0.0f, 0.0f}; // rotation in the hand (degrees: pitch, yaw, roll) on top of "handle up"
     float digSpeed = 1.0f;     // later: mining speed factor (inventory/skills)
     int stack = 1;             // items per inventory slot ("stack"; default 1 for tools and props, 64 otherwise)
+    std::vector<std::string> base{"vox_default"}; // per palette index: material the color is based on ("glow": emissive, D-P10)
+    // Clothing (D-P10, "wear"): slot head | body | hands | feet ("" = not worn), warmth in clo, share of rain it keeps
+    // off, and the body colors it replaces (names as in player.json: hair, tunic, tunicTrim, trousers, belt, boots, hands).
+    struct Wear {
+        std::string slot;
+        float clo = 0.0f, waterproof = 0.0f;
+        std::vector<std::pair<std::string, vec3>> look;
+    } wear;
 };
 
 class ItemLibrary {

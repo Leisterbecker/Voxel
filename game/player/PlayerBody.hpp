@@ -14,6 +14,8 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include <functional>
+#include <map>
+#include <string>
 #include <vector>
 
 namespace vox {
@@ -95,6 +97,10 @@ public:
     // Registers the parts (material ids instead of palette indices) with the renderer.
     void bindRenderer(MaterialRegistry& materials, const std::function<int(const VoxelModel&)>& registerModel);
     bool bound() const { return !partIds_.empty(); }
+    // Clothing (D-P10): body colors replaced by worn items (palette index from colorIndex -> linear RGB). The colors
+    // must be materials already (ItemLibrary::addMaterials); every new combination registers the parts once more.
+    void setOutfit(const std::vector<std::pair<int, vec3>>& colors);
+    static int colorIndex(const std::string& name); // hair, tunic, tunicTrim, trousers, belt, boots, hands, skin; -1 unknown
 
     BodyAnim& anim() { return anim_; }
     const BodyAnim& anim() const { return anim_; }
@@ -112,6 +118,10 @@ private:
     Appearance a_;
     creatures::CreatureModel model_;
     std::vector<int> partIds_;
+    MaterialRegistry* materials_ = nullptr;
+    std::function<int(const VoxelModel&)> register_;
+    std::map<std::string, std::vector<int>> outfits_; // color key -> part models
+    std::vector<int> bindParts(const std::vector<std::pair<int, vec3>>& colors) const;
     struct Held {
         int model = -1;
         float voxel = 0.0125f;

@@ -88,7 +88,9 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5; Modi Überleben/Kreativ
                  (`player.mode`), Schnellleiste, Abbauen sammelt Materialgruppen aus `assets/mining.json`, D-P6; alle Tasten
                  als Aktionen je Spieler `PlayerActions` aus `assets/input.json`, Gamepad, D-P7; Fähigkeiten durch Tun aus
-                 `assets/skills.json`, Befehl `skills`, D-P8; Klettern an Wänden und Leitern `assets/climbing.json`, D-P9)
+                 `assets/skills.json`, Befehl `skills`, D-P8; Klettern an Wänden und Leitern `assets/climbing.json`, D-P9;
+                 echtes Überleben: Leben, Tod und Aufwachen am Feuer, Kleidung, Lagerfeuer `assets/survival.json`, `Survival.*`,
+                 Befehle `health`/`wear`/`campfire`, D-P10)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
