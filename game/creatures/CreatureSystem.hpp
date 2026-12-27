@@ -15,6 +15,7 @@
 
 #include <entt/entt.hpp>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <string>
@@ -23,6 +24,7 @@
 #include <vector>
 
 namespace vox {
+class JobSystem;
 class World;
 class MaterialRegistry;
 class WorldGenerator;
@@ -52,6 +54,7 @@ struct CreatureContext {
     bool playerFlying = false;
     float season = 0.5f; // year phase at the place: 0 midwinter, 0.25 spring, 0.5 midsummer, 0.75 autumn
     entt::entity playerEntity = entt::null;
+    JobSystem* jobs = nullptr; // slow lookups (kestrel buildings, D-C44) run here; null: at once
 };
 
 // One creature for the renderer (rendering interface, D-C2): parts with part -> world transforms (meters,
@@ -170,6 +173,10 @@ public:
     int hoverSpots() const { return hoverSpots_; }       // kestrel: hovering spots reached (D-C39)
     int hoverDrops() const { return hoverDrops_; }       // kestrel: steps down while hovering
     int nestVisits() const { return nestVisits_; }     // stork arrivals on the nest (D-C36)
+    u64 buildingSearches() const { return buildingSearches_; } // kestrels looking for a tower or ruin (D-C44)
+    u64 buildingsFound() const { return buildingsFound_; }
+    u64 ledgeFlights() const { return ledgeFlights_; }
+    double buildingMaxMs() const { return buildingMaxMs_; }
     int antLoads() const { return antLoads_; }         // loads carried into anthills (D-C38)
     int moleHills() const { return moleHills_; }       // molehills pushed up to full size (D-C40)
     int molePushes() const { return molePushes_; }     // pushes, of them shown with snout and paws
@@ -283,6 +290,11 @@ private:
     int anthillModel(int species, dvec3 at) const; // which anthill model stands at a mound (-1: none)
     int nestModel(int species, u64 h) const;       // which stork nest model (-1: none)
     bool findNestTop(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3& nest) const; // stork: highest crown or roof
+    struct BuildingLookup;
+    // Kestrel (D-C44): the nearest tower or ruin, looked up in a job per 100-m cell (done = result there).
+    const BuildingLookup* findBuilding(const CreatureContext& ctx, size_t species, dvec3 around);
+    bool findLedge(const CreatureContext& ctx, dvec3 building, u64 seed, dvec3& ledge) const;                // a top or ledge on it
+    void settleAtBuilding(const CreatureContext& ctx, Creature& c, Motion& m, dvec3 around);
     bool findPerch(const CreatureContext& ctx, dvec3 around, double radius, u64 seed, dvec3 away, dvec3& perch,
                    vec2 heights = vec2(2.5f, 5.5f)) const;
     bool findWater(const CreatureContext& ctx, dvec3 around, double radius, dvec3& water) const;
@@ -327,6 +339,16 @@ private:
     std::vector<std::vector<CreatureModel>> models_;
     std::vector<std::vector<std::vector<int>>> modelBuckets_; // species -> (sex*3 + age) -> model indices
     std::vector<bool> trunk_, foliage_, flower_;             // by material id
+    bool ledgesChecked_ = false;                             // `ledges` kinds checked against the generator (D-C44)
+    struct BuildingLookup { // declared above
+        std::atomic<bool> done{false};
+        bool found = false;
+        dvec3 anchor{0};
+        double ms = 0;
+    };
+    std::unordered_map<u64, std::shared_ptr<BuildingLookup>> buildings_; // by species and 100-m cell
+    u64 buildingSearches_ = 0, buildingsFound_ = 0, ledgeFlights_ = 0; // creature test (D-C44)
+    double buildingMaxMs_ = 0;
     std::vector<bool> anthill_;                              // worldgen anthill materials (D-C38)
     std::vector<std::vector<bool>> homeNear_;                // species -> material id -> beside a home entrance
     std::vector<std::unordered_map<std::string, audio::EventId>> soundIds_;

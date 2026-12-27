@@ -585,6 +585,7 @@ entt::entity CreatureSystem::spawn(entt::registry& reg, const CreatureContext& c
         m.nest = groupWater_;
         m.hasNest = true;
     }
+    if (!sp.ledges.empty() && c.age != Age::Baby) settleAtBuilding(ctx, c, m, pos); // kestrels near a tower or ruin live at it (D-C44)
     if (sp.locomotor == Locomotor::Hopper && !sp.home.has()) m.hasWater = findWater(ctx, pos, sp.waterDistance * 2.0 * toV, m.water);
     if (sp.swims && waterGroup_ == group && glm::length(groupWater_ - pos) * voxelSize_ < 40.0) {
         m.hasWater = true;
