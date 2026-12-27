@@ -285,6 +285,7 @@ void Game::registerCommands() {
                                sandStorm_.dryness(), sandStorm_.loose(), sandStorm_.perDay(), placeAir_.temperature);
                  });
     registerBodyCommands();
+    registerAvalancheCommands();
     c.addCommand("tornado", "tornado [entfernung_m [richtung_grad]] [hold] | end", "Wirbelsturm, ueber Wasser eine Wasserhose (D-W43): Zahlen setzen einen, hold haelt ihn dort fest",
                  [this](const Args& a) {
                      const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);

@@ -619,6 +619,34 @@ Buffer shore(Rng& rng, bool surf) {
 }
 
 // Thunder: a sharp crack (near strikes only) and a long rumble whose high end is gone with distance.
+// Flowing snow: a deep, uneven roar with the hiss of the powder and the dull knocks of the clods in it (D-W50).
+Buffer avalancheRoar(Rng& rng) {
+    return makeLoop(9.0f, 1.0f, [&](Buffer& b) {
+        Biquad low = Biquad::lowpass(90.0f), mid = Biquad::lowpass(420.0f), hiss = Biquad::bandpass(2600.0f, 0.4f);
+        float brown = 0.0f;
+        for (size_t i = 0; i < b.size(); ++i) {
+            const float t = static_cast<float>(i) / SR, w = rng.uniform() * 2 - 1;
+            brown = brown * 0.996f + w * 0.05f;
+            const float surge = 0.7f + 0.3f * valueNoise(t, 1.1f, 71) + 0.25f * valueNoise(t, 0.23f, 72);
+            b[i] += (low(w) * 2.4f + brown * 1.1f + mid(w) * 0.5f) * surge + hiss(w) * 0.1f * (0.7f + 0.3f * valueNoise(t, 0.4f, 73));
+        }
+        const float dur = static_cast<float>(b.size()) / SR;
+        for (float t = 0.0f; t < dur;) {
+            t += -std::log(std::max(rng.uniform(), 1e-4f)) / 9.0f;
+            noiseBurst(b, rng, t, 0.01f, rng.range(0.05f, 0.18f), rng.range(0.2f, 0.7f), Biquad::lowpass(rng.range(110.0f, 260.0f), 0.9f));
+        }
+    });
+}
+// A slab settling: the deep "whumpf" and the tear that runs across the slope.
+Buffer avalancheCrack(Rng& rng) {
+    Buffer b(samplesFor(2.4f), 0.0f);
+    noiseBurst(b, rng, 0.0f, 0.012f, 0.32f, 2.2f, Biquad::lowpass(85.0f, 0.9f));
+    noiseBurst(b, rng, 0.0f, 0.004f, 0.05f, 0.5f, Biquad::bandpass(500.0f, 0.6f));
+    for (float t = 0.12f; t < 1.4f; t += rng.range(0.015f, 0.07f))
+        noiseBurst(b, rng, t, 0.002f, rng.range(0.01f, 0.05f), 0.45f * (1.0f - t / 1.6f), Biquad::bandpass(rng.range(350.0f, 1400.0f), 0.8f));
+    return b;
+}
+
 Buffer thunder(Rng& rng, bool near) {
     Buffer b(samplesFor(near ? 7.0f : 9.0f), 0.0f);
     Biquad lp = Biquad::lowpass(near ? 400.0f : 180.0f), lp2 = Biquad::lowpass(60.0f);
@@ -955,6 +983,8 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     else if (name.starts_with("snow_")) b = snowDrift(name.substr(5), rng);
     else if (name == "shore_lap") b = shore(rng, false);
     else if (name == "shore_surf") b = shore(rng, true);
+    else if (name == "avalanche_loop") b = avalancheRoar(rng);
+    else if (name.starts_with("avalanche_crack")) b = avalancheCrack(rng);
     else if (name.starts_with("thunder_near")) b = thunder(rng, true);
     else if (name.starts_with("thunder_far")) b = thunder(rng, false);
     else if (name.starts_with("wet_step")) { // foot on wet ground: a short splat and a little suction

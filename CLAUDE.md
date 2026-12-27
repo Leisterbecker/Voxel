@@ -96,7 +96,7 @@ shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surf
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
                  seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl,
-                 sandstorm.glsl, sandwall.glsl, tornado.glsl
+                 sandstorm.glsl, sandwall.glsl, tornado.glsl, avalanche.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -465,6 +465,10 @@ assets/          JSON-Daten (siehe README)
 * Schnee auf Ästen (D-W49, `shaders/treesnow.glsl`, `snowslide.glsl`): Feld `treeSnow` (0–1, `WeatherSim`), Leser `treeSnowAt` (weather.glsl); Rinden brauchen in `materials.json`
   `"bark": true`. Schneewolken aus den Kronen nach dem TAA. `snow.trees|slides` (0 = aus). Test: `--pos -703.7,366.1,-3559.1 --look 126,-2`, `renderer.phenology 2`,
   `weather day 38`, `weather clear`, `weather.snowDepth 0.3`, `weather.snowCover 1`, `weather.treeSnow 1`, `weather.temperature -6`, `waitframes 140`.
+* Lawinen (D-W50, `engine/world/Avalanche.*`, `game/AvalancheGame.cpp`, `shaders/avalanche.glsl`, `weather.json` → `avalanche`): Job sucht einen steilen, waldfreien Hang, Bahn = 32 Knoten mit
+  Ankunftszeit, alles andere folgt aus dem Alter (Wolke im Composite, Spuren `avalancheAlbedo`, Schneehaufen im Schnee-Höhenfeld). Im Überleben reißt sie mit (`gripAt`) und verletzt
+  (`survival.json`). `avalanche [now | hold <s> | end]`, `avalanche.strength|perHour`. Test: `--pos -69558.1,2874.8,-319626.1 --look -119,3 --hour 10`, `weather clear`,
+  `weather.snowDepth 0.4`, `weather.snowCover 1`, `weather.temperature -6`, `avalanche hold 25`, `waitframes 60`; weitere Plätze `docs/history/weather/tools/avalanches.cpp`.
 
 ### ECS
 

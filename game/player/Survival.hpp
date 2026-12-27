@@ -20,6 +20,7 @@ struct SurvivalRules {
     float breath = 40.0f, breathBack = 8.0f, drown = 10.0f; // s under water; s regained per s; HP/s without air
     float fallSafe = 9.0f, fallPerMs = 11.0f; // m/s of landing without harm; HP per m/s above that
     float lava = 50.0f;                       // HP/s with the feet in lava
+    float avalanche = 14.0f, avalancheMost = 85.0f; // HP/s in the middle of flowing snow, HP one avalanche takes at most (D-W50)
     float slow = 0.45f, tire = 0.6f;          // walking speed and stamina x (1 - k * max(cold, hot))
     float shakeFrom = 0.3f, shake = 0.5f;     // shivering from which the hands shake; slower digging at full shivering
     float deathFade = 2.5f, wakeFade = 1.6f;  // s
@@ -40,7 +41,7 @@ struct SurvivalRules {
     void load(const nlohmann::json& j);
 };
 
-enum class Harm : int { None, Cold, Heat, Drowning, Fall, Lava, Other };
+enum class Harm : int { None, Cold, Heat, Drowning, Fall, Lava, Avalanche, Other };
 const char* deathText(Harm h); // German: "Du bist erfroren." ...
 
 struct Vitals {
@@ -68,6 +69,7 @@ struct VitalsInput {
     float cold = 0.0f, hot = 0.0f;  // BodyClimate
     bool headUnderWater = false;
     bool inLava = false;
+    float avalanche = 0.0f;         // HP by flowing snow in this frame (D-W50)
     float impact = 0.0f;            // m/s of landing in this frame (0 = none)
 };
 // Returns true when the body died in this frame (health reached 0). Fills `warn` with a message on a new warning level.

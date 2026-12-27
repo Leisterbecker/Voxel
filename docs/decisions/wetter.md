@@ -937,3 +937,18 @@ Auftrag des Nutzers („Winter ausbauen“), zweiter Teil. Bisher lag Schnee am 
 - **Geprüft** (lavapipe): Dorf am simulierten Wintertag, Steinkreis von Nahem mit voller und halber Last, Tauwetter mit rutschendem Schnee, starker Wind; Winter am Start
   gerechnet (verschneite und leergewehte Tage wechseln). Szenen ohne Schnee gegen den Stand davor, Validierung ohne Meldungen. Kosten bei einem Bild voller verschneiter
   Bäume: 1137 → 1201 ms (960 × 540, auf der CPU). Auf echter GPU offen.
+
+## D-W50 – Lawinen
+Auftrag des Nutzers („Winter ausbauen“), dritter Teil. Seine Entscheidung: Im Überleben dürfen sie verletzen.
+- **Wann**: Die Wettersimulation merkt sich nichts Neues; `Avalanche` führt den lockeren Neuschnee der letzten zwei Tage mit. Viel Neuschnee, Wind und Tauwetter ergeben
+  die Gefahr (0–1), bei voller Gefahr kommen 0,06 je Spielstunde (`weather.json` → `avalanche`). Immer nur eine zugleich, nur wo ein passender Hang in der Nähe ist.
+- **Wo** (`Avalanche::find`, Job „Lawinenhang“, ≈ 60 ms): Grobgelände ringsum (`farGrid`, 5,5 km, 34 m), Anriss bei 31–48° ohne Wald und mit Schnee. Von dort folgt die Bahn dem
+  Hang, aber mit Schwung; Tempo nach Voellmy (Reibung und Turbulenz). Verworfen werden Felswände, bewaldete und zu kurze Bahnen. Höhen der Knoten sind genau.
+- **Alles ist eine Funktion aus Bahn und Alter** (höchstens 32 Knoten mit Ankunftszeit als Uniforms), CPU (`nearest`) und GPU (`avalancheNear`) rechnen dasselbe.
+- **Ablauf**: Riss quer über den Hang mit dumpfem „Wumm“, 4,5 s später rutscht die Tafel. Schneewolke mit Schatten der Berge (`shaders/avalanche.glsl` im Composite, wie der
+  Wirbelsturm), danach setzt sich der Staub. Es bleiben die Bahn (abgeschürft, Furchen), der Anrisskante und ein Haufen aus Schollen am Ende, auch in der Fernsicht; nach
+  60 Spielstunden oder schneller durch Neuschnee ist alles verschwunden. Bäume und Gebäude bleiben stehen, Voxel ändern sich nicht.
+- **Spieler**: Nur im Überleben und zu Fuß reißt der fließende Schnee mit (`gripAt`, bis 8 m/s) und kostet Leben (`survival.json` → `avalanche` 14 LP/s, höchstens
+  `avalancheMost` 85 je Lawine): Unverletzt übersteht man eine, geschwächt nicht. Wer in der Bahn steht, wird beim Riss gewarnt. Im Haufen kommt man nur langsam voran.
+- **Klang**: `avalanche.crack` (mit Schallweg) und `avalanche.roar` an der Front, Platzhalter aus `Synth.cpp`.
+- Befehl `avalanche [now | hold <s> | end]`, `avalanche.strength|perHour`. Kameraplätze mit freier Sicht: `docs/history/weather/tools/avalanches.cpp`.
