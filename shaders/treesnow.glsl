@@ -16,8 +16,8 @@ float snowOnBranch(Hit h, vec3 w, vec3 n, uint flags, float footprint) {
         if (n.y > 0.5) snow = smoothstep(0.1, 0.4, amount);
         else {
             float top = (floor(w.y / voxelM + 1e-3) + 1.0) * voxelM;
-            int along = int(floor((n.x != 0.0 ? w.z : w.x) / 0.025)); // steps of a quarter voxel
-            float deep = voxelM * amount * (0.35 + 0.4 * hashF(ivec3(along, v.y + U.origin.y / (1 << h.level), n.x != 0.0 ? 1 : 0)));
+            int along = int(floor((n.x != 0.0 ? w.z : w.x) / 0.05)); // steps of half a voxel
+            float deep = voxelM * amount * (0.42 + 0.22 * hashF(ivec3(along, v.y + U.origin.y / (1 << h.level), n.x != 0.0 ? 1 : 0)));
             float aa = max(0.6 * footprint, 0.002);
             snow = mix(1.0 - smoothstep(deep - aa, deep + aa, top - w.y), deep / voxelM, smoothstep(0.4, 1.2, footprint / voxelM));
         }
@@ -25,7 +25,7 @@ float snowOnBranch(Hit h, vec3 w, vec3 n, uint flags, float footprint) {
     float facing = -dot(n.xz, U.snowDrifts.xy);
     if ((flags & MAT_BARK) != 0u && facing > 0.1) {
         float stuck = 0.5 + 0.5 * (0.6 * valueNoise3(w * vec3(7.0, 2.2, 7.0)) + 0.4 * valueNoise3(w * 17.0));
-        snow = max(snow, smoothstep(0.62, 0.8, stuck + 0.45 * facing - 0.1) * min(3.0 * amount, 1.0) * 0.95);
+        snow = max(snow, smoothstep(0.72, 0.86, stuck + 0.45 * facing - 0.1) * min(3.0 * amount, 1.0) * 0.95);
     }
     return snow;
 }

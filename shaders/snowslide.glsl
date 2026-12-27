@@ -25,7 +25,7 @@ vec3 applySnowSlides(vec3 ldr, ivec2 px, ivec2 size) {
     vec3 rd = cameraRayUnjittered(vec2(px), size), camW = cameraWorldMeters();
     float flat2 = max(dot(rd.xz, rd.xz), 1e-4);
     vec2 wind = A.windHere.xy;
-    float speed = length(wind), carry = min(0.7 * speed, 4.0); // m/s the powder drifts
+    float speed = length(wind), carry = min(0.45 * speed, 4.0); // m/s the powder drifts
     vec2 dir = speed > 0.1 ? wind / speed : vec2(1.0, 0.0), side = vec2(-dir.y, dir.x);
     float life = min(4.0, 4.6 / max(carry, 0.1)); // it dissolves before it leaves its cell
     // Cells lie along the wind: a load starts at their windward end.
@@ -57,27 +57,32 @@ vec3 applySnowSlides(vec3 ldr, ivec2 px, ivec2 size) {
                 s = dot(axis, rd.xz) / flat2;
                 y = camW.y + rd.y * s;
                 k = clamp((y - yHead) / max(yTail - yHead, 0.05), 0.0, 1.0);
-                axis = rel + dir * (carry * age * mix(0.25, 1.0, k));
+                axis = rel + dir * (carry * age * mix(0.3, 1.0, sqrt(k)));
             }
-            if (s < 0.6 || s > range) continue;
-            vec2 off = rd.xz * s - axis;
-            float big = 0.6 + 0.7 * hashUnit(h, 6u), wide = big * mix(0.22, 0.35 + 0.3 * age, k);
+            if (s < 0.6 || s > range + 1.0) continue;
+            // Billows: the cloud is torn by eddies as wide as itself, they sink and drift with it.
+            vec3 p = vec3(rd.xz * s - rel - dir * (carry * age), y - top + 0.8 * age).xzy + float(h & 255u);
+            vec2 off = rd.xz * s - axis + (0.25 + 0.2 * age) * vec2(valueNoise3(p * 1.3), valueNoise3(p * 1.3 + 19.0));
+            float big = 0.6 + 0.7 * hashUnit(h, 6u), wide = big * mix(0.3, 0.45 + 0.6 * (1.0 - exp(-0.7 * age)), k);
             float dens = exp(-dot(off, off) / (wide * wide)) * smoothstep(yHead - 0.25, yHead + 0.1, y) * (1.0 - smoothstep(yTail - 0.1, yTail + 0.4 * big, y));
             if (dens < 0.01) continue;
-            vec3 p = vec3(off.x, y - mix(yHead, yTail, k), off.y) + float(h & 255u);
-            float soft = 0.5 + 0.5 * valueNoise3(p * 2.6 + vec3(0.0, age, 0.0)), grain = 0.5 + 0.5 * valueNoise3(p * 16.0);
+            float soft = 0.5 + 0.5 * valueNoise3(p * 2.6), grain = 0.5 + 0.5 * valueNoise3(p * 16.0);
             float lumps = smoothstep(0.62, 0.8, grain) * (1.0 - 0.7 * k) * (1.0 - smoothstep(15.0, 40.0, s));
-            float a = clamp(dens * (0.25 + 1.1 * soft * soft + lumps) / (1.0 + 0.5 * age), 0.0, 1.0) * (1.0 - smoothstep(0.55 * life, life, age));
-            a *= smoothstep(0.6, 1.8, s) * (1.0 - smoothstep(0.7 * RANGE, RANGE, s)) * smoothstep(0.0, 0.3, sceneT - s);
+            float a = clamp(dens * (0.12 + 1.5 * soft * soft + lumps) / (1.0 + 0.5 * age), 0.0, 1.0) * (1.0 - smoothstep(0.55 * life, life, age));
+            a *= smoothstep(0.6, 1.8, s) * (1.0 - smoothstep(0.7 * RANGE, RANGE, s)) * smoothstep(-0.7 * wide, 0.7 * wide, sceneT - s);
             vec3 w = camW + rd * s;
             float lit = A.volume.x > 0.5 && (U.flags.x & FEATURE_SHADOWS) != 0u ? sunShadowMapVisibility(w) : 1.0;
             float phase = 0.5 + 0.9 * pow(max(dot(rd, U.sunDir.xyz), 0.0), 6.0); // sparkles against the sun
-            sum += (1.0 - acc) * a * A.snowSurface.rgb * (skyAmbient() + U.sunColor.rgb * U.sunDir.w * cloudShadow(w) * lit * phase);
+            sum += (1.0 - acc) * a * U.sunColor.rgb * U.sunDir.w * cloudShadow(w) * lit * phase;
             acc += (1.0 - acc) * a;
         }
         if (tNext.x < tNext.y) { tCell = tNext.x; tNext.x += tDelta.x; c.x += stepI.x; }
         else { tCell = tNext.y; tNext.y += tDelta.y; c.y += stepI.y; }
     }
     if (acc <= 2e-3) return ldr;
-    return mix(ldr, aces(sum / acc * U.skyHorizon.w * E.exposure), acc);
+    // The sky lights it like the snow on the ground.
+    vec3 sky = skyColor(vec3(0.0, 1.0, 0.0), 0.0);
+    for (int i = 0; i < 3; ++i) sky += skyColor(vec3(0.8 * cos(2.0944 * float(i)), 0.6, 0.8 * sin(2.0944 * float(i))), 0.0);
+    sum = A.snowSurface.rgb * (sum / acc + 0.25 * sky * U.sunColor.w * U.lighting.y);
+    return mix(ldr, aces(sum * U.skyHorizon.w * E.exposure), acc);
 }
