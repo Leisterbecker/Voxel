@@ -273,6 +273,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         sky_.tornado = &tornado_;
         if (wj.contains("body")) bodyClimate_.params.load(wj.at("body"));
         weather_.setSandStorm(&sandStorm_);
+        if (const auto& d = assetJson_.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]); // D-G51
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
@@ -1362,6 +1363,7 @@ int Game::run() {
         farField_.update(dvec2(eye.x, eye.z), *generator_, [this](std::function<void()> job) { jobs_->submit(800.0f, std::move(job), "Fernfeld"); }); // D-R27
         renderer_.setFarField(farField_.rings());
         updateFogBase(eye, dt);
+        updateDunes(dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
         if (inspector_.open) inspector_.update(inspectorContext());
@@ -1487,6 +1489,25 @@ int Game::run() {
         prof::endFrame();
     }
     return console_->timeouts() > 0 ? 1 : 0;
+}
+
+// Wandering dunes (D-G51): the wind of the game moves them, in scripts they stand where they began.
+void Game::updateDunes(float dt) {
+    if (!generator_->movesDunes()) return;
+    const double now = weather_.day() + hour_ / 24.0;
+    const bool simulated = weather_.source() == WeatherController::Source::Simulation;
+    if (simulated && timeRuns_) {
+        const double jump = duneClock_ < 0.0 ? 0.0 : now - duneClock_;
+        if (std::abs(jump) > 0.2) duneMotion_.skip(static_cast<float>(jump)); // the day was set
+        // Sand only flies where it is dry; elsewhere the dunes far away have their ordinary wind.
+        const float hours = dt / 60.0f * timeSpeed_;
+        duneMotion_.advance(hours, sandStorm_.dryness() > 0.3f ? weather_.state().windSpeed : duneMotion_.usual);
+    }
+    duneClock_ = now;
+    const float shift = duneMotion_.shift();
+    if (std::abs(shift - generator_->sandShift()) < 0.5f * duneMotion_.step || !world_->sandSettled()) return; // one step at a time
+    generator_->setSandShift(shift);
+    world_->sandMoved();
 }
 
 void Game::updatePlaceMood(dvec2 p, float dt) {

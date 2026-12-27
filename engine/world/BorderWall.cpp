@@ -101,6 +101,7 @@ bool WorldGenerator::wallNearBox(double x0, double z0, double x1, double z1) con
 
 // A piece of 4 m, found by the axis the wall mostly follows, its index along it and roughly where it crosses.
 const WorldGenerator::WallSegment& WorldGenerator::wallSegment(bool alongX, i64 index, double across) const {
+    const SandScope still(0.0f); // remembered: dunes where they began (D-G51)
     const double len = SEGMENT / voxelSize_;
     const u64 key = hash3(index, alongX ? 1 : 0, static_cast<i64>(std::floor(across / (40.0 * len))), 0xB0D3);
     {

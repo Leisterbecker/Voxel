@@ -1,0 +1,116 @@
+// Wandering dunes (D-G51): do the loaded chunks follow them, and what does it cost?
+//   dunetest x z [step_m] [steps]
+// Loads a small world at the place (m), lets the dunes walk and compares the chunks in memory with freshly made ones;
+// checks that an edit survives and that the way back gives the first world again. Exit code 1 if something differs.
+#include "core/JobSystem.hpp"
+#include "core/Paths.hpp"
+#include "world/World.hpp"
+#include "world/WorldGenerator.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <nlohmann/json.hpp>
+#include <thread>
+
+using namespace vox;
+
+struct Sink : ChunkGpuSink {
+    u32 next = 0;
+    size_t uploads = 0, bytes = 0;
+    u32 uploadChunk(const Chunk& c) override { return ++uploads, bytes += c.denseBrickCount() * 1024, next++; }
+    void freeChunk(u32) override {}
+    void uploadGrid(int, const std::vector<u32>&, i64vec3) override {}
+};
+
+int main(int argc, char** argv) {
+    const double x = argc > 1 ? atof(argv[1]) : 0, z = argc > 2 ? atof(argv[2]) : 0;
+    const float step = argc > 3 ? static_cast<float>(atof(argv[3])) : 0.3f;
+    const int steps = argc > 4 ? atoi(argv[4]) : 4;
+    auto load = [](const char* n) { return nlohmann::json::parse(paths::readText(paths::asset(n)), nullptr, true, true); };
+    MaterialRegistry mats;
+    mats.loadFromJson(load("materials.json"));
+    StructureLibrary structures;
+    structures.load(load("structures.json"), mats, 6, 0.1f);
+    WorldGenerator gen(load("worldgen.json"), load("biomes.json"), load("caves.json"), load("underwater.json"), mats, structures, 0.1f, 6);
+    // Asked in another order and at other times: shows whether something remembered depends on the dunes of the moment.
+    WorldGenerator other(load("worldgen.json"), load("biomes.json"), load("caves.json"), load("underwater.json"), mats, structures, 0.1f, 6);
+    JobSystem jobs(0);
+    Sink sink;
+    WorldSettings ws;
+    ws.levels = 6, ws.grid = ivec3(16, 10, 16);
+    World world(ws, gen, mats, jobs, sink);
+    using clock = std::chrono::steady_clock;
+    dvec3 cam(x * 10, 0, z * 10);
+    cam.y = gen.surfaceAt(cam.x, cam.z).height + 16;
+    auto settle = [&] {
+        const auto t = clock::now();
+        double worst = 0;
+        do {
+            const auto u = clock::now();
+            world.update(cam);
+            worst = std::max(worst, std::chrono::duration<double, std::milli>(clock::now() - u).count());
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        } while (world.stats().pendingJobs || world.stats().chunkJobs || world.stats().staleChunks);
+        world.update(cam);
+        std::printf("  %.2f s, longest update %.1f ms, ", std::chrono::duration<double>(clock::now() - t).count(), worst);
+        return 0;
+    };
+    // Chunks of every level around the camera against new ones; returns how many differ.
+    auto check = [&](bool strict) {
+        other.setSandShift(gen.sandShift());
+        size_t differ = 0, seen = 0, voxels = 0;
+        const World::LevelView v = world.levelView(0);
+        std::vector<i64vec3> keys;
+        for (i64 k = 0; k < ws.grid.z; ++k)
+            for (i64 j = 0; j < ws.grid.y; ++j)
+                for (i64 i = 0; i < ws.grid.x; ++i) keys.push_back(v.gridMin + i64vec3(i, j, k));
+        std::vector<u32> bad(keys.size());
+        std::vector<std::thread> pool;
+        std::atomic<size_t> next{0};
+        for (unsigned t = 0; t < std::thread::hardware_concurrency(); ++t)
+            pool.emplace_back([&] {
+                for (size_t n; (n = next++) < keys.size();) {
+                    if (world.modifiedChunks().count(keys[n])) continue;
+                    const auto r = other.generate(0, keys[n]);
+                    MaterialId u;
+                    bool loaded;
+                    const Chunk* c = world.chunk0(keys[n], u, loaded);
+                    if (!loaded) continue;
+                    for (int q = 0; q < CHUNK_VOLUME; ++q) {
+                        const int vx = q % 32, vy = q / 32 % 32, vz = q / 1024;
+                        bad[n] += (c ? c->get(vx, vy, vz) : u) != (r.chunk ? r.chunk->get(vx, vy, vz) : r.uniform);
+                    }
+                }
+            });
+        for (auto& t : pool) t.join();
+        for (size_t n = 0; n < keys.size(); ++n) seen++, differ += bad[n] > 0, voxels += bad[n];
+        std::printf("%zu chunks looked at, %zu differ (%zu voxels)%s\n", seen, differ, voxels, strict && differ ? "  WRONG" : "");
+        return strict ? differ : 0;
+    };
+    std::printf("moving sand here %.2f, ground %.1f m\nload:\n", gen.movingSand(cam.x, cam.z), gen.surfaceAt(cam.x, cam.z).height * 0.1);
+    settle();
+    size_t wrong = check(true);
+    const dvec3 dig(cam.x + 30, gen.surfaceAt(cam.x + 30, cam.z).height, cam.z), post(cam.x - 40, gen.surfaceAt(cam.x - 40, cam.z).height + 6, cam.z);
+    const MaterialId wood = mats.id("planks");
+    world.editSphere(dig, 8, AIR);
+    world.editSphere(post, 5, wood);
+    float shift = 0;
+    for (int i = 0; i <= steps; ++i) {
+        shift = i < steps ? shift + step : 0.0f; // at the end all the way back
+        const size_t before = sink.uploads, bytes = sink.bytes;
+        const u64 made = world.stats().chunksGenerated;
+        gen.setSandShift(shift);
+        const auto q = clock::now();
+        world.sandMoved();
+        const double ms = std::chrono::duration<double, std::milli>(clock::now() - q).count();
+        std::printf("shift %.1f m (queue %.1f ms, %zu stale), ground %.1f m\n", shift, ms, world.stats().staleChunks, gen.surfaceAt(cam.x, cam.z).height * 0.1);
+        settle();
+        std::printf("%llu chunks made, %zu uploads, %.1f MB, ", static_cast<unsigned long long>(world.stats().chunksGenerated - made), sink.uploads - before, (sink.bytes - bytes) / 1048576.0);
+        wrong += check(true);
+        const bool hole = world.voxel(floorToVoxel(dig) - i64vec3(0, 5, 0)) == AIR, built = world.voxel(floorToVoxel(post)) == wood;
+        if (!hole || !built) std::printf("  edit lost: hole %d, post %d\n", hole, built), ++wrong;
+    }
+    std::printf(wrong ? "FAILED\n" : "ok\n");
+    return wrong ? 1 : 0;
+}

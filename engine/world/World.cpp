@@ -10,6 +10,10 @@
 
 namespace vox {
 
+namespace {
+constexpr float STALE = 1e7f; // priority of chunks that are only out of date: after all missing ones
+}
+
 World::World(const WorldSettings& settings, const WorldGenerator& generator, const MaterialRegistry& materials,
              JobSystem& jobs, ChunkGpuSink& gpu)
     : settings_(settings), generator_(generator), materials_(materials), jobs_(jobs), gpu_(gpu) {
@@ -65,7 +69,7 @@ World::MemoryStats World::memoryStats() const {
         }
     for (const auto& [key, c] : modified_) {
         m.modifiedChunks++;
-        bytes += sizeof(Chunk) + static_cast<double>(c->denseBrickCount()) * sizeof(Brick); // may be shared with level 0
+        bytes += sizeof(Chunk) + static_cast<double>(c.chunk->denseBrickCount()) * sizeof(Brick); // may be shared with level 0
     }
     m.cpuMB = bytes / 1048576.0;
     return m;
@@ -146,6 +150,7 @@ void World::releaseGpu(Entry& e) {
 
 void World::update(dvec3 camera) {
     VOX_PROFILE_SCOPE("Welt-Update");
+    camera_ = camera;
     const i64vec3 camVoxel = floorToVoxel(camera);
     for (int l = 0; l < settings_.levels; ++l) {
         Level& level = levels_[l];
@@ -167,6 +172,7 @@ void World::update(dvec3 camera) {
     }
     chunksGenerated_ += done.size();
     lastCompleted_ = done.size();
+    u32 late = 0;
     for (Completed& c : done) {
         Level& level = levels_[c.level];
         auto it = level.chunks.find(c.key);
@@ -179,18 +185,28 @@ void World::update(dvec3 camera) {
             level.chunks.erase(it);
             continue;
         }
+        if (inTarget && !e.ready) level.missing--;
+        // A chunk of the dunes made again (D-G51): often nothing in it has changed.
+        const bool unchanged = e.ready && e.chunk && c.result.chunk && e.gpu != ChunkGpuSink::INVALID && e.chunk->same(*c.result.chunk);
+        if (!unchanged) releaseGpu(e);
         e.ready = true;
+        e.stale = false;
+        e.sandShift = c.result.sandShift * generator_.voxelSize();
+        e.sandGap = c.result.sandGap;
         e.uniform = c.result.uniform;
-        if (c.result.chunk) e.chunk = std::shared_ptr<Chunk>(std::move(c.result.chunk));
+        if (!unchanged) e.chunk = std::shared_ptr<Chunk>(std::move(c.result.chunk));
         if (c.level > 0) applyModifications(c.level, c.key, e);
+        else if (modified_.count(c.key)) keepEdits(c.key, e, e.chunk, e.uniform);
         ensureGpu(c.level, c.key, e);
-        if (inTarget) level.missing--;
+        if (behindSand(c.level, e)) late |= 1u << c.level; // they went on while the job ran
         if (inCommitted) {
             level.slots[slotIndex(c.key)] = slotValue(e);
             level.gridDirty = true;
         }
     }
 
+    for (int l = 0; l < settings_.levels; ++l)
+        if (late >> l & 1) queueStale(l, camera);
     dispatch();
     retryUploads();
     for (int l = 0; l < settings_.levels; ++l) {
@@ -222,7 +238,8 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                 if (inserted && l == 0) {
                     if (auto m = modified_.find(key); m != modified_.end()) {
                         e.ready = true;
-                        e.chunk = m->second;
+                        e.chunk = m->second.chunk;
+                        e.sandShift = m->second.sandShift, e.sandGap = m->second.sandGap;
                         ensureGpu(l, key, e);
                         continue;
                     }
@@ -234,8 +251,62 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                 // Near chunks first; coarse levels slightly favored so the horizon fills early.
                 level.queue.push_back({static_cast<float>(dist / (1.0 + 0.6 * l)), key});
             }
-    std::sort(level.queue.begin(), level.queue.end(),
-              [](const Queued& a, const Queued& b) { return a.priority > b.priority; });
+    queueStale(l, camera);
+}
+
+// More than a step behind the dunes? A step is 0.3 m, coarse levels wait for a voxel of theirs.
+bool World::behindSand(int l, const Entry& e) const {
+    if (e.sandGap < 0.0f) return false;
+    const float vs = generator_.voxelSize(), moved = std::abs(generator_.sandShift() - e.sandShift);
+    // The surface cannot have come closer than by the way the dunes went.
+    return moved >= std::max(0.29f, 0.99f * vs * static_cast<float>(1 << l)) && e.sandGap * vs <= moved + 1.0f;
+}
+
+bool World::sandSettled() const {
+    if (sandMoves_)
+        for (const Level& level : levels_)
+            if (std::any_of(level.queue.begin(), level.queue.end(), [](const Queued& q) { return q.priority >= STALE; })) return false;
+    return true;
+}
+
+void World::sandMoved() {
+    sandMoves_ = true;
+    for (int l = 0; l < settings_.levels; ++l) queueStale(l, camera_);
+}
+
+// Puts the chunks that are behind the dunes into the queue, after everything that is still missing, and sorts it.
+void World::queueStale(int l, dvec3 camera) {
+    Level& level = levels_[l];
+    const double chunkVoxels = static_cast<double>(static_cast<i64>(CHUNK_SIZE) << l);
+    if (sandMoves_) {
+        level.queue.erase(std::remove_if(level.queue.begin(), level.queue.end(), [](const Queued& q) { return q.priority >= STALE; }), level.queue.end());
+        for (auto& [key, e] : level.chunks) {
+            if (!e.ready || e.submitted) continue; // a running job is looked at when it is done
+            e.stale = behindSand(l, e);
+            if (!e.stale) continue;
+            const double dist = glm::length((dvec3(key) + 0.5) * chunkVoxels - camera);
+            level.queue.push_back({STALE + static_cast<float>(dist / (1.0 + 0.6 * l)), key});
+        }
+    }
+    std::sort(level.queue.begin(), level.queue.end(), [](const Queued& a, const Queued& b) { return a.priority > b.priority; });
+}
+
+// A level-0 chunk the player worked on was made again because the dunes moved (D-G51): what differs from the old ground
+// is the player's and stays, the rest follows the sand.
+void World::keepEdits(const i64vec3& key, Entry& e, std::shared_ptr<Chunk> fresh, MaterialId uniform) {
+    Modified& m = modified_[key];
+    auto merged = std::make_shared<Chunk>();
+    for (int z = 0; z < CHUNK_SIZE; ++z)
+        for (int y = 0; y < CHUNK_SIZE; ++y)
+            for (int x = 0; x < CHUNK_SIZE; ++x) {
+                const MaterialId now = m.chunk->get(x, y, z), was = m.base ? m.base->get(x, y, z) : m.baseUniform;
+                merged->set(x, y, z, now != was ? now : fresh ? fresh->get(x, y, z) : uniform);
+            }
+    merged->optimize();
+    m.chunk = merged;
+    m.base = std::move(fresh), m.baseUniform = uniform;
+    m.sandShift = e.sandShift, m.sandGap = e.sandGap;
+    e.chunk = std::move(merged);
 }
 
 void World::submitChunk(int l, const i64vec3& key, float priority) {
@@ -268,7 +339,7 @@ void World::dispatch() {
             while (!level.queue.empty()) { // drop stale entries
                 const Queued& q = level.queue.back();
                 auto it = level.chunks.find(q.key);
-                if (it != level.chunks.end() && !it->second.ready && !it->second.submitted) break;
+                if (it != level.chunks.end() && (!it->second.ready || it->second.stale) && !it->second.submitted) break;
                 level.queue.pop_back();
             }
             if (!level.queue.empty() && (best < 0 || level.queue.back().priority < levels_[best].queue.back().priority))
@@ -494,7 +565,7 @@ void World::downsampleInto(Chunk& coarse, int l, const i64vec3& coarseKey, const
 void World::applyModifications(int l, const i64vec3& key, Entry& e) {
     const i64 factor = i64(1) << l;
     bool changed = false;
-    for (const auto& [key0, chunk] : modified_) {
+    for (const auto& [key0, edit] : modified_) {
         if (floorDiv(key0, factor) != key) continue;
         if (!e.chunk) {
             e.chunk = std::make_shared<Chunk>();
@@ -503,7 +574,7 @@ void World::applyModifications(int l, const i64vec3& key, Entry& e) {
                     for (int y = 0; y < CHUNK_SIZE; ++y)
                         for (int x = 0; x < CHUNK_SIZE; ++x) e.chunk->set(x, y, z, e.uniform);
         }
-        downsampleInto(*e.chunk, l, key, key0, *chunk);
+        downsampleInto(*e.chunk, l, key, key0, *edit.chunk);
         changed = true;
     }
     if (changed) {
@@ -528,6 +599,9 @@ void World::editSphere(dvec3 center, float radius, MaterialId material) {
                 auto it = level0.chunks.find(key);
                 if (it == level0.chunks.end() || !it->second.ready) continue;
                 Entry& e = it->second;
+                Modified before; // the ground without the player's work, where dunes will move it (D-G51)
+                const bool keep = e.sandGap >= 0.0f && !modified_.count(key);
+                if (keep) before = {nullptr, e.chunk ? std::shared_ptr<const Chunk>(e.chunk->clone()) : nullptr, e.uniform, e.sandShift, e.sandGap};
                 if (!e.chunk) {
                     e.chunk = std::make_shared<Chunk>();
                     if (e.uniform != AIR)
@@ -552,7 +626,8 @@ void World::editSphere(dvec3 center, float radius, MaterialId material) {
                             changed = true;
                         }
                 if (!changed) continue;
-                modified_[key] = e.chunk;
+                if (keep) modified_[key] = std::move(before);
+                modified_[key].chunk = e.chunk;
                 refreshEntry(0, key, e);
                 touched.push_back(key);
             }
@@ -576,7 +651,7 @@ void World::editSphere(dvec3 center, float radius, MaterialId material) {
                         for (int y = 0; y < CHUNK_SIZE; ++y)
                             for (int x = 0; x < CHUNK_SIZE; ++x) e.chunk->set(x, y, z, e.uniform);
             }
-            downsampleInto(*e.chunk, l, key, key0, *modified_[key0]);
+            downsampleInto(*e.chunk, l, key, key0, *modified_[key0].chunk);
             refreshEntry(l, key, e);
             any = true;
         }
@@ -598,6 +673,9 @@ World::Stats World::stats() const {
     s.chunkJobs = static_cast<size_t>(std::max(inFlight_->load(), 0));
     s.pendingJobs = jobs_.pending() + s.queuedChunks;
     s.modifiedChunks = modified_.size();
+    if (sandMoves_)
+        for (const Level& level : levels_)
+            for (const auto& [key, e] : level.chunks) s.staleChunks += e.stale;
     return s;
 }
 

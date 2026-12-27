@@ -159,6 +159,7 @@ void WorldGenerator::loadSpots(const nlohmann::json& j, const std::function<int(
 
 // The spot of a cell, remembered per thread: every column asks for the same few cells again and again.
 const WorldGenerator::SpotCell& WorldGenerator::spotCell(int size, i64 cx, i64 cz) const {
+    const SandScope still(0.0f); // D-G51
     struct Entry {
         u64 generation = 0;
         int size = -1;
@@ -279,6 +280,7 @@ WorldGenerator::SpotHit WorldGenerator::applySpots(Composed& c, double x, double
         float t = glm::length(q) / cell.radius;
         t *= 1.0f + 0.32f * vnoise(x, z, cell.radius * 0.75f + 3.0f, cell.hash) + 0.14f * vnoise(x, z, cell.radius * 0.2f + 2.0f, cell.hash + 1);
         t = std::max(t, glm::length(d) / reach); // never beyond the cell
+        if (c.sandMoved != 0.0f) t = std::max(t, smooth(0.3f, 1.2f, std::abs(c.sandMoved) * voxelSize_)); // a dune went over it (D-G51)
         if (t >= 1.0f) continue;
         const SpotKind& k = spotKinds_[cell.kind];
         if (cell.rise != 0.0f) c.rawHeight += cell.rise * (1.0f - smooth(0.15f, 1.0f, t)) * (1.0f + 0.35f * vnoise(x, z, cell.radius * 0.35f + 3.0f, cell.hash + 2));

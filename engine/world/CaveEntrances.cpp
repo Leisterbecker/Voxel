@@ -26,6 +26,7 @@ u64 entranceKey(i64 cx, i64 cz) { return hash3(cx, 0x0CA7E, cz, 0xE47A); }
 } // namespace
 
 const CaveEntrance& WorldGenerator::entrance(i64 cellX, i64 cellZ) const {
+    const SandScope still(0.0f); // remembered: dunes where they began (D-G51)
     const u64 key = entranceKey(cellX, cellZ);
     {
         std::lock_guard lock(settlementMutex_);

@@ -399,8 +399,21 @@ public:
     struct Result {
         std::unique_ptr<Chunk> chunk; // null if the chunk is uniform
         MaterialId uniform = AIR;
+        // Wandering dunes (D-G51): how far (voxels) the dunes had moved when the chunk was made, and how far above or below
+        // their surface it lies; < 0 = no dunes here, the chunk never changes.
+        float sandShift = 0.0f, sandGap = -1.0f;
     };
     Result generate(int level, i64vec3 chunkCoord) const;
+
+    // Wandering dunes (D-G51): the dunes of the sand seas have moved this far (m) along the prevailing wind. The ground is a
+    // function of the seed and this one number; places and everything found once per cell belong to a shift of 0.
+    // Thread-safe. World::sandMoved() refreshes the loaded chunks.
+    void setSandShift(float meters) { sandShift_ = dunes_.enabled ? meters / voxelSize_ : 0.0f; }
+    float sandShift() const { return sandShift_.load() * voxelSize_; }
+    // 0..1: share of dunes that move at a position (0 outside sand seas and around places), a hint for the game.
+    float movingSand(double x, double z) const;
+    bool movesDunes() const { return dunes_.enabled; }
+    float duneWindAngle() const { return dunes_.windAngle; } // radians, towards +x, +z
 
     struct SurfaceInfo {
         float height = 0;     // level-0 voxels
@@ -713,6 +726,8 @@ private:
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
         float position = 0.0f; // 1 crest .. -1 foot (D-G50)
         vec2 gradient{0.0f};
+        bool dunes = false;      // in a sand sea, and
+        float sandMoved = 0.0f;  // voxels the wandering dunes stand higher here than where they began (D-G51)
     };
     struct House {
         dvec2 pos;
@@ -899,6 +914,8 @@ private:
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
+        bool dunes = false;                      // sand that wanders (D-G51) ...
+        float sandShift = 0.0f;                  // ... as far (voxels) as when the column was built
     };
     enum ColumnFlags : u8 {
         COL_PATH = 1, COL_RIVERBED = 2,
@@ -1836,15 +1853,28 @@ private:
     } dunes_;
     void loadDunes(const nlohmann::json& j, int sandBiome);
     float duneSea(const Raw& r, double x, double z) const;
-    float duneHeight(double x, double z, float sea) const;
+    float duneHeight(double x, double z, float sea, float shift = 0.0f) const;
+    // Terrain as it is now, with the dunes `shift` voxels on their way (D-G51). Without a scope the dunes lie where they
+    // began: for everything remembered per cell, whose answer must not depend on when it was asked for.
+    struct SandScope {
+        explicit SandScope(float shift);
+        ~SandScope();
+        float before;
+    };
+    static float scopeShift();
+    float sandFree(double x, double z) const; // 0 at places, 1 where the dunes move freely
+    std::atomic<float> sandShift_{0.0f}; // voxels
     float sandDrift(int biome, i64 x, i64 z) const; // voxels of sand against a place there, 0 outside the desert
     // Sand on dry ground: thins out towards streams and lakes (waterDist in voxels).
-    float dunesAt(const Raw& r, double x, double z, float waterDist) const {
+    float dunesAt(const Raw& r, double x, double z, float waterDist, float* still = nullptr) const {
         const float sea = duneSea(r, x, z);
         if (sea <= 0.0f) return 0.0f;
         const float t = std::clamp((waterDist * voxelSize_ - 18.0f) / 80.0f, 0.0f, 1.0f); // (the distance ends at ~100 m)
-        return duneHeight(x, z, sea * t * t * (3.0f - 2.0f * t));
+        return dunesNow(x, z, sea * t * t * (3.0f - 2.0f * t), still);
     }
+    // `still`: the height where the dunes began.
+    float dunesNow(double x, double z, float sea, float* still) const;
+    Result makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col) const;
     float sinkholes(double x, double z, float amount) const;
     float rockCity(double x, double z, float amount) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;

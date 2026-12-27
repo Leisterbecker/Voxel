@@ -248,6 +248,8 @@ bool Game::reloadAssets(bool forceRebuild) {
     body.position = tr.position;
     body.velocity = dvec3(0);
     worldSettings_ = a.world;
+    if (const auto& d = a.json.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]);
+    generator_->setSandShift(duneMotion_.shift()); // D-G51
     gpuWorld_.shutdown();
     initGpuWorld(a.json.settings);
     renderer_.rebindWorld();

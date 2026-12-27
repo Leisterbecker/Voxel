@@ -152,6 +152,7 @@ WorldGenerator::RegionColumn WorldGenerator::regionColumn(i64 cx, i64 cz) const 
         std::shared_lock lock(regionMutex_);
         if (auto it = regionColumns_.find(key); it != regionColumns_.end()) return it->second;
     }
+    const SandScope still(0.0f); // remembered: dunes where they began (D-G51)
     RegionColumn c;
     const double x = (static_cast<double>(cx) + 0.5) * regionSize_.x, z = (static_cast<double>(cz) + 0.5) * regionSize_.z;
     const Raw raw = sampleRaw(x, z);
