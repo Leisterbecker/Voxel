@@ -110,6 +110,7 @@ struct SurfaceBiome {
         int biome = -1;
         float scale = 0.0f, threshold = 1.0f;
         float share = 0.0f; // of the area (landscape types scale it, D-G23)
+        float flat = 0.0f;  // only on ground up to this slope (salt flats, clay pans, D-G49), 0 = anywhere
         float steep = 0.0f; // more of it on steep ground (added to the noise): places that were never logged (D-G31)
         u64 seed = 0;
     };
@@ -1742,14 +1743,19 @@ private:
     struct DryParams {
         bool enabled = false;
         int source = -1; // the climate biome that stands for all badlands
+        int yardang = -1; // micro-biome with clay hulls shaped by the wind
         std::vector<std::array<int, 4>> parts; // per biome: micro-biome of the washes, domes, pillars, tops, -1 = the biome itself
+        float basinScale = 1.0f, basinFrom = 2.0f; // voxels, threshold of the noise
+        vec2 basinClimate{9.0f, 0.5f};             // up to this annual mean and dryness
         float patchy = 0.3f; // share of the local climate noise in their outline
         vec2 ridge{16, 64}, dome{8, 28}, pillar{17, 48}, butte{34, 125}, gorge{14, 48}; // heights, m
     } dry_;
     void loadDryLand(const nlohmann::json& def, const std::function<int(const std::string&)>& biomeIndex);
     float badlandShare(const Raw& r, float h) const;
+    float dryBasin(const Raw& r, double x, double z) const; // 0..1: wide level basins of the cold deserts
     float dryForm(const Raw& r, double x, double z, float h, float waterDist, DryPart& part) const; // voxels above the ground
     int dryBiome(int biome, DryPart part) const;
+    float yardangs(int biome, double x, double z, const LandMix& land) const; // voxels
     static float rainGullies(dvec2 at, vec2 gradient, float wave, int octaves, float depth, u64 seed); // m
     // Volcanic land (Volcanic.cpp, D-G49).
     struct GreatVolcano {

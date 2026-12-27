@@ -7,8 +7,9 @@
     "biomes": { "raised": "raised_bog", "string": "string_bog", "palsa": "palsa_mire", "fen": "fen", "carr": "alder_carr", "blanket": "blanket_bog", "gully": "peat_gully" }
   },
   "dryLand": {
-    "//": "Badlands (D-G49, DryLand.cpp): Formen auf trockenem Boden nach der Hydrologie; welche Badlands ein Gestein hat und wie viel von jeder Form, steht unter geology.types[].badlands (gullies Rinnen und Grate, domes Tonhuegel, pillars Zinnen am Plateaurand, buttes Tafelfelsen, gorges Loessschluchten). source = Klimabiom, das fuer alle steht; patchy = Anteil des oertlichen Klimarauschens am Umriss (1 = kleine Flecken); Hoehen in m [kleinste, groesste]; parts = Mikrobiome der Talboeden (wash), Huegel (dome), Pfeiler (pillar), Hochflaechen (top).",
-    "enabled": true, "source": "badlands", "patchy": 0.3, "ridge": [16, 64], "dome": [8, 28], "pillar": [17, 48], "butte": [34, 125], "gorge": [14, 48],
+    "//": "Badlands (D-G49, DryLand.cpp): Formen auf trockenem Boden nach der Hydrologie; welche Badlands ein Gestein hat und wie viel von jeder Form, steht unter geology.types[].badlands (gullies Rinnen und Grate, domes Tonhuegel, pillars Zinnen am Plateaurand, buttes Tafelfelsen, gorges Loessschluchten). source = Klimabiom, das fuer alle steht; patchy = Anteil des oertlichen Klimarauschens am Umriss (1 = kleine Flecken); Hoehen in m [kleinste, groesste]; basins = weite ebene Becken der Kaeltewuesten (Anteil, Groesse, bis zu diesem Jahresmittel und Verhaeltnis Niederschlag / Trockengrenze); yardangs = Mikrobiom mit Windhoeckern aus Seeton; parts = Mikrobiome der Talboeden (wash), Huegel (dome), Pfeiler (pillar), Hochflaechen (top).",
+    "enabled": true, "source": "badlands", "yardangs": "yardang_field",
+    "basins": { "share": 0.5, "scaleKm": 16, "mean": 9, "humidity": 0.5 }, "patchy": 0.3, "ridge": [16, 64], "dome": [8, 28], "pillar": [17, 48], "butte": [34, 125], "gorge": [14, 48],
     "parts": {
       "red_badlands": { "wash": "red_wash", "pillar": "red_pillars", "top": "red_tops" },
       "grey_badlands": { "wash": "grey_wash", "dome": "painted_hills", "pillar": "grey_pillars", "top": "grey_tops" },

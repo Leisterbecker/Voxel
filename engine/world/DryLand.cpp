@@ -30,6 +30,12 @@ void WorldGenerator::loadDryLand(const nlohmann::json& def, const std::function<
             if (parts.contains(keys[i])) q[i] = biomeIndex(parts[keys[i]].get<std::string>());
     }
     const auto v2 = [&](const char* key, vec2 d) { return def.contains(key) ? vec2(def[key][0].get<float>(), def[key][1].get<float>()) : d; };
+    if (def.contains("yardangs")) p.yardang = biomeIndex(def["yardangs"].get<std::string>());
+    if (def.contains("basins")) {
+        const auto& b = def["basins"];
+        p.basinScale = b.value("scaleKm", 16.0f) * 1000.0f / voxelSize_, p.basinFrom = shareThreshold(b.value("share", 0.5f));
+        p.basinClimate = vec2(b.value("mean", 9.0f), b.value("humidity", 0.5f));
+    }
     p.patchy = def.value("patchy", p.patchy);
     p.ridge = v2("ridge", p.ridge), p.dome = v2("dome", p.dome), p.pillar = v2("pillar", p.pillar), p.butte = v2("butte", p.butte), p.gorge = v2("gorge", p.gorge);
     for (RockType& t : rocks_) {
@@ -57,6 +63,17 @@ float WorldGenerator::badlandShare(const Raw& r, float h) const {
     const float t = r.tSea - lapseVox_ * std::max(h, 0.0f);
     for (const auto& [id, to] : zonesOf_[dry_.source]) taken = std::max(taken, zoneWeight(zones_[id], r, t, h));
     return w * std::clamp(1.0f - 3.0f * taken, 0.0f, 1.0f);
+}
+
+// Where the air is cold and dry the ranges stand around wide basins filled up with their own rubble. Regional climate only.
+float WorldGenerator::dryBasin(const Raw& r, double x, double z) const {
+    const DryParams& p = dry_;
+    if (!p.enabled || p.basinFrom > 1.5f || r.coast > -4.0f) return 0.0f;
+    const float t = r.tSea - lapseVox_ * std::max(r.planet, 0.0f), dry = r.precip / (20.0f * std::max(t, 0.0f) + 200.0f);
+    float w = (1.0f - smoothstep(p.basinClimate.x - 1.5f, p.basinClimate.x + 1.0f, t)) * (1.0f - smoothstep(p.basinClimate.y - 0.06f, p.basinClimate.y + 0.06f, dry));
+    if (w <= 0.0f) return 0.0f;
+    const float n = vnoise(x, z, p.basinScale, 0xD970) + 0.35f * vnoise(x, z, p.basinScale * 0.25f, 0xD971) + 0.1f * vnoise(x, z, p.basinScale * 0.05f, 0xD972);
+    return w * smoothstep(p.basinFrom, p.basinFrom + 0.3f, n);
 }
 
 // Rain on a slope (m, gradient `g` in m per m): gullies run down it side by side and join, each octave follows the slope the
@@ -213,6 +230,26 @@ float WorldGenerator::dryForm(const Raw& r, double x, double z, float h, float w
     if (best < 1.6f && floor * share > 0.35f) part = DryPart::Wash;
     if (best < 0.8f && part != DryPart::Wash) part = DryPart::None;
     return smoothstep(0.0f, 0.2f, w) * std::max(best, 0.0f) * mpv;
+}
+
+// Yardangs: hulls of old lake clay, all pointing downwind, blunt in front and tapering behind. Height in voxels.
+float WorldGenerator::yardangs(int biome, double x, double z, const LandMix& land) const {
+    if (biome != dry_.yardang || biome < 0) return 0.0f;
+    const float mpv = 1.0f / voxelSize_;
+    float inside = 0.0f; // from the edge of the micro-biome, so the hulls grow out of the plain
+    for (const auto& p : surface_[rootBiome(biome)].patches) {
+        if (p.biome != biome) continue;
+        const float f = land.n ? landBlend(land, [&](const LandFx& fx) { return fx.patch[p.biome]; }) : 1.0f;
+        inside = vnoise(x, z, p.scale, p.seed) + 0.2f * vnoise(x, z, p.scale * 0.2f, p.seed + 1) - (f != 1.0f ? shareThreshold(p.share * f) : p.threshold);
+    }
+    const float ca = std::cos(dunes_.windAngle), sa = std::sin(dunes_.windAngle);
+    const double bend = 9.0 * mpv * vnoiseTurned(x, z, 260.0f * mpv, 0xD960);
+    const double u = x * ca + z * sa, v = z * ca - x * sa + bend;
+    const float n = vnoise(u / 6.0, v, 15.0f * mpv, 0xD961) + 0.35f * vnoise(u / 5.0, v, 6.0f * mpv, 0xD962);
+    const float ahead = vnoise((u - 7.0 * mpv) / 6.0, v, 15.0f * mpv, 0xD961) - vnoise((u + 7.0 * mpv) / 6.0, v, 15.0f * mpv, 0xD961); // < 0 on the windward end
+    const float hull = smoothstep(0.05f, ahead < 0.0f ? 0.2f : 0.42f, n);
+    const float tall = glm::mix(2.0f, 9.0f, std::clamp(0.5f + 0.7f * vnoiseTurned(x, z, 190.0f * mpv, 0xD963), 0.0f, 1.0f));
+    return smoothstep(0.0f, 0.12f, inside) * tall * hull * (1.0f + 0.1f * vnoise(u / 3.0, v, 3.0f * mpv, 0xD964)) * mpv;
 }
 
 int WorldGenerator::dryBiome(int biome, DryPart part) const {

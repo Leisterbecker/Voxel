@@ -593,7 +593,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             merged.erase("special");
             merged.erase("from");
             nlohmann::json patch = p;
-            for (const char* k : {"scale", "share", "steep", "planetOnly"}) patch.erase(k);
+            for (const char* k : {"scale", "share", "steep", "flat", "planetOnly"}) patch.erase(k);
             merged.merge_patch(patch);
             if (!p.contains("mapColor")) merged.erase("mapColor");
             SurfaceBiome v = parseBiome(merged);
@@ -604,7 +604,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             sp.biome = static_cast<int>(surface_.size());
             sp.scale = p.value("scale", 80.0f) * toVox;
             sp.share = p.value("share", 0.1f);
-            sp.steep = p.value("steep", 0.0f);
+            sp.steep = p.value("steep", 0.0f), sp.flat = p.value("flat", 0.0f);
             sp.threshold = shareThreshold(sp.share);
             sp.seed = std::hash<std::string>{}(v.name) ^ 0x9A7C;
             surface_[bi].patches.push_back(sp);
@@ -1357,6 +1357,7 @@ int WorldGenerator::patchBiome(int biome, double x, double z, const LandMix& lan
         // Irregular outline: a smaller octave frays the edge of the patch.
         float n = vnoise(x, z, p.scale, p.seed);
         if (p.steep > 0.0f) n += p.steep * smoothstep(0.35f, 0.75f, slope);
+        if (p.flat > 0.0f && slope > p.flat) n -= 2.0f * (slope / p.flat - 1.0f);
         if (n < threshold - 0.2f) continue;
         n += 0.2f * vnoise(x, z, p.scale * 0.2f, p.seed + 1);
         if (n > threshold) return p.biome;
@@ -1474,6 +1475,7 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
             if (water <= -1e29f && river <= 0.05f) {
                 coldForms(r, x, z, glm::length(hs.gradient), h, c.biome); // D-G45
                 blanketGullies(x, z, glm::length(hs.gradient), h, c.biome); // D-G48
+                if (dry_.yardang >= 0 && c.biome == dry_.yardang) h += yardangs(c.biome, x, z, r.land); // D-G49
             }
         }
         // Dunes behind the beach (D-G34).

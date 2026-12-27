@@ -151,6 +151,8 @@ float WorldGenerator::singleForms(double x, double z, float h, const Raw& r) con
         if (const ValleyIce v = valleyIce(r); v.ice > 0.0f || v.moraine > 0.0f) h += v.ice + v.moraine;
     if (dunes_.enabled) // sand seas fill wide basins: the hills under them are low (D-G43)
         if (const float sea = duneSea(r, x, z); sea > 0.0f) h = glm::mix(h, r.planet, smoothstep(0.0f, 0.6f, sea));
+    if (const float basin = dryBasin(r, x, z); basin > 0.0f) // wide level basins between the ranges of the cold deserts (D-G49)
+        h = glm::mix(h, r.planet + 0.12f * (h - r.planet), smoothstep(0.0f, 0.7f, basin));
     if (!volcanic_.great.empty()) h += greatVolcanoHeight(x, z); // D-G49
     const LandformParams& p = landforms_;
     if (rock.volcanoes > 0.0f && p.volcanoCell > 0.0) {
