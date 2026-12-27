@@ -108,6 +108,15 @@ struct UnderwaterDef {
         float share = 0.0f, scale = 4000.0f;
     };
     CoralWalls coralWalls;
+    // Seagrass meadows (D-U27): sea bed whose character is one of `replace` (bit mask over sea characters) takes `character`
+    // in patches (`share` of a noise field of `scale` voxels) down to `maxDepth` (soft edge `depthFade`, voxels) and inside the
+    // character's temperature window. An overlay like the coral walls, so the shares of all other characters stay as they were.
+    struct Meadows {
+        int character = -1;
+        u64 replace = 0;
+        float share = 0.0f, scale = 6000.0f, maxDepth = 120.0f, depthFade = 30.0f;
+    };
+    Meadows meadows;
     // River mouths (D-U23): a brackish character in a plume in front of every river that reaches the sea; the plume
     // reaches `reach` + `perWidth` x the river's half width, `stretch` times as far out along the flow as across it.
     struct Estuary {
@@ -228,6 +237,7 @@ struct UnderwaterDef {
         float steepMin = -1.0f;        // D-U25: only on steeper bed (steepness of the finished bed, e.g. canyon walls)
         int reef = 0;                  // D-U7: +1 only on patch reefs, -1 only beside them (sand), 0 anywhere
         float tempMax = 1e30f;         // D-U13: only where the sea temperature is at most this (deg C), e.g. drift ice
+        float tempMin = -1e30f;        // D-U27: only where the sea temperature is at least this (deg C)
         u64 seed = 0;
     };
     std::vector<Flora> flora;
