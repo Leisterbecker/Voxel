@@ -571,6 +571,51 @@ Terrassenebenen, Dächer als Gassen und Plätze der nächsten Ebene. Gilt besond
   Interieur: karg, Eisenbetten, Werktische mit Plänen, Gussformen, Kristalllampen, Masken, Hitzevorhänge aus Metallgeflecht;
   Minen mit Absperrungen und summenden Splittern; erste Verderbnis (violette Adern, Kranke).
 
+### Gruppe 5: Große Völker (abgestimmt 2026-12-27)
+
+* **Vyrden** – Bausatz: lebendes Holz, zu Wänden und Geländern geformt (kaum gesägt, nur Fallholz), Plattformen um die
+  Stämme, Hängebrücken aus Seil und Ranken, Rinden- und Moosdächer, geschwungene Formen ohne rechte Winkel, Licht aus
+  Glühwürmchen-Laternen und Leuchtpilzen; vom Boden kaum zu sehen, Strickleitern einziehbar. Gebäude: Kronenhaus, Stammhaus
+  im hohlen Baum, Baumhalle mit Baumgeist, Wendeltreppen, Wachkanzel, Heilhain, Baumschule, Grabbäume (Tote unter einem
+  Setzling), Mondlichtung für Versammlungen. Ortsformen: Hainsiedlung in der Krone (häufig), Wachkanzel am Waldrand,
+  Einsiedler im Uraltbaum, Grabhain, Taigalager mit Rindenhütten auf niedrigen Plattformen, Quellrast. Interieur: gewachsene
+  runde Wände, Betten in Astgabeln, Regale aus Wurzeln, Samen- und Kräutergläser, Bogenbauer-Werkbank, Harfen, Rindenbücher.
+* **Nereth** – Bausatz: in Formen gezüchtete Korallen, Steine alter Schreinruinen, Perlmutt, Schwammwände, Tangvorhänge statt
+  Türen; Kuppeln und schlanke Türme ohne Dächer, Eingänge auch von oben; Licht von Leuchtwesen in Muschelschalen und
+  Kristallen. Gebäude: Wohnturm, Korallenkuppel, Perlenbank, Tanggarten, Muschelzucht, Werkgrotte, Wächterturm, Tempel,
+  Schreinwacht über versunkenen Schreinen, Fischpferch mit Tangnetzen, Luftkammer als Handelsraum für Landvölker.
+  Ortsformen: Riffdorf am Saumriff (häufig), Lagunensiedlung, Wachposten an Wracks und Schreinen, Grottensiedlung in
+  Unterwasserhöhlen, Kaltwasserposten im Tangwald, Tiefposten am Hang. Interieur: Schlafnischen in Schwämmen, Netzregale,
+  Muschelhörner, geritzte Steintafeln, Gezeitenkalender; Luftkammern mit Bänken, Tischen und Lampen für Landgäste.
+* **Kessari** – Bausatz: Lehm mit Schilf auf Erdhügeln, Pfahlbauten am Wasser, runde Formen, tief herabgezogene Dächer aus
+  Schilf und Palmblatt, dunkle Sonnenterrassen aus Stein, Lehmreliefs der Echsenahnen, Schuppen- und Schädelschmuck.
+  Gebäude: Hügelhaus, halb eingegrabener Ruhebau (kalte oder trockene Zeit), Sonnenterrasse, Bruthügel mit Wächterhütte,
+  Kanäle mit Einbaumschuppen, Fischwehre, Ahnenaltar am Wasser, Häuptlingshügel. Ortsformen: Hügeldorf im Sumpf (häufig),
+  Pfahlweiler in den Mangroven, einzelner Brutplatz mit Wächtern, Jagdlager auf der Sandbank, Handelsplattform mit den
+  Saruwen. Interieur: von Glut darunter gewärmte Lehmböden, Schlafmulden statt Betten, Körbe, Speere, Häute, Strohnester;
+  Ruhebauten dunkel und eng.
+* **Kyrrha** – Bausatz: Horste aus Treibholz, Ästen und Fels, Flechtkorb-Häuser an den Wänden, auskragende Plattformen,
+  Federschmuck, Windspiele; keine Treppen, nur Seilwege und Leitern. Gebäude: Familienhorst, Wohnhöhle mit Fellvorhang,
+  Botenhorst, Abflugkanzel, Aufwindplatz, Botenarchiv in einer Höhle, Brutnischen, hängende Gärten, Gästeplattform mit
+  Seilweg. Ortsformen: Horst auf einer Felsnadel an der Steilküste (häufig), Klippennest, Botenstation am Pass (Streit mit
+  den Aldren), Gipfelhorst im Hochgebirge. Interieur: Daunennester, Sitzstangen statt Stühlen, Kartenwand, Hängekörbe als
+  Vorrat, Windglocken; Bänke für Gäste zu Fuß.
+* **Thursen** – Bausatz: Megalithe von 5–10 m, Dächer aus Steinplatten und ganzen Stämmen mit Grassoden, 6 m hohe Tore,
+  Felsbilder, Runenkreise; gröbere Voxel wie bei den Trollen. Gebäude: Herdhalle, Schlafkammer, Steinkreis, Grabdolmen,
+  Vorratsgrube im Eis, Steinbruch mit halbfertigen Monolithen. Ortsformen: Einzelhalle am Gletscher, verlassene Halle (am
+  häufigsten), Steinkreis auf dem Pass, Riesensessel aus Fels mit Aussicht. Interieur: Felsmöbel, auf die man klettern
+  muss, Becher so groß wie Fässer, riesiger Herd, Ritzbilder aus der Zeit der Schreinbauer.
+* **Hurnen** – Bausatz: Kegelzelte aus Häuten auf Stangen mit Hörnern und Schädeln, Trockenmauerpferche, Menhire,
+  Erdhütten für den Winter, Bänder in Rot und Ocker. Gebäude: Stammeszelt, Häuptlingszelt mit Hornportal, Pferch,
+  Menhirkreis, Grabhügel, Kampfplatz, Rauchgestelle, einfache Schmiede. Ortsformen: Wanderlager (häufig), Winterlager mit
+  Erdhütten, Hornkreis als Versammlungsplatz, Kriegslager an der Grenze zu Teyren und Azhur, Tränke mit Pferch.
+  Interieur: Feuergrube, Fellhaufen, Trommeln, Hornbecher, Ahnenschädel, Waffen an der Mittelstange, Ehrenplatz.
+* **Ignarr** – Bausatz: Basalt und Obsidian mit glühenden Fugen, nichts Brennbares, Kuppeln, Fenster aus Schlackenglas,
+  Metallguss. Gebäude: Halle am Lavasee, Schmiede an der Glut, Brücken über die Lava, warme Schlafgrube, Gussplatz,
+  Erzlager, Tempel des Kerns, kühle Gästekammer für die Vaskar. Ortsformen: Glutsee-Halle, Schmiedeposten am Lavastrom,
+  Handelsposten am kalten Fenster, Badeplatz an der Glut. Interieur: Steinbänke über Glutrinnen, Lavabecken als Herd,
+  Gussformen, Ambosse, Obsidianspiegel.
+
 ### Interieur (Nutzer 2026-12-27: bei allen Völkern bedenken)
 
 Jedes Gebäude ist begehbar und eingerichtet; Einrichtung aus Bauregeln wie das Haus (Raumaufteilung nach Gebäudeart,
