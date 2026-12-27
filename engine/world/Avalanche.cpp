@@ -223,7 +223,8 @@ void Avalanche::update(float dt, float gameHours, const Conditions& c, dvec3 obs
     // Loose new snow on the slopes: a day of heavy snowfall fills it up, it settles within two days.
     fresh_ = std::clamp(fresh_ + c.snowfall * gameHours / 9.0f - fresh_ * gameHours / 40.0f, 0.0f, 1.0f);
     const float loaded = smooth(0.15f, 0.8f, fresh_) * (0.5f + 0.5f * smooth(5.0f, 14.0f, c.wind));
-    const float thaw = 0.45f * smooth(0.0f, 7.0f, c.temperature) * smooth(0.02f, 0.3f, fresh_);
+    const float thaw = 0.45f * smooth(0.0f, 7.0f, c.temperature) * (1.0f - 0.7f * smooth(10.0f, 20.0f, c.temperature)) * // a hot valley lies far below the snow
+                       smooth(0.02f, 0.3f, fresh_);
     danger_ = std::min(loaded + thaw, 1.0f) * std::max(c.cover, c.snowLineCover);
     pause_ = std::max(pause_ - gameHours, 0.0f);
 
@@ -325,7 +326,7 @@ Avalanche::Snow Avalanche::snowAt(dvec2 xz) const {
     const float in = (1.0f - smooth(0.8f, 1.0f, n.side / n.half)) * smooth(0.0f, 2.0f, running() - n.arrival) * std::min(3.0f * marks_, 1.0f);
     const float pile = smooth(RUNOUT, 0.88f, n.along / path_.length());
     s.share = 1.0f - 0.75f * in * (1.0f - pile);
-    s.heap = params.heap * in * pile * smooth(0.0f, 0.5f, marks_);
+    s.heap = 0.7f * params.heap * in * pile * smooth(0.0f, 0.5f, marks_);
     return s;
 }
 

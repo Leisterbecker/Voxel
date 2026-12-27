@@ -62,8 +62,10 @@ vec3 avalancheMarks(vec2 xz, float footprint) {
 }
 // Clods in the heaped snow, 0..1 (1 = top of a block).
 float avalancheClods(vec2 worldXZ) {
-    float a = valueNoise2(worldXZ / 1.7), b = valueNoise2(worldXZ / 0.55 + 31.0);
-    return clamp(0.5 + 0.55 * a + 0.3 * b, 0.0, 1.0);
+    // Broken slabs and blocks, large ones among small ones, each with a flat top of its own.
+    vec2 warp = 0.35 * vec2(valueNoise2(worldXZ / 0.9), valueNoise2(worldXZ / 0.9 + 17.0));
+    float a = hashF(ivec3(ivec2(floor(worldXZ / 1.9 + warp)), 611)), b = hashF(ivec3(ivec2(floor(worldXZ / 0.7 + 1.5 * warp)), 733));
+    return clamp(max(a * a, 0.75 * b * b) + 0.12 * valueNoise2(worldXZ / 0.4), 0.0, 1.0);
 }
 // Shadow of the cloud on the snow beside it, 0..1.
 float avalancheShade(vec2 xz) {
@@ -79,7 +81,7 @@ float avalancheShade(vec2 xz) {
 vec3 avalancheAlbedo(vec3 albedo, vec3 bare, vec2 worldXZ, vec2 xz, float footprint, float snow) {
     if (U.avalancheInfo.x < 1.5 || any(lessThan(xz, U.avalancheMarkBox.xy)) || any(greaterThan(xz, U.avalancheMarkBox.zw))) return albedo;
     float shade = avalancheShade(xz);
-    albedo *= mix(vec3(1.0), vec3(0.6, 0.66, 0.76), shade * U.sunDir.w); // its shadow takes the sun, not the sky
+    if (U.sunDir.w > 0.0) albedo *= mix(vec3(1.0), vec3(0.55, 0.62, 0.74), shade); // its shadow takes the sun, not the sky
     vec3 m = avalancheMarks(xz, footprint);
     if (m.x + m.y + m.z <= 0.0) return albedo;
     float patches = smoothstep(0.1, 0.55, m.x * (0.75 + 0.5 * valueNoise2(worldXZ / 5.0))); // down to the ground in places

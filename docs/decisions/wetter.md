@@ -952,3 +952,7 @@ Auftrag des Nutzers („Winter ausbauen“), dritter Teil. Seine Entscheidung: I
   `avalancheMost` 85 je Lawine): Unverletzt übersteht man eine, geschwächt nicht. Wer in der Bahn steht, wird beim Riss gewarnt. Im Haufen kommt man nur langsam voran.
 - **Klang**: `avalanche.crack` (mit Schallweg) und `avalanche.roar` an der Front, Platzhalter aus `Synth.cpp`.
 - Befehl `avalanche [now | hold <s> | end]`, `avalanche.strength|perHour`. Kameraplätze mit freier Sicht: `docs/history/weather/tools/avalanches.cpp`.
+- **Geprüft** (lavapipe): sieben Hänge aus der Ferne, von der Seite, in der Wolke und im Trümmerfeld; im Überleben in der Bahn stehend (Warnung, nach 12 s erfasst, 68 LP);
+  Validierung ohne Meldungen; ein Jahr gerechnet (`--weather-test` druckt Gefahr und Abgänge: in schneereichen Wochen etwa einer je zwei Tage neben einem steilen Hang).
+  Dorf und Meer ohne Lawine unverändert. Kosten: Suche ≈ 60 ms im Job, Bild mit Wolke 706 → 803 ms (960 × 540, auf der CPU). Auf echter GPU offen.
+- **Offen**: Druckwelle in Bäumen, Tiere fliehen nicht.

@@ -92,7 +92,7 @@ void main() {
         float depth = lies * precipExposure(w + vec3(0.0, 0.02, 0.0));
         if (depth > 0.004) depth = max(depth - snowTrackSmooth(w.xz) * lies / A.snow.x, 0.0) * snowPattern(w.xz, cover); // tracks go as deep as the snow
         vec3 slide = avalancheMarks((vec2(cell - U.origin.xz) + 0.5) * vs, 0.0); // D-W50
-        depth = depth * (1.0 - 0.75 * slide.x) + slide.y * U.avalancheRun[0].w * (0.35 + 1.1 * avalancheClods(w.xz));
+        depth = depth * (1.0 - 0.75 * slide.x) + slide.y * U.avalancheRun[0].w * (0.25 + 1.25 * avalancheClods(w.xz));
         if (tree) depth = 0.12 * treeSnowAt(w - vec3(0.0, 0.5 * vs, 0.0)); // a cushion on the branch (D-W49)
         vec2 edge = min(vec2(local), vec2(SNOW_MAP_SIZE - 1 - local));
         depth *= smoothstep(0.0, max(U.snowRelief.z, 1.0), min(edge.x, edge.y));

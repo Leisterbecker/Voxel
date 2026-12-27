@@ -2,6 +2,7 @@
 
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
+#include "world/Avalanche.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/Materials.hpp"
 #include "world/Monsoon.hpp"
@@ -60,6 +61,15 @@ int runWeatherTest(const LaunchOptions& options) {
     const int days = static_cast<int>(options.weatherTest);
     log::info("Wettertest: {} Tage ab Tag {}, Talboden {:.0f} m ueber dem Bezug", days, startDay, ground);
     std::map<std::string, float> regimeHours;
+    Avalanche avalanche; // as if there were a steep slope at hand (D-W50)
+    if (wj.contains("avalanche")) avalanche.params.load(wj.at("avalanche"));
+    const Avalanche::SearchFn slope = [](dvec2, Avalanche::CoverFn, u64) {
+        Avalanche::Path p;
+        for (int k = 0; k < 8; ++k) p.nodes.push_back({dvec3(k * 80.0, k * -60.0, 0.0), 30.0f, k * 80.0f, 25.0f, k * 4.0f});
+        std::promise<std::optional<Avalanche::Path>> r;
+        r.set_value(p);
+        return r.get_future();
+    };
     float totalRain = 0.0f, totalSnow = 0.0f, maxDepth = 0.0f, snowDays = 0.0f;
     for (int d = startDay; d < startDay + days; ++d) {
         float tMin = 1e9f, tMax = -1e9f, frostMax = 0.0f, rainH = 0.0f, snowH = 0.0f, fogH = 0.0f, valleyH = 0.0f, stormH = 0.0f, hailH = 0.0f, hailMax = 0.0f;
@@ -68,6 +78,8 @@ int runWeatherTest(const LaunchOptions& options) {
         const double along = 30000.0 / (static_cast<double>(sim.frontSpeed()) * 3600.0);
         float firstRain[3] = {-1.0f, -1.0f, -1.0f};
         float frontGap = 0.0f, frontHour = 0.0f, coverHere = 0.0f, coverUp = 0.0f; // largest cloud difference upstream
+        float danger = 0.0f;
+        const u32 slides = avalanche.count();
         for (int q = 0; q < 96; ++q) { // every 15 minutes
             const double t = d * 24.0 + q * 0.25;
             sim.advance(t, ground);
@@ -86,6 +98,8 @@ int runWeatherTest(const LaunchOptions& options) {
                 }
             }
             const float temp = s.temperature - s.lapseRate * ground;
+            avalanche.update(15.0f, 0.25f, {s.snowCover, s.snowLine, 150.0f, s.snowLineCover, std::max(s.rain, s.snow), s.windSpeed, temp, true}, dvec3(0.0), slope);
+            danger = std::max(danger, avalanche.danger());
             tMin = std::min(tMin, temp);
             tMax = std::max(tMax, temp);
             frostMax = std::max(frostMax, s.frost); // hoarfrost (D-W25)
@@ -113,6 +127,7 @@ int runWeatherTest(const LaunchOptions& options) {
                   frostMax, s.icicles, regimes);
         if (s.snowDepth > 0.01f)
             log::info("        Schnee {:.0f} cm, auf Aesten {:.2f}, verweht nach ({:.2f}, {:.2f})", s.snowDepth * 100.0f, s.treeSnow, s.driftX, s.driftZ); // D-W48, D-W49
+        if (danger > 0.1f) log::info("        Lawinengefahr bis {:.2f}, Abgaenge an einem steilen Hang: {}", danger, avalanche.count() - slides); // D-W50
         if (s.seaIce > 0.0f || sim.seaIce().water < 0.5f)
             log::info("        Meer {:.1f} C, Eis {:.0f} cm, offen {:.2f}", sim.seaIce().water, s.seaIce * 100.0f, s.seaIceOpen); // D-W45
         if (hailH > 0.0f) log::info("        Hagel {:.2f} h, Koerner am Boden bis {:.2f}", hailH, hailMax);

@@ -1,0 +1,11 @@
+{
+  "//": "Lawine (D-W50) an einem Berg 3100 m hoch, 320 km nördlich: Riss, Abgang, Auslauf, Spuren. Ohne GPU: --settings mit grid [12, 10, 12] und 5 Ebenen genügt, das meiste ist Fernsicht.",
+  "defaults": { "hour": 13 },
+  "shots": [
+    { "name": "lawine_vorher", "pos": [-69947.2, 2818.3, -319258.6], "look": [131, 15],
+      "commands": ["weather clear", "set weather.snowDepth 0.4", "set weather.snowCover 1", "set weather.treeSnow 0.6", "set weather.temperature -6", "set weather.fogDensity 0", "waitframes 40"] },
+    { "name": "lawine_14s", "pos": [-69947.2, 2818.3, -319258.6], "look": [131, 15], "commands": ["avalanche hold 14", "waitframes 40"] },
+    { "name": "lawine_24s", "pos": [-69947.2, 2818.3, -319258.6], "look": [131, 15], "commands": ["avalanche hold 24", "waitframes 10"] },
+    { "name": "lawine_spuren", "pos": [-69947.2, 2818.3, -319258.6], "look": [131, 15], "commands": ["avalanche hold 150", "waitframes 10"] }
+  ]
+}

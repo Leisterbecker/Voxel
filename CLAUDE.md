@@ -468,7 +468,7 @@ assets/          JSON-Daten (siehe README)
 * Lawinen (D-W50, `engine/world/Avalanche.*`, `game/AvalancheGame.cpp`, `shaders/avalanche.glsl`, `weather.json` → `avalanche`): Job sucht einen steilen, waldfreien Hang, Bahn = 32 Knoten mit
   Ankunftszeit, alles andere folgt aus dem Alter (Wolke im Composite, Spuren `avalancheAlbedo`, Schneehaufen im Schnee-Höhenfeld). Im Überleben reißt sie mit (`gripAt`) und verletzt
   (`survival.json`). `avalanche [now | hold <s> | end]`, `avalanche.strength|perHour`. Test: `--pos -69558.1,2874.8,-319626.1 --look -119,3 --hour 10`, `weather clear`,
-  `weather.snowDepth 0.4`, `weather.snowCover 1`, `weather.temperature -6`, `avalanche hold 25`, `waitframes 60`; weitere Plätze `docs/history/weather/tools/avalanches.cpp`.
+  `weather.snowDepth 0.4`, `weather.snowCover 1`, `weather.temperature -6`, `avalanche hold 25`, `waitframes 60`; Szene `scenes/avalanche.json`, weitere Plätze `docs/history/weather/tools/avalanches.cpp`.
 
 ### ECS
 
