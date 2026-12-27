@@ -1,0 +1,12 @@
+{
+  "//": "Moortypen (D-G48).",
+  "size": [960, 540],
+  "defaults": {"hour": 10, "debugView": 0},
+  "shots": [
+    {"name": "hochmoor", "pos": [-7590.0, 331.3, 1905.0], "look": [0, -17]},
+    {"name": "kolke", "pos": [-7560.0, 321.4, 1870.0], "look": [20, -5]},
+    {"name": "strangmoor", "pos": [-52900.0, 905.9, -53420.0], "look": [330, -17]},
+    {"name": "palsamoor", "pos": [676900.0, 486.4, -357800.0], "look": [40, -13]},
+    {"name": "deckenmoor", "pos": [90680.0, 54.8, -70180.0], "look": [180, -10]}
+  ]
+}

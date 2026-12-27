@@ -1,5 +1,7 @@
 #include "PlayerBody.hpp"
 
+#include <format>
+
 #include "render/VoxelInstances.hpp"
 #include "world/Materials.hpp"
 
@@ -18,7 +20,7 @@ namespace {
 constexpr float PI = 3.14159265f;
 
 // Palette indices (fixed; colors from player.json).
-enum : u16 { SKIN = 1, HAIR, SHIRT, SHIRT_DARK, TROUSERS, BELT, BOOTS, EYES, PALETTE_SIZE };
+enum : u16 { SKIN = 1, HAIR, SHIRT, SHIRT_DARK, TROUSERS, BELT, BOOTS, EYES, HANDS, PALETTE_SIZE }; // HANDS: skin, gloves (D-P10)
 
 vec3 hexToLinear(const std::string& hex) {
     if (hex.size() != 7 || hex[0] != '#') throw std::runtime_error("player.json: Farbe '" + hex + "' ist kein #rrggbb");
@@ -121,6 +123,7 @@ creatures::CreatureModel buildBody(const Appearance& a) {
     m.palette.colors[BELT] = a.c.belt;
     m.palette.colors[BOOTS] = a.c.boots;
     m.palette.colors[EYES] = a.c.eyes;
+    m.palette.colors[HANDS] = a.c.skin;
     m.palette.variation[SKIN] = 0.02f;
     m.palette.variation[EYES] = 0.0f;
 
@@ -177,7 +180,7 @@ creatures::CreatureModel buildBody(const Appearance& a) {
     auto upperArm = [&](vec3 q) -> u16 { return capsuleDown(q, p.upperArm, 0.055f) <= 0 ? SHIRT : u16(0); };
     auto forearm = [&](vec3 q) -> u16 {
         if (q.y < -p.forearm + 0.01f) // hand: a flat block, slightly cupped forward
-            return roundBox(q - vec3(0, -p.forearm - p.hand * 0.5f + 0.01f, -0.005f), vec3(0.028f, p.hand * 0.5f, 0.045f), 0.015f) <= 0 ? SKIN : u16(0);
+            return roundBox(q - vec3(0, -p.forearm - p.hand * 0.5f + 0.01f, -0.005f), vec3(0.028f, p.hand * 0.5f, 0.045f), 0.015f) <= 0 ? HANDS : u16(0);
         if (capsuleDown(q, p.forearm - 0.02f, 0.046f) > 0) return 0;
         return q.y > -p.forearm * 0.55f ? SHIRT : (q.y > -p.forearm * 0.62f ? SHIRT_DARK : SKIN); // sleeve, cuff, wrist
     };
@@ -360,9 +363,19 @@ void PlayerAvatar::addMaterials(MaterialRegistry& materials, const nlohmann::jso
 }
 
 void PlayerAvatar::bindRenderer(MaterialRegistry& materials, const std::function<int(const VoxelModel&)>& registerModel) {
-    std::vector<MaterialId> map(model_.palette.colors.size(), AIR);
-    for (size_t i = 1; i < map.size(); ++i) map[i] = materials.addColorMaterial("vox_default", model_.palette.colors[i]);
-    partIds_.assign(model_.parts.size(), -1);
+    materials_ = &materials;
+    register_ = registerModel;
+    partIds_ = bindParts({});
+    outfits_[""] = partIds_;
+}
+
+std::vector<int> PlayerAvatar::bindParts(const std::vector<std::pair<int, vec3>>& colors) const {
+    std::vector<vec3> palette = model_.palette.colors;
+    for (const auto& [index, color] : colors)
+        if (index > 0 && index < static_cast<int>(palette.size())) palette[index] = color;
+    std::vector<MaterialId> map(palette.size(), AIR);
+    for (size_t i = 1; i < map.size(); ++i) map[i] = materials_->addColorMaterial("vox_default", palette[i]);
+    std::vector<int> ids(model_.parts.size(), -1);
     for (size_t i = 0; i < model_.parts.size(); ++i) {
         const VoxelModel& src = model_.parts[i].model;
         const ivec3 n = src.size();
@@ -371,8 +384,31 @@ void PlayerAvatar::bindRenderer(MaterialRegistry& materials, const std::function
             for (int y = 0; y < n.y; ++y)
                 for (int x = 0; x < n.x; ++x)
                     dense[x + static_cast<size_t>(y) * n.x + static_cast<size_t>(z) * n.x * n.y] = map[src.get(x, y, z)];
-        partIds_[i] = registerModel(VoxelModel(n, src.anchor(), dense));
+        ids[i] = register_(VoxelModel(n, src.anchor(), dense));
     }
+    return ids;
+}
+
+int PlayerAvatar::colorIndex(const std::string& name) {
+    static const std::pair<const char*, int> names[] = {{"skin", SKIN},         {"hair", HAIR},         {"tunic", SHIRT},
+                                                        {"tunicTrim", SHIRT_DARK}, {"trousers", TROUSERS}, {"belt", BELT},
+                                                        {"boots", BOOTS},       {"hands", HANDS}};
+    for (const auto& [n, i] : names)
+        if (name == n) return i;
+    return -1;
+}
+
+void PlayerAvatar::setOutfit(const std::vector<std::pair<int, vec3>>& colors) {
+    if (partIds_.empty()) return;
+    std::string key;
+    for (const auto& [i, c] : colors) key += std::format("{}:{:.4f},{:.4f},{:.4f};", i, c.r, c.g, c.b);
+    auto it = outfits_.find(key);
+    if (it == outfits_.end()) {
+        // Every outfit costs one model per part; past a few dozen the figure keeps its last look.
+        if (outfits_.size() >= 24) return;
+        it = outfits_.emplace(key, bindParts(colors)).first;
+    }
+    if (std::find(it->second.begin(), it->second.end(), -1) == it->second.end()) partIds_ = it->second;
 }
 
 void PlayerAvatar::setHeld(int hand, int model, float voxel, vec3 holdDeg) {

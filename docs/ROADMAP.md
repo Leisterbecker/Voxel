@@ -35,6 +35,9 @@
 - [x] Bookmarks (`scenes/bookmarks.json`, Konsole `bm`, auf der Karte)
 - [x] Karteneinstellungen speichern (Ebene, Schnitt, Overlays, Minimap, Zoom, Suchziel) in `user/settings.json` (D-T8)
 - [x] Offene Fenster (F1, F5, F6) und Konsolenverlauf (100 Befehle) speichern (D-T8)
+- [x] Streaming beim schnellen Fliegen: Chunk-Warteliste je Ebene statt unbegrenzter Jobs, lange Nebenjobs begrenzt,
+      Trace im Hintergrund schreiben (D-T11)
+- [ ] Hydrologie-Kacheln in Flugrichtung vorab bauen (Worldgen), damit Worker nicht auf eine Kachel warten
 
 ## Nächste Schritte (Vorschlag, Reihenfolge offen)
 
@@ -269,7 +272,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [ ] Catena
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)
-  - [ ] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
+  - [x] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
     - [x] Regionale Wasserkarte: große Seen ohne Kachelkanten, Durchbruch/Verlandung großer Becken, Seeabfluss (D-G25)
     - [x] Gewässerstil je Landschaftsraum: Seenplatte, Moor- und Bruchland, Karst-Hochfläche (D-G26)
     - [x] Auen mit Altarmen, Auwald und Auenwiesen (D-G28)
@@ -304,7 +307,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Norden und Hochgebirge: Talgletscher, Almen, Bergwald, Nordische Taiga, Frostmuster, eigene Kleinstellen (D-G45)
     - [x] Feuchte Subtropen (Lorbeerwald, Hochgrasland, Zypressensumpf) und Küstenregenwald mit eigenen Kleinstellen (D-G46)
     - [x] Ströme, Deltas, Mangroven, Salzwiesen, Weichholzauen, Galeriewälder mit eigenen Kleinstellen (D-G47)
-    - [ ] Moortypen: Hochmoor, Niedermoor, Strangmoor, Quellmoor
+    - [x] Moortypen: Hochmoor, Niedermoor, Erlenbruch, Strangmoor, Palsamoor, Deckenmoor, Quellmoorkuppen (D-G48)
     - [ ] Badlands, Mesa, Kältewüste, Vulkanland
     - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
@@ -491,7 +494,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Barriereriffe und Atolle (D-U16), blaue Löcher (D-U18), Kleinrelief gegen Voxelstufen auf Lagunenböden (D-U19)
 - [x] Blaue Löcher an Karstküsten der gemäßigten Zone (Gesteinskarte von worldgen, D-U20)
 - [x] Schuttfächer an Canyonmündungen (D-U21)
-- [ ] Kaltwasserkorallen bevorzugt an Canyonwänden
+- [x] Kaltwasserkorallen bevorzugt an Canyonwänden (D-U24; lebende Korallen direkt an der Wand offen)
 - [x] Tangwälder als eigener Charakter, Flora-Masken auf 64 Bit (D-U22)
 - [x] Brackwasser vor kleineren Flussmündungen (D-U23; große Ströme: D-G47)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)

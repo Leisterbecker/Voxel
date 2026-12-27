@@ -30,3 +30,4 @@ Becken bis −600 m). Umsetzung bei worldgen.
 Übergaben: `handoff-2026-12-22.md` (erste Sitzung, E0–E3), `handoff-2026-12-23.md` (zweite Sitzung, E4–E6, D-U7–D-U13).
 - `mouthfind.cpp x z sizeKm stepM`: Flussmündungen (D-U23) mit Flussbreite und Stärke der Brackwasserfahne, Karte um die erste.
 - `estuarytime.cpp x z sizeM`: Kosten von `seaCharacter` mit und ohne Mündungen, Anzahl Brackwasserspalten.
+- `wallfind.cpp x z sizeKm stepM`: steiler Grund in 200–1200 m Tiefe je Charakter, Korallenwände mit Blickrichtung zur Wand (D-U24).

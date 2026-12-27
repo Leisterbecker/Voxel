@@ -201,3 +201,35 @@ Mit dem Nutzer abgestimmt (2026-12-22): zwei Modi, Materialgruppen, Tempo nach W
   `set player.flying 0`. Unter lavapipe (≈ 3 Bilder/s, Physikschritt höchstens 0,05 s) steigt man scheinbar langsam.
 * Offen: Leitern bauen (Gegenstand im Inventar), Kletteranimation der Figur, Klang; worldgen kann `ladder` für Leitern an
   Hochsitz und Köhlerplatz nehmen.
+
+## D-P10 – Echtes Überleben: Leben, Tod, Kleidung, Lagerfeuer
+Stufe 1 und 2 aus `docs/ideas/ueberleben.md` (Plan und Entscheidungen des Nutzers vom 2026-12-26, Wetter am Körper D-W44).
+* **Leben** (`game/player/Survival.*`, `assets/survival.json`): Komponente `Vitals` an der Spielerentität (D28). 100 LP; Kälte
+  und Hitze (`BodyClimate::cold()/hot()`) schaden ab 0,5, bei 1 mit 1,7 LP/s (≈ 1 min); 40 s Atem unter Wasser, dann 10 LP/s;
+  Sturz ab 9 m/s Aufprall (≈ 4 m), tödlich ab ≈ 18 m; Lava 50 LP/s. Erholung 0,3 LP/s, solange Kälte und Hitze unter 0,25 bleiben.
+  Warnungen vorher („Dir wird kalt.“, „Du frierst …“, „Dir geht die Luft aus!“), roter Bildrand bei Schaden.
+* **Folgen**: Gehtempo × (1 − 0,45 · max(kalt, heiß)), Kletterausdauer × (1 − 0,6 · …), ab 30 % Zittern zittern die Hände
+  (Abbauen bis 50 % langsamer). Nach `applySkillBonuses` (`applySurvivalEffects`), Schaden nach dem Physikschritt (`updateSurvival`).
+* **Tod und Aufwachen** (Entscheidung 1): Blende mit Ursache („Du bist erfroren.“), Aufwachen mit 60 LP am letzten Feuer (gebaut
+  oder Holz nachgelegt), sonst am Startpunkt; Körperwärme und Nässe zurückgesetzt. Das ganze Inventar bleibt als `Container`
+  „Deine Sachen“ (Modell `bundle`) am Unglücksort liegen, im Wasser am Grund; [E] hebt alles auf, jedes Stück zurück in seinen
+  Platz. Getragene Kleidung bleibt am Körper (sonst erfriert man am Feuer gleich wieder). Richtung und Abstand im Inventarfenster.
+* **Kleidung** (`Clothing`, Plätze Kopf, Körper, Hände, Füße): Gegenstände mit `"wear"` in `items.json` (`slot`, `clo`,
+  `waterproof`, `look` = Körperfarben aus `player.json`, die das Stück ersetzt). Grundkleidung 1 clo zählt immer (BodyClimate);
+  Summe der clo und Regenschutz (1 − Π(1 − w)) gehen über `addSurvivalSurroundings` in `BodyClimate::Surroundings`.
+  Anziehen per Klick im Inventar oder `wear`, Ausziehen in der Zeile „Kleidung“. Sichtbar an der Figur: `PlayerAvatar::setOutfit`
+  färbt die Teile um (je Kombination einmal registriert, höchstens 24); die Hände haben dafür eine eigene Palettenfarbe.
+  Startausstattung Wollmütze und Regenumhang; Wintermantel, Fellmütze, Fäustlinge, Fellstiefel (zusammen +3,55 clo) liegen in
+  der „Kleiderkiste“ 2 m neben dem Startpunkt (bis worldgen den echten Startschrein setzt, dann dorthin).
+* **Lagerfeuer** (`Campfire` an eigener Entität): „Herstellen“ im Inventarfenster oder `campfire build`, 40 Holz (`block_holz`),
+  1,6 m vor dem Spieler auf festem Boden, nicht im Wasser. Glut sind Weltvoxel (`magma_rock`, leuchtet über die Emissionskästen
+  D-R2), erloschen `charcoal`; Steinring und Scheite als Voxelinstanz `campfire`, Flammen als drei wechselnde Modelle mit
+  leuchtender Palette (`"glow"` in `items.json`). 15 s Brenndauer je Holz (40 Holz = 10 min), [E] legt 10 Holz nach (bis 30 min)
+  und macht das Feuer zum Aufwachpunkt. Wärme über `radiant`: 25 °C in 1,5 m, 5 °C in 4 m, aus ab 6 m. Regen löscht es unter
+  freiem Himmel in 40 s (Schnee 30 %), unter Dach nie; nasse Feuerstellen brennen erst nach dem Trocknen wieder.
+* **Nur im Überleben** (`player.mode`, auto = zu Fuß im interaktiven Spiel), abschaltbar mit `survival.harm 0`; Fliegen, Skripte
+  und Kreativ bleiben unverändert. Weltänderung der Glut noch direkt über `World::editSphere` (Weltbefehle D28 Punkt 3 offen).
+* **Testen**: `health [lp|hurt n|kill|full]`, `wear [id|off slot]`, `campfire [build|list|out|wood s]`, `body`; Skripte brauchen
+  `set player.mode survival` und am Ende `quit`.
+* Offen: Hunger und Durst (Stufe 3, `fed`/`watered`), Speichern, Bett als Aufwachpunkt, Kleidung herstellen; rendering: Licht und
+  Rauch des Feuers, Atem, Reif am Bildrand; sound: Knistern, Schmerz, Zähneklappern, Herzschlag (Zustand in `Vitals`, Feuer in `Campfire`).

@@ -88,7 +88,9 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Quellen `ShrineSource` für worldgen/caves, Platzhalter `shrine test`, D-P5; Modi Überleben/Kreativ
                  (`player.mode`), Schnellleiste, Abbauen sammelt Materialgruppen aus `assets/mining.json`, D-P6; alle Tasten
                  als Aktionen je Spieler `PlayerActions` aus `assets/input.json`, Gamepad, D-P7; Fähigkeiten durch Tun aus
-                 `assets/skills.json`, Befehl `skills`, D-P8; Klettern an Wänden und Leitern `assets/climbing.json`, D-P9)
+                 `assets/skills.json`, Befehl `skills`, D-P8; Klettern an Wänden und Leitern `assets/climbing.json`, D-P9;
+                 echtes Überleben: Leben, Tod und Aufwachen am Feuer, Kleidung, Lagerfeuer `assets/survival.json`, `Survival.*`,
+                 Befehle `health`/`wear`/`campfire`, D-P10)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
@@ -222,6 +224,8 @@ assets/          JSON-Daten (siehe README)
 * **Große Ströme** (D-G47): Flussnetz des Planeten `PlanetRivers.cpp` (`planet.rivers`), Gelände `GreatRivers.cpp` (`worldgen.json` → `greatRivers`: Aue, Mäander, Inseln,
   Delta, Trichter; wird je Strom beim ersten Zugriff ausgearbeitet, steckt in `landforms()`), Biome am Ufer `RiverLand.cpp` (`special`: `tidal_marsh`, `delta`, `river_bank`,
   `river_bar`; Klimavarianten über `planet.biomes.zones`), Pflanzen `RiverPlants.cpp`. Karte und Liste aller Ströme in Sekunden: `docs/history/worldgen/tools/rivermap.cpp`. Szene `scenes/rivers.json`.
+* **Moore** (D-G48, `engine/world/Bogs.cpp`, `worldgen.json` → `bogs`): Hochmoor, Strangmoor, Palsamoor, Niedermoor, Erlenbruch als Mikrobiome von `wetland` (Art nach Klima und
+  Gegend, Form nach `Sample::ground`/`wetInside`), Deckenmoor als Klimabiom `blanket_bog` mit Torfrinnen. Fundorte: `docs/history/worldgen/tools/bogsites.cpp`, Szene `scenes/bogs.json`.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome

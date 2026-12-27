@@ -1,0 +1,40 @@
+// Echtes Überleben (D-P10, Plan docs/ideas/ueberleben.md): Leben, Tod, Kleidung, Lagerfeuer. Gilt nur im Modus Überleben
+// (player.mode, D-P6), abschaltbar mit survival.harm 0. Das Wetter am Körper rechnet BodyClimate (D-W44, Befehl body).
+// Lebenspunkte je Sekunde, Zeiten in echten Sekunden. Befehle: health, wear, campfire.
+{
+  "health": 100,
+  "regen": 0.3,          "//regen": "LP/s, solange Kälte und Hitze unter regenBelow bleiben (≈ 5 min von leer bis voll)",
+  "regenBelow": 0.25,
+  "harmFrom": 0.5,       "//harm": "Kälte/Hitze (0..1), ab der es schadet; harmAtOne LP/s bei 1 (≈ 1 min bis zum Tod)",
+  "harmAtOne": 1.7,
+  "breath": 40,          "//breath": "s Luft unter Wasser, breathBack s je s zurück, drown LP/s ohne Luft",
+  "breathBack": 8,
+  "drown": 10,
+  "fallSafe": 9,         "//fall": "m/s beim Aufprall ohne Schaden (≈ 4 m Sturz), darüber fallPerMs LP je m/s (tödlich ab ≈ 18 m)",
+  "fallPerMs": 11,
+  "lava": 50,
+  "slow": 0.45,          "//slow": "Gehtempo × (1 − slow · max(kalt, heiß)), Ausdauer beim Klettern × (1 − tire · …)",
+  "tire": 0.6,
+  "shakeFrom": 0.3,      "//shake": "ab diesem Zittern zittern die Hände: Abbauen bis zu shake langsamer",
+  "shake": 0.5,
+  "deathFade": 2.5,
+  "wakeFade": 1.6,
+  "startKit": ["cap_wool", "cape_rain"],
+  "supplies": ["coat_winter", "hat_fur", "mittens", "boots_fur"],
+  "campfire": {
+    "wood": "block_holz",  "//wood": "Gegenstand, der verbrennt; build zum Bauen, feed zum Nachlegen",
+    "build": 40,
+    "feed": 10,
+    "burnPerWood": 15,     "//burn": "s Brenndauer je Holz, höchstens maxBurn",
+    "maxBurn": 1800,
+    "heatNear": 25, "near": 1.5, "heatFar": 5, "far": 4, "range": 6, "maxHeat": 45,
+    "rainOut": 40,         "//rain": "s bei starkem Regen bis zum Erlöschen (unter Dach nie); Schnee zählt snowShare; dry s zum Trocknen",
+    "snowShare": 0.3,
+    "dry": 120,
+    "ember": "magma_rock", "//ember": "Glut als Weltvoxel (leuchtet), nach dem Erlöschen ash",
+    "ash": "charcoal",
+    "emberRadius": 0.15,
+    "model": "campfire",
+    "flames": ["campfire_flame_a", "campfire_flame_b", "campfire_flame_c"]
+  }
+}

@@ -186,6 +186,8 @@
     {"name": "mangroven", "pos": [540950.0, 3.3, 1068950.0], "look": [40.0, -2.0], "hour": 10.0, "note": "Mangrovenwald an einer tropischen Muendung (D-G47)"},
     {"name": "kohlefloez", "pos": [-26812.33, 461.22, 24868.95], "look": [-45.3, 0.6], "hour": 11.0, "note": "Kohlefloeze in einer Hoehle der Granitgegend (D-H25)"},
     {"name": "kupfergang", "pos": [40.51, 187.11, 3.91], "look": [137.0, -50.4], "hour": 11.0, "note": "Kupferbaeumchen im Amethystfels unter dem Start (D-H25)"},
-    {"name": "zinngang", "pos": [-26972.84, 551.12, 24838.54], "look": [-10.8, 20.7], "hour": 11.0, "note": "Zinnkristalle auf Quarz im Granit (D-H25)"}
+    {"name": "zinngang", "pos": [-26972.84, 551.12, 24838.54], "look": [-10.8, 20.7], "hour": 11.0, "note": "Zinnkristalle auf Quarz im Granit (D-H25)"},
+    {"name": "hochmoor", "pos": [-7590.0, 331.3, 1905.0], "look": [0.0, -17.0], "hour": 10.0, "note": "Hochmoor mit Kolken westlich vom Start (D-G48)"},
+    {"name": "strangmoor", "pos": [-52900.0, 905.9, -53420.0], "look": [330.0, -17.0], "hour": 10.0, "note": "Strangmoor (D-G48)"}
   ]
 }

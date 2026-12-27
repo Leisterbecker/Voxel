@@ -100,6 +100,13 @@ struct UnderwaterDef {
         float fanHeight = 0.0f, fanDepth = 9000.0f, fanSpread = 3.0f;
     };
     Canyons canyons;
+    // Coral walls (D-U24): steep sea bed (mostly canyon walls) inside the depth and temperature window of `character`
+    // takes it in patches (`share` of a noise field of `scale` voxels) instead of the bare onSteep rock.
+    struct CoralWalls {
+        int character = -1;
+        float share = 0.0f, scale = 4000.0f;
+    };
+    CoralWalls coralWalls;
     // River mouths (D-U23): a brackish character in a plume in front of every river that reaches the sea; the plume
     // reaches `reach` + `perWidth` x the river's half width, `stretch` times as far out along the flow as across it.
     struct Estuary {

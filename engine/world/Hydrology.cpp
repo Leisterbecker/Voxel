@@ -739,6 +739,25 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         }
     }
 
+    // How far inside the wet ground a cell lies (D-G48): mires bulge or sag from their edge.
+    if (std::any_of(t->wet.begin(), t->wet.end(), [](u8 v) { return v > 114; })) {
+        std::vector<float> d(N, 0.0f);
+        for (size_t k = 0; k < N; ++k)
+            if (t->wet[k] > 114) d[k] = 25.0f;
+        const auto relax = [&](int k, int i, int j, int di, int dj, float c) {
+            const int ni = i + di, nj = j + dj;
+            if (ni >= 0 && nj >= 0 && ni < n && nj < n) d[k] = std::min(d[k], d[ni + nj * n] + c);
+        };
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i)
+                if (const int k = i + j * n; d[k] > 0.0f) relax(k, i, j, -1, 0, 1.0f), relax(k, i, j, 0, -1, 1.0f), relax(k, i, j, -1, -1, 1.414f), relax(k, i, j, 1, -1, 1.414f);
+        for (int j = n - 1; j >= 0; --j)
+            for (int i = n - 1; i >= 0; --i)
+                if (const int k = i + j * n; d[k] > 0.0f) relax(k, i, j, 1, 0, 1.0f), relax(k, i, j, 0, 1, 1.0f), relax(k, i, j, 1, 1, 1.414f), relax(k, i, j, -1, 1, 1.414f);
+        t->wetInside.resize(N);
+        for (size_t k = 0; k < N; ++k) t->wetInside[k] = static_cast<u8>(d[k] * 10.0f);
+    }
+
     t->delta.resize(N);
     if (gorgeBand_ > 0.0f) t->coarse = h;
     t->lake.assign(N, NONE);
@@ -1503,6 +1522,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     float delta = 0.0f, wet = 0.0f, lakeDist = 0.0f, levelSum = 0.0f, levelW = 0.0f;
     float flow = 0.0f, waterDist = 0.0f, scree = 0.0f, flood = 0.0f;
     vec2 grad(0.0f);
+    float ground = 0.0f, groundW = 0.0f; // D-G48
     for (int c = 0; c < count; ++c) {
         const Tile& t = *tiles[c];
         const float tw = weights[c];
@@ -1527,9 +1547,21 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
             if (t.lakeLevel[ks[q]] != NONE) lw += bw[q], ls += bw[q] * t.lakeLevel[ks[q]];
         }
         if (lw > 0.0f) levelSum += tw * ls / lw, levelW += tw;
+        if (!t.wetInside.empty() && !t.coarse.empty()) { // quadratic B-spline: bilinear ground would show the cells as facets in a level mire
+            const int ci = std::clamp(static_cast<int>(std::lround(gx)), 1, n - 2), cj = std::clamp(static_cast<int>(std::lround(gz)), 1, n - 2);
+            const float u = static_cast<float>(gx - ci), v = static_cast<float>(gz - cj);
+            const float wu[3] = {0.5f * (0.5f - u) * (0.5f - u), 0.75f - u * u, 0.5f * (0.5f + u) * (0.5f + u)}, wv[3] = {0.5f * (0.5f - v) * (0.5f - v), 0.75f - v * v, 0.5f * (0.5f + v) * (0.5f + v)};
+            for (int b = 0; b < 3; ++b)
+                for (int a = 0; a < 3; ++a) {
+                    const int m = ci + a - 1 + (cj + b - 1) * n;
+                    ground += tw * wu[a] * wv[b] * t.coarse[m], out.wetInside += tw * wu[a] * wv[b] * t.wetInside[m] * 0.1f * cellVox_;
+                }
+            groundW += tw;
+        }
     }
     out.height = h + delta;
     out.wet = wet;
+    if (groundW > 0.999f) out.ground = ground;
     out.flow = flow;
     out.scree = scree;
     out.flood = flood;
