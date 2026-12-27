@@ -270,7 +270,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
   - [x] Bergland: Mittel- und Hochgebirge mit langen Hängen statt Zackenfelder (D-G24)
   - [x] Geologie-Provinzen (D-G32: Gesteinskarte, Schichten, Reliefstil)
   - [x] Einzelformen je Gestein (D-G33: Dolinen, Felsburgen, Blockmeere, Basaltsäulen, Vulkankegel, Maare, Felsenstädte, Drumlins)
-  - [ ] Catena
+  - [x] Catena: Lage am Hang wählt Mikrobiome (D-G50)
   - [ ] Mikrobiome mit Seltenheit und Größe
   - [x] Bestände: Mosaik mit vorherrschenden Arten, Urwald als Mikrobiom, uralte Bäume (D-G31)
   - [x] Gewässer: Seen aller Größen, Moore/Auen, Gewässerstil je Raum
@@ -311,7 +311,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Moortypen: Hochmoor, Niedermoor, Erlenbruch, Strangmoor, Palsamoor, Deckenmoor, Quellmoorkuppen (D-G48)
     - [x] Badlands je Gestein, Kältewüste, Hochwüste, Vulkanland mit großen Vulkanen (D-G49)
     - [ ] Glühende Lava an der Oberfläche, Dampf über Fumarolen und Geysiren (Rendering)
-    - [ ] Hanglagen (Catena) und seltene Mikrobiome für alle Biome
+    - [x] Hanglagen (Catena) und seltene Mikrobiome (D-G50)
+    - [ ] Seltene Mikrobiome auch für Wüsten, Lava, Moore; mehr als 255 Biome erlauben
 - [ ] B Flussnetz über den Planeten, Fernfeld (Rendering)
   - [x] Wolken in der Höhe: von oben und innen (D-W21), Stau, Gipfelwolken und Föhn nach dem Gelände (D-W23)
   - [x] Talnebel: Nebelseen je Tal, Strahlungsnebel in der Simulation (D-W24)

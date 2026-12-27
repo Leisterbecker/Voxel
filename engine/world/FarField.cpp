@@ -137,8 +137,9 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
                 continue;
             }
             const auto at = [&](int a, int c) { return out[std::clamp(a, 0, n - 1) + static_cast<size_t>(std::clamp(c, 0, n - 1)) * n].height; };
-            const float slope = std::hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2.0f * static_cast<float>(step));
-            const int seen = patchBiome(biome[k], static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step), ps[k].land, slope);
+            const vec2 gradient = vec2(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2.0f * static_cast<float>(step));
+            const float slope = glm::length(gradient);
+            const int seen = patchBiome(biome[k], static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step), ps[k].land, gradient, 0.0f);
             const SurfaceBiome& b = surface_[seen];
             const FarLook& look = looks[(ps[k].land.n ? ps[k].land.type[0] : landFx_.size()) * surface_.size() + static_cast<size_t>(seen)];
             s.ground = b.surface, s.other = b.surface, s.share = 0.0f;

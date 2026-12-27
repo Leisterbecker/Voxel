@@ -200,6 +200,10 @@
     {"name": "goldquarz", "pos": [-26988.55, 169.36, 24726.75], "look": [10.3, -14.6], "hour": 11.0, "note": "Goldblaettchen auf Quarz im Granit (D-H27)"},
     {"name": "wolframklingen", "pos": [-119.49, 96.7, -46.91], "look": [-95.9, 19.2], "hour": 11.0, "note": "Wolframklingen mit leuchtenden Kristallen (D-H27)"},
     {"name": "obsidianplatten", "pos": [52.42, -81.99, 17.01], "look": [89.8, 0.7], "hour": 11.0, "note": "Obsidianplatten am Rand des Lavaguertels, 395 m unter dem Start (D-H28)"},
-    {"name": "mithrilspitzen", "pos": [94.51, -521.45, 39.29], "look": [176.6, -28.6], "hour": 11.0, "note": "Mithril im Unterreich, 836 m unter dem Start (D-H28)"}
+    {"name": "mithrilspitzen", "pos": [94.51, -521.45, 39.29], "look": [176.6, -28.6], "hour": 11.0, "note": "Mithril im Unterreich, 836 m unter dem Start (D-H28)"},
+    {"name": "hasengloeckchen", "pos": [2200.0, 328.6, 2990.0], "look": [320.0, -4.0], "hour": 10.0, "note": "Hasenglöckchenwald, selten (D-G50)"},
+    {"name": "eibenhain", "pos": [-3415.0, 474.6, -545.0], "look": [110.0, -1.0], "hour": 10.0, "note": "Eibenhain, selten (D-G50)"},
+    {"name": "zitterpappeln", "pos": [2510.0, 334.8, -2690.0], "look": [300.0, 0.0], "hour": 10.0, "note": "Zitterpappelhain, selten (D-G50)"},
+    {"name": "schluchtwald", "pos": [-4040.0, 341.4, -1240.0], "look": [60.0, 1.0], "hour": 10.0, "note": "Schluchtwald mit Bärlauch am Hangfuß (D-G50)"}
   ]
 }

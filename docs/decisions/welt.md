@@ -1152,3 +1152,20 @@ Daten in `worldgen.json` → `shrines`):
 - Welt um den Start (ohne Kleinstellen) und Welt ohne Planetenkarte bitgleich. Nächstes junges Vulkanland: 29 km nordöstlich vom Start. Szene `scenes/dryland.json`, Fundorte mit
   `docs/history/worldgen/tools/drysites.cpp`, Formen allein in Sekunden mit `tools/formview.cpp`.
 - Offen: glühende Lava an der Oberfläche, Dampf über Fumarolen und Geysiren (Rendering), eigene Tiere (Kreaturen).
+
+## D-G50 – Hanglagen (Catena) und seltene Mikrobiome
+- **Lage am Hang** (`Hydrology::Sample::position`, `SiteInfo::position`): 1 = Kuppe oder Grat, etwa 0 = Hang und Ebene, −1 = Hangfuß und Senke. Sie kommt aus der Höhe über
+  dem Mittel der Umgebung, gemessen an deren Rauheit, einmal für den einzelnen Hügel (60 m) und einmal für den Bergrücken (190 m). Ebenes Land hat keine Lage.
+- **Mikrobiome mit Ort** (`patches[].place`: `position`, `north`, `slope` als weiche Fenster): `share` gilt dann innerhalb des Fensters. Auf Kuppen ist der Boden flach und
+  trocken, am Hangfuß tief und feucht. 36 Paare und Einzelne, z. B. Kuppenwald mit Krüppeleichen und Schluchtwald mit Bärlauch, Magerrasen und Fettwiese, rote Kuppe und
+  Schwarzerde der Savanne, Elfenwald und Baumfarnschlucht im Nebelwald, Windheide und Schneetälchen der Tundra.
+- **Seltene Mikrobiome** (`patches[].rare`): Ein zweites, viel weiteres Rauschen gibt Gegenden vor. Dort liegen mehrere Flecken beisammen, danach kilometerweit keiner. 13 Arten:
+  Hasenglöckchenwald, Eibenhain, Zitterpappelhain, Silberwald, Orchideenhang, Krokuswiese, Märzenbecherwald, Pfingstrosensteppe u. a.
+- `"position"` gibt es auch in den `site`-Fenstern von Pflanzen, Bodenflecken, Beständen und Kleinstellen. Neue Mikrobiome stehen hinter den alten, deren Anteile bleiben.
+- **Umrisse**: Das Rauschen der Mikrobiome liegt auf einem Quadratraster und machte manche Flecken eckig. `patchWarp` verschiebt die Abfrage um bis zu gut 20 m. Dadurch
+  verschieben sich alte Flecken leicht (nur Planetenwelt).
+- **Bäume** (`HillPlants.cpp`): krumme Bäume mit offener Krone (Krüppeleiche, Elfenbaum, Eibe), Gerippe toter Nadelbäume mit Bartflechten.
+- Karte `--map-layer position`, `inspect` nennt die Lage. Werkzeuge: `tools/slopeview.cpp` (Lage und Mikrobiome im Schummerbild), `tools/patchsites.cpp` (beste Stelle je Mikrobiom
+  um einen Ort). Szene `scenes/slopes.json`.
+- Welt ohne Planetenkarte bitgleich; die Welt um den Start ändert sich, das ist gewollt.
+- Grenze: höchstens 255 Oberflächenbiome samt Mikrobiomen, 225 sind vergeben. Die Fernsicht kennt die Lage nicht und zeigt das Hauptbiom.

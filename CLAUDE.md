@@ -231,6 +231,9 @@ assets/          JSON-Daten (siehe README)
   Pflanzen in `DryPlants.cpp`. Formen allein in Sekunden: `docs/history/worldgen/tools/formview.cpp`, Fundorte `tools/drysites.cpp`, Szene `scenes/dryland.json`.
 * **Vulkanland** (D-G49, `engine/world/Volcanic.cpp`, `worldgen.json` → `volcanic`): junge Lava und Asche in Basaltprovinzen (`volcanicYouth`, `lavaAt`), Klimavarianten über
   `planet.biomes.zones`, große Vulkane des Planeten (`greatVolcano`, ohne Sperren, Teil von `landforms()`).
+* **Hanglagen, seltene Mikrobiome** (D-G50): `Sample::position`/`SiteInfo::position` (1 Kuppe … −1 Hangfuß), Mikrobiome mit `"place"` (Fenster `position`, `north`, `slope`) und `"rare"`
+  (`scale`, `share` der Gegenden); auch `site.position` für Pflanzen. Bäume in `HillPlants.cpp`. Karte `--map-layer position`, Werkzeuge `tools/slopeview.cpp`, `tools/patchsites.cpp`,
+  Szene `scenes/slopes.json`. Höchstens 255 Biome samt Mikrobiomen.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome

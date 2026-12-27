@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
         for (auto& [d, p] : v) { bool far = true; for (auto q : kept) far = far && glm::distance(q, p) > 50000; if (far && (int)kept.size() < want) kept.push_back(p), printf(" %.0f,%.0f", p.x, p.y); } printf("\n"); }
     // Micro-biomes around those places: the spot with the most of its kind around it.
     const auto micro = [&](double x, double z) { const auto r = gen.sampleRaw(x * 10, z * 10, true); float mm; const float h = gen.baseHeight(r, mm);
-        return gen.patchBiome(gen.climateBiome(gen.selectBiome(gen.seenHeight(h, gen.biomeLift(r, h)), r.temp * .5f + .5f, r.humid * .5f + .5f, 0), r, h, 0), x * 10, z * 10, r.land, gen.dryBasin(r, x * 10, z * 10) > 0.6f ? 0.0f : 0.1f); };
+        return gen.patchBiome(gen.climateBiome(gen.selectBiome(gen.seenHeight(h, gen.biomeLift(r, h)), r.temp * .5f + .5f, r.humid * .5f + .5f, 0), r, h, 0), x * 10, z * 10, r.land, vec2(gen.dryBasin(r, x * 10, z * 10) > 0.6f ? 0.0f : 0.1f, 0), 0); };
     std::map<std::string, std::pair<int, dvec2>> best; std::vector<dvec2> around;
     for (auto& [n, v] : sites) for (size_t i = 0; i < v.size() && i < 14; ++i) around.push_back(v[i].second);
     std::atomic<int> next{0}; th.clear();
