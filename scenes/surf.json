@@ -1,0 +1,13 @@
+{
+  "//": "Brandung (D-R33): Saumriff von oben, nah, von unten und bei Sturm, Atoll, Strand 13 km östlich vom Start. --settings scenes/headless.json --scene scenes/surf.json",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    {"name": "brandung_riff", "pos": [316850.0, 25.0, 592080.0], "look": [70, -18]},
+    {"name": "brandung_nah", "pos": [316925.0, 2.6, 591985.0], "look": [20, -6], "commands": ["set renderer.windSway.time 3.5", "waitframes 12"]},
+    {"name": "brandung_unten", "pos": [317000.0, -3.0, 591985.0], "look": [250, 22]},
+    {"name": "brandung_sturm", "pos": [316850.0, 25.0, 592080.0], "look": [70, -18], "commands": ["set weather.windSpeed 18", "set weather.cloudCover 0.8", "waitframes 60"]},
+    {"name": "brandung_atoll", "pos": [3780130.0, 30.0, -1027000.0], "look": [300, -18]},
+    {"name": "brandung_strand", "pos": [15150.0, 40.0, 8650.0], "look": [60, -20]}
+  ]
+}

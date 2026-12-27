@@ -62,7 +62,7 @@ vec3 farShade(FarHit h, vec3 start, vec3 rd, float before, ivec2 size, out float
         // The water of the place around the viewer, as raymarch.comp shows it without a bottom.
         col = waterFog(vec3(0.0), 0.0, refract(rd, vec3(0.0, 1.0, 0.0), 1.0 / WATER_IOR), 200.0) * (1.0 - fr) + skyColor(r, 0.0) * fr;
         float clear = cloudShadow(worldM);
-        col = mix(col, waterFoamLight(clear), face.foam);
+        col = mix(col, surfFoamLight(clear, face), face.foam);
         // Ice (D-W45): the sea by its floes, lakes where they carry.
         float cover = isSea(worldM.y) ? seaCover(rel.xz) : smoothstep(0.5, 1.0, waterIce(worldM.y, MAT_FREEZES) / A.frostRange.z);
         if (cover > 0.0) {
@@ -158,7 +158,7 @@ void main() {
         before = seen.w * vs;
         vec3 n = rainRippleNormal((pos.xyz + vec3(U.origin.xyz)) * vs, vec3(0.0, 1.0, 0.0), before * 2.0 * U.camForward.w / float(size.y), 1.0);
         n = fallChurnNormal(pos.xyz, n);
-        WaterFace face = WaterFace(n, 0.0, 0.0);
+        WaterFace face = WaterFace(n, 0.0, 0.0, vec3(0.0, 1.0, 0.0), 0.0);
         vec3 waterM = (pos.xyz + vec3(U.origin.xyz)) * vs;
         if (isSea(waterM.y) || waterIce(waterM.y, MAT_FREEZES) <= 0.0) face = waterFace(pos.xyz, rd, n, before * 2.0 * U.camForward.w / float(size.y)); // waves (D-W40)
         n = face.n;

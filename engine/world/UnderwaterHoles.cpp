@@ -221,7 +221,7 @@ float WorldGenerator::blueHoleDistance(const BlueHole& hole, double x, double z)
 
 bool WorldGenerator::blueHoleNear(double x, double z, BlueHole& out, float& dist) const {
     const auto& b = uw_.blueHoles;
-    if (!b.enabled || tlHoleCheck) return false;
+    if (!b.enabled || tlHoleCheck || tlPlainSea) return false;
     const i64 ci = floorDiv(x, b.cell), cj = floorDiv(z, b.cell);
     // Cheap test first: is any candidate of the cell in reach? (Most columns of the sea are not.)
     bool near = false;

@@ -603,6 +603,9 @@ public:
     // Terrain and surface materials for the land beyond the voxels (D-R27, FarField.cpp): n x n samples from (x0, z0), `step`
     // voxels apart. Like the finished terrain but without the fine hydrology, so any distance costs the same. Pure, thread-safe.
     void farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) const;
+    // Depth of the sea floor (m below the sea level, land < 0), likewise without the fine hydrology
+    // and so without river mouths and blue holes (D-R33).
+    void seaDepths(float* out, i64 x0, i64 z0, int n, int step) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
@@ -1235,6 +1238,7 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+    static inline thread_local bool tlPlainSea = false; // seaDepths: no hydrology, no river mouths and blue holes
     UnderwaterDef::ReefSite reefSite(double x, double z, float depth) const; // barrier reefs and atolls (D-U16)
 public:
     // Sunken portal shrines (D-U9): see underwaterShrinesNear.
