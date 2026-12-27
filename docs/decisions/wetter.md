@@ -914,3 +914,7 @@ Auftrag des Nutzers („Winter ausbauen“), erster Teil. Der Schnee lag überal
 - **Offene Flächen**: Rippeln längs und flache Wellen quer zum Wind, als entlang der Richtung gemitteltes Rauschen (springt nicht, wenn der Wind dreht).
 - **Bild**: Flache Schrägen im Schnee-Höhenfeld gelten als eine Fläche, ihre Neigung schattiert sie (`snowSlope`); vorher rauschten die Stufen.
 - **Physik**: `snowDriftAt` (CPU) rechnet dieselbe Formel für den Spieler; tiefe Wehen bremsen ihn. Tiere sehen die mittlere Schneehöhe.
+- **Schneesäulen**: Neben einem Absturz (Mauerkrone, Schornstein, Ast) kann keine Wehe stehen; Äste kahler Bäume zählen wie ihre Krone (`crownOver`).
+- **Geprüft** (lavapipe): Dorf bei Sonne und an einem simulierten Wintertag mit und ohne Verwehungen, Grenzwall, Steinkreis; ein Winter am Start gerechnet (verweht und
+  zugeschneit wechseln sich ab). `dorf`, `abend`, Meer ohne Schnee gegen `main` gleich, Validierung ohne Meldungen. Kosten nur bei Schnee: 673 → 694 ms je Bild
+  (640 × 360, auf der CPU). Auf echter GPU offen.

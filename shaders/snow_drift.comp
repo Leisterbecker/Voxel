@@ -7,16 +7,18 @@
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "common.glsl"
+#include "trace.glsl"
 #include "snowdrifts.glsl"
 
 const float NO_TOP = -1e7;
 float gHere;
-// Height (m) of the first solid surface; tree crowns do not count.
+// Height (m) of the first solid surface; tree crowns do not count, nor the branches of a bare one.
 float driftTop(vec2 xz) {
     ivec2 cell = precipMapCell(xz);
     vec4 t = imageLoad(precipMap, precipMapAddr(cell));
     if (t.w < 0.5 || t.z != precipCellCode(cell) || precipKind(t.w) == PRECIP_CROWN) return NO_TOP;
-    float h = precipTop(t.w);
+    float h = precipTop(t.w), crown;
+    if (litterOn() && crownOver(xz, crown) != 0u && crown > h - 1.0) return NO_TOP;
     return h < -18000.0 ? NO_TOP : h;
 }
 float above(vec2 xz) {
@@ -76,9 +78,9 @@ void main() {
     if (r.y > 0.0) {
         for (int k = 0; k < 4; ++k) {
             ivec2 q = cell + ivec2(k == 0 ? 1 : k == 1 ? -1 : 0, k == 2 ? 1 : k == 3 ? -1 : 0);
-            vec4 t = imageLoad(precipMap, precipMapAddr(q));
-            if (t.w > 0.5 && t.z == precipCellCode(q) && precipTop(t.w) < gHere + 0.4) // what stands beside it holds it
-                r.y = min(r.y, max(imageLoad(snowDriftMap, precipMapAddr(q)).y, 0.0) + 0.55 * A.precipMap.x);
+            float beside = above((vec2(q) + 0.5) * A.precipMap.x);
+            if (beside < 0.4) // what stands beside it holds it; next to a drop (wall, chimney) none can stand
+                r.y = min(r.y, max(max(imageLoad(snowDriftMap, precipMapAddr(q)).y, 0.0) + 0.55 * A.precipMap.x + min(beside + 0.1, 0.0), 0.0));
         }
     }
     imageStore(snowDriftMap, precipMapAddr(cell), vec4(r, 0.0, 0.0));
