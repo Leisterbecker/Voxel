@@ -124,6 +124,29 @@ Bild: `docs/img/factions/zwerge.png`.
 Beziehungen gelten je **Fraktion**, nicht je Volk: Ein Volk kann Fraktionen mit ganz verschiedenen Bündnissen haben
 (Beispiel Goblin-Sippen und Ork-Banden).
 
+### Weitere große Völker (Nutzer 2026-12-27; Namen sind Vorschläge)
+
+| Volk | Lebensraum | Verbreitung | Siedlungsform | Kurz |
+|---|---|---|---|---|
+| **Vyrden** (Waldhüter) | Urwälder, alte Laub- und Nadelwälder (D-G31), auch Taiga | regional | verborgene Hainsiedlungen, Baumhallen | langlebig, Magie nur so viel, wie der Wald trägt; Gegenstimme zu den Turmmagiern; gegen Rodung |
+| **Nereth** (Meervolk) | Riffe, Küstenmeer, Tiefsee | regional, weit verteilt | Riffstädte, Grotten, versunkene Ruinen | Hüter der versunkenen Schreine; Streit mit Seyrin und Piraten um Seewege und Wracks |
+| **Kessari** (Echsenvolk) | Moore, Monsunküsten, Mangroven, Regenwald | regional | Pfahl- und Hügeldörfer im Sumpf, Brutplätze | wechselwarm: im Winter und in der Trockenzeit träge; teilen Deltas mit den Saruwen |
+| **Kyrrha** (Vogelvolk) | Klippen, Felsnadeln, Steilküsten, Hochgebirge | selten | Horste und Felsenstädte in der Senkrechten | Boten, Späher, Gleiter; Streit mit Aldren um Pässe |
+| **Thursen** (Riesen) | Hochgebirge, Eis | sehr selten | einzelne Steinhallen, wenige Sippen | uralt; Vorschlag: einst Baumeister im Dienst der Schreinbauer; Kultur, anders als Trolle |
+| **Hurnen** (Hornvolk) | Steppe, Heide | regional | Zeltlager, Viehpferche, Steinkreise | gehörnte Hirten- und Kriegerstämme; Gegenüber von Teyren und Azhur |
+| **Ignarr** (Glutvolk, Vorschlag) | Lavagürtel und heiße Tiefe (D-H9, D-H10) | sehr selten | Hallen an Lavaseen | hitzefeste Steinhäute, Schmiede der Tiefe; Handel und Streit mit den Vaskar |
+
+### Verbreitung und Siedlungsform der übrigen Völker (Nutzer 2026-12-27)
+
+| Volk | Verbreitung | Siedlungsform |
+|---|---|---|
+| **Orks** | regional, stark | größere Siedlungen an der Oberfläche: Kriegslager, Palisadenstädte, bis hin zu **Tempeln** (Vorschlag: auf Ruinen der alten Schlachtfelder) |
+| **Goblins** | weit verbreitet, zahlreich, klein | Lager, Höhlenbaue, Viertel in Ork-Siedlungen (nur teilweise verbündet) |
+| **Kobolde** | weit verbreitet, aber wenige | verborgen: in Häusern, Mühlen, Stollen der Menschen und Zwerge |
+| **Rattenvolk** | verstreut, hauptsächlich unter der Erde | nur **primitive kleine Siedlungen**, übernommene Mineneingänge und Stollen, Abwasserkanäle, Schlachtfelder |
+| **Trolle** | sehr selten | einzeln: Höhlen, Brücken, tiefe Wälder |
+| **Pilzwesen** | regional unter Tage | Pilzhallen; die großen sind nur noch ganz wenige |
+
 ### Noch offen
 
 Weitere Völker; Unterschiede der beiden lebenden Zwergenfraktionen; Ursache der ausgelöschten; Namen.
