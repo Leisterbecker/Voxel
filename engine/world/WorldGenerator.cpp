@@ -3462,7 +3462,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
                 if (now.seaMark > now.sea && h >= col->water[ci] && !silted[ci] && !(flags & (COL_PATH | COL_COBBLE))) { // a storm surge leaves sand (D-W55)
                     const float deep = ((*col->stage)[ci].seaSurface(seaLevel_, now.seaMark, voxelSize_) - h) * voxelSize_;
                     const float n = deep <= 0.0f ? 9.0f : vnoise(origin.x + x * step, origin.z + z * step, 6.0f / voxelSize_, 0x51FA) + 0.6f * vnoise(origin.x + x * step, origin.z + z * step, 1.3f / voxelSize_, 0x51FB);
-                    if (n + 0.35f * (hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x51FC)) - 0.5f) < 1.6f * std::min(deep, 1.0f) - 0.5f) surfaceMat = surgeSand_, silted[ci] = 1;
+                    if (n + 0.35f * (hashToFloat(hash2(origin.x + x * step, origin.z + z * step, 0x51FC)) - 0.5f) < 1.25f * std::min(deep * 0.7f, 1.0f) - 0.45f - 0.6f * (*col->stage)[ci].seaLoss) surfaceMat = surgeSand_, silted[ci] = 1;
                 }
             }
             Bedding bedding{rock, static_cast<double>(origin.x + x * step), static_cast<double>(origin.z + z * step), step};
