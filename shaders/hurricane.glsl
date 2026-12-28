@@ -22,7 +22,7 @@ vec4 hurricaneClouds(vec2 xz, vec4 fc) {
     StormShape o = hurricaneShape(xz);
     float m = max(o.wall, o.band);
     fc = mix(fc, vec4(0.9 + 0.1 * m, 0.78 + 0.22 * m, 0.7, 1.0), o.shield * (1.0 - o.eye));
-    return mix(fc, vec4(0.28, 0.7, 1.0, 0.0), o.eye);
+    return mix(fc, vec4(0.13, 0.7, 1.0, 0.0), o.eye);
 }
 // Cirrus, rain.
 vec2 hurricaneMore(vec2 xz, vec2 m) {

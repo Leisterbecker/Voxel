@@ -99,7 +99,7 @@ shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surf
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
                  seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, surf.glsl, surfspray.glsl, nightsky.glsl,
-                 sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl, riverflow.glsl, farstorm.glsl
+                 sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl, riverflow.glsl, farstorm.glsl, hurricane.glsl, eyewall.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -502,6 +502,9 @@ assets/          JSON-Daten (siehe README)
 * Vorhersage (D-W53, `engine/world/WeatherForecast.*`, `shaders/farstorm.glsl`, `game/BarometerGame.cpp`, `weather.json` → `simulation.signs`): `WeatherSim::outlook()` = was in 24 h kommt (exakt, für Tiere, Klang, Fraktionen),
   Felder `weather.pressure|pressureTrend|flowersShut`, Material `"closes": true` = Blüte schließt sich; Wetterleuchten ferner Gewitter (`sky.sheetLightning`), Wetterglas zum Bauen (`survival.json` → `barometer`).
   `forecast [flash <km> [richtung] [hold]]`, `barometer [build | read]`. Neue Voreinstellungen brauchen ein `pressure`. Szene `scenes/forecast.json`; `--weather-test` druckt Druck und Aussicht je Tag.
+* Hurrikane (D-W54, `engine/world/Hurricane.*`, `game/HurricaneGame.cpp`, `shaders/hurricane.glsl` = Wolken je Ort, `eyewall.glsl` = Wand um das Auge, `weather.json` → `hurricanes`): Zugbahnen als reine Funktion der Zeit über
+  der Planetenkarte; `Hurricanes::shape` und `hurricaneShape` im Shader gemeinsam ändern. In der Simulation wirkt er über `WeatherSim::airHere`, bei anderem Wetter nur ein gesetzter. `hurricane [<km> [richtung] [staerke] [hold] | end | list]`,
+  `hurricane.strength|push`. Test: `--pos 94000,11,496720 --look 42,3 --hour 15`, `weather clear`, `hurricane 23 90 1 hold` (Augenwand), `3 90 1 hold` (Auge); Szene `scenes/hurricane.json`, Bahnen `docs/history/weather/tools/hurricanes.cpp`.
 
 ### ECS
 

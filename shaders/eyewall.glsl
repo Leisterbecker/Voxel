@@ -46,10 +46,10 @@ vec4 eyeWall(vec3 rd, vec3 camW, bool fine) {
     if (fine) {
         vec3 p = vec3(foot.x * cs - foot.y * sn, y, foot.x * sn + foot.y * cs), l = vec3(L.x * cs - L.z * sn, L.y, L.x * sn + L.z * cs);
         folds = eyeWallFolds(p);
-        tilt = (folds - eyeWallFolds(p + l * 700.0)) * 1.8 + (folds - eyeWallFolds(p + l * 220.0)) * 1.9; // slopes towards the light
+        tilt = (folds - eyeWallFolds(p + l * 700.0)) * 1.5 + (folds - eyeWallFolds(p + l * 220.0)) * 1.2; // slopes towards the light
         rim += 2200.0 * (noise01(vec3(p.xz / 9000.0, 3.0)) - 0.5) + 1300.0 * (noise01(vec3(p.xz / 3200.0, 9.0)) - 0.5);
     }
-    float a = smoothstep(260.0, -260.0, y - rim - 3000.0 * (folds - 0.42));
+    float a = smoothstep(380.0, -380.0, y - rim - 3000.0 * (folds - 0.42));
     if (a <= 0.0) return vec4(0.0);
     // Sun: on the side opposite to it, above the shadow of the other rim.
     float lh = max(length(L.xz), 1e-3), facing = -dot(L.xz, rad), chord = 2.0 * R * max(facing / lh, 0.0);
