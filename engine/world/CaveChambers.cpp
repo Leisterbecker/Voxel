@@ -198,6 +198,13 @@ void WorldGenerator::chambersNear(dvec3 center, dvec3 radius, std::vector<Chambe
     }
 }
 
+void WorldGenerator::chamberVoicesNear(dvec3 center, dvec3 radius, std::vector<ChamberVoice>& out) const {
+    std::vector<const CaveChamber*> found;
+    chambersNear(center - radius, center + radius, found);
+    out.clear();
+    for (const CaveChamber* c : found) chamberVoices(*c, chambers_.types[static_cast<size_t>(c->type)].styles[static_cast<size_t>(c->style)], out);
+}
+
 std::vector<std::pair<std::string, std::string>> WorldGenerator::chamberKinds() const {
     std::vector<std::pair<std::string, std::string>> out;
     if (chambers_.cell.x > 0)

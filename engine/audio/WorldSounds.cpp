@@ -2,6 +2,7 @@
 
 #include "audio/Acoustics.hpp"
 #include "audio/AudioSystem.hpp"
+#include "audio/ChamberSounds.hpp"
 #include "core/Hash.hpp"
 #include "core/JobSystem.hpp"
 #include "world/Materials.hpp"
@@ -410,6 +411,7 @@ std::string CaveDripSounds::status() const {
 void addWorldSoundCauses(AudioSystem& audio) {
     audio.addProvider(std::make_unique<WaterFlowSounds>(audio.bank(), audio.bank().section("water")));
     audio.addProvider(std::make_unique<CaveDripSounds>(audio.bank(), audio.bank().section("caves")));
+    audio.addProvider(std::make_unique<ChamberSounds>(audio.bank(), audio.bank().section("chambers")));
     addWeatherSoundCauses(audio);
 }
 

@@ -222,4 +222,42 @@ MaterialId forestGround(const CaveChamber& c, vec3 q, float air, float step, con
     const float n = std::floor(y / 6.0f), k = dice(i64(n), 0, 48, s);
     return pmod(y, 6.0f) < 1.0f ? m.tuffDark : k < 0.3f ? m.tuffPale : k < 0.45f ? m.tuffDark : m.tuff;
 }
+
+// The stone still settles under the weight above it: trunks creak, ash trickles from the roof, drops fall on what lies about.
+void forestVoices(const CaveChamber& c, const ForestStyle& m, std::vector<ChamberVoice>& out) {
+    using V = ChamberVoice::Kind;
+    const ForestLayout l = layForest(c);
+    const auto free = [&](vec3 q) { return forestAir(c, q) > 1.0f && forestAt(c, l, q, m) == KEEP; };
+    const auto stone = [&](vec3 q) { const MaterialId v = forestAt(c, l, q, m); return v != KEEP && v != AIR; };
+    int creaks = 0, drips = 0;
+    for (int i = 0; i < l.n; ++i) {
+        const ForestLayout::Trunk& t = l.trunk[i];
+        const bool lies = t.kind == 1;
+        if (lies ? drips >= 6 : creaks >= 5) continue;
+        const float tall = std::max(t.b.y - t.a.y, 1.0f);
+        for (int k = 0; k < 8; ++k) { // broken trunks have gaps: until there is stone
+            const vec3 on = glm::floor(glm::mix(t.a, t.b, lies ? 0.15f + 0.7f * dice(i, k, 62, c.seed) : std::min(22.0f / tall, 0.7f) - 0.06f * static_cast<float>(k))) + 0.5f;
+            if (!stone(on)) continue;
+            // Trunks creak on the side towards the middle of the hall, drops fall on top of what lies about.
+            const vec3 to = lies ? vec3(0, 1, 0) : std::abs(on.x) > std::abs(on.z) ? vec3(on.x > 0.0f ? -1 : 1, 0, 0) : vec3(0, 0, on.z > 0.0f ? -1 : 1);
+            vec3 at = on;
+            for (int n = 0; n < 40 && !free(at); ++n) at += to;
+            if (!free(at) || !stone(at - to)) continue;
+            addVoice(c, out, lies ? V::DripStone : V::Creak, at, at - to, 0, lies ? 0.5f : (t.r - 6.0f) / 8.0f);
+            ++(lies ? drips : creaks);
+            break;
+        }
+    }
+    int falls = 0;
+    for (int i = 0; i < 20 && falls < 3; ++i) {
+        const float x = (dice(i, 0, 63, c.seed) - 0.5f) * 1.4f * c.half.x, z = (dice(i, 1, 63, c.seed) - 0.5f) * 1.4f * c.half.z;
+        const vec3 at(x, forestFloor(c, x, z) + 3.0f, z);
+        if (!free(at)) continue;
+        vec3 roof = at;
+        while (roof.y < c.half.y + 30.0f && forestAir(c, roof) > 0.0f) roof.y += 1.0f;
+        if (roof.y >= c.half.y + 30.0f) continue;
+        addVoice(c, out, V::Ash, at, roof + vec3(0, 1, 0), 0, 0.5f);
+        ++falls;
+    }
+}
 } // namespace vox::chamber

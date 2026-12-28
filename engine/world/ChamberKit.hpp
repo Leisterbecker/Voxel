@@ -79,6 +79,13 @@ HermitLayout layHermitage(const CaveChamber& c);
 MaterialId hermitAt(const CaveChamber& c, const HermitLayout& l, vec3 q, const HermitStyle& m);      // in the air of it
 MaterialId hermitGround(const CaveChamber& c, vec3 q, float air, float step, const HermitStyle& m);  // floors and walls
 
+void hermitVoices(const CaveChamber& c, const HermitStyle& m, std::vector<ChamberVoice>& out);
+
+// Adds a voice, places in the frame of the chamber.
+inline void addVoice(const CaveChamber& c, std::vector<ChamberVoice>& out, ChamberVoice::Kind kind, vec3 at, vec3 cause, MaterialId material, float size) {
+    out.push_back({kind, c.world(at), c.world(cause), material, std::clamp(size, 0.0f, 1.0f), hashCombine(c.seed, 0x50D + out.size())});
+}
+
 // Trees turned to stone below the ash that buried them: ChamberForest.cpp
 float forestAir(const CaveChamber& c, vec3 q);
 struct ForestLayout {
@@ -89,4 +96,5 @@ struct ForestLayout {
 ForestLayout layForest(const CaveChamber& c);
 MaterialId forestAt(const CaveChamber& c, const ForestLayout& l, vec3 q, const ForestStyle& m);
 MaterialId forestGround(const CaveChamber& c, vec3 q, float air, float step, const ForestStyle& m);
+void forestVoices(const CaveChamber& c, const ForestStyle& m, std::vector<ChamberVoice>& out);
 } // namespace vox::chamber

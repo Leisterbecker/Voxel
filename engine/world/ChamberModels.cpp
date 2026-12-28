@@ -687,6 +687,34 @@ ChamberStyle loadChamberStyle(CaveChamber::Kind kind, const nlohmann::json& s, c
     return out;
 }
 
+void chamberVoices(const CaveChamber& c, const ChamberStyle& m, std::vector<ChamberVoice>& out) {
+    using V = ChamberVoice::Kind;
+    switch (c.kind) {
+        case Kind::Treasury: break; // sealed for ages, nothing stirs
+        case Kind::Garden: // the channels fall from terrace to terrace
+            for (const float t : {T1, T2})
+                for (const float side : {-1.0f, 1.0f}) {
+                    const float low = terrace(t - 3.0f);
+                    addVoice(c, out, V::Fall, {t - 4.0f, low + 2.0f, side * CHANNEL}, {t - 1.0f, low + 3.0f, side * CHANNEL}, m.garden.fall, 0.3f);
+                }
+            break;
+        case Kind::IceTomb: { // the block works
+            const TombLayout l = layTomb(c);
+            for (int i = 0; i < 4; ++i) {
+                const float a = PI * (0.25f + 0.5f * static_cast<float>(i));
+                const vec3 in(std::cos(a), 0.0f, std::sin(a));
+                vec3 at = vec3(0.0f, 20.0f, 0.0f) - in * 150.0f;
+                while (glm::dot(at, in) < 0.0f && blockAt(l.block, at) <= 0.0f) at += in;
+                if (blockAt(l.block, at) <= 0.0f || chamberAir(c, at - in * 3.0f) < 1.0f) continue;
+                addVoice(c, out, V::Ice, at - in * 2.0f, at + in * 2.0f, 0, 0.3f + 0.6f * dice(i, 0, 64, c.seed));
+            }
+            break;
+        }
+        case Kind::Hermitage: hermitVoices(c, m.hermit, out); break;
+        case Kind::Forest: forestVoices(c, m.forest, out); break;
+    }
+}
+
 void drawChamber(MaterialId* ws, int level, i64vec3 origin, const CaveChamber& c, const ChamberStyle& m, const MaterialId rock[3], const MaterialRegistry& mats) {
     constexpr int N = CHUNK_SIZE;
     const float step = static_cast<float>(1 << level);
