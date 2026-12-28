@@ -87,15 +87,19 @@ void main() {
         vec3 rd = cameraRay(vec2(px), size);
         float depth = max((U.water.x - U.camPos.y) * U.camPos.w, 0.0), dist = albedo.w * U.camPos.w;
         vec3 c = U.waterAbsorb.rgb + U.waterScatter.rgb;
-        col = col * exp(-c * dist) + waterInscatter(waterDaySky(), depth, rd, dist);
+        col = col * exp(-c * dist) + waterInscatter(waterDaySky() * shaftAlong(rd, dist, vec2(1.0, 0.0)), depth, rd, dist);
         vec3 sun = waterDaySun(rd);
         if (A.volume.x > 0.5 && U.water.w > 0.0) {
             // Sunlight in the water with shadows and shafts from volumetric.comp (D-R21), analytic beyond its range.
             float near = min(dist, WATER_SHAFT_RANGE);
             col += upsampleVolume(px, size, dist).rgb;
-            if (dist > near) col += exp(-c * near) * waterInscatter(sun, depth - rd.y * near, rd, dist - near);
+            if (dist > near) {
+                gWaterFrom = U.camPos.xyz + rd * (near / U.camPos.w);
+                col += exp(-c * near) * waterInscatter(sun * shaftAlong(rd, dist - near, vec2(0.0, 1.0)), depth - rd.y * near, rd, dist - near);
+                gWaterFrom = U.camPos.xyz;
+            }
         } else {
-            col += waterInscatter(sun, depth, rd, dist);
+            col += waterInscatter(sun * shaftAlong(rd, dist, vec2(0.0, 1.0)), depth, rd, dist);
         }
     } else if (albedo.w >= 0.0 || albedo.w < -1.5) {
         float distM = albedo.w >= 0.0 ? albedo.w * U.camPos.w : skyHazeDistance(cameraRay(vec2(px), size));

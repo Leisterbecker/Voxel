@@ -68,7 +68,7 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
             float mid = 0.5 * (s0 + s1), d = max(eyeDepth - mid * rd.y, 0.01);
             float cloud = (1.0 - exp(-3.5 * sum / float(N) * (s1 - s0))) * exp(-0.6 * k.g * mid);
             vec3 white = bubbleDay(rd * mid) * waterSkyLight(d) * 0.7; // tinted by the water in between
-            white = white * exp(-k * mid) + waterInscatter(waterDaySky(), eyeDepth, rd, mid);
+            white = white * exp(-k * mid) + waterInscatter(waterDaySky() * shaftAlong(rd, mid, vec2(1.0, 0.0)), eyeDepth, rd, mid);
             ldr = mix(ldr, max(aces(white * U.skyHorizon.w * E.exposure), ldr), 0.85 * cloud);
         }
         vec3 day = vec3(-1.0);

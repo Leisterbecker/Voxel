@@ -139,6 +139,8 @@ struct FrameUniforms {
     vec4 avalancheRun[32]{};    // x: m from the start, y: s after the slide began, z: m/s, w of the first: m of snow heaped up at the end
     vec4 treeSnow{0.0f};   // snow on branches (D-W49, treesnow.glsl): x: load 0..1, y: load above the snow line, z: share of the places that let go of some in calm air, w: more in gusts
     vec4 snowDrifts{0.0f}; // snowdrifts (D-W48, snowdrifts.glsl): xy: wind that carried the snow (x, z), length 0..1, z: 1 = the map is in use
+    vec4 shaft{0.0f};          // blue hole near the camera (water.glsl, D-R34): xz: its middle, y: its rim (relative level-0 units), w: radius (m, 0 = none)
+    vec4 shaftLook{0.0f};      // x: how much its walls take of the daylight 0..1
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.

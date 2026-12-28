@@ -60,6 +60,7 @@ vec3 farShade(FarHit h, vec3 start, vec3 rd, float before, ivec2 size, out float
         float fr = waterFresnel(rd, face);
         lake = fr * (1.0 - face.foam);
         // The water of the place around the viewer, as raymarch.comp shows it without a bottom.
+        gWaterFrom = rel / vs;
         col = waterFog(vec3(0.0), 0.0, refract(rd, vec3(0.0, 1.0, 0.0), 1.0 / WATER_IOR), 200.0) * (1.0 - fr) + skyColor(r, 0.0) * fr;
         float clear = cloudShadow(worldM);
         col = mix(col, surfFoamLight(clear, face), face.foam);

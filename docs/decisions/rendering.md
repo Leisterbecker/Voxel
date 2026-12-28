@@ -712,3 +712,20 @@ Wunsch von underwater (D-U7, D-U16) und vom Nutzer beauftragt. Das Meer war übe
   Mehrkosten; die dichte Wand spart den Strahl zum Grund. Echte GPU noch nicht gemessen.
 * Befehl `waves` nennt Dünung und höchste Welle; `waves.surf` (0 = aus), `waves.swell`. Szene `scenes/surf.json`. Karte allein in Sekunden:
   `docs/history/rendering/tools/surfmap.cpp`. Zeit in Aufnahmen: `renderer.windSway.time`.
+
+## D-R34 Licht im Schacht blauer Löcher
+
+Wunsch von underwater (D-U18). Das Licht im Wasser hing nur von der Tiefe ab, als läge überall offenes Meer darüber: Im Schacht war es genauso hell wie daneben,
+und auch das Wasser in den Höhlen dahinter (D-H23) schimmerte vom Schacht aus blau.
+
+* **Nur das Streulicht des Wassers** (`shaftDaylight` in `water.glsl`): Flächen finden die Wände mit ihren Strahlen selbst. Himmelslicht nach dem Öffnungswinkel der Mündung
+  über dem Punkt, an der Wand knapp die Hälfte; Sonne nur, wo ihr Strahl durch die Mündung kommt, sonst ein Rest aus dem gestreuten Licht. Hinter der Wand (ab 1,2 Radien)
+  fällt beides auf 6 m auf ein Drittel ab. Der Schacht gilt als Kreis, die Lappen des Umrisses sind weggelassen.
+* **Entlang des Blicks** (`shaftAlong`): gewichtetes Mittel aus 10 Proben als Faktor auf die geschlossene Formel `waterInscatter`. Wer sie aufruft und nicht an der Kamera beginnt,
+  setzt vorher `gWaterFrom`. Endet der Blick über dem Rand, kostet es nichts.
+* **Daten**: `Game::writeShaft` fragt alle 25 m Weg `blueHolesNear`; das nächste Loch steht in `U.shaft`/`U.shaftLook` und blendet zwischen 650 und 450 m ein. Gilt auch für Karstlöcher (D-U20).
+* `renderer.waterFx.shaftShade` (0 = aus).
+* Grenzen: nur ein Loch zugleich. Schwefelwasserstoff-Schicht und Halokline (D-U18) fehlen noch.
+* Gemessen (lavapipe, 640 × 360, im Schacht, abwechselnd aus/an, je 5 × 12 Bilder): Bildzeit im Median 427–453 ms (ohne die erste, noch ladende Messung) gegen
+  433–452 ms, also keine messbaren Mehrkosten. Echte GPU noch nicht gemessen.
+* Test: Szene `scenes/blue_holes.json`.

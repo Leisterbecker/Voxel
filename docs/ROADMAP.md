@@ -73,6 +73,7 @@
 - [x] Portalschreine: Live-Ansicht des Ziels als Voxel, auch in Höhlen (D-R26)
 - [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
+- [x] Licht im Schacht blauer Löcher nach dem Öffnungswinkel der Mündung (D-R34)
 - [x] Brandung an Riffen und Stränden: Dünung biegt sich zum Flachen, bricht, rollt als Walze weiter; Gischt, Sturm (D-R33)
 - [ ] Brandung: Klang (sound), Wellen heben und schieben Schwimmer (player)
 - [x] Büsche: durchlaufen, Blätter weichen aus und federn nach; Wind auch für Brombeere, Ginster, Palmen, Bambus … (D-R32)
@@ -515,5 +516,5 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schwammgärten am Kontinentalhang (D-U29)
 - [x] Methanquellen mit Bakterienmatten, Röhrenwürmern und Muscheln (D-U30); Gasblasen darüber wären rendering
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
-- [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht (rendering), Sandinseln
+- [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)
