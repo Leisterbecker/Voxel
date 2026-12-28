@@ -61,7 +61,7 @@ float WeatherSim::pressureAt(double t) {
     const double ts = t - frontShiftHours(observer_);
     segmentAt(std::max(ts, 0.0) + 14.0);
     float sum = 0.0f, weight = 0.0f;
-    for (double k = -5.0; k <= 10.0; k += 1.0) {
+    for (double k = -5.0; k <= 10.0; k += STEP) {
         const float x = static_cast<float>((k - 2.5) / 3.6), w = std::exp(-x * x);
         sum += w * presets_[regimes_[segmentAt(std::max(ts + k, 0.0)).regime].preset].state.pressure;
         weight += w;
