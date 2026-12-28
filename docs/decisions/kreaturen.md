@@ -514,3 +514,9 @@ merkt sich die Robbe das 30 s lang (`Motion::seaFear`, auch wenn der Jäger abta
   erst ihr Liegeplatz (`home`), wenn er höchstens 60 m entfernt ist, sonst der nächste solche Punkt im Umkreis von 40 m, Punkte vom Jäger weg zählen näher;
 - an Land kriecht sie ein Stück vom Wasser weg und schaut zum Wasser; andere Aktionen, die ins Wasser führen, wartet sie ab.
 An Land wirkt ein Jäger des Wassers nur mit 35 % (`senseCreatures`). Der Test zählt „Robbenflucht“.
+
+## D-C53 – Meerestiere nach Wassertemperatur
+Tümmler, Schweinswal, Riesenhai, Weißer Hai, Blauhai und Krake hatten keine `habitat.seaTemp` und erschienen deshalb auch im Eismeer bzw. in
+den Tropen. Jetzt (Jahresmittel des Meeres, °C): Schweinswal −1–18, Großer Tümmler 10–32, Riesenhai 6–20, Weißer Hai 12–26, Blauhai 12–28,
+Gemeiner Krake 10–30. Weltweit bleiben Orca, Buckel-, Blau-, Finn- und Pottwal (wandern zwischen Polar- und Warmwasser) sowie Riesenkalmar und
+die Fabelwesen.
