@@ -94,7 +94,7 @@ void Bubbles::collect(const Frame& f) {
     f.generator->seepVentsNear(dvec2(f.eye.x, f.eye.z), range, vents);
     for (const auto& v : vents) {
         const size_t before = fixed_.size();
-        add(v.at.x, v.at.z, 0.25f * v.rate * density, 0.03f + 0.02f * v.rate, 0.006f, Column::Gas, v.seed);
+        add(v.at.x, v.at.z, 0.5f * v.rate * density, 0.03f + 0.02f * v.rate, 0.009f, Column::Gas, v.seed);
         if (fixed_.size() == before) continue;
         Column& c = fixed_.back();
         c.skin = 0.8f * glm::smoothstep(250.0f, 400.0f, c.height); // cold and pressure coat the gas in white hydrate

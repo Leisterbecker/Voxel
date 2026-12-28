@@ -523,7 +523,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     w.light = cave ? 0.0f : 1.0f;
     const bool open = !cave && eye.y < static_cast<double>(w.column.water);
     w.mode = 0.0f;
-    if (open ? wet(v) : materials_->isWater(world_->voxel(v))) { // in lava one sees nothing but lava (D-H10)
+    if (open ? world_->voxel(v) != AIR : materials_->isWater(world_->voxel(v))) { // in lava one sees nothing but lava (D-H10)
         if (open) {
             // Topmost voxel of the water in this column (the level is a fraction of a voxel).
             i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
@@ -537,7 +537,11 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
             // In the deep the surface lies above the loaded chunks: their upper edge is not where the light comes in.
             bool loaded = true;
             world_->voxel(p + i64vec3(0, 1, 0), &loaded);
-            if (!loaded && trueDepth_) w.top = std::max(w.top, static_cast<double>(w.column.water));
+            // Fades in from 150 m on: the water nearer to the surface is tuned to look bright, blue holes with it.
+            if (!loaded && trueDepth_ && w.column.water > w.top) {
+                const double deep = (w.column.water - eye.y) * voxelSize_;
+                w.top = glm::mix(w.top, static_cast<double>(w.column.water), glm::smoothstep(150.0, 400.0, deep));
+            }
             if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
         } else {
             i64vec3 p = v;
@@ -690,11 +694,11 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
                                                        3.0f / voxelSize_;
     // Lantern switches on at night, when the sky is far away (caves) and where hardly any daylight gets in (adits and
     // cave mouths with little ground above them, D-H16).
-    // Under water where next to nothing of the day arrives (deep sea, murky lakes).
+    // In the deep sea, where next to nothing of the day arrives.
     updateWaterView(eye, ImGui::GetIO().DeltaTime);
     const vec3 fade = 1.15f * (waterView_.medium.absorb + 0.25f * waterView_.medium.scatter); // waterDownK in water.glsl
     const float deep = static_cast<float>(waterView_.top - eye.y) * voxelSize_;
-    const bool blackWater = trueDepth_ && waterView_.mode > 0.0f && std::exp(-std::min({fade.r, fade.g, fade.b}) * deep) < 0.02f;
+    const bool blackWater = trueDepth_ && waterView_.mode > 0.0f && deep > 100.0f && std::exp(-std::min({fade.r, fade.g, fade.b}) * deep) < 0.02f;
     if (lanternAuto_ && (day < 0.5f || underground || blackWater || daylight_.dark(*world_, *materials_, eye, voxelSize_, lanternDaylight_)))
         features |= FEATURE_LANTERN;
     sky_.underground = underground;
