@@ -47,7 +47,8 @@ void WorldGenerator::loadDunes(const nlohmann::json& j, int sandBiome) {
     d.withers.assign(mats_.count(), 0);
     for (size_t i = 1; i < d.withers.size(); ++i) {
         const std::string& n = mats_.get(static_cast<MaterialId>(i)).name;
-        d.withers[i] = mats_.isPlant(static_cast<MaterialId>(i)) || n.find("moss") != std::string::npos || n.find("vine") != std::string::npos || n.find("ivy") != std::string::npos ||
+        const bool tree = n == "oak_bark" || n == "birch_bark" || n.starts_with("oak_leaves") || n.starts_with("birch_leaves") || n.starts_with("bush_leaves"); // self-sown in ruins (D-G55)
+        d.withers[i] = tree || mats_.isPlant(static_cast<MaterialId>(i)) || n.find("moss") != std::string::npos || n.find("vine") != std::string::npos || n.find("ivy") != std::string::npos ||
                        n.find("fern") != std::string::npos;
     }
     d.enabled = true;
