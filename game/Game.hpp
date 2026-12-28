@@ -33,6 +33,7 @@
 #include "render/Sky.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/Hurricane.hpp"
 #include "world/BodyClimate.hpp"
 #include "world/AfterRain.hpp"
 #include "world/Avalanche.hpp"
@@ -263,6 +264,16 @@ private:
     void updateCurrent();
     void updateRiver(const dvec3& eye, float dt);
     void registerRiverCommands();
+    // Hurricanes (D-W54), HurricaneGame.cpp
+    Hurricanes hurricanes_;
+    Hurricanes::Here hurricaneHere_;
+    Hurricanes::Shape hurricaneShape_;
+    const PlanetMap* hurricanePlanet_ = nullptr;
+    float stormPush_ = 1.0f;
+    void bindHurricanes();
+    void updateHurricane();
+    void updateStormPush();
+    void registerHurricaneCommands();
     Tornado tornado_;     // in severe thunderstorms, waterspouts over the sea (D-W43)
     Tornado::Ground tornadoGround(dvec2 xz) const;
     Tornado::Place tornadoPlace() const;

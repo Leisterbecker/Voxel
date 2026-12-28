@@ -1017,3 +1017,23 @@ Auftrag des Nutzers („Ja“ zu „Wetter vorhersehen“: erkennen, was kommt, 
   Druck in neun Stunden um 20 hPa, der Dunst halbiert sich, der Wind geht in der letzten Stunde von 4 auf 1,4 m/s zurück. Bilder von Wetterglas, Blumen und Wetterleuchten über Land und Meer; ablesen im
   Überleben; Validierung ohne Meldungen; das Dorf gleich wie zuvor bis auf 1,3 % der Pixel (dazwischen lagen auch andere Änderungen aus `main`). Die Vorhersage kostet 0,1 ms je Viertelstunde Spielzeit. Auf echter GPU offen.
 - **Offen**: Tief fliegende Schwalben und unruhige Tiere (creatures), Klang der Stille vor dem Sturm, Bauernregeln von Bewohnern; das Wetterglas wird wie das Lagerfeuer noch nicht gespeichert.
+
+## D-W54 – Hurrikane
+Auftrag des Nutzers („Ja, Hurrikane bauen“).
+- **Zugbahnen** (`engine/world/Hurricane.*`): Jeder Hurrikan ist eine reine Funktion aus Startwert, Planetenkarte und Zeit. Er entsteht im Spätsommer über warmem Meer (6–27° Breite), zieht mit dem Passat nach
+  Westen, biegt zum Pol ab und kehrt mit den Westwinden zurück. Über warmem Wasser wächst er, über Land und kaltem Meer stirbt er. Rund 12–20 im Jahr auf dem ganzen Planeten, jeder mit Namen. Auf der
+  Südhalbkugel ein halbes Jahr versetzt und andersherum drehend. Ein Jahr zu berechnen kostet unter 1 ms.
+- **Durchzug** (etwa anderthalb Spieltage): Dünung und Schleierwolken laufen voraus, dann Regenbänder, die spiralig hereinziehen, Sturm bis 40 m/s um das Auge, das stille Auge (rund eine Stunde), danach der Sturm
+  aus der anderen Richtung. Der Wind dreht sich um die Mitte, der Luftdruck fällt um bis zu 85 hPa. Weil die Simulation den Sturm in die Luft am Ort einrechnet, folgen Vorhersage und Wetterglas (D-W53, „Hurrikan
+  Konrad am Abend“), Hochwasser (D-W51) und Körper (D-W44) von selbst.
+- **Bild**: Schirm, Regenbänder und Auge verändern die Wolken je Ort (`hurricane.glsl`, Zwilling von `Hurricanes::shape`). Im Auge steht ringsum die Wolkenwand, 11 km hoch (`eyewall.glsl`): Kegel um die Mitte,
+  Kumulusköpfe aus 3D-Rauschen, Licht aus dem Gefälle der Köpfe zur Sonne, Schatten des gegenüberliegenden Rands auf Wand und Boden. In der Augenwand treiben Regen und Gischt in Schleiern vorbei. Ohne
+  Hurrikan kostet es nichts.
+- **Umgebung**: Die Brandung (D-R33) bekommt die Dünung des Sturms, Bäume biegen sich ab 20 m/s weiter als bisher (`TreeWind`), Kokospalmen besonders. Im Überleben schiebt der Sturm Menschen im Freien vor sich her,
+  im Windschatten nicht (`hurricane.push`).
+- `hurricane [<km> [richtung] [staerke] [hold] | end | list]` (`list`: wann und wo die nächsten an Land gehen), `hurricane.strength` (0 = keine), `weather.json` → `hurricanes`. Szene `scenes/hurricane.json`, Werkzeug
+  `docs/history/weather/tools/hurricanes.cpp` (Karte der Zugbahnen, Durchzug Stunde für Stunde).
+- **Geprüft**: Zugbahnen über drei Jahre (Karte, 12–20 Stürme je Jahr, sterben über Land); ein Durchzug Stunde für Stunde ohne Bild; „Quirin“ (Tag 33, `hurricane list`) in der laufenden Simulation im Spiel mit
+  Vorhersage, Druck 961 hPa und Auge. Am Strand schiebt der Sturm den Spieler, bei `hurricane.push 0` bleibt er stehen, im Windschatten kaum. Bilderserie vom selben Strand, Auge über dem Riff; Validierung in Augenwand und Auge ohne Meldungen; das Dorf gleich wie zuvor bis auf 1,6 % der Pixel (Rauschen, dazwischen andere Änderungen aus `main`).
+  Auf echter GPU offen.
+- **Offen**: Sturmflut (das Meer kennt nur eine Höhe), Schäden an Bäumen und Hütten, Sturmzeichen auf der Karte.

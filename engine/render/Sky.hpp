@@ -4,6 +4,7 @@
 // and red), wind-driven cloud motion, lightning, and the uniform block for shaders/atmosphere.glsl.
 // Physical constants come from assets/atmosphere.json.
 #include "core/Types.hpp"
+#include "world/Hurricane.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
 #include "world/StrikeSite.hpp"
@@ -172,6 +173,9 @@ struct AtmosphereUniforms {
     vec4 farStorm; // xy: direction towards it (x/z), z: distance (m), w: brightness of the flash (0 = none)
     vec4 farFlash; // x: seed, yz: place of the flash in the cloud (m across, m above the sea), w: haze 0..1
     vec4 signs;    // x: blossoms closed 0..1 (at night, before rain)
+    // Hurricane (D-W54), shaders/hurricane.glsl.
+    vec4 hurricane;     // xy: its middle (world xz, m), z: m from there to the strongest wind, w: strength (0 = none)
+    vec4 hurricaneLook; // x: 1 counterclockwise, -1 clockwise, y: turn of the rain bands (rad), z: reach of the clouds (m), w: how clear the eye is
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -363,6 +367,8 @@ public:
     vec3 sunDirection(float hour) const;
     vec3 moonDirection(float hour) const;
     float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (setMoonTime)
+    // Hurricane around the observer (D-W54); an empty `h`: none. `reach` in m.
+    void setHurricane(const Hurricanes::Here& h, float reach);
     // Thunderstorms beyond the horizon (D-W53): direction towards them (unit x/z) and distance (m, <= 0: none), the one that
     // comes and the one that has passed. They flicker silently at night.
     struct FarStorm {
@@ -502,6 +508,7 @@ private:
     dvec2 frontOrigin_{0.0};
     bool frontSet_ = false; // without a profile every sample is the weather state passed to uniforms()
     vec2 fogDrift_{0.0f};
+    vec4 hurricane_{0.0f}, hurricaneLook_{1.0f, 0.0f, 400000.0f, 0.0f};
     FarStorm farStorms_[2], farForced_, farNow_;
     bool farHold_ = false;
     float farLight_ = 0.0f, farTimer_ = 0.0f, farSeed_ = 0.0f;

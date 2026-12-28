@@ -105,6 +105,7 @@ struct FrontProfile {
 class WeatherSim;
 class Orography;
 class SandStorm;
+class Hurricanes;
 
 class WeatherController {
 public:
@@ -123,6 +124,9 @@ public:
     const AtmosphereState& base() const { return current_; }
     // The gale of a sandstorm at the observer (D-W42), on top of the weather from any source.
     void setSandStorm(const SandStorm* s) { sand_ = s; }
+    // Hurricanes (D-W54): the simulation applies them itself, here for weather from any other source (tests).
+    void setHurricanes(Hurricanes* h);
+    Hurricanes* hurricanes() const { return hurricanes_; }
     void useSimulation() { if (sim_) source_ = Source::Simulation; }
     void setGroundAltitude(float meters) { groundAltitude_ = meters; }
     // Observer position (world xz, m): with the simulation, fronts reach it later the further downstream it is.
@@ -168,6 +172,7 @@ private:
     AtmosphereState current_, local_; // the region's weather, at the observer with the terrain's effects
     const Orography* oro_ = nullptr;
     const SandStorm* sand_ = nullptr;
+    Hurricanes* hurricanes_ = nullptr;
     void updateLocal();
     bool initialized_ = false;
     WeatherSim* sim_ = nullptr;

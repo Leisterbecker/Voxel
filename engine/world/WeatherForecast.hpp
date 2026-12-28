@@ -21,6 +21,8 @@ struct WeatherOutlook {
     float frostIn = -1.0f, coldest = 0.0f;  // °C at the ground
     float fogIn = -1.0f;
     float floodIn = -1.0f, flood = 0.0f;    // rivers out of their banks, how high (m)
+    float hurricaneIn = -1.0f, eyeIn = -1.0f; // the gale of a hurricane, its eye (D-W54)
+    std::string hurricane;
     float snowfall = 0.0f;    // m of new snow
     float stormGone = -1.0f;  // hours since the last thunderstorm (within a few hours)
     float pressure = 1013.0f, trend = 0.0f; // hPa at sea level, change in three hours

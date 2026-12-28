@@ -332,7 +332,7 @@
     { "id": "bridge_ramp", "//": "Rampe einer Steinbrücke, faellt um drop (D-G40)", "localRock": true, "localGround": true, "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.25, "height": 3.0 }, "generator": "span_ramp", "variants": 3, "sink": 0, "replaceSolid": true, "params": { "thick": 4, "drop": 2.2, "height": 9 } },
     { "id": "watchtower", "//": "Wachturm am Grenzwall (D-G41)", "localRock": true, "localGround": true, "icicles": 0.4, "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.4, "height": 6.0 }, "generator": "watchtower", "variants": 5, "sink": 0, "replaceSolid": true },
     { "id": "wall_gate", "//": "Torhaus am Grenzwall (D-G41)", "localRock": true, "localGround": true, "icicles": 0.4, "cover": { "material": "ivy", "alt": "ivy_light", "amount": 0.4, "height": 6.0 }, "generator": "wall_gate", "variants": 3, "sink": 0, "replaceSolid": true },
-    { "id": "palm_coconut", "keepThin": 2, "//": "Kokospalme: schraeger, schlanker Stamm, Fiederkrone (D-G42)", "hanging": 0, "generator": "palm_coconut", "variants": 9, "maxSlope": 0.9 },
+    { "id": "palm_coconut", "sway": 1.7, "keepThin": 2, "//": "Kokospalme: schraeger, schlanker Stamm, Fiederkrone (D-G42)", "hanging": 0, "generator": "palm_coconut", "variants": 9, "maxSlope": 0.9 },
     { "id": "palm_date", "keepThin": 2, "//": "Dattelpalme (D-G42)", "hanging": 0, "generator": "palm_date", "variants": 7, "maxSlope": 0.9 },
     { "id": "palm_dwarf", "keepThin": 2, "//": "Zwergpalme (D-G42)", "hanging": 0, "generator": "palm_dwarf", "variants": 7 },
     { "id": "acacia_umbrella", "//": "Schirmakazie (D-G42)", "hanging": 0, "site": { "moisture": [0.1, 0.62], "inside": 1.0, "outside": 0.35 }, "generator": "acacia_umbrella", "variants": 9 },
