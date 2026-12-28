@@ -110,7 +110,7 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
         scan->still.assign(level.size(), 0);
         scan->n = n;
         scan->cell = cell;
-        const float seaLevel = gen->seaLevelVoxels();
+        const float seaLevel = gen->seaNow();
         for (int j = -n; j <= n; ++j)
             for (int i = -n; i <= n; ++i) {
                 if (i * i + j * j > n * n) continue;

@@ -1,6 +1,7 @@
 #include "world/Hurricane.hpp"
 
 #include "world/Planet.hpp"
+#include "world/WaterStage.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -52,6 +53,12 @@ void Hurricanes::Params::load(const nlohmann::json& j) {
     reach = std::max(j.value("reach", reach), 50000.0f);
     pressure = std::max(j.value("pressure", pressure), 0.0f);
     names = j.value("names", names);
+    if (j.contains("surge")) {
+        const auto& s = j.at("surge");
+        surge.pressure = std::max(s.value("pressure", surge.pressure), 0.0f), surge.wind = std::max(s.value("wind", surge.wind), 0.0f);
+        surge.calm = std::max(s.value("calm", surge.calm), 0.0f);
+        surge.lagHours = std::max(s.value("lagHours", surge.lagHours), 0.05f), surge.sandDays = std::max(s.value("sandDays", surge.sandDays), 0.05f);
+    }
 }
 
 void Hurricanes::setPlanet(const PlanetMap* planet, dvec2 origin, double north, int seed) {
@@ -181,6 +188,20 @@ Hurricanes::Shape Hurricanes::shape(const Here& h, dvec2 world) const {
     o.drop = params.pressure * I * (1.0f - std::exp(-fall)) * smooth(3.0f * params.reach, params.reach, r);
     o.swell = params.wind * power * smooth(3.2f * params.reach, 0.3f * params.reach, r);
     return o;
+}
+
+float Hurricanes::surge(dvec2 world, vec2 wind, float pressure) const {
+    if (!planet_) return 0.0f;
+    const auto coast = [&](dvec2 w) { return planet_->coastDistanceKm(origin_.x + w.x, origin_.y + w.y * north_); }; // km, < 0 = land
+    const float d = coast(world);
+    if (d < -60.0f) return 0.0f;
+    constexpr double STEP = 3000.0;
+    const vec2 out(coast(world + dvec2(STEP, 0.0)) - coast(world - dvec2(STEP, 0.0)), coast(world + dvec2(0.0, STEP)) - coast(world - dvec2(0.0, STEP)));
+    const float speed = glm::length(wind), near = smooth(70.0f, 15.0f, d);
+    // Onto the coast the wind piles the water up, away from it it drains the bay; along it less than half.
+    const float onto = glm::length(out) > 0.1f && speed > 0.1f ? -glm::dot(glm::normalize(out), wind / speed) : 0.0f;
+    const float m = params.surge.pressure * std::max(1010.0f - pressure, 0.0f) + near * params.surge.wind * (speed / 40.0f) * (speed / 40.0f) * (0.35f + 0.65f * onto);
+    return std::clamp(m - params.surge.calm, 0.0f, WaterStage::SURGE);
 }
 
 float Hurricanes::pressure(dvec2 world, double t, float region) {

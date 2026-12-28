@@ -1097,7 +1097,7 @@ void WorldGenerator::drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, con
         const float reach = 1.5f * site->hole.radius + SHELL;
         const bool shaft = c.kind == Kind::Hole && base.y < -site->hole.rimDepth && base.y + size > -site->hole.floorDepth - SHELL && base.x < reach && base.x + size > -reach && base.z < reach && base.z + size > -reach;
         if (parts.empty() && !shaft) continue;
-        const float sea = static_cast<float>(static_cast<double>(seaLevel_) - c.origin.y);
+        const float sea = static_cast<float>(static_cast<double>(seaNow()) - c.origin.y); // rises in a storm surge (D-W55)
         bool open = false;
         std::array<float, static_cast<size_t>(N * N)> walls;
         if (notch || shaft)

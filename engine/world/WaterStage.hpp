@@ -8,13 +8,25 @@
 
 namespace vox {
 
+// The water a chunk was made with, all in m above the normal levels: rivers and what is left of their last flood (D-W51), the
+// sea and the line its last storm surge reached (D-W55).
+struct WaterState {
+    float stage = 0.0f, mark = 0.0f;
+    float sea = 0.0f, seaMark = 0.0f;
+};
+
 struct WaterStage {
     static constexpr float LOW = -0.9f, HIGH = 2.0f; // m: the stage never leaves this range
+    static constexpr float SURGE = 4.5f;             // m: the highest storm surge (D-W55)
+    static constexpr float SURGE_REACH = 650.0f;     // m: so far it runs into level land at most
 
     float base = -1e30f; // voxels: level of the water this place belongs to, without a stage; -inf = none near
     float dip = 0.0f;    // m the ground water beside a bank stays below it while the bank holds
     float gain = 0.0f, low = 0.0f; // share of a rise and of a fall that arrives here, 0..1
     bool own = false;    // in the bed of that water: its surface itself moves
+    // Storm surge (D-W55), m above the sea: from this height on the sea arrives here (the lowest way over dunes and banks), and
+    // how much of it is lost on the way inland. 0 in the sea itself.
+    float seaSill = 99.0f, seaLoss = 0.0f;
 
     // m by which the water moves here.
     float moves(float stage) const { return stage > 0.0f ? gain * stage : low * stage; }
@@ -29,6 +41,17 @@ struct WaterStage {
         const float level = base + (rise - dip * (1.0f - t * t * (3.0f - 2.0f * t))) / voxelSize;
         return level > ground ? std::max(level, water) : water;
     }
+    // Surface with a sea (its level in voxels) that stands `rise` m higher.
+    float seaSurface(float sea, float rise, float voxelSize) const {
+        return sea + (rise - seaLoss - 2.0f * std::max(seaSill - rise, 0.0f)) / voxelSize; // dives into the ground at its edge
+    }
+    float surface(float water, float ground, const WaterState& now, float sea, float voxelSize) const {
+        const float s = surface(water, ground, now.stage, voxelSize);
+        if (now.sea <= 0.0f || seaSill > SURGE + 1.0f) return s;
+        const float in = seaSurface(sea, now.sea, voxelSize);
+        return in > std::max(s, ground) ? in : s;
+    }
+    bool openSea() const { return seaSill <= 0.0f && seaLoss <= 0.0f && base < -1e29f; }
 };
 
 } // namespace vox

@@ -88,6 +88,54 @@ void Hydrology::buildStage(Tile& t, const std::vector<float>& h, const std::vect
     }
 }
 
+// Storm surge (D-W55): from the sea over the lowest ground inland. A cell remembers how high the sea must stand to get there: a
+// row of dunes keeps the land behind it dry until it is overrun. On the way the water loses height, so it ends somewhere.
+void Hydrology::buildSurge(Tile& t, const std::vector<float>& h, const std::vector<float>& level, const std::vector<u8>& isRiver) const {
+    const int n = t.n;
+    const size_t N = h.size();
+    if (std::none_of(h.begin(), h.end(), [&](float v) { return v < sea_; })) return;
+    const float cell = static_cast<float>(cellVox_) * voxelSize_;
+    const auto lost = [](float d) { return WaterStage::SURGE * std::pow(d / WaterStage::SURGE_REACH, 1.5f); };
+    std::vector<float> sill(N, 1e9f), dist(N, 1e9f);
+    using Item = std::pair<float, int>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+    for (int k = 0; k < static_cast<int>(N); ++k)
+        if (h[k] < sea_) {
+            sill[k] = dist[k] = 0.0f;
+            const int i = k % n, j = k / n;
+            bool shore = false;
+            for (int e = 0; e < 4; ++e) {
+                const int ni = i + DX[e], nj = j + DZ[e];
+                shore |= ni >= 0 && nj >= 0 && ni < n && nj < n && h[ni + nj * n] >= sea_;
+            }
+            if (shore) open.push({0.0f, k});
+        }
+    while (!open.empty()) {
+        const auto [s, k] = open.top();
+        open.pop();
+        if (s > sill[k]) continue;
+        const int i = k % n, j = k / n;
+        for (int e = 0; e < 8; ++e) {
+            const int ni = i + DX[e], nj = j + DZ[e];
+            if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+            const int q = ni + nj * n;
+            if (h[q] < sea_) continue;
+            float ground = h[q];
+            if (t.lake[q] != NONE) ground = std::max(ground, t.lake[q]); // up a river on its water
+            else if (isRiver[q]) ground = std::max(ground, level[q]);
+            const float d = dist[k] + cell * (e < 4 ? 1.0f : 1.4142f), need = std::max(s, (ground - sea_) * voxelSize_ + lost(d));
+            if (need >= sill[q] || need > WaterStage::SURGE + 1.2f) continue;
+            sill[q] = need, dist[q] = d;
+            open.push({need, q});
+        }
+    }
+    t.seaSill.resize(N), t.seaLoss.resize(N);
+    for (size_t k = 0; k < N; ++k) {
+        t.seaSill[k] = static_cast<u8>(std::min(std::ceil(sill[k] / 0.025f), 255.0f));
+        t.seaLoss[k] = static_cast<u8>(dist[k] > 1e8f ? 0.0f : std::min(lost(dist[k]) / 0.025f, 255.0f));
+    }
+}
+
 void Hydrology::finishStage(Tile& t, std::vector<float>& gain, std::vector<float>& low) const {
     if (t.stage.empty()) return;
     const int n = t.n;

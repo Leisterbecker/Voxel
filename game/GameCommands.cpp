@@ -402,6 +402,7 @@ void Game::registerCommands() {
                                w.cloudCover, w.fogDensity);
                      log::info("  Pegel (D-W51): {:+.2f} m, letzte Flut bis {:.2f} m; die Fluesse hier stehen bei {:+.1f} m, Chunks im Rueckstand {}", w.waterStage, w.waterMark,
                                generator_->waterStage(), world_->stats().staleChunks);
+                     log::info("  Sturmflut (D-W55): {:.2f} m, letzte bis {:.2f} m; das Meer hier steht {:.1f} m ueber normal", w.seaRise, w.seaMark, generator_->seaRise());
                      // Sun path (D-W14): sunrise, sunset and noon elevation of this day.
                      float rise = -1.0f, set = -1.0f;
                      for (float h = 0.0f; h < 24.0f; h += 1.0f / 60.0f) {

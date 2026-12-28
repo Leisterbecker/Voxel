@@ -31,6 +31,11 @@ public:
         float reach = 420000.0f;        // m: the clouds of the storm end here
         float pressure = 85.0f;         // hPa lower in the middle of the strongest
         std::vector<std::string> names;
+        // Storm surge (D-W55): m per hPa below normal, m of a wind of 40 m/s straight onto the coast; what every gale does and
+        // nobody notices; how fast the sea follows, how long the sand lies on the land.
+        struct Surge {
+            float pressure = 0.01f, wind = 3.4f, calm = 0.3f, lagHours = 1.5f, sandDays = 3.0f;
+        } surge;
         void load(const nlohmann::json& j);
     } params;
 
@@ -75,6 +80,9 @@ public:
     Shape shape(const Here& h, dvec2 world) const;
     void apply(AtmosphereState& s, dvec2 world, double t);
     float pressure(dvec2 world, double t, float region); // hPa at sea level, `region`: without it
+
+    // Storm surge (D-W55), m the sea rises at the coast there in this wind (m/s, where it blows to) and pressure (hPa).
+    float surge(dvec2 world, vec2 wind, float pressure) const;
 
     // Tests: a storm whose middle is `distance` m away towards `bearing` (degrees, 0 = north, 90 = east) and comes closer.
     void force(dvec2 world, double t, float distance, float bearing, float strength, bool hold, bool south);

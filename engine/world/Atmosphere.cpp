@@ -39,6 +39,7 @@ constexpr FloatField FLOAT_FIELDS[] = {
     {"ice", &AtmosphereState::ice}, {"frost", &AtmosphereState::frost}, {"icicles", &AtmosphereState::icicles},
     {"seaIce", &AtmosphereState::seaIce}, {"seaIceOpen", &AtmosphereState::seaIceOpen},
     {"waterStage", &AtmosphereState::waterStage}, {"waterMark", &AtmosphereState::waterMark},
+    {"seaRise", &AtmosphereState::seaRise}, {"seaMark", &AtmosphereState::seaMark},
     {"pressure", &AtmosphereState::pressure}, {"pressureTrend", &AtmosphereState::pressureTrend}, {"flowersShut", &AtmosphereState::flowersShut},
 };
 struct ColorField {
@@ -195,7 +196,12 @@ void WeatherController::setHurricanes(Hurricanes* h) {
 
 void WeatherController::updateLocal() {
     local_ = current_;
-    if (hurricanes_ && hurricanes_->forced() && source_ != Source::Simulation) hurricanes_->apply(local_, observer_, gameTime(std::max(lastHour_, 0.0f)));
+    if (hurricanes_ && hurricanes_->forced() && source_ != Source::Simulation) {
+        const double t = gameTime(std::max(lastHour_, 0.0f));
+        hurricanes_->apply(local_, observer_, t);
+        const float a = glm::radians(local_.windDir); // the sea rises with it at once (D-W55)
+        local_.seaRise = std::max(local_.seaRise, hurricanes_->surge(observer_, vec2(std::sin(a), -std::cos(a)) * local_.windSpeed, hurricanes_->pressure(observer_, t, 1010.0f)));
+    }
     if (const Orography* o = orography(); o && o->active()) Orography::apply(local_, o->liftAt(observer_), o->params);
     if (sand_) sand_->apply(local_);
 }

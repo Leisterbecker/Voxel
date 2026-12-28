@@ -288,7 +288,7 @@ void WorldGenerator::carveEntrances(MaterialId* ws, const Column& col, int level
                     MaterialId& dst = ws[voxelIndex(x, y, z)];
                     const float wy = static_cast<float>(origin.y) + (y + 0.5f) * step;
                     if (q < 1.0f) {
-                        dst = wy < col.water[ci] ? waterOf(col, ci) : AIR;
+                        dst = wy < (e->type == CaveEntrance::Type::SeaCave ? std::max(col.water[ci], seaNow()) : col.water[ci]) ? waterOf(col, ci) : AIR; // D-W55
                         continue;
                     }
                     const float rMax = std::max(e->nodes.front().w, 1.0f);
