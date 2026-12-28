@@ -1,0 +1,23 @@
+{
+  "//": "Einsiedelei und versteinerter Wald (D-H35), Auswahl aus docs/history/caves/tools/chambercheck.cpp; mit scenes/headless_caves.json.",
+  "shots": [
+    {"fly": true, "hour": 12, "look": [0.0, -2.23], "name": "einsiedelei_bewohnt_eingang", "pos": [-262.4, -25.82, -264.9]},
+    {"fly": true, "hour": 12, "look": [14.74, -4.37], "name": "einsiedelei_bewohnt_fenster", "pos": [-263.2, -25.62, -268.6]},
+    {"fly": true, "hour": 12, "look": [-102.91, -8.09], "name": "einsiedelei_bewohnt_buecher", "pos": [-261.0, -25.72, -269.0]},
+    {"fly": true, "hour": 12, "look": [82.23, -11.46], "name": "einsiedelei_bewohnt_ofen", "pos": [-263.4, -25.72, -268.4]},
+    {"fly": true, "hour": 12, "look": [-14.62, -1.45], "name": "einsiedelei_bewohnt_balkon", "pos": [-261.4, -25.82, -274.0]},
+    {"fly": true, "hour": 12, "look": [-161.99, 8.79], "name": "einsiedelei_bewohnt_halle", "pos": [-258.4, -28.32, -285.5]},
+    {"fly": true, "hour": 12, "look": [-90.0, -2.23], "name": "einsiedelei_verlassen_eingang", "pos": [213.6, -162.72, 351.0]},
+    {"fly": true, "hour": 12, "look": [-75.26, -4.37], "name": "einsiedelei_verlassen_fenster", "pos": [209.9, -162.52, 351.8]},
+    {"fly": true, "hour": 12, "look": [-105.39, -1.52], "name": "einsiedelei_verlassen_balkon", "pos": [204.5, -162.72, 350.0]},
+    {"fly": true, "hour": 12, "look": [89.31, 4.85], "name": "opalwald_windwurf_eingang", "pos": [-85.6, -46.52, -392.8]},
+    {"fly": true, "hour": 12, "look": [69.03, 0.0], "name": "opalwald_windwurf_mitte", "pos": [-75.1, -45.92, -392.4]},
+    {"fly": true, "hour": 12, "look": [-0.73, 5.1], "name": "windwurf_eingang", "pos": [-429.0, -405.12, -14.3]},
+    {"fly": true, "hour": 12, "look": [-175.44, -3.64], "name": "windwurf_hinten", "pos": [-428.2, -403.52, -42.53]},
+    {"fly": true, "hour": 12, "look": [58.83, -22.45], "name": "windwurf_nest", "pos": [-426.36, -403.72, -35.34]},
+    {"fly": true, "hour": 12, "look": [179.28, 5.03], "name": "hochwald_eingang", "pos": [-376.4, -341.02, 398.9]},
+    {"fly": true, "hour": 12, "look": [159.03, 0.0], "name": "hochwald_mitte", "pos": [-376.8, -340.42, 408.8]},
+    {"fly": true, "hour": 12, "look": [4.51, -3.6], "name": "hochwald_hinten", "pos": [-377.2, -339.42, 427.48]},
+    {"fly": true, "hour": 12, "look": [-127.8, -15.45], "name": "hochwald_gerippe", "pos": [-381.35, -340.02, 413.79]}
+  ]
+}

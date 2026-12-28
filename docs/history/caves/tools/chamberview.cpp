@@ -1,5 +1,5 @@
 // A chamber (D-H34) alone, without the caves around it: evenly lit views in seconds, for work on its shape.
-// Usage: chamberview outdir treasury|mushroom_garden|ice_tomb [seed = 1] [style = 0] [state = 0] [level = 0]   -> outdir/<view>.ppm
+// Usage: chamberview outdir treasury|mushroom_garden|ice_tomb|hermitage|petrified_forest [seed = 1] [style = 0] [state = 0] [level = 0]   -> outdir/<view>.ppm
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
 #include "world/Materials.hpp"
@@ -22,15 +22,15 @@ int main(int argc, char** argv) {
     ChamberStyle style;
     const nlohmann::json all = loadAsset("caves.json");
     for (const auto& t : all["chambers"]["types"]) if (t["name"] == name) {
-        c.kind = name == "treasury" ? CaveChamber::Kind::Treasury : name == "ice_tomb" ? CaveChamber::Kind::IceTomb : CaveChamber::Kind::Garden;
+        c.kind = name == "treasury" ? CaveChamber::Kind::Treasury : name == "ice_tomb" ? CaveChamber::Kind::IceTomb : name == "hermitage" ? CaveChamber::Kind::Hermitage : name == "petrified_forest" ? CaveChamber::Kind::Forest : CaveChamber::Kind::Garden;
         c.half = vec3(t["size"][0].get<float>(), t["size"][2].get<float>(), t["size"][1].get<float>()) * 10.0f;
         style = loadChamberStyle(c.kind, t["styles"][arg(4, 0)], mats);
     }
     if (c.half.x == 0.0f) return 1;
-    c.valid = true, c.seed = arg(3, 1) * 7919ull, c.state = arg(5, 0), c.wall = 14, c.neck = c.kind == CaveChamber::Kind::Treasury ? 54 : 44;
+    c.valid = true, c.depth = chamberDepth(c.kind), c.seed = arg(3, 1) * 7919ull, c.state = arg(5, 0), c.wall = 14, c.neck = c.kind == CaveChamber::Kind::Treasury ? 54 : 44;
     c.lo = dvec3(-1000), c.hi = dvec3(1000);
     const int level = arg(6, 0), step = 1 << level;
-    const MaterialId clear = mats.id("ice_clear");
+    const MaterialId clear = mats.id("ice_clear"), glass = mats.id("glass_clear");
     const i64vec3 lo(-256, -64, -256), hi(256, 192, 256), n = (hi - lo) / i64(32 * step);
     std::vector<std::vector<MaterialId>> chunks(n.x * n.y * n.z);
     const MaterialId ground = mats.id("stone"), rock[3] = {ground, mats.id("stone_dark"), ground};
@@ -54,6 +54,8 @@ int main(int argc, char** argv) {
     std::vector<View> views;
     if (c.kind == CaveChamber::Kind::Treasury) views = {{"entry", {-92, 17, 0}, {60, 20, 0}}, {"end", {20, 24, -8}, {90, 18, 2}}, {"over", {80, 66, 30}, {-60, 0, -14}}, {"side", {-50, 20, 6}, {-30, 14, -50}}, {"corridor", {-120, 14, -2}, {-60, 12, 0}}, {"crack", {-c.half.x - c.neck - 4, 16, 6}, {-c.half.x - 38, 12, 0}}, {"statue", {0, 20, 0}, {44, 30, 34}}};
     else if (c.kind == CaveChamber::Kind::Garden) views = {{"entry", {-150, 18, 2}, {40, 18, -6}}, {"over", {128, 68, 60}, {-60, 0, -10}}, {"house", {-60, 20, -8}, {-90, 22, -60}}, {"inside", {-86, 16, -42}, {-86, 8, -74}}, {"racks", {-128, 18, 14}, {-60, 12, 48}}, {"beds", {-20, 28, 24}, {30, 8, 60}}, {"grave", {76, 34, -24}, {108, 18, -54}}, {"spring", {70, 36, 4}, {135, 24, 0}}, {"stairs", {-70, 18, 0}, {40, 14, 14}}};
+    else if (c.kind == CaveChamber::Kind::Hermitage) views = {{"entry", {-140, 17, 0}, {-60, 14, 0}}, {"shelf", {-94, 18, 14}, {-105, 11, -34}}, {"bed", {-90, 19, -14}, {-118, 6, 34}}, {"stove", {-104, 18, -4}, {-94, 9, 34}}, {"window", {-98, 19, -8}, {-60, 16, 2}}, {"desk", {-88, 18, -6}, {-72, 10, -30}}, {"ledge", {-50, 17, 10}, {60, 20, -20}}, {"hall", {110, 20, 50}, {-60, 10, 0}}, {"stairs", {10, -8, 60}, {-55, 0, 10}}};
+    else if (c.kind == CaveChamber::Kind::Forest) views = {{"entry", {-150, 18, 2}, {0, 30, 0}}, {"middle", {-60, 20, 6}, {60, 24, -40}}, {"back", {130, 30, 20}, {0, 24, 0}}, {"over", {60, 85, 70}, {-30, 0, -20}}, {"nest", {50, 30, c.seed & 1 ? 30 : -30}, {82, 8, c.seed & 1 ? 77 : -77}}, {"ribs", {-10, 24, c.seed & 1 ? -50 : 50}, {25, 14, c.seed & 1 ? -95 : 95}}, {"ground", {-90, 50, 0}, {-60, 0, 4}}};
     else views = {{"entry", {-150, 18, 2}, {0, 38, 0}}, {"left", {-60, 20, 118}, {0, 40, 0}}, {"right", {-40, 20, -118}, {0, 40, 0}}, {"back", {112, 26, 20}, {0, 40, 0}}, {"over", {-90, 90, -60}, {0, 30, 0}}, {"notch", {-96, 22, -40}, {-40, 14, -18}}, {"digger", {-70, 18, -40}, {-72, 8, -80}}};
     for (const View& v : views) {
         constexpr int W = 480, H = 400;
@@ -73,7 +75,7 @@ int main(int argc, char** argv) {
                         if (tm[a] > far) return AIR;
                         t = tm[a];
                         cell[a] += sg[a], tm[a] += std::abs(inv[a]) * step;
-                        if (const MaterialId m = get((cell + 0.5f) * float(step)); m == clear) thick += 1; else if (m != AIR) { nor = vec3(0), nor[a] = -sg[a]; return m; }
+                        if (const MaterialId m = get((cell + 0.5f) * float(step)); m == clear) thick += 1; else if (m != AIR && m != glass) { nor = vec3(0), nor[a] = -sg[a]; return m; }
                     }
                     return AIR;
                 };

@@ -443,6 +443,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Portalschreine: Hallen mit Schrein im Gangnetz, Steinfundorte in Höhlen (D-H32)
 - [x] Zwergenschmiede am Lavasee: fünftes Wunder, im Lavagürtel (D-H33)
 - [x] Schatzkammer, Pilzgarten und Eisgrab: mittlere Orte neben den Gängen (D-H34)
+- [x] Einsiedelei mit Fenster in eine Kristallhalle, versteinerter Wald (D-H35)
 - [ ] Portalschreine: Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
 - [ ] Leitern bauen, Kletteranimation

@@ -258,7 +258,7 @@
       "plaster": "plaster_cream", "paint": "iron_rust", "wax": "plaster_white", "glow": "lantern_glow", "iron": "iron_dark", "bronze": "bronze_green", "statue": "plaster_white" }
   },
   "chambers": {
-      "//": "Kammern (D-H34) neben den Gaengen des Gangnetzes: hoechstens eine je Raumzelle von cell [waagrecht, senkrecht] Netzzellen (chance = Anteil der Zellen, in denen eine versucht wird), in gesundem Fels: hoechstens der Anteil holes darf vorher Hoehle gewesen sein, roof = Fels darueber (m). types: size = halbe Laenge, halbe Breite, Hoehe (m), vary = Zuwachs bis zu diesem Anteil; biomes = Gewicht je Untergrundbiom, others = in den nicht genannten; states = Zustaende (gleich haeufig), styles = Materialien (weight). treasury: Schatzkammer hinter einer Felswand mit einem Riss; mushroom_garden: angelegter Pilzgarten; ice_tomb: Tier oder Riese im klaren Eis (states in der Reihenfolge Mammut, Lindwurm, Riese).",
+      "//": "Kammern (D-H34) neben den Gaengen des Gangnetzes: hoechstens eine je Raumzelle von cell [waagrecht, senkrecht] Netzzellen (chance = Anteil der Zellen, in denen eine versucht wird), in gesundem Fels: hoechstens der Anteil holes darf vorher Hoehle gewesen sein, roof = Fels darueber (m). types: size = halbe Laenge, halbe Breite, Hoehe (m), vary = Zuwachs bis zu diesem Anteil; insist = faellt die Wahl einer Zelle auf diese Art, wird dort keine andere versucht; biomes = Gewicht je Untergrundbiom, others = in den nicht genannten; states = Zustaende (gleich haeufig), styles = Materialien (weight). treasury: Schatzkammer hinter einer Felswand mit einem Riss; mushroom_garden: angelegter Pilzgarten; ice_tomb: Tier oder Riese im klaren Eis (states in der Reihenfolge Mammut, Lindwurm, Riese); hermitage: Zimmer mit Fenster in eine Kristallhalle; petrified_forest: versteinerter Wald unter alter Asche (D-H35). Neue Arten ans Ende, Gewichte je Biom zusammen hoechstens 1, sonst wechseln vorhandene Kammern ihre Art.",
       "cell": [5, 4],
       "chance": 0.75,
       "roof": 9,
@@ -296,6 +296,28 @@
                    "fur": "mammoth_fur", "furDark": "mammoth_fur_dark", "skin": "mammoth_skin", "ivory": "bone", "eye": "obsidian", "scale": "chitin_green", "scaleDark": "verdigris", "belly": "bone_dark", "horn": "bone",
                    "giant": {"wall": "slate", "wallDark": "slate_dark", "trim": "slate", "paving": "slate", "statue": "limestone_warm", "armour": "slate", "metal": "bronze_green", "gold": "gold_coin", "lamp": "ice", "rune": "sky_crystal_white"},
                    "wood": "planks_old", "iron": "iron_dark", "cloth": "cloth_faded", "bone": "bone", "rope": "thatch"}
+              ]
+          },
+          {
+              "name": "hermitage", "label": "Einsiedelei", "states": ["bewohnt", "verlassen"], "size": [14.5, 10.5, 11], "vary": 0.06, "insist": true,
+              "others": 0.12, "biomes": {"glow_grotto": 0, "sand_caves": 0, "jungle_caves": 0, "stone_caves": 0.1, "mossy_caves": 0, "mushroom_forest": 0, "root_caves": 0, "magma_depths": 0, "sulfur_caves": 0, "ash_caves": 0, "obsidian_fields": 0, "insect_hive": 0, "frozen_caves": 0, "frost_basalt": 0},
+              "styles": [
+                  {"weight": 1.0, "wall": "limestone_grey", "wallDark": "limestone_dark", "floor": "slate_light", "trim": "limestone_warm", "stones": "cobblestone", "stonesDark": "slate", "glass": "glass_clear", "lead": "iron_dark",
+                   "wood": "planks", "woodDark": "timber_dark", "cloth": "cloth_red", "blanket": "cloth_faded", "straw": "thatch", "paper": "plaster_white", "brass": "gold_coin", "iron": "iron_dark", "lamp": "lantern_glow", "ember": "glow_amber", "ash": "charcoal", "bone": "bone", "web": "cobweb", "pot": "pottery", "scratch": "plaster_white", "plant": "fern",
+                   "books": ["cloth_red", "oak_bark_dark", "verdigris", "plaster_ochre"], "rock": "limestone_dark", "rockDark": "slate_dark", "crystal": "crystal_blue", "crystalGlow": "sky_crystal_blue", "crystalPale": "gypsum", "water": "water"},
+                  {"weight": 0.8, "wall": "sandstone_pale", "wallDark": "sandstone_weathered", "floor": "slate", "trim": "limestone_warm", "stones": "stone_brick", "stonesDark": "stone_brick_dark", "glass": "glass_clear", "lead": "iron_dark",
+                   "wood": "planks_old", "woodDark": "timber_dark", "cloth": "verdigris", "blanket": "plaster_ochre", "straw": "thatch", "paper": "plaster_white", "brass": "gold_coin", "iron": "iron_dark", "lamp": "lantern_glow", "ember": "glow_amber", "ash": "charcoal", "bone": "bone", "web": "cobweb", "pot": "pottery", "scratch": "charcoal", "plant": "fern",
+                   "books": ["cloth_red", "timber_dark", "plaster_ochre", "cloth_faded"], "rock": "gneiss_dark", "rockDark": "slate_dark", "crystal": "amethyst_crystal", "crystalGlow": "sky_crystal_violet", "crystalPale": "quartz", "water": "water"}
+              ]
+          },
+          {
+              "name": "petrified_forest", "label": "Versteinerter Wald", "states": ["Hochwald", "Windwurf"], "size": [16.5, 14, 11], "vary": 0.1, "insist": true,
+              "others": 0.13, "biomes": {"glow_grotto": 0, "jungle_caves": 0, "stone_caves": 0, "sand_caves": 0.1, "mossy_caves": 0, "mushroom_forest": 0, "root_caves": 0, "magma_depths": 0, "obsidian_fields": 0, "insect_hive": 0, "frozen_caves": 0, "frost_basalt": 0},
+              "styles": [
+                  {"weight": 1.0, "bark": "rust_rock", "barkDark": "badland_dark", "agate": ["flower_poppy", "bryce_cream", "mesa_orange", "chalk_white", "rhyolite_rose"], "quartz": "quartz", "druse": "amethyst_crystal", "amber": "glow_amber", "lichen": "glow_lichen",
+                   "soil": "loess_dark", "soilDark": "badland_dark", "leaf": "bryce_rust", "fern": "loess_pale", "coal": "ore_coal", "tuff": "tuff", "tuffDark": "badland_grey", "tuffPale": "ash_rock", "bone": "fossil_bone", "egg": "limestone_warm", "nest": "bryce_rust"},
+                  {"weight": 0.7, "bark": "slate", "barkDark": "slate_dark", "agate": ["rhyolite_blue", "chalk_white", "rhyolite_green", "crystal_blue", "painted_lavender"], "quartz": "quartz", "druse": "sky_crystal_teal", "amber": "glow_amber", "lichen": "glow_lichen",
+                   "soil": "badland_grey", "soilDark": "slate_dark", "leaf": "badland_dark", "fern": "chalk_grey", "coal": "ore_coal", "tuff": "badland_pale", "tuffDark": "badland_grey", "tuffPale": "chalk_white", "bone": "fossil_bone", "egg": "chalk_white", "nest": "badland_dark"}
               ]
           }
       ]

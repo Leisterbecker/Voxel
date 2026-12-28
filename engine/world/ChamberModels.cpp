@@ -1,56 +1,18 @@
 // What stands in the chambers (D-H34): shape of the rooms, treasury, mushroom garden, tomb of ice. Pure functions of the
 // position, see CaveChambers.hpp for the frame. Lengths in voxels.
-#include "world/CaveChambers.hpp"
+#include "world/ChamberKit.hpp"
 
-#include "core/Hash.hpp"
-#include "world/VoxelModel.hpp"
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 namespace vox {
+using namespace chamber;
 namespace {
-using Kind = CaveChamber::Kind;
-constexpr MaterialId KEEP = 0xFFFF;
-constexpr float PI = std::numbers::pi_v<float>, SHELL = 12.0f;
-
-float sq(float x) { return x * x; }
-float len(float x, float y) { return std::sqrt(x * x + y * y); }
-float pmod(float x, float m) { return x - m * std::floor(x / m); }
-i64 cellOf(float x, float size) { return static_cast<i64>(std::floor(x / size)); }
-float dice(i64 a, i64 b, i64 c, u64 seed) { return hashToFloat(hash3(a, b, c, seed)); }
-float noise(vec3 p, float scale, u64 seed) { return valueNoise3(p / scale, seed); }
-float flatNoise(float x, float z, float scale, u64 seed) { return valueNoise3(vec3(x / scale, 0.5f, z / scale), seed); }
-bool in(vec3 q, vec3 lo, vec3 hi) { return q.x >= lo.x && q.x < hi.x && q.y >= lo.y && q.y < hi.y && q.z >= lo.z && q.z < hi.z; }
-// Distance to a rounded cone from a (radius ra) to b (rb), < 0 inside; t = how far along.
-float limb(vec3 q, vec3 a, vec3 b, float ra, float rb, float* along = nullptr) {
-    const vec3 d = b - a;
-    const float t = std::clamp(glm::dot(q - a, d) / glm::dot(d, d), 0.0f, 1.0f);
-    if (along) *along = t;
-    return glm::length(q - a - d * t) - glm::mix(ra, rb, t);
-}
-float egg(vec3 q, vec3 c, vec3 r) { return (glm::length((q - c) / r) - 1.0f) * std::min({r.x, r.y, r.z}); } // about the distance
-
 // ------------------------------------------------------------------------------------------
 // Rooms
 // ------------------------------------------------------------------------------------------
-
-float neckAir(const CaveChamber& c, vec3 q, float half, float tall) {
-    const float from = -c.half.x - c.neck, to = -c.half.x + 24.0f;
-    if (q.x < from || q.x > to) return -1e6f;
-    const float bend = 7.0f * std::sin((q.x - from) / c.neck * PI) * (c.seed & 1 ? 1.0f : -1.0f) * (q.x < -c.half.x ? 1.0f : 0.0f);
-    const float s = q.z - bend, up = std::max(q.y - (tall - half), 0.0f);
-    return std::min(half - len(s, up) + 2.0f * noise(q, 11.0f, c.seed + 1), q.y);
-}
-
-// Outline of the two natural rooms: < 1 inside.
-float outline(const CaveChamber& c, float x, float z) {
-    const float a = std::atan2(z / c.half.z, x / c.half.x);
-    const float wobble = 1.0f + 0.05f * std::sin(3.0f * a + static_cast<float>(c.seed & 7)) + 0.03f * std::sin(7.0f * a + static_cast<float>(c.seed >> 3 & 7));
-    return c.kind == Kind::Garden ? std::sqrt(std::sqrt(sq(sq(x / c.half.x)) + sq(sq(z / c.half.z)))) * wobble : len(x / c.half.x, z / c.half.z) * wobble;
-}
 
 constexpr float T1 = -30.0f, T2 = 50.0f, RISE = 8.0f, PATH = 9.0f; // terraces of the garden
 float terrace(float x) { return x < T1 ? 0.0f : x < T2 ? RISE : 2.0f * RISE; }
@@ -83,12 +45,16 @@ float crackAir(const CaveChamber& c, vec3 q) {
 }
 } // namespace
 
+float chamberDepth(Kind kind) { return kind == Kind::Hermitage ? 32.0f : 0.0f; }
+
 float chamberAir(const CaveChamber& c, vec3 q) {
     if (c.kind == Kind::Treasury) {
         const float room = std::min({c.half.x - std::abs(q.x), c.half.z - std::abs(q.z), q.y, vaultAt(c, q.z) - q.y});
         const bool open = q.x < -c.half.x - c.neck + c.wall + 1.0f;
         return std::max({room, corridorAir(c, q), crackAir(c, q), open ? neckAir(c, q, 11.0f, 24.0f) : -1e6f});
     }
+    if (c.kind == Kind::Hermitage) return hermitAir(c, q);
+    if (c.kind == Kind::Forest) return forestAir(c, q);
     const bool garden = c.kind == Kind::Garden;
     const float neck = neckAir(c, q, 13.0f, 27.0f);
     const float e = outline(c, q.x, q.z);
@@ -102,28 +68,6 @@ namespace {
 // ------------------------------------------------------------------------------------------
 // Small things. q: x to the side, y up, z to the front
 // ------------------------------------------------------------------------------------------
-
-// Skeleton sitting with its back against something behind it.
-bool skeleton(vec3 q, bool& eye) {
-    const float ax = std::abs(q.x);
-    const vec3 a(ax, q.y, q.z);
-    eye = false;
-    if (egg(q, {0.0f, 13.5f, 1.5f}, {2.7f, 3.1f, 3.0f}) < 0.0f) {
-        eye = q.z > 3.0f && q.y > 13.0f && q.y < 14.5f && ax > 0.6f && ax < 2.0f;
-        return true;
-    }
-    if (limb(q, {0, 1, -1}, {0, 11, 0}, 0.9f, 0.8f) < 0.0f) return true;
-    if (const float r = egg(q, {0.0f, 8.0f, 0.3f}, {3.6f, 3.6f, 2.6f}); r < 0.0f && r > -1.2f && pmod(q.y, 2.0f) < 1.0f) return true;
-    return limb(a, {1.5f, 1, 0}, {2.5f, 5, 6}, 0.9f, 0.8f) < 0.0f || limb(a, {2.5f, 5, 6}, {3, 1, 12}, 0.8f, 0.8f) < 0.0f || limb(a, {3.6f, 10.5f, 0}, {4.6f, 5.5f, 2}, 0.8f, 0.7f) < 0.0f || limb(a, {4.6f, 5.5f, 2}, {2.5f, 5, 6}, 0.7f, 0.7f) < 0.0f;
-}
-
-MaterialId barrel(vec3 q, float r, float h, MaterialId wood, MaterialId hoop, MaterialId top) {
-    if (q.y < 0.0f || q.y >= h) return KEEP;
-    const float d = len(q.x, q.z), at = r - 1.2f * sq(2.0f * q.y / h - 1.0f);
-    if (d >= at) return KEEP;
-    if (q.y >= h - 1.0f && d < at - 1.0f) return top;
-    return pmod(q.y + 0.5f, h * 0.4f) < 1.0f ? hoop : wood;
-}
 
 MaterialId mushroom(vec3 q, float h, float r, const GardenStyle::Species& s) { // stem and cap, gills below
     const float d = len(q.x, q.z), cap = std::max(0.62f * r, 1.6f), from = h - cap;
@@ -722,6 +666,18 @@ ChamberStyle loadChamberStyle(CaveChamber::Kind kind, const nlohmann::json& s, c
         g.basket = id("basket"), g.pot = id("pot");
         for (const auto& k : s.at("species")) g.species.push_back({of(k, "stem"), of(k, "cap"), of(k, "gills")});
         if (g.species.empty()) throw std::runtime_error("caves.json chambers: a garden without species");
+    } else if (kind == Kind::Hermitage) {
+        HermitStyle& h = out.hermit;
+        h.wall = id("wall"), h.wallDark = id("wallDark"), h.floor = id("floor"), h.trim = id("trim"), h.stones = id("stones"), h.stonesDark = id("stonesDark"), h.glass = id("glass"), h.lead = id("lead");
+        h.wood = id("wood"), h.woodDark = id("woodDark"), h.cloth = id("cloth"), h.blanket = id("blanket"), h.straw = id("straw"), h.paper = id("paper"), h.brass = id("brass"), h.iron = id("iron");
+        h.lamp = id("lamp"), h.ember = id("ember"), h.ash = id("ash"), h.bone = id("bone"), h.web = id("web"), h.pot = id("pot"), h.scratch = id("scratch"), h.plant = id("plant");
+        h.rock = id("rock"), h.rockDark = id("rockDark"), h.crystal = id("crystal"), h.crystalGlow = id("crystalGlow"), h.crystalPale = id("crystalPale"), h.water = id("water");
+        for (size_t i = 0; i < 4; ++i) h.books[i] = mats.id(s.at("books").at(i).get<std::string>());
+    } else if (kind == Kind::Forest) {
+        ForestStyle& f = out.forest;
+        f.bark = id("bark"), f.barkDark = id("barkDark"), f.quartz = id("quartz"), f.druse = id("druse"), f.amber = id("amber"), f.lichen = id("lichen"), f.soil = id("soil"), f.soilDark = id("soilDark");
+        f.leaf = id("leaf"), f.fern = id("fern"), f.coal = id("coal"), f.tuff = id("tuff"), f.tuffDark = id("tuffDark"), f.tuffPale = id("tuffPale"), f.bone = id("bone"), f.egg = id("egg"), f.nest = id("nest");
+        for (size_t i = 0; i < 5; ++i) f.agate[i] = mats.id(s.at("agate").at(i).get<std::string>());
     } else {
         TombStyle& t = out.tomb;
         t.ice = id("ice"), t.iceLight = id("iceLight"), t.iceDeep = id("iceDeep"), t.frost = id("frost"), t.crack = id("crack"), t.clear = id("clear"), t.crystal = id("crystal"), t.light = id("light");
@@ -738,12 +694,14 @@ void drawChamber(MaterialId* ws, int level, i64vec3 origin, const CaveChamber& c
     if (glm::any(glm::greaterThan(dvec3(origin), c.hi)) || glm::any(glm::lessThan(end, c.lo))) return;
     const TombLayout tomb = c.kind == Kind::IceTomb ? layTomb(c) : TombLayout{};
     const Hoard hoard = c.kind == Kind::Treasury ? layHoard(c) : Hoard{};
+    const HermitLayout hermit = c.kind == Kind::Hermitage ? layHermitage(c) : HermitLayout{};
+    const ForestLayout forest = c.kind == Kind::Forest ? layForest(c) : ForestLayout{};
     const float open = -c.half.x - c.neck + c.wall; // before it the passage: only its own things are cleared away
     for (int z = 0; z < N; ++z)
         for (int y = 0; y < N; ++y)
             for (int x = 0; x < N; ++x) {
                 const vec3 q = c.local(dvec3(origin) + (dvec3(x, y, z) + 0.5) * static_cast<double>(step));
-                if (q.y < -14.0f || q.y > c.half.y + 16.0f || std::abs(q.z) > c.half.z * 1.12f + SHELL || q.x > c.half.x * 1.12f + SHELL || q.x < -c.half.x - c.neck) continue;
+                if (q.y < -14.0f - c.depth || q.y > c.half.y + 16.0f || std::abs(q.z) > c.half.z * 1.12f + SHELL || q.x > c.half.x * 1.12f + SHELL || q.x < -c.half.x - c.neck) continue;
                 const float air = chamberAir(c, q);
                 if (air <= -SHELL) continue;
                 MaterialId& v = ws[voxelIndex(x, y, z)];
@@ -757,6 +715,8 @@ void drawChamber(MaterialId* ws, int level, i64vec3 origin, const CaveChamber& c
                     MaterialId s = KEEP;
                     if (c.kind == Kind::Treasury) s = crackAir(c, q) > 0.0f ? AIR : treasuryAt(c, hoard, q, step, m.treasury);
                     else if (c.kind == Kind::Garden) s = channelFall(q) ? m.garden.fall : gardenAt(c, q, m.garden);
+                    else if (c.kind == Kind::Hermitage) s = hermitAt(c, hermit, q, m.hermit);
+                    else if (c.kind == Kind::Forest) s = forestAt(c, forest, q, m.forest);
                     else s = tombAt(c, tomb, q, m.tomb);
                     v = s == KEEP ? AIR : s;
                     continue;
@@ -778,6 +738,8 @@ void drawChamber(MaterialId* ws, int level, i64vec3 origin, const CaveChamber& c
                         const float n = noise(q, 15.0f, c.seed + 72) + 0.4f * noise(q, 5.0f, c.seed + 73);
                         v = q.x < -c.half.x && q.y < 0.0f ? m.garden.path : n > 0.32f ? m.garden.moss : n > -0.2f ? m.garden.rock : m.garden.rockDark;
                     }
+                } else if (c.kind == Kind::Hermitage || c.kind == Kind::Forest) {
+                    if (const MaterialId g = c.kind == Kind::Forest ? forestGround(c, q, air, step, m.forest) : hermitGround(c, q, air, step, m.hermit); g != KEEP) v = g;
                 } else if (air > -std::max(7.0f, step))
                     if (const MaterialId g = tombSkin(c, q, air, m.tomb); g != KEEP) v = g;
             }

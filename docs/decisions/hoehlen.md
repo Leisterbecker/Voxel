@@ -598,3 +598,16 @@ Auf Wunsch des Nutzers (2026-12-28), die ersten Orte mittlerer Größe (20–33 
   Ohne den Abschnitt `chambers` ist die Welt voxelgleich mit der davor (`chunkhash.cpp`). Rechenzeit: an gewöhnlichen Orten kein Unterschied, mitten in einem Pilzgarten knapp die Hälfte mehr je Chunk.
 - **Dichte** über alle Tiefen: 12–18 Schatzkammern und 8–10 Pilzgärten je km², im kalten Hochland 6–14 und 6–8, dazu 8–9 Eisgräber.
 - **Offen**: Beute hat noch keinen Nutzen; kein eigener Klang; Tiere und der Gärtner fehlen.
+
+## D-H35 – Einsiedelei und versteinerter Wald: zwei weitere Kammern
+Auf Wunsch des Nutzers (2026-12-28), auf der Technik von D-H34. Code `ChamberHermitage.cpp`, `ChamberForest.cpp`, gemeinsame Helfer in `ChamberKit.hpp`, Daten wie dort in `caves.json` → `chambers`.
+- **Einsiedelei** (bewohnt oder verlassen, zwei Baustile): ein in den Fels gehauenes Zimmer mit Bett, Bücherwand, Schreibtisch, Ofen und gezählten Tagen an der Wand. Ein rundes Fenster aus klarem Glas (`glass_clear`,
+  Materialtyp `clear` aus D-H34) blickt in eine Halle voller Kristallbalken. Daneben führt eine Tür auf einen Balkon und eine Treppe hinunter zu einem stillen Teich. Bewohnt heißt: Lampe und Ofen brennen, niemand ist da;
+  verlassen: Er sitzt noch im Sessel vor dem Fenster. Die Halle liegt 2,8 m unter dem Zimmer (`depth` je Art).
+- **Versteinerter Wald** (Hochwald oder Windwurf; roter Achat oder blauer Opal): Asche hat einen Wald begraben. Stämme bis zur Decke, gebrochene Stümpfe, liegende Stämme in Trommeln zerbrochen, an deren Enden man Ringe und Drusen
+  sieht; Bernstein an der Rinde, Farnabdrücke im alten Boden, eine Fährte quer durch die Halle, ein Nest mit Eiern, ein Gerippe. In den Wänden liegen Boden, Kohleflöz und Ascheschichten übereinander.
+- **Nichts zieht um**: Neue Arten stehen hinten in der Liste und nehmen nur Zellen, die bisher leer blieben. Dafür müssen die Gewichte je Biom zusammen höchstens 1 sein, und eine Zelle, die sich für sie entschieden hat, versucht keine
+  andere Art mehr (`insist`). Verglichen: alle 248 Kammern in zwei Gebieten von 2 × 2 km stehen unverändert.
+- **Geprüft** mit `chambercheck.cpp` (`ONLY=Einsiedelei` wählt eine Art): 5 Einsiedeleien und 5 Wälder um den Start, alle vom Gang aus bis hinten begehbar, Schale dicht.
+- **Dichte** über alle Tiefen: 4–6 Einsiedeleien und rund 4 versteinerte Wälder je km².
+- **Offen**: kein eigener Klang, Bücher lassen sich nicht lesen.
