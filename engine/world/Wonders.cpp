@@ -334,6 +334,7 @@ std::vector<std::pair<std::string, std::string>> WorldGenerator::wonderKinds() c
     if (wonders_.root.share > 0.0f) out.push_back({"root_heart", wonders_.root.label});
     if (wonders_.lake.share > 0.0f) out.push_back({"mirror_lake", wonders_.lake.label});
     if (wonders_.hand.share > 0.0f) out.push_back({"titan_hand", wonders_.hand.label});
+    if (caveShrines_.cell > 0.0) out.push_back({"cave_shrine", caveShrines_.label});
     return out;
 }
 
@@ -501,6 +502,7 @@ const Wonder* WorldGenerator::wonderOf(i64 cx, i64 cz) const {
         if (auto it = wonderCache_.find(key); it != wonderCache_.end()) return it->second ? &it->second->wonder : nullptr;
     }
     auto build = [&]() -> std::unique_ptr<WonderSite> {
+        if (auto shrine = shrineHallOf(cx, cz)) return shrine; // D-H32
         Rng rng(hash3(cx, 0x37, cz, static_cast<u64>(seed_) ^ 0x3170ull));
         if (!rng.chance(wonders_.chance)) {
             auto heart = buildRootHeart(cx, cz);
@@ -638,6 +640,16 @@ void WorldGenerator::drawWonders(MaterialId* ws, int level, i64vec3 origin) cons
         }
         if (w->kind == Wonder::Kind::TitanHand) {
             drawTitanHand(ws, level, origin, *w, wonders_.hand.styles[static_cast<size_t>(w->style)], mats_);
+            continue;
+        }
+        if (w->kind == Wonder::Kind::Shrine) {
+            drawShrineHall(ws, level, origin, *w, caveShrines_.styles[static_cast<size_t>(w->style)], mats_);
+            const i64vec3 originL = floorDiv(origin, static_cast<i64>(1) << level);
+            for (const Wonder::Stamp& s : w->stamps) {
+                Placement p;
+                p.structure = s.structure, p.variant = s.variant, p.rotation = s.rotation, p.anchor = s.anchor;
+                stamp(ws, level, originL, p);
+            }
             continue;
         }
         const WonderStyle& m = wonders_.styles[static_cast<size_t>(w->style)];

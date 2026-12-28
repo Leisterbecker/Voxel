@@ -228,6 +228,7 @@ struct Motion {
     // Plunge dive (gannet, D-C51): 1 climbing above the school, 2 diving, 3 under water, 4 coming up; `plungeLeft` s under water.
     u8 plunge = 0;
     float plungeLeft = 0;
+    float seaFear = 0;      // s left of keeping out of the water after an orca or shark was about (seals, D-C52)
     bool sliding = false;   // on the belly down the bank (otters)
     dvec3 slideTo{0};       // where the slide ends in the water
     float speed = 0;        // m/s actually moved (animation)

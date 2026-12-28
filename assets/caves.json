@@ -616,6 +616,22 @@
       ]
     }
   },
+  "shrines": {
+    "//": "Portalschreine in Hoehlen (D-H32): je Zelle des Planeten (cellKm) mit Land darueber (land = Mindesthoehe m) einer in einer eigenen Halle am Gangnetz, der erste start m um den Start; candidates = versuchte Plaetze. depth = Hallenboden m unter der Oberflaeche, radius und height = der Halle (m). names = Vor- und Nachsilben (zusammen so viele wie Zellen). styles = Bauweise nach Untergrundbiom (die erste ueberall sonst), dazu gehoeren die Strukturen cave_shrine_<name>_1..3 (Zahl der Sockel). offerings = Anteil der Opferstellen (Ort offering), an denen ein Portalstein liegt.",
+    "label": "Portalschrein (Höhle)", "prefix": "Schrein im ",
+    "cellKm": 250, "candidates": 60, "land": 40, "start": [3200, 6500],
+    "depth": [55, 130], "radius": [21, 24], "height": [17, 20],
+    "offering": "offering", "offerings": 0.5,
+    "styles": [
+      {"name": "stone", "stone": "slate", "dark": "slate_dark", "light": "slate_light", "crystal": "sky_crystal_blue", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "lichen", "mossy": 0.15},
+      {"name": "crystal", "stone": "limestone", "dark": "limestone_dark", "light": "flowstone_white", "crystal": "amethyst_crystal", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "lichen", "mossy": 0.05, "biomes": ["crystal_caves", "gypsum_caves", "dripstone_caves", "glow_grotto", "sand_caves"]},
+      {"name": "root", "stone": "limestone_grey", "dark": "limestone_dark", "light": "sandstone_weathered", "crystal": "sky_crystal_teal", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "cave_moss", "mossy": 0.6, "biomes": ["root_caves", "mossy_caves", "mushroom_forest", "jungle_caves", "insect_hive"]},
+      {"name": "basalt", "stone": "basalt_grey", "dark": "basalt", "light": "granite_light", "crystal": "ember_crystal", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "ash_rock", "mossy": 0.0, "biomes": ["basalt_halls", "magma_depths", "sulfur_caves", "ash_caves", "obsidian_fields"]},
+      {"name": "ice", "stone": "gneiss_light", "dark": "gneiss_dark", "light": "ice", "crystal": "sky_crystal_white", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "hoarfrost", "mossy": 0.5, "biomes": ["frozen_caves", "frost_basalt"]}
+    ],
+    "names": [["Echo", "Schatten", "Tropf", "Quarz", "Dunkel", "Nebel", "Raun", "Sternen", "Eisen", "Ur", "Traum", "Hohl", "Ruh", "Schein", "Wurzel", "Flüster", "Erz", "Mond", "Staub", "Glimmer"],
+      ["schacht", "grund", "gewölbe", "schlund", "stollen", "hort", "kessel", "dom", "winkel", "bruch", "kamin", "gang", "sturz", "berg", "karst", "keller", "spalt", "fels", "saal", "bau"]]
+  },
   "trails": {
     "//": "Vorzeichen und Spurenketten (D-H30, D-H31): Zeichen in den Gaengen, die zu einem Wunder, einem Bergwerk (mine) oder Katakomben (catacomb) fuehren, und an Land um den Ausgang der Schmuggler (smugglers). reach = Weg durch die Gaenge (m), arms = Zahl der Spuren je Ziel (zuerst zu Hoehleneingaengen, dann zu den hoechsten Enden des Gangnetzes), spacing = Abstand zweier Zeichen m [am Wunder, am fernen Ende]. signs je Ziel (reach und arms dort ueberschreibbar): structures mit # = eine je Stil (styles; bei mine das Erz), near = Faktor auf weight [fern, nah], side = Abstand von der Gangmitte in halben Gangbreiten. Wo Gaenge sich treffen, zeigt ein Kreidepfeil den Weg.",
     "reach": 420,
@@ -647,7 +663,11 @@
       "smugglers": { "label": "Zeichen der Schmuggler", "reach": 160, "arms": 3, "signs": [
         { "structure": "trail_cairn", "weight": 1.2, "near": [1.4, 0.6] },
         { "structure": "trail_hook", "weight": 0.8, "near": [0.5, 1.5] },
-        { "structure": "trail_cargo", "weight": 0.6, "near": [0.6, 1.4] } ] }
+        { "structure": "trail_cargo", "weight": 0.6, "near": [0.6, 1.4] } ] },
+      "shrine": { "label": "Spur zum Portalschrein", "styles": ["stone", "crystal", "root", "basalt", "ice"], "signs": [
+        { "structure": "trail_rune_#", "weight": 1.0, "near": [1.2, 0.8], "side": 0.7 },
+        { "structure": "trail_arch_#", "weight": 0.7, "side": 0.7 },
+        { "structure": "trail_hover_#", "weight": 0.8, "near": [0.3, 1.7], "side": 0.6 } ] }
     }
   },
   "places": {

@@ -425,6 +425,71 @@ VoxelModel lostCargo(Ctx& c) {
     }
     return b.build();
 }
+
+// Portal shrine: a stone with the sign of the gate, bright on both faces.
+VoxelModel gateRune(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stone = c.mat("stone", "slate"), dark = c.mat("dark", "slate_dark"), moss = c.mat("moss", "lichen"), rune = c.mats.id("portal_rune");
+    static const char* sign[9] = {"..###..", ".#...#.", "#..#..#", "#.###.#", "#..#..#", "#.....#", "#.....#", ".......", ".#.#.#."};
+    ModelBuilder b({-7, -4, -4}, {7, 18, 4}, c.scale);
+    const u64 seed = rng.next();
+    const float broken = rng.range(-0.5f, 0.5f);
+    for (int y = -4; y <= 16; ++y)
+        for (int x = -6; x <= 6; ++x) {
+            const float w = 5.6f - (y > 10 ? 0.35f * static_cast<float>(y - 10) : 0.0f) + 0.5f * valueNoise3(vec3(x * 0.3f, y * 0.3f, 0.5f), seed);
+            if (std::abs(static_cast<float>(x)) > w || static_cast<float>(y) > 15.0f + broken * static_cast<float>(x)) continue;
+            for (int z = -2; z <= 1; ++z)
+                if ((z > -2 && z < 1) || y < 14) b.set({x, y, z}, y > 13 && hashToFloat(hash3(x, y, z, seed)) < 0.4f ? moss : hashToFloat(hash3(x / 3, y / 3, z, seed)) < 0.25f ? dark : stone);
+        }
+    for (int r = 0; r < 9; ++r)
+        for (int x = 0; x < 7; ++x)
+            if (sign[r][x] == '#') b.set({x - 3, 11 - r, -2}, rune), b.set({x - 3, 11 - r, 1}, rune);
+    return b.build();
+}
+
+// Portal shrine: its gate once more, knee-high, with a last glimmer in the seam.
+VoxelModel smallArch(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stone = c.mat("stone", "slate"), dark = c.mat("dark", "slate_dark"), light = c.mat("light", "slate_light"), glow = c.mats.id("portal_glow");
+    ModelBuilder b({-9, -4, -5}, {9, 18, 5}, c.scale);
+    const u64 seed = rng.next();
+    const bool fallen = rng.chance(0.4f); // the crown is gone
+    b.field(vec3(-9, -4, -4), vec3(9, 17, 4), [&](vec3 q) -> MaterialId {
+        const float ax = std::abs(q.x), d = std::hypot(q.x, q.y - 9.0f), az = std::abs(q.z);
+        if (q.y < 1.0f) return ax < 8.0f && az < 3.6f ? dark : AIR;
+        const bool pillar = q.y < 9.0f && ax > 4.0f && ax < 7.0f && az < 2.0f, arch = q.y >= 9.0f && d > 4.0f && d < 7.0f && az < 2.0f;
+        if (!pillar && !arch) return AIR;
+        if (fallen && arch && q.x > -1.5f + 1.5f * valueNoise3(q * 0.4f, seed)) return AIR;
+        if ((pillar ? ax : d) < 5.0f && az < 0.6f) return hashToFloat(hash3(static_cast<i64>(std::floor(q.x)), static_cast<i64>(std::floor(q.y)), 1, seed)) < 0.7f ? glow : stone;
+        const float r = hashToFloat(hash3(static_cast<i64>(std::floor(q.x / 3.0f)), static_cast<i64>(std::floor(q.y / 3.0f)), 2, seed));
+        return r < 0.25f ? dark : r > 0.85f ? light : stone;
+    });
+    if (fallen) b.blob(vec3(5.0f, 1.8f, -3.4f), vec3(2.4f, 1.6f, 1.6f), stone, 0.2f, 0.4f, rng.next(), false);
+    return b.build();
+}
+
+// Portal shrine: a piece of a ring that does not fall any more.
+VoxelModel hoveringPiece(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId stone = c.mat("stone", "slate"), dark = c.mat("dark", "slate_dark"), light = c.mat("light", "slate_light"), glow = c.mats.id("portal_glow"), rune = c.mats.id("portal_rune");
+    ModelBuilder b({-10, -4, -10}, {10, 20, 10}, c.scale);
+    const u64 seed = rng.next();
+    const float a = rng.range(0.0f, 6.28f), up = rng.range(9.0f, 12.0f);
+    const vec3 u(std::cos(a), rng.range(-0.25f, 0.25f), std::sin(a)), v(-std::sin(a), 0.0f, std::cos(a));
+    b.field(vec3(-9, 5, -9), vec3(9, 18, 9), [&](vec3 q) -> MaterialId {
+        const vec3 p = q - vec3(0, up, 0);
+        const float s = glm::dot(p, u), r = glm::dot(p, v) + 0.035f * s * s, h = p.y - u.y * s, worn = 0.8f * valueNoise3(q * 0.3f, seed);
+        if (std::abs(s) > 7.0f + worn * 2.0f || std::abs(r) > 2.4f + worn || std::abs(h) > 3.0f + worn) return AIR;
+        if (h < -2.2f && std::abs(r) < 1.0f) return glow;
+        if (std::abs(h) < 1.2f && std::abs(r) > 1.7f && (static_cast<int>(std::floor(s + 20.0f)) % 3)) return rune;
+        const float k = hashToFloat(hash3(static_cast<i64>(std::floor(s / 4.0f)), static_cast<i64>(std::floor(h / 3.0f)), 2, seed));
+        return k < 0.25f ? dark : k > 0.85f ? light : stone;
+    });
+    for (int i = 0; i < 7; ++i) // rubble below, crumbs in the air
+        b.blob(vec3(rng.range(-6.5f, 6.5f), rng.range(-0.4f, 0.4f), rng.range(-6.5f, 6.5f)), vec3(rng.range(1.0f, 2.2f)), rng.chance(0.4f) ? dark : stone, 0.2f, 0.4f, rng.next(), false);
+    for (int i = 0; i < 5; ++i) b.set({rng.rangeInt(-6, 6), rng.rangeInt(3, 6), rng.rangeInt(-6, 6)}, rng.chance(0.3f) ? glow : stone);
+    return b.build();
+}
 } // namespace
 
 GenFn trailGenerator(const std::string& name) {
@@ -433,6 +498,7 @@ GenFn trailGenerator(const std::string& name) {
         {"trail_petals", petals}, {"trail_bowl", mirrorBowl}, {"trail_sapling", moonSapling}, {"trail_finger", stoneFinger}, {"trail_print", fingerprint},
         {"trail_rails", lostRails}, {"trail_spoil", spoilHeap}, {"trail_prop", pitProp}, {"trail_candles", graveCandles}, {"trail_skulls", skullPile},
         {"trail_grave", graveSlab}, {"trail_hook", hoodedLamp}, {"trail_cairn", pointingCairn}, {"trail_cargo", lostCargo},
+        {"trail_rune", gateRune}, {"trail_arch", smallArch}, {"trail_hover", hoveringPiece},
     };
     const auto it = r.find(name);
     return it == r.end() ? nullptr : it->second;

@@ -160,7 +160,10 @@ void main() {
         n = fallChurnNormal(pos.xyz, n);
         WaterFace face = WaterFace(n, 0.0, 0.0, vec3(0.0, 1.0, 0.0), 0.0);
         vec3 waterM = (pos.xyz + vec3(U.origin.xyz)) * vs;
-        if (isSea(waterM.y) || waterIce(waterM.y, MAT_FREEZES) <= 0.0) face = waterFace(pos.xyz, rd, n, before * 2.0 * U.camForward.w / float(size.y)); // waves (D-W40)
+        int level = int(pos.w) / 6;
+        uint m = voxelAt(level, ivec3(floor((pos.xyz - vec3(0.0, 0.5, 0.0)) / float(1 << level))));
+        uint kind = (materialFlags(m) & MAT_LIQUID) != 0u ? materialFlags(m) : length(riverFlowAt(pos.xz * vs)) > 0.06 ? MAT_FREEZES | MAT_FLOWS : MAT_FREEZES; // running water freezes later (D-W52)
+        if (isSea(waterM.y) || waterIce(waterM.y, kind) <= 0.0) face = waterFace(pos.xyz, rd, n, before * 2.0 * U.camForward.w / float(size.y)); // waves (D-W40)
         n = face.n;
         vec3 r = waterMirror(rd, face);
         if (r.y <= 1e-4) return;

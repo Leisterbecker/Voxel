@@ -121,6 +121,24 @@ dvec3 mirrorLakeSpot(const Wonder& w, float t) {
     return w.origin + dvec3(q.x * w.along.x - q.z * w.along.y, q.y, q.x * w.along.y + q.z * w.along.x);
 }
 
+dvec3 mirrorLakeStone(const Wonder& w) {
+    vec3 best(0.0f);
+    float most = -1e9f;
+    for (int k = 0; k < 24; ++k) { // first where one comes ashore, then around the tree
+        const float a = PI * (1.0f + (k & 1 ? -1.0f : 1.0f) * static_cast<float>((k + 1) / 2) / 12.0f);
+        vec3 q(std::cos(a) * 40.0f, 0.0f, std::sin(a) * 40.0f);
+        q.y = std::ceil(islandTop(q, w.seed));
+        float room = 5.0f;
+        for (const RootPiece& r : w.roots) {
+            const vec3 d = r.b - r.a;
+            const float h = std::clamp(glm::dot(q - r.a, d) / std::max(glm::dot(d, d), 1e-3f), 0.0f, 1.0f);
+            room = std::min(room, glm::length(q - r.a - d * h) - glm::mix(r.ra, r.rb, h));
+        }
+        if (room > most) most = room, best = q;
+    }
+    return w.origin + dvec3(best.x * w.along.x - best.z * w.along.y, best.y, best.x * w.along.y + best.z * w.along.x);
+}
+
 void drawMirrorLake(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const LakeStyle& m, const MaterialRegistry& mats) {
     constexpr int N = CHUNK_SIZE, B = 8;
     const CaveForm& f = *w.form;
