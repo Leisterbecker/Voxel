@@ -615,3 +615,17 @@ Auf Wunsch des Nutzers (2026-12-28), auf der Technik von D-H34. Code `ChamberHer
 - **Dichte** über alle Tiefen: 4–6 Einsiedeleien und rund 4 versteinerte Wälder je km².
 - **Beobachtet**: Steht die Kamera genau auf einer Voxelkante, zeigt der Renderer eine haarfeine Linie, durch die man durch alles hindurchsieht (auch ohne diese Kammern möglich, nicht untersucht). Testkameras stehen deshalb daneben.
 - **Offen**: kein eigener Klang, Bücher lassen sich nicht lesen.
+
+## D-H36 – Klänge der Kammern
+Auf Wunsch des Nutzers (2026-12-28). Es gilt der Grundsatz aus `docs/SOUND.md`: Ein Geräusch erklingt nur, wenn sein Verursacher da ist.
+- **Die Kammer nennt ihre Klänge selbst** (`chamberVoices`, neben den Modellen, denn dort ist bekannt, was wo steht): Ort in der Luft, Voxel dahinter, Größe. `WorldGenerator::chamberVoicesNear` fragt sie ab,
+  `engine/audio/ChamberSounds.*` spielt sie. Ist der Voxel weg (abgebaut, geflutet), verstummt der Klang.
+- **Was klingt**: in der bewohnten Einsiedelei Ofenfeuer und Wasserkessel, in der verlassenen nichts davon. In beiden fallen Tropfen auf die Kristallbalken und bringen sie zum Klingen, dicke tiefer als dünne, und in den Teich.
+  Im begrabenen Wald knarren Stämme unter der Last, Asche rieselt von der Decke, Tropfen fallen auf liegende Stämme. Im Pilzgarten plätschern die vier kleinen Fälle, im Eisgrab arbeitet der Block.
+  Die Schatzkammer ist seit Ewigkeiten verschlossen und bleibt still.
+- **Selten statt dauernd**: Einzelklänge kommen je Stelle nur alle 20 s bis 3 min (`sounds.json` → `chambers`, `period`), damit die Stille der Höhlen bleibt.
+- Alle Klänge sind Platzhalter aus `Synth.cpp` (`fire_loop`, `kettle_loop`, `crystal_ring`, `stone_creak`, `ash_fall`); Aufnahmen ersetzen sie in `sounds.json`. Feuer und Kessel taugen auch für andere Feuerstellen.
+- **Geprüft** (`chambercheck`, Zeile „sounds:“): Bei allen 33 geprüften Kammern liegt jede Quelle in der Luft und ihr Voxel ist da. Im Spiel gemessen (`--audio-test`): Ofen −17 dB in 5 m Abstand, Kessel −32 dB, Kristalle −15 bis −38 dB in der Halle und ab −27 dB vom Zimmer aus,
+  Stämme −22 bis −40 dB, die Fälle −27 bis −32 dB, der Eisblock −17 bis −40 dB. Alle Verursacher zusammen kosten 0,09 ms je Bild, vorher 0,08.
+- **Angehört hat sie noch niemand**: Pegel, Abstände und Tonhöhen sind gemessen, der Klang selbst ist nach Rezept gebaut.
+- **Offen**: Zwergenschmiede und Lavaseen sind noch stumm (Lava steht in SOUND.md als eigener Punkt), ebenso Fackeln in Bergwerken und Katakomben.

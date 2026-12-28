@@ -90,6 +90,23 @@ int main(int argc, char** argv) {
             auto solid = [&](i64vec3 p) { const MaterialId v = at(p); return v != AIR && !mats.isPlant(v) && !mats.isLiquid(v); };
             auto fits = [&](i64vec3 p) { for (int y = 0; y < 17; ++y) for (int dz = -2; dz <= 2; ++dz) for (int dx = -2; dx <= 2; ++dx) if (solid(p + i64vec3(dx, y, dz))) return false; return true; };
             auto stands = [&](i64vec3 p) { for (int dz = -2; dz <= 2; ++dz) for (int dx = -2; dx <= 2; ++dx) if (solid(p + i64vec3(dx, -1, dz))) return true; return false; };
+            { // What can be heard (D-H36): every voice in the air, beside a voxel that makes it.
+                static const char* NAMES[] = {"fire", "kettle", "fall", "chime", "dripPool", "dripStone", "creak", "ash", "ice"};
+                std::vector<ChamberVoice> voices;
+                gen.chamberVoicesNear(c.origin, dvec3(1.0), voices);
+                std::map<std::string, std::pair<int, int>> heard; // right, wrong
+                for (const ChamberVoice& v : voices) {
+                    const i64vec3 p(glm::floor(v.cause));
+                    bool there = v.material == 0 && mats.isSolid(at(p));
+                    if (v.material != 0) for (int k = 0; k < 27; ++k) there |= at(p + i64vec3(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1)) == v.material;
+                    const bool ok = there && !solid(i64vec3(glm::floor(v.at)));
+                    if (!ok) printf("  %s wrong: cause %s at %.1f,%.1f,%.1f %s, sounds in %s\n", NAMES[size_t(v.kind)], mats.get(at(p)).name.c_str(), v.cause.x, v.cause.y, v.cause.z, there ? "ok" : "missing", mats.get(at(i64vec3(glm::floor(v.at)))).name.c_str());
+                    ++(ok ? heard[NAMES[size_t(v.kind)]].first : heard[NAMES[size_t(v.kind)]].second);
+                }
+                printf("  sounds:");
+                for (const auto& [name, k] : heard) printf(" %s %d%s", name.c_str(), k.first, k.second ? (" (WRONG " + std::to_string(k.second) + ")").c_str() : "");
+                printf("%s\n", voices.empty() ? " none" : "");
+            }
             // Walk from the passage: steps of 4 voxels up or down.
             std::unordered_set<u64> seen;
             std::deque<i64vec3> todo;
