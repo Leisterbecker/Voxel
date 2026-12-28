@@ -526,3 +526,12 @@ Letzte Idee aus der alten Liste (Gründe um Vulkaninseln), vom Nutzer gewählt.
   Aufnahme. Werkzeug `docs/history/underwater/tools/volcfind.cpp` sucht Basaltschelfe; die nächsten liegen ≈ 146 km vom Start entfernt.
 Testszene `scenes/volcanic_sea.json`.
 
+## D-U33 – Lavafinger
+Vom Nutzer gewählt. Wo Lava ins Meer lief, hinterlässt sie Rücken, die vom Ufer den Hang hinab laufen.
+- Neues Feld `fingers` je Meeres-Charakter (`height`, `spacing`, `width`, `share`, `scale`; Längen in m), im Vulkangrund: 2,5 m hoch, alle 35 m,
+  in der Hälfte der Gegend (Flecken von 500 m). Die Richtung ist das Gefälle der Planetenkarte.
+- **Fallstrick:** Eine Richtung, die sich von Spalte zu Spalte auch nur leicht dreht, verschiebt die Rücken mal den großen Weltkoordinaten um
+  Meter: Es entstanden einzelne Spitzen alle 4 m statt Rücken. Darum hat jede Ecke eines 400-m-Rasters eine feste Richtung und einen eigenen
+  Ursprung, die Rücken der vier Ecken um eine Spalte werden überblendet. Wer Muster nach einer Richtung ausrichtet, macht es ebenso.
+- Geprüft mit einem Höhenschnitt quer zum Hang (`charline`-Werkzeug im Chat): breite Rücken bis ≈ 2,5 m, keine Spitzen mehr.
+

@@ -136,6 +136,14 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             c.scourScale = sc.value("scale", 30.0f) * toVox;
             c.scourWidth = sc.value("width", 0.1f);
         }
+        if (j.contains("fingers")) { // D-U33, lengths in m
+            const auto& fj = j["fingers"];
+            c.finger = fj.value("height", 3.0f) * toVox;
+            c.fingerSpacing = fj.value("spacing", 40.0f) * toVox;
+            c.fingerWidth = fj.value("width", 0.35f);
+            c.fingerShare = fj.value("share", 0.5f);
+            c.fingerScale = fj.value("scale", 600.0f) * toVox;
+        }
         if (j.contains("fringe")) {
             const auto& f = j["fringe"];
             c.fringeCrest = std::max(f.value("crest", 1.5f) * toVox, d.keepTop);
@@ -665,6 +673,41 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         const float g = 1.0f - std::abs(vnoise(along * 0.15, across, c.scourScale, c.seed ^ 0x5C1));
         const float groove = smooth01(1.0f - c.scourWidth, 1.0f - 0.3f * c.scourWidth, g);
         add -= c.scour * groove * inside * smooth01(0.0f, 2.0f * c.scour, depth - d.keepTop); // not in the shallowest strip
+    }
+    if (c.finger > 0.0f && planet_) {
+        // Lava fingers (D-U33): where lava ran into the sea it left ridges down the slope. The slope comes from the planet
+        // map (2 km cells, sampled 1.5 km apart), so it turns slowly; across it a wobbling comb of crests, along it the
+        // crests break into lobes; only in patches (`fingerShare`).
+        const float mask = smooth01(0.5f - c.fingerShare * 0.5f, 0.6f - c.fingerShare * 0.5f,
+                                    0.5f + 0.5f * vnoise(x, z, c.fingerScale, c.seed ^ 0xF16A));
+        if (mask > 0.0f) {
+            // The direction must not turn from column to column: times the large world coordinates even a tiny turn
+            // would shift the crests by metres. Each corner of a 400-m grid keeps one direction and its own origin; the
+            // ridges of the four corners around a column are blended.
+            const double cell = 400.0 / voxelSize_;
+            const double fx = x / cell - 0.5, fz = z / cell - 0.5;
+            const double ix = std::floor(fx), iz = std::floor(fz);
+            float sum = 0.0f;
+            for (int k = 0; k < 4; ++k) {
+                const double cx = (ix + (k & 1) + 0.5) * cell, cz = (iz + (k >> 1) + 0.5) * cell;
+                const float w = static_cast<float>(((k & 1) ? fx - ix : 1.0 - (fx - ix)) * ((k >> 1) ? fz - iz : 1.0 - (fz - iz)));
+                const dvec2 p = planetPosition(cx, cz);
+                const double e = 1500.0;
+                vec2 g(planet_->elevationAt(p.x + e, p.y) - planet_->elevationAt(p.x - e, p.y),
+                       planet_->elevationAt(p.x, p.y + e) - planet_->elevationAt(p.x, p.y - e));
+                g.y *= static_cast<float>(planetNorth_); // planet z to world z
+                if (glm::length(g) < 1e-3f) continue;
+                g = glm::normalize(g);
+                const double lx = x - cx, lz = z - cz;
+                const double across = -lx * g.y + lz * g.x, along = lx * g.x + lz * g.y;
+                const float wob = 0.35f * vnoise(x, z, c.fingerSpacing * 3.0f, c.seed ^ 0xF16B);
+                const float f = 0.5f + 0.5f * std::cos(6.28318f * (static_cast<float>(across / c.fingerSpacing) + wob));
+                const float crest = smooth01(1.0f - c.fingerWidth, 1.0f, f);
+                const float lobes = 0.6f + 0.4f * vnoise(cx + along / 3.0, cz + across, c.fingerSpacing, c.seed ^ 0xF16C);
+                sum += w * crest * lobes;
+            }
+            add += c.finger * sum * mask * inside;
+        }
     }
     if (c.patchHeight > 0.0f) {
         // Patch reefs (D-U7): flat-topped knolls with a lumpy crown, never above the untouched top.
