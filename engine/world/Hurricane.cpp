@@ -200,7 +200,7 @@ float Hurricanes::surge(dvec2 world, vec2 wind, float pressure) const {
     const float speed = glm::length(wind), near = smooth(70.0f, 15.0f, d);
     // Onto the coast the wind piles the water up, away from it it drains the bay; along it less than half.
     const float onto = glm::length(out) > 0.1f && speed > 0.1f ? -glm::dot(glm::normalize(out), wind / speed) : 0.0f;
-    const float m = params.surge.pressure * std::max(1010.0f - pressure, 0.0f) + near * params.surge.wind * (speed / 40.0f) * (speed / 40.0f) * (0.35f + 0.65f * onto);
+    const float m = params.surge.pressure * std::max(1010.0f - pressure, 0.0f) + near * params.surge.wind * (speed / 40.0f) * (speed / 40.0f) * (0.4f + 0.6f * onto);
     return std::clamp(m - params.surge.calm, 0.0f, WaterStage::SURGE);
 }
 

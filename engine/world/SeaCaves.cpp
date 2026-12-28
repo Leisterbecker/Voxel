@@ -1179,20 +1179,7 @@ void WorldGenerator::drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, con
             MaterialId rock[3] = {stone_, stoneDark_, stone_};
             if (c.hideout->rock >= 0)
                 for (int i = 0; i < 3; ++i) rock[i] = rocks_[static_cast<size_t>(c.hideout->rock)].stones[i];
-            c.hideout->draw(ws, base, step, seaCaves_.hideout.m, rock, mats_);
-            // A storm surge floods the hall, its passage and the foot of the ladder (D-W55).
-            const float wide = std::max(c.hideout->ra, c.hideout->rb) + 80.0f;
-            for (int y = 0; y < N && seaRise_ > 0.0f; ++y) {
-                const float at = base.y + (static_cast<float>(y) + 0.5f) * step;
-                if (at < sea - seaRise_ / voxelSize_ - step || at >= sea) continue;
-                for (int z = 0; z < N; ++z)
-                    for (int x = 0; x < N; ++x) {
-                        MaterialId& dst = ws[voxelIndex(x, y, z)];
-                        if (dst != AIR || static_cast<double>(col.height[x + z * N]) - c.origin.y <= at) continue;
-                        const vec2 o(base.x + (static_cast<float>(x) + 0.5f) * step - c.hideout->centre.x, base.z + (static_cast<float>(z) + 0.5f) * step - c.hideout->centre.z);
-                        if (glm::length(o) < wide) dst = waterWarm_;
-                    }
-            }
+            c.hideout->draw(ws, base, step, seaCaves_.hideout.m, rock, mats_, seaRise_ > 0.0f ? sea : -1e9f, waterWarm_); // a storm surge floods it (D-W55)
         }
         if (!open) continue;
         auto touches = [&](vec3 a, float r) { return glm::all(glm::lessThan(a - r, base + size)) && glm::all(glm::greaterThan(a + r, base)); };

@@ -34,7 +34,7 @@ public:
         // Storm surge (D-W55): m per hPa below normal, m of a wind of 40 m/s straight onto the coast; what every gale does and
         // nobody notices; how fast the sea follows, how long the sand lies on the land.
         struct Surge {
-            float pressure = 0.01f, wind = 3.4f, calm = 0.3f, lagHours = 1.5f, sandDays = 3.0f;
+            float pressure = 0.012f, wind = 5.4f, calm = 0.4f, lagHours = 1.3f, sandDays = 3.0f;
         } surge;
         void load(const nlohmann::json& j);
     } params;
