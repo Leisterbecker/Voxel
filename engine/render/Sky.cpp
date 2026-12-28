@@ -105,6 +105,7 @@ void Sky::load(const nlohmann::json& j) {
         if (d.contains("wind")) snowDriftWind_ = vec2(d.at("wind").at(0).get<float>(), d.at("wind").at(1).get<float>());
         snowDriftHeight_ = std::clamp(d.value("height", snowDriftHeight_), 0.05f, 3.0f);
     }
+    sheetLightning = j.value("sheetLightning", sheetLightning); // D-W53
     if (j.contains("aurora")) auroraSettings.load(j.at("aurora"));
     if (j.contains("optics")) {
         const auto& o = j.at("optics");
@@ -347,6 +348,62 @@ float Sky::snowTrackAt(dvec3 w) const {
 
 float Sky::snowDepthAt(dvec3 w) const { return std::max(snowDepth_ - snowTrackAt(w), 0.0f); }
 
+void Sky::setHurricane(const Hurricanes::Here& h, float reach) {
+    if (!h || h.distance > 2.2f * reach) {
+        hurricane_ = vec4(0.0f);
+        hurricaneLook_.w = 0.0f;
+        return;
+    }
+    const float t = std::clamp((h.strength - 0.3f) / 0.25f, 0.0f, 1.0f); // as Hurricanes::shape
+    hurricane_ = vec4(static_cast<float>(h.eye.x), static_cast<float>(h.eye.y), h.radius, h.strength);
+    hurricaneLook_ = vec4(h.spin, h.turn, reach, t * t * (3.0f - 2.0f * t));
+}
+
+// Flashes of the storms beyond the horizon (D-W53): one every few seconds, most flicker several times.
+void Sky::updateFarStorm(float dt, const AtmosphereState& w) {
+    auto next = [&] {
+        farRng_ = farRng_ * 1664525u + 1013904223u;
+        return static_cast<float>(farRng_ >> 8) / 16777216.0f;
+    };
+    auto light = [&](const FarStorm& s) {
+        farNow_ = s;
+        const float km = s.distance * 0.001f;
+        farLight_ = 0.5f + 0.5f * next();
+        farLight_ *= std::min(45.0f / km, 1.5f) * std::clamp((130.0f - km) / 30.0f, 0.0f, 1.0f);
+        farPlace_ = vec2((next() - 0.5f) * 11000.0f, 3000.0f + 5000.0f * next());
+    };
+    if (farForced_.distance > 0.0f) {
+        light(farForced_);
+        farLight_ = std::min(45.0f / (farForced_.distance * 0.001f), 1.5f);
+        farPlace_ = vec2(-1500.0f, 5200.0f);
+        farSeed_ = 17.0f;
+        farForced_ = {};
+        return;
+    }
+    if (farHold_) return;
+    farLight_ *= std::exp(-dt * 7.0f);
+    // The nearer one; close storms are drawn as clouds with bolts of their own.
+    const FarStorm* pick = nullptr;
+    for (const FarStorm& s : farStorms_)
+        if (s.distance > 15000.0f && s.distance < 130000.0f && (!pick || s.distance < pick->distance)) pick = &s;
+    if (!pick || w.storm > 0.3f) {
+        farPulses_ = 0;
+        return;
+    }
+    farTimer_ -= dt;
+    if (farTimer_ > 0.0f) return;
+    if (farPulses_ > 0) { // the same cloud flickers on
+        --farPulses_;
+        farLight_ = std::max(farLight_, 0.4f) * (0.8f + 0.5f * next());
+        farLight_ = std::min(farLight_, 1.2f);
+    } else {
+        light(*pick);
+        farPulses_ = static_cast<int>(next() * 3.6f);
+        farSeed_ = std::floor(next() * 4.0f) * 13.0f + 5.0f; // the storm has a few cells
+    }
+    farTimer_ = farPulses_ > 0 ? 0.06f + 0.16f * next() : 2.0f - 5.0f * std::log(std::max(next(), 1e-3f));
+}
+
 void Sky::update(float dt, float hour, const AtmosphereState& w) {
     meteors_.update(dt, nightSky, nightDarkness(hour), yearPhase_, starPole(), starTurn(hour));
     const float lat = latitudeDegrees();
@@ -408,6 +465,7 @@ void Sky::update(float dt, float hour, const AtmosphereState& w) {
     leafRun_ = glm::mod(leafRun_ + windHere * 0.35f * dt, vec2(1.0e5f));
     hailOffset_ = glm::mod(hailOffset_ + hailVelocity * dt / precip_.hailCell, vec3(PERIOD));
 
+    updateFarStorm(dt, w);
     // Lightning: random flashes, each a short double flicker. The place of a bolt is searched beforehand (D-W35).
     strikeAge_ = std::min(strikeAge_ + (hold_ ? 0.0f : dt), 1e6f);
     if (forced_.pending) {
@@ -755,6 +813,11 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     const PrecipitationLook& h = precip_;
     a.hailOffset = vec4(hailOffset_, h.hailRange);
     a.hail = vec4(h.hailDensity * std::sqrt(std::clamp(w.hail, 0.0f, 1.0f)), std::clamp(w.hailCover, 0.0f, 1.0f), h.hailRadius, h.hailSpeed);
+    a.farStorm = vec4(farNow_.dir, std::max(farNow_.distance, 1000.0f), farLight_ * sheetLightning);
+    a.farFlash = vec4(farSeed_, farPlace_, std::clamp(w.hazeDensity * 1500.0f, 0.0f, 1.0f));
+    a.hurricane = hurricane_;
+    a.hurricaneLook = hurricaneLook_;
+    a.signs = vec4(std::clamp(w.flowersShut, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f);
     a.struck = vec4(strikeAge_, strike_.object ? 1.0f : 0.0f, h.hailCell, h.hailWind);
     return a;
 }

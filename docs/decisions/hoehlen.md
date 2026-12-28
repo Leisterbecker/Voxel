@@ -532,4 +532,100 @@ Wunsch des Nutzers (2026-12-27): Zu Wundern soll etwas hinführen, statt dass ma
 - **Geprüft** an fünf Wundern: 44 bis 57 Zeichen, davon 11 bis 16 Pfeile; die Spuren reichen bis 17–49 m unter die Oberfläche (ohne den Vorzug nach oben waren es 41–113 m). Bis zu einem
   Eingang kam keine davon. Die zwölf Plätze von `scenes/trails.json` im echten Renderer gerendert, keine Schnitte an Chunkgrenzen, keine messbare Rechenzeit je Chunk (`cavebench bridge` gegen
   `bridge,trails`); das Anlegen einer Spur dauert einmalig rund 0,5 s. Werkzeug `trailcheck.cpp`.
-- Offen: Spuren zu Katakomben, Bergwerken und Schmugglerhöhlen; Klänge als Vorzeichen (Bereich Sound). Auf echter GPU nicht gemessen.
+- Offen: Klänge als Vorzeichen (Bereich Sound). Spuren zu Katakomben, Bergwerken und Schmugglerhöhlen: D-H31. Auf echter GPU nicht gemessen.
+
+## D-H31 – Spuren zu Bergwerken, Katakomben und Schmugglern
+Auf Wunsch des Nutzers (2026-12-27) die Spurenketten (D-H30) auch für diese Orte. Daten `caves.json` → `trails.signs.mine|catacomb|smugglers`, Code `CaveTrails.cpp`.
+- **Ein Ziel ohne Anschluss ans Gangnetz**: Bergwerke und Katakomben öffnen sich mit einem Durchbruch in irgendeine Naturhöhle. Von dort wird zu Fuß der nächste Gang des Netzes gesucht
+  (`wayToNet`: Flut über begehbare Böden, Stufen bis 1,2 m, 54 m weit), ab da gilt dasselbe wie bei den Wundern. Zwei Arme, 260 m.
+- **Zeichen**: Reste von Grubengleisen, Abraum mit dem Erz genau dieses Bergwerks, Grubenstempel mit Lampe und Spitzhacke; Grabkerzen, aufgeschichtete Schädel, die einem entgegenblicken,
+  kleine Grabplatten.
+- **Schmuggler** haben keinen Weg in die Höhlen (die Meereshöhlen sind dicht). Ihre Zeichen stehen an Land auf drei Wegen bis 160 m um den verborgenen Ausgang: Steinhaufen, deren oberster Stein
+  hinzeigt, Laternen mit Blende, die nur vom Versteck weg leuchten, verlorene Fässer und Kisten. Die Wege meiden Wasser, Dörfer und Steilhänge, die Zeichen Stämme und Felsen.
+- **Durchbruch der Katakomben (ändert D-H21)**: Er nahm die nächste Höhle, oft eine abgeschlossene Tasche. Jetzt zählt zuerst, ob man von dort ins Gangnetz kommt; sonst wird bis zu einem Gang durchgegraben,
+  erst danach gilt die alte Regel. Gänge und Kammern bleiben, wo sie waren.
+- Wo zwei Spuren denselben Gang nehmen, steht an einer Stelle nur ein Zeichen.
+- Geprüft: 11 von 12 Katakomben mit Durchbruch im Umkreis von 6 km finden Anschluss (die bei −470, −1766 nicht, sie bleibt ohne Spur); `catacheck` begeht vier Katakomben wie zuvor, ohne
+  Lecks. Bergwerke bei 3001, 717 und 1861, 945 mit 25 und 15 Zeichen bis rund 200 m. Wunder-Spuren unverändert (48/49/44/57 Zeichen). Chunks doppelt erzeugt sind gleich, an den Chunkgrenzen kein Bruch.
+  Höhlenchunks neben Bergwerk und Katakomben kosten rund 10 % mehr als ohne Spuren (`cavebench goals`), an Land kein messbarer Unterschied. Testszene `scenes/trails_places.json`.
+- Offen: Klänge, Beute; Schmugglerzeichen an Seen. Auf echter GPU nicht gemessen.
+
+## D-H32 – Portalschreine und Portalsteine in Höhlen
+Auf Wunsch des Nutzers (2026-12-27); schließt die Lücke aus D-P5 und D-G39. Daten `caves.json` → `shrines`, Code `CaveShrines.cpp`, Modell `deep` in `ShrineModels.cpp`.
+- **Ein Schrein ist ein Wunder** (`Wonder::Kind::Shrine`): Er belegt eine Wunderzelle und bekommt damit eine eigene Halle, zwei Anschlüsse ans Gangnetz, Spuren im Netz (Runensteine, kleine Torbögen,
+  schwebende Bruchstücke), `find cave_shrine` und den Namen in `inspect` geschenkt. Das natürliche Wunder dieser einen Zelle entfällt.
+- **Verteilung**: einer je Zelle von 250 km mit Land darüber, 352 auf dem Planeten, der erste 3,2–6,5 km vom Start. Bis zu drei Plätze je Zelle werden der Reihe nach versucht. Welche Zellen in Frage kommen,
+  sagt allein die Planetenkarte (`caveShrineSpots`); das Gelände dort wird erst angesehen, wenn der Spieler in die Nähe kommt oder jemand den Namen verlangt (Sekunden, deshalb im Job).
+- **Name und Partner** stehen damit ohne Geländeabfrage fest: „Schrein im …“ (an Land „am“, unter Wasser „der“), je zwei Zellen sind fest verbunden.
+- **Halle**: 40–50 m weit, 17–20 m hoch, Runenkreis im Boden, gepflasterte Wege zu beiden Gängen, fünf Steine, die sich zum Tor neigen, vier Lichtstelen, darüber ein zerbrochener schwebender Ring um
+  einen leuchtenden Kern. Der Austritt ist frei, nichts aus der Höhle wächst in die Halle. Fünf Bauweisen nach Untergrundbiom: Schiefer, Kristall, Wurzel, Basalt, Eis.
+- **Steine**: Auf dem Tisch jeder Halle liegt einer zum nächsten Schrein an Land. An den vier Wundern (D-H17 bis D-H20) und an jeder zweiten unberührten Opferstelle (D-H13) liegen Steine zum
+  Höhlenschrein der Gegend, an Opferstellen auch zu 40 % zu einem an Land. Opferstellen zählen erst, wenn ihre Höhle erzeugt ist: Danach zu fragen würde Hunderte Orte auf einmal anlegen.
+- **Geprüft** (`shrinecheck.cpp`): 60 von 352 Schreinen planetenweit gesucht, alle haben einen Platz. In je einer Halle der fünf Bauweisen
+  ist der Austritt frei, man kommt zu Fuß in beide Gänge und an den Tisch, alle Steine und Sockel liegen richtig, auch die an den vier Wundern und an einer Opferstelle. Im Spiel: Stein aufgehoben, durchs Tor
+  1605 km zum Partner gereist, Portalblick offen. Keine Schnitte an Chunkgrenzen; die Spuren zu Zwergenbrücke, Titanenhand und Bergwerk sind unverändert. Testszene `scenes/cave_shrines.json`.
+- **Rechenzeit** (`cavebench`): gewöhnliche Höhlenchunks unverändert, die Chunks der Halle rund 40 % teurer als die Höhle, die sonst dort wäre (`hall` gegen `hall,shrines`).
+- Offen: Klang, Karte; Schutz des Austritts gegen Umbauten des Spielers. Auf echter GPU nicht gemessen.
+
+## D-H33 – Zwergenschmiede am Lavasee
+Auf Wunsch des Nutzers (2026-12-28), fünftes Wunder. Daten `caves.json` → `wonders.forge`, Code `DwarfForge.cpp`, Halle `CaveForm::Type::ForgeHall`.
+- **Eine eigene Ebene im Wunderraster**: Die Schmiede liegt im Lavagürtel (D-H9), unabhängig vom Wunder der Zelle darüber (`forgeOf` neben `wonderOf`). So verdrängt sie nichts, und kein bestehendes Wunder
+  ist umgezogen. In gut einem Drittel der Zellen, im Umkreis von 6 km um den Start 23 Stück, 250–570 m tief.
+- **Die Halle** (rund 100 m weit, 40 m hoch): In die Rückwand ist ein 25 m hohes Zwergengesicht gehauen, aus dem Mund stürzt Lava in ein Becken. Von dort läuft sie in Rinnen unter sechs Essen hindurch und um den
+  großen Amboss herum in den Lavasee. Auf dem Amboss liegt ein halbfertiges Schwert für einen Riesen, die Spitze glüht noch; darüber hängt der Hammer an Ketten.
+- **Verlassen, nicht zerstört**: Je Schmiede sind einige Essen erkaltet, und meist fehlt einem der beiden Krane am Kai der Gießlöffel. Ambosse, Werkzeug, Barren, Gussformen, Schlackenhalden, vier Wächter der
+  Zwergenbrücke am Weg. Drei Baustile.
+- **Die Lava ist die eigene der Halle**: Natürliche Lavaseen reichen nie hinein, der Seegrund ist dicht. Über alle Rinnen führen Platten, man erreicht jeden Platz ohne einen Schritt in die Lava.
+- Mauerwerk, Runen, Wächter und Lampen teilen sich Brücke und Schmiede (`namespace dwarf`).
+- **Drumherum**: Spuren im Gangnetz (warme Schlacke, Feldambosse, Laternenpfosten), Portalstein auf dem Podest des Ambosses, `find dwarf_forge`, Name in `inspect`.
+- **Geprüft** (`forgecheck`): kein Leck am Lavasee, vom großen Amboss aus sind Essen, Krane, Gesicht und beide Gänge erreichbar, die Gänge führen weiter. Erzeugung in der Halle 25 % teurer als ohne sie, abseits davon
+  unverändert (`cavebench smith` / `deep`).
+
+## D-H34 – Schatzkammer, Pilzgarten, Eisgrab: Kammern neben den Gängen
+Auf Wunsch des Nutzers (2026-12-28), die ersten Orte mittlerer Größe (20–33 m). Daten `caves.json` → `chambers`, Code `CaveChambers.*` (Lage, Abfragen) und `ChamberModels.cpp` (was darin steht).
+- **Lage**: höchstens eine Kammer je Raumzelle (rund 310 × 310 × 144 m), seitlich an einem Gang des Gangnetzes, in gesundem, trockenem Fels. Sie werden nach allen anderen Höhlen ausgelegt und zuletzt in den fertigen
+  Chunk gezeichnet: Nichts Bestehendes zieht dafür um. `sampleBuiltCaves` kennt alles außer ihnen, `sampleCaves` auch sie. Angeschnittene Rauschhöhlen bekommen eine Felsschale. Welche Art, sagt das
+  Untergrundbiom; Gewichte unter 1 lassen Zellen leer.
+- **Schatzkammer** (zwei Zustände, drei Baustile): Gewölbehalle hinter einer unberührten Felswand. Nur ein Riss, zwei bis drei Voxel breit, verrät sie; Licht fällt durch. Wer 1 m Fels und Mauer abbaut, steht im Gang
+  dahinter, wo einer der Maurer sitzen geblieben ist. Münzhaufen, Truhen, zwei Wächter, am Ende ein König auf seinem Thron oder ein großer Edelstein.
+- **Pilzgarten** (gepflegt oder verwildert, zwei Stile): drei Terrassen, eine Quelle speist Rinnen und kleine Fälle, Beete mit je einer Pilzart, Trockengestelle, ein Haus in einem Riesenpilz, das Grab von jemandem, den der
+  Gärtner überlebt hat. Der Gärtner selbst fehlt.
+- **Eisgrab** (Mammut, Lindwurm oder Riese; nur `frozen_caves` und `frost_basalt`): Halle mit einem Block aus klarem Eis, um den man herumgehen kann. Jemand hat angefangen zu graben und ist erfroren.
+- **Klares Eis**: Materialtyp `clear` (`MAT_CLEAR`): für Physik, Abbau und Klang fest, für Licht- und Schattenstrahlen durchlässig wie Wasser. Der Primärstrahl geht gerade hindurch und misst rückwärts, wie viel des Weges Eis war;
+  davon hängen Färbung und Trübung ab. Die Seiten spiegeln die Halle an einer geglätteten Normale (die der einzelnen Voxelstufen würde nur flimmern); Wellen gibt es keine.
+- **Abstand**: Eine Kammer mit ihrem Zugang liegt ganz in ihrer Zelle, sonst fällt sie weg; so berühren sich nie zwei. Vor dem Eingang räumt sie den Gang frei und legt eine Rampe, wo dessen Boden tiefer liegt.
+- **Geprüft** mit `docs/history/caves/tools/chambercheck.cpp` an 38 Kammern (Startgebiet, Wüste, kaltes Hochland): Halle vom Gang aus begehbar, Schale dicht, Schatzkammern verschlossen und durch den Riss einsehbar.
+  Ohne den Abschnitt `chambers` ist die Welt voxelgleich mit der davor (`chunkhash.cpp`). Rechenzeit: an gewöhnlichen Orten kein Unterschied, mitten in einem Pilzgarten knapp die Hälfte mehr je Chunk.
+- **Dichte** über alle Tiefen: 12–18 Schatzkammern und 8–10 Pilzgärten je km², im kalten Hochland 6–14 und 6–8, dazu 8–9 Eisgräber.
+- **Offen**: Beute hat noch keinen Nutzen; kein eigener Klang; Tiere und der Gärtner fehlen.
+
+## D-H35 – Einsiedelei und versteinerter Wald: zwei weitere Kammern
+Auf Wunsch des Nutzers (2026-12-28), auf der Technik von D-H34. Code `ChamberHermitage.cpp`, `ChamberForest.cpp`, gemeinsame Helfer in `ChamberKit.hpp`, Daten wie dort in `caves.json` → `chambers`.
+- **Einsiedelei** (bewohnt oder verlassen, zwei Baustile): ein in den Fels gehauenes Zimmer mit Bett, Bücherwand, Schreibtisch, Ofen und gezählten Tagen an der Wand. Ein rundes Fenster aus klarem Glas (`glass_clear`,
+  Materialtyp `clear` aus D-H34) blickt in eine Halle voller Kristallbalken. Daneben führt eine Tür auf einen Balkon und eine Treppe hinunter zu einem stillen Teich. Bewohnt heißt: Lampe und Ofen brennen, niemand ist da;
+  verlassen: Er sitzt noch im Sessel vor dem Fenster. Die Halle liegt 2,8 m unter dem Zimmer (`depth` je Art).
+- **Versteinerter Wald**, im Spiel „Begrabener Wald“ (Hochwald oder Windwurf; roter Achat oder blauer Opal): Asche hat einen Wald begraben. Stämme bis zur Decke, gebrochene Stümpfe, liegende Stämme in Trommeln zerbrochen, an deren Enden man Ringe und Drusen
+  sieht; Bernstein an der Rinde, Farnabdrücke im alten Boden, eine Fährte quer durch die Halle, ein Nest mit Eiern, ein Gerippe. In den Wänden liegen Boden, Kohleflöz und Ascheschichten übereinander.
+  Licht kommt aus dem Ort selbst (die Laterne reicht nur ein paar Meter): Bernsteinband in der Wand, Leuchtpilze an den Stämmen, Drusen in der Decke.
+- **Suche**: `find cave_hermitage` und `find buried_forest`; `hermitage` und `petrified_forest` heißen schon die Einsiedlerklause und der versteinerte Wald an der Oberfläche.
+- **Nichts zieht um**: Neue Arten stehen hinten in der Liste und nehmen nur Zellen, die bisher leer blieben. Dafür müssen die Gewichte je Biom zusammen höchstens 1 sein, und eine Zelle, die sich für sie entschieden hat, versucht keine
+  andere Art mehr (`insist`). Verglichen: alle 248 Kammern in zwei Gebieten von 2 × 2 km stehen unverändert.
+- **Geprüft** mit `chambercheck.cpp` (`ONLY=Einsiedelei` wählt eine Art): 9 Einsiedeleien und 9 Wälder (Startgebiet, Wüste, kaltes Hochland), alle vom Gang aus bis hinten begehbar, Schale dicht.
+  Die Voxel der älteren Kammern sind dieselben wie zuvor (11 Kammern samt Umgebung verglichen), ebenso die Welt ohne die beiden neuen Arten (`chunkhash.cpp`).
+- **Dichte** über alle Tiefen: 4–6 Einsiedeleien und rund 4 versteinerte Wälder je km².
+- **Beobachtet**: Steht die Kamera genau auf einer Voxelkante, zeigt der Renderer eine haarfeine Linie, durch die man durch alles hindurchsieht (auch ohne diese Kammern möglich, nicht untersucht). Testkameras stehen deshalb daneben.
+- **Offen**: kein eigener Klang, Bücher lassen sich nicht lesen.
+
+## D-H36 – Klänge der Kammern
+Auf Wunsch des Nutzers (2026-12-28). Es gilt der Grundsatz aus `docs/SOUND.md`: Ein Geräusch erklingt nur, wenn sein Verursacher da ist.
+- **Die Kammer nennt ihre Klänge selbst** (`chamberVoices`, neben den Modellen, denn dort ist bekannt, was wo steht): Ort in der Luft, Voxel dahinter, Größe. `WorldGenerator::chamberVoicesNear` fragt sie ab,
+  `engine/audio/ChamberSounds.*` spielt sie. Ist der Voxel weg (abgebaut, geflutet), verstummt der Klang.
+- **Was klingt**: in der bewohnten Einsiedelei Ofenfeuer und Wasserkessel, in der verlassenen nichts davon. In beiden fallen Tropfen auf die Kristallbalken und bringen sie zum Klingen, dicke tiefer als dünne, und in den Teich.
+  Im begrabenen Wald knarren Stämme unter der Last, Asche rieselt von der Decke, Tropfen fallen auf liegende Stämme. Im Pilzgarten plätschern die vier kleinen Fälle, im Eisgrab arbeitet der Block.
+  Die Schatzkammer ist seit Ewigkeiten verschlossen und bleibt still.
+- **Selten statt dauernd**: Einzelklänge kommen je Stelle nur alle 20 s bis 3 min (`sounds.json` → `chambers`, `period`), damit die Stille der Höhlen bleibt.
+- Alle Klänge sind Platzhalter aus `Synth.cpp` (`fire_loop`, `kettle_loop`, `crystal_ring`, `stone_creak`, `ash_fall`); Aufnahmen ersetzen sie in `sounds.json`. Feuer und Kessel taugen auch für andere Feuerstellen.
+- **Geprüft** (`chambercheck`, Zeile „sounds:“): Bei allen 33 geprüften Kammern liegt jede Quelle in der Luft und ihr Voxel ist da. Im Spiel gemessen (`--audio-test`): Ofen −17 dB in 5 m Abstand, Kessel −32 dB, Kristalle −15 bis −38 dB in der Halle und ab −27 dB vom Zimmer aus,
+  Stämme −22 bis −40 dB, die Fälle −27 bis −32 dB, der Eisblock −17 bis −40 dB. Alle Verursacher zusammen kosten 0,09 ms je Bild, vorher 0,08.
+- **Angehört hat sie noch niemand**: Pegel, Abstände und Tonhöhen sind gemessen, der Klang selbst ist nach Rezept gebaut.
+- **Offen**: Zwergenschmiede und Lavaseen sind noch stumm (Lava steht in SOUND.md als eigener Punkt), ebenso Fackeln in Bergwerken und Katakomben.

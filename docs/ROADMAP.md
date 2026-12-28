@@ -73,6 +73,9 @@
 - [x] Portalschreine: Live-Ansicht des Ziels als Voxel, auch in Höhlen (D-R26)
 - [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
+- [x] Licht im Schacht blauer Löcher nach dem Öffnungswinkel der Mündung (D-R34)
+- [x] Brandung an Riffen und Stränden: Dünung biegt sich zum Flachen, bricht, rollt als Walze weiter; Gischt, Sturm (D-R33)
+- [ ] Brandung: Klang (sound), Wellen heben und schieben Schwimmer (player)
 - [x] Büsche: durchlaufen, Blätter weichen aus und federn nach; Wind auch für Brombeere, Ginster, Palmen, Bambus … (D-R32)
 - [x] Atmosphärische Streuung (Transmittance-/Sky-View-LUT), Wolkenschicht mit Typen und Schatten, Sterne/Mond (D-W2)
 - [x] `AtmosphereState` als einzige Quelle für Dunst, Nebel, Wolken, Wind, Niederschlag; Voreinstellungen und
@@ -123,7 +126,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Meereis: Zufrieren, Pfannkucheneis, Schollen im Frühjahr, begehbar (D-W45), in natürlichen Formen und Größen (D-W46), Eisbrocken statt fester Schollen (D-W47).
       Schneeverwehungen hinter Hindernissen, Windrippeln, blanke Kuppen (D-W48).
       Schnee auf Ästen, herabrutschende Schneewolken (D-W49).
-      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51).
+      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54).
 - [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
@@ -287,8 +290,10 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Naturmonumente und märchenhafte Orte: heiße Quellen, versteinerter Wald, Blitzeiche, Riese, Thron, Hexenhaus, Drache (D-G37)
     - [x] Große Ruinen: Kloster mit Kreuzgang, Aquädukte, zerbrochene Brücken (D-G40)
     - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
-    - [ ] Kastelle am Grenzwall, versunkene Stadtmauer
-    - [ ] Inselberge, Dampf und Ausbrüche der Geysire (Rendering)
+    - [x] Kastelle und Kleinkastelle am Grenzwall (D-G55)
+    - [x] Versunkene Hafenstädte mit Stadtmauer (D-G56); Brandung prallt an Mauern und Klippen auf (D-G57)
+    - [x] Inselberge: Granitkuppeln, Sandsteinmonolithe, Blockburgen, Walrücken in den Ebenen warmer Länder (D-G54)
+    - [ ] Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
     - [x] Schelf, Steilküsten, Dünen, Watt, Schären, Strand je Gestein (D-G34)
     - [x] Neue Planetenkarte: mehr Land, Binnengebirge mit Vorland, Archipele, Karibik, Fjorde, hohe Klippen, neues Klima (D-G38, Wunsch des Nutzers)
@@ -435,7 +440,12 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Portalschreine, Teil player (D-P5): Netz (Erwecken zu Fuß, Urpaar, Sockel, beidseitige Verbindungen), Menü mit
       Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
 - [x] Portalschreine: echte Schreine und Steinfundorte an Land (D-G39) und unter Wasser (D-U9) über `ShrineSource`
-- [ ] Portalschreine: Schreine und Steine in Höhlen (caves); Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
+- [x] Portalschreine: Hallen mit Schrein im Gangnetz, Steinfundorte in Höhlen (D-H32)
+- [x] Zwergenschmiede am Lavasee: fünftes Wunder, im Lavagürtel (D-H33)
+- [x] Schatzkammer, Pilzgarten und Eisgrab: mittlere Orte neben den Gängen (D-H34)
+- [x] Einsiedelei mit Fenster in eine Kristallhalle, versteinerter Wald (D-H35)
+- [x] Eigene Klänge der Kammern: Ofen, klingende Kristalle, knarrende Steinstämme, Fälle, Eis (D-H36)
+- [ ] Portalschreine: Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
 - [ ] Leitern bauen, Kletteranimation
 - [ ] Aussehen anpassen (Farben, Haare, Kleidung), Varianten für NPCs
@@ -486,6 +496,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Erze IV: Obsidian am Lavagürtel, Mithril im Unterreich (D-H28, Wunsch des Nutzers)
 - [x] Orte im Wandel: kleine Höhlenorte frisch verlassen, überwachsen, verschüttet, überflutet oder eingefroren (D-H29, Wunsch des Nutzers)
 - [x] Vorzeichen und Spurenketten: Zeichen in den Gängen führen zu jedem Wunder (D-H30, Wunsch des Nutzers)
+- [x] Spuren auch zu Bergwerken und Katakomben, Zeichen der Schmuggler an Land (D-H31, Wunsch des Nutzers)
 - [ ] Orte und Bauwerke unter der Erde: Orte, weitere Wunder (Ideen: `docs/ideas/untergrund-orte.md`), später Zwergenstädte
 
 ## Unterwasser (Bereich underwater, `docs/UNDERWATER.md`)
@@ -507,6 +518,9 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Seegraswiesen als eigener Charakter auf Sand- und Mischgrund, Zostera und Neptungras (D-U27)
 - [x] Maërl-Grund (Rotalgenkies) als zweite Auflage auf Sand- und Mischgrund (D-U28)
 - [x] Schwammgärten am Kontinentalhang (D-U29)
+- [x] Methanquellen mit Bakterienmatten, Röhrenwürmern und Muscheln (D-U30); Gasaustritte `seepVentsNear` für die Blasen (D-U31), Blasen selbst: rendering
+- [x] Vulkangrund an Basaltküsten: schwarzer Sand, Kissenlava, Lavabrocken, Säulenstümpfe (D-U32)
+- [x] Lavafinger: Rücken hangabwärts im Vulkangrund (D-U33)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
-- [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht und Brandung an Riffkanten (rendering), Sandinseln
+- [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

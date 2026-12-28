@@ -11,6 +11,7 @@
 #include "world/Atmosphere.hpp"
 #include "world/Frost.hpp"
 #include "world/Phenology.hpp"
+#include "world/WeatherForecast.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -20,6 +21,7 @@
 
 namespace vox {
 
+class Hurricanes;
 class Orography;
 
 class WeatherSim {
@@ -58,6 +60,9 @@ public:
     void setObserver(dvec2 xz) { observer_ = xz; }
     // Terrain effects (D-W23) on what reaches the ground at the observer: rain, snow, warmth; state() stays without.
     void setOrography(const Orography* o) { oro_ = o; }
+    // Hurricanes (D-W54), on top of the regimes; owned by the caller.
+    void setHurricanes(Hurricanes* h) { hurricanes_ = h; }
+    Hurricanes* hurricanes() const { return hurricanes_; }
     // Weather in the air (no ground state) at time t with the regime timeline shifted by `shiftHours`.
     AtmosphereState airAt(double t, double shiftHours) { return air(t, shiftHours); }
     float yearPhase(double t) const; // calendar: 0 = northern midwinter, 0.5 northern midsummer (game time in hours)
@@ -84,6 +89,10 @@ public:
     const FrostProfile& frostProfile() const { return frost_; }
     const SeaIceState& seaIce() const { return sea_; }
     const SeaIceParams& seaIceParams() const { return seaParams_; }
+
+    // What comes (D-W53): pressure at sea level (hPa) and the coming day at the observer, made anew every quarter of an hour.
+    float pressureAt(double t);
+    WeatherOutlook outlook() const { return outlook_.later(time_); }
 
     // For display and tests.
     struct Info {
@@ -120,6 +129,9 @@ private:
     float seasonWeight(const Regime& r, double t) const;
     // Weather at time t without the ground state (pure); regimes at t - shiftHours, day and season at t.
     AtmosphereState air(double t, double shiftHours);
+    void updateOutlook(double t);
+    float flowersShut(double t) const; // 0 open .. 1 closed: at night and before rain
+    AtmosphereState airHere(double t); // at the observer, with a hurricane
     void stepGround(double t, double dtHours, float groundAltitude);
     void stepFrost(double t, float dt, const AtmosphereState& a);
     vec2 sunHours(double t) const; // sunrise and sunset (hour of the day) at the place and season
@@ -154,6 +166,7 @@ private:
     float coldHours_ = 0.8f, wallHours_ = 0.7f, warmLeadHours_ = 10.0f;
     dvec2 observer_{0.0};
     const Orography* oro_ = nullptr;
+    Hurricanes* hurricanes_ = nullptr;
     AtmosphereState atObserver(AtmosphereState s) const; // with the terrain's effects
     float snowDepthRate_ = 0.03f, settleHours_ = 120.0f, meltDepthRate_ = 0.004f; // m/h, h, m/(°C h)
     PhenologyParams pheno_;
@@ -195,6 +208,12 @@ private:
     float hailHours_ = 0.6f, hailRate_ = 5.0f, hailMelt_ = 0.06f; // length of a burst, cover per hour, loss per °C and hour
     float hailCover_ = 0.0f;
     float wet_ = 0.0f, snow_ = 0.0f, tAvg_ = 9.0f; // ground wetness, snow cover, multi-day mean temperature (sea level)
+    WeatherOutlook outlook_;
+    double outlookShift_ = 0.0;
+    vec2 lullHours_{1.4f, 0.5f};     // before a cold front: the wind drops, is calm
+    float lullCalm_ = 0.65f, clearAir_ = 0.5f; // share of the wind it takes, of the haze that goes before rain
+    vec2 clearHours_{9.0f, 2.5f};    // before rain: the air clears, is clearest
+    vec2 shutHours_{3.0f, 1.0f};     // flowers begin to close, are closed
     AtmosphereState state_;
 };
 

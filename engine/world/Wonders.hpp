@@ -36,7 +36,7 @@ struct BridgePlan {
 };
 
 struct Wonder {
-    enum class Kind : u8 { Bridge, RootHeart, MirrorLake, TitanHand } kind = Kind::Bridge;
+    enum class Kind : u8 { Bridge, RootHeart, MirrorLake, TitanHand, Shrine, Forge } kind = Kind::Bridge;
     dvec3 origin{0.0};       // middle of the bridge at the height of the forecourts
     dvec3 lo{0.0}, hi{0.0};  // everything, cave included
     vec2 along{1.0f, 0.0f};  // direction (x, z) of the bridge, towards the gate; a multiple of 90 degrees
@@ -47,6 +47,11 @@ struct Wonder {
     float heart = 0.0f, door = 0.0f, turn = 1.0f; // root heart: height of the middle of the stock, angle of its door, sense of the winding root
     std::vector<RootPiece> roots; // also trunk, boughs and hanging strands of the tree in a mirror lake
     std::vector<vec4> leaves;     // its clusters of leaves: middle, radius
+    struct Stamp { // structure in it (D-H32)
+        int structure = 0, variant = 0, rotation = 0;
+        i64vec3 anchor{0};
+    };
+    std::vector<Stamp> stamps;
     u64 seed = 0;
     std::string label;
     const CaveForm* form = nullptr;
@@ -85,6 +90,18 @@ struct HandStyle {
     float weight = 1.0f;
 };
 
+// Dwarven forge at a lava lake (D-H33, DwarfForge.cpp).
+struct ForgePlan {
+    static constexpr float LEVEL = -24.0f; // of the lava below the pavement; a multiple of 4: the same height on all levels
+    static constexpr float DEEP = 40.0f;
+};
+struct ForgeStyle {
+    WonderStyle dwarf; // masonry, statues, lamps, runes
+    MaterialId beard; // of the face
+    MaterialId lava, fall, shore, magma, ember, heat, iron, steel, edge, coal, ash, slag, slagRed, wood, leather, water;
+    MaterialId bar[3]; // of the stacks beside the hearths
+};
+
 struct WonderSettings { // caves.json "wonders", lengths in voxels
     double cell = 0.0;  // 0 = none
     float chance = 0.0f;
@@ -114,6 +131,13 @@ struct WonderSettings { // caves.json "wonders", lengths in voxels
         std::vector<std::string> first, second;
         std::string label;
     } hand;
+    struct { // in the lava belt, cells of its own: independent of the others
+        float share = 0.0f, roof = 0.0f; // of all cells; least depth of its ceiling
+        vec2 radius{0.0f}, height{0.0f};
+        std::vector<ForgeStyle> styles;
+        std::vector<std::string> first, second;
+        std::string label;
+    } forge;
 };
 
 // Root heart: layout, drawing into a chunk, a spot on the winding root (t = 0 floor .. 1 door), whether a point is inside.
@@ -129,12 +153,53 @@ float mirrorLakeFloor(const CaveForm& f, vec3 q, float& past);
 void layMirrorLake(Wonder& w, const CaveForm& f);
 void drawMirrorLake(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const LakeStyle& m, const MaterialRegistry& mats);
 dvec3 mirrorLakeSpot(const Wonder& w, float t);
+dvec3 mirrorLakeStone(const Wonder& w); // bare ground of the island between the roots
 
 // Titan's hand: layout, drawing, a spot on the way up (t = 0 floor .. 0.9 head of the stair .. 1 in the garden).
 HandStyle loadHandStyle(const nlohmann::json& j, const MaterialRegistry& mats);
 void layTitanHand(Wonder& w, const CaveForm& f);
 void drawTitanHand(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const HandStyle& m, const MaterialRegistry& mats);
 dvec3 titanHandSpot(const Wonder& w, float t);
+
+// Masonry and carvings of the dwarves, shared by bridge and forge (Wonders.cpp). KEEP (0xFFFF) = nothing there.
+namespace dwarf {
+MaterialId masonry(vec3 p, const WonderStyle& m, u64 seed);
+bool rune(float x, float y, u64 seed);                                          // a row of runes along x, y 0..9
+MaterialId statue(vec3 q, const WonderStyle& m, bool headless, u64 seed);       // guardian, looks towards +z
+MaterialId lamp(vec3 at, const WonderStyle& m, bool lit);
+} // namespace dwarf
+
+// Forge: ground of the hall (for CaveForms.cpp), layout, drawing, a place in its frame, where the portal stone lies.
+float forgeFloor(const CaveForm& f, vec3 q, float& past);
+ForgeStyle loadForgeStyle(const nlohmann::json& j, const MaterialRegistry& mats);
+void layForge(Wonder& w);
+void drawForge(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const ForgeStyle& m, const MaterialRegistry& mats);
+dvec3 forgeSpot(const Wonder& w, vec3 q);
+dvec3 forgeStone(const Wonder& w);
+
+// Portal shrine in a hall of its own (D-H32, CaveShrines.cpp): a gate below a floating ring of stones.
+struct ShrineHallStyle {
+    std::string name;
+    MaterialId stone, dark, light, crystal, glow, rune, lamp, moss; // masonry, crystals at the walls, runes, the core above the gate
+    int gates[3] = {-1, -1, -1};                                    // structure per number of sockets
+    std::vector<int> biomes;                                        // underground biomes it belongs to; none = everywhere else
+    float mossy = 0.0f;
+};
+struct CaveShrineSettings { // caves.json "shrines", lengths in voxels
+    std::string label;
+    std::string prefix;                     // of the names
+    std::vector<std::string> first, second;
+    std::vector<ShrineHallStyle> styles;
+    double cell = 0.0;                      // of the planet, 0 = none
+    int cells = 0, candidates = 0;          // per axis; places tried per cell
+    float land = 0.0f;                      // least height of the land above it (m)
+    dvec2 start{0.0};                       // distance of the first one from the start
+    vec2 depth{0.0f}, radius{0.0f}, height{0.0f};
+    int offering = -1;                      // kind of place where stones lie, share of them
+    float offerings = 0.0f;
+    u64 permA = 1, permB = 0;               // number of a cell -> its name
+};
+void drawShrineHall(MaterialId* ws, int level, i64vec3 origin, const Wonder& w, const ShrineHallStyle& m, const MaterialRegistry& mats);
 
 struct WonderInfo { // for tools and the map
     dvec3 position{0.0};

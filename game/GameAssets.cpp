@@ -226,16 +226,20 @@ bool Game::reloadAssets(bool forceRebuild) {
     heat_.reset();
     sandStorm_.reset();
     tornado_.reset();
+    hurricanePlanet_ = nullptr; // bound anew before the weather goes on
     avalanche_.reset();               // waits for its job that reads the old generator
     sky_.wind().vortex = {};
     sky_.wind().terrain.reset();
     sky_.setStrikeFinder({});
     farField_.reset();                // likewise
     sandPlumes_.reset();
+    riverFlow_.reset(), riverDrift_.clear();
+    surf_.reset();
     orography_.reset();               // waits for its job that reads the old generator
     treeWind_.reset(); // like the orography: waits for its job
     const vec2 waterStage(generator_->waterStage(), generator_->waterMark());
     generator_ = std::move(a.generator);
+    shaft_ = {}; // its blue holes (D-R34)
     structures_ = std::move(a.structures);
     materials_ = std::move(a.materials);
     renderer_.snowMaterial = materials_->find("snow"); // snow height field (D-R6)

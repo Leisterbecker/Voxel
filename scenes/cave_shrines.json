@@ -1,0 +1,169 @@
+{
+  "//": "Portalschreine in Hoehlen (D-H32): die Halle nahe dem Start (Kristall) und je eine in den anderen vier Bauweisen. Plaetze aus docs/history/caves/tools/shrinecheck.cpp. --settings scenes/headless_mines.json.",
+  "size": [
+    960,
+    540
+  ],
+  "defaults": {
+    "hour": 12,
+    "debugView": 0
+  },
+  "shots": [
+    {
+      "name": "kristall_halle",
+      "pos": [
+        2627.2,
+        342.35,
+        2206.53
+      ],
+      "look": [
+        -170.7,
+        9.8
+      ],
+      "fly": true
+    },
+    {
+      "name": "kristall_tor",
+      "pos": [
+        2626.4,
+        342.75,
+        2214.4
+      ],
+      "look": [
+        -168.2,
+        7.4
+      ],
+      "fly": true
+    },
+    {
+      "name": "kristall_tisch",
+      "pos": [
+        2617.48,
+        342.95,
+        2221.9
+      ],
+      "look": [
+        -114.1,
+        -13.0
+      ],
+      "fly": true
+    },
+    {
+      "name": "kristall_ring",
+      "pos": [
+        2631.2,
+        342.35,
+        2218.9
+      ],
+      "look": [
+        -130.6,
+        42.3
+      ],
+      "fly": true
+    },
+    {
+      "name": "schiefer_halle",
+      "pos": [
+        224133.4,
+        266.75,
+        -21910.8
+      ],
+      "look": [
+        -170.6,
+        9.8
+      ],
+      "fly": true
+    },
+    {
+      "name": "schiefer_tor",
+      "pos": [
+        224132.6,
+        267.15,
+        -21903.1
+      ],
+      "look": [
+        -168.2,
+        7.4
+      ],
+      "fly": true
+    },
+    {
+      "name": "wurzel_halle",
+      "pos": [
+        1937497.6,
+        1458.35,
+        2052817.92
+      ],
+      "look": [
+        -170.5,
+        10.0
+      ],
+      "fly": true
+    },
+    {
+      "name": "wurzel_tor",
+      "pos": [
+        1937496.8,
+        1458.75,
+        2052825.3
+      ],
+      "look": [
+        -168.2,
+        7.4
+      ],
+      "fly": true
+    },
+    {
+      "name": "basalt_halle",
+      "pos": [
+        -1015091.99,
+        1719.15,
+        2134076.5
+      ],
+      "look": [
+        99.6,
+        10.1
+      ],
+      "fly": true
+    },
+    {
+      "name": "basalt_tor",
+      "pos": [
+        -1015084.7,
+        1719.55,
+        2134077.3
+      ],
+      "look": [
+        101.8,
+        7.4
+      ],
+      "fly": true
+    },
+    {
+      "name": "eis_halle",
+      "pos": [
+        -412988.3,
+        1046.35,
+        -128164.72
+      ],
+      "look": [
+        -171.3,
+        9.2
+      ],
+      "fly": true
+    },
+    {
+      "name": "eis_tor",
+      "pos": [
+        -412989.1,
+        1046.75,
+        -128155.7
+      ],
+      "look": [
+        -168.2,
+        7.4
+      ],
+      "fly": true
+    }
+  ]
+}

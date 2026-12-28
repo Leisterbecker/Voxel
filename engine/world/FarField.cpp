@@ -93,6 +93,7 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
     }
     std::vector<int> biome(count);
     std::vector<u8> wet(count);
+    std::vector<RockFace> faces(count, RockFace::None);
     for (size_t k = 0; k < count; ++k) {
         const double x = static_cast<double>(x0 + static_cast<i64>(k % n) * step), z = static_cast<double>(z0 + static_cast<i64>(k / n) * step);
         Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], 0.0f, raw[4][k], raw[5][k], raw[6][k], raw[7][k]};
@@ -128,6 +129,8 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
         }
         out[k].height = std::max(h, level);
         out[k].trees = 0.0f;
+        if (inselbergs_.enabled) // D-G54
+            if (const Inselberg b = inselbergAt(r, x, z); b.height > 1.0f) faces[k] = std::max(inselbergFace(b, x, z), RockFace::Beds);
     }
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
@@ -146,6 +149,11 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
             const FarLook& look = looks[(ps[k].land.n ? ps[k].land.type[0] : landFx_.size()) * surface_.size() + static_cast<size_t>(seen)];
             s.ground = b.surface, s.other = b.surface, s.share = 0.0f;
             const int rock = b.ownRock ? -1 : rockTypeAt(static_cast<double>(x0 + static_cast<i64>(i) * step), static_cast<double>(z0 + static_cast<i64>(j) * step));
+            if (rock >= 0 && faces[k] != RockFace::None) { // the bare rock of an inselberg and its dark streaks
+                s.ground = rocks_[rock].stones[0], s.other = rocks_[rock].stones[1];
+                s.share = faces[k] == RockFace::Dark ? 0.75f : 0.22f;
+                continue;
+            }
             MaterialId cliff = b.cliff;
             float limit = b.cliffSlope;
             if (b.beds >= 0) cliff = beds_[b.beds].strata[0];
@@ -162,6 +170,32 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
             }
         }
     for (size_t k = 0; k < count; ++k) out[k].height += out[k].trees / voxelSize_;
+}
+
+void WorldGenerator::seaDepths(float* out, i64 x0, i64 z0, int n, int step) const {
+    const size_t count = static_cast<size_t>(n) * n;
+    std::array<std::vector<float>, 8> raw;
+    const NoiseField* fields[8] = {&nCont_, &nHills_, &nMountMask_, &nMount_, &nTemp_, &nHumid_, &nDetail_, &nStrata_};
+    for (int i = 0; i < 8; ++i) {
+        raw[i].resize(count);
+        fields[i]->grid2D(raw[i].data(), x0, z0, n, n, step);
+    }
+    std::vector<PlanetSample> ps(count);
+    planetGrid(ps.data(), x0, z0, n, n, step);
+    tlPlainSea = true;
+    for (size_t k = 0; k < count; ++k) {
+        const double x = static_cast<double>(x0 + static_cast<i64>(k % n) * step), z = static_cast<double>(z0 + static_cast<i64>(k / n) * step);
+        Raw r{raw[0][k], raw[1][k], raw[2][k], raw[3][k], 0.0f, raw[4][k], raw[5][k], raw[6][k], raw[7][k]};
+        applyPlanet(r, ps[k]);
+        float mm;
+        float h = baseHeight(r, mm);
+        if (mesaParams_.enabled) h = mesaHeight(x, z, h);
+        if (rockMap_) h = landforms(x, z, h, r);
+        if (h < seaLevel_) h = shapeSea(h, x, z);
+        out[k] = (seaLevel_ - h) * voxelSize_;
+    }
+    tlPlainSea = false;
+    shelterTown(out, x0, z0, n, step); // the walls of a drowned town break the waves (D-G56)
 }
 
 std::shared_ptr<const FarRing> FarRing::build(const WorldGenerator& gen, i64vec2 corner, int step) {

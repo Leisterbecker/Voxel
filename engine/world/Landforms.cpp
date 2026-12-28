@@ -219,6 +219,12 @@ float WorldGenerator::singleForms(double x, double z, float h, const Raw& r) con
             h += (top - 0.8f * r.hills * hillAmp_ * rock.hills) * swarm; // the ice smoothed the ground between them
         }
     }
+    if (inselbergs_.enabled) // bare rocks in a plain worn down around them (D-G54)
+        if (const Inselberg b = inselbergAt(r, x, z); b.land > 0.01f) {
+            const float dry = smoothstep(-14.0f, -4.0f, (h - seaLevel_) * voxelSize_); // they stand in shallow water, too
+            if (h > r.planet) h = glm::mix(h, r.planet + 0.16f * (h - r.planet), smoothstep(0.0f, 0.75f, b.land));
+            h += b.height * dry / voxelSize_;
+        }
     return h;
 }
 

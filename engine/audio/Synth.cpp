@@ -875,6 +875,81 @@ Buffer barkScratch(Rng& rng) {
     return b;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Chambers in the caves (D-H36)
+// ---------------------------------------------------------------------------------------------------------------
+
+// Small fire in a stove: the draught as a soft low rumble, crackling embers, now and then a pop.
+Buffer fireLoop(Rng& rng) {
+    return makeLoop(9.0f, 0.6f, [&](Buffer& b) {
+        Biquad low = Biquad::lowpass(260.0f), mid = Biquad::bandpass(700.0f, 0.6f);
+        for (size_t i = 0; i < b.size(); ++i) {
+            const float t = static_cast<float>(i) / SR, w = rng.uniform() * 2 - 1;
+            b[i] = low(w) * 0.5f * (0.75f + 0.25f * valueNoise(t, 0.35f, 91)) + mid(w) * 0.05f * (0.6f + 0.4f * valueNoise(t, 0.12f, 92));
+        }
+        const float dur = static_cast<float>(b.size()) / SR;
+        for (float t = 0.0f; t < dur;) { // comes in flurries
+            t += -std::log(std::max(rng.uniform(), 1e-4f)) / (9.0f * std::max(0.15f, 0.8f + valueNoise(t, 0.8f, 93)));
+            const float u = rng.uniform(), amp = 0.06f + 0.5f * u * u * u * u; // many small, few loud
+            noiseBurst(b, rng, t, 0.0003f, rng.range(0.001f, 0.005f), amp, Biquad::bandpass(rng.range(1200.0f, 5200.0f), 1.6f));
+            if (amp > 0.35f) noiseBurst(b, rng, t, 0.001f, 0.02f, amp * 0.6f, Biquad::bandpass(rng.range(250.0f, 500.0f), 1.5f));
+        }
+    });
+}
+
+// Water just below the boil in an iron kettle: a thin hiss and small dull bubbles.
+Buffer kettleLoop(Rng& rng) {
+    return makeLoop(7.0f, 0.6f, [&](Buffer& b) {
+        Biquad hiss = Biquad::bandpass(3800.0f, 0.8f);
+        for (size_t i = 0; i < b.size(); ++i) b[i] = hiss(rng.uniform() * 2 - 1) * 0.12f * (0.7f + 0.3f * valueNoise(static_cast<float>(i) / SR, 0.5f, 94));
+        const float dur = static_cast<float>(b.size()) / SR;
+        for (float t = 0.0f; t < dur;) {
+            t += -std::log(std::max(rng.uniform(), 1e-4f)) / 16.0f;
+            tone(b, t, rng.range(260.0f, 720.0f), rng.range(0.006f, 0.016f), rng.range(0.04f, 0.16f), 0.2f);
+        }
+    });
+}
+
+// A drop hits a beam of crystal: a small tick, then the bar rings with the overtones of a free bar, each a beating pair.
+Buffer crystalRing(Rng& rng) {
+    Buffer b(samplesFor(5.0f), 0.0f);
+    noiseBurst(b, rng, 0.0f, 0.0004f, 0.003f, 0.2f, Biquad::bandpass(4200.0f, 1.2f));
+    const float f = rng.range(780.0f, 1250.0f);
+    const float ratio[4] = {1.0f, 2.756f, 5.404f, 8.933f}, decay[4] = {0.75f, 0.42f, 0.2f, 0.08f}, amp[4] = {0.5f, 0.26f, 0.1f, 0.04f};
+    for (int k = 0; k < 4; ++k) {
+        const float g = f * ratio[k] * rng.range(0.995f, 1.005f), a = amp[k] * rng.range(0.6f, 1.0f);
+        tone(b, 0.001f, g, decay[k], a);
+        tone(b, 0.001f, g * (1.0f + rng.range(0.0008f, 0.002f)), decay[k] * 0.9f, a * 0.7f);
+    }
+    fadeEdges(b, 0.0015f, 0.4f);
+    return b;
+}
+
+// Stone under load: it sticks and slips, faster and faster, in the body of the trunk, and ends with a crack.
+Buffer stoneCreak(Rng& rng) {
+    Buffer b(samplesFor(2.6f), 0.0f);
+    const float body = rng.range(150.0f, 240.0f), until = rng.range(0.6f, 1.3f);
+    float gap = rng.range(0.05f, 0.09f);
+    for (float t = 0.02f; t < until; t += gap * rng.range(0.7f, 1.3f)) {
+        const float u = t / until, a = 0.12f + 0.3f * u;
+        noiseBurst(b, rng, t, 0.0008f, 0.008f, a, Biquad::bandpass(body * rng.range(3.0f, 4.5f), 5.0f));
+        tone(b, t, body * rng.range(0.96f, 1.04f), 0.03f, a * 0.5f);
+        gap = std::max(gap * 0.95f, 0.014f);
+    }
+    noiseBurst(b, rng, until, 0.0003f, 0.012f, 0.9f, Biquad::bandpass(rng.range(900.0f, 1700.0f), 0.9f));
+    tone(b, until, body * 0.55f, 0.12f, 0.5f);
+    for (int k = 0; k < 7; ++k) // crumbs
+        noiseBurst(b, rng, until + rng.range(0.08f, 0.9f), 0.0003f, 0.004f, rng.range(0.03f, 0.14f), Biquad::bandpass(rng.range(1500.0f, 4000.0f), 2.0f));
+    return b;
+}
+
+// Ash and grains trickle down from the roof.
+Buffer ashFall(Rng& rng) {
+    Buffer b(samplesFor(3.2f), 0.0f);
+    grains(b, rng, 0.05f, 2.8f, 420, 1800.0f, 6500.0f, 1.4f, 0.003f, 0.3f, [](float u) { return std::min(u / 0.12f, 1.0f) * std::exp(-2.2f * u); });
+    return b;
+}
+
 } // namespace
 
 std::vector<ClipSpec> generateAll() {
@@ -1034,6 +1109,11 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
         }
         noiseBurst(b, rng, 0.02f, 0.05f, 0.35f, 0.35f, Biquad::lowpass(140.0f, 0.7f));
     }
+    else if (name == "fire_loop") b = fireLoop(rng);
+    else if (name == "kettle_loop") b = kettleLoop(rng);
+    else if (name.starts_with("crystal_ring")) b = crystalRing(rng);
+    else if (name.starts_with("stone_creak")) b = stoneCreak(rng);
+    else if (name.starts_with("ash_fall")) b = ashFall(rng);
     else if (name.starts_with("deer_bark")) b = deerBark(rng);
     else if (name.starts_with("hoof_step")) b = hoofStep(rng);
     else if (name.starts_with("robin_song")) b = robinSong(rng);

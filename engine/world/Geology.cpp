@@ -73,6 +73,7 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
             const auto& v = e["forms"];
             r.volcanoes = r.relief.volcanoes = v.value("volcanoes", 0.0f);
             r.relief.drumlins = v.value("drumlins", 0.0f), r.relief.sinkholes = v.value("sinkholes", 0.0f), r.relief.city = v.value("city", 0.0f);
+            r.relief.inselbergs = v.value("inselbergs", 0.0f), r.relief.monoliths = v.value("monoliths", 0.0f); // D-G54
         }
         if (e.contains("coast")) { // shore of this rock (D-G34)
             const auto& v = e["coast"];

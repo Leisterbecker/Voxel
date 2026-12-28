@@ -132,6 +132,13 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 twisterLean;  // xy: the top is ahead of the foot (per m of height), z: dust 0..1, w: swing of the funnel (m)
     vec4 twisterWind;  // x: m/s at its edge (> 0: counterclockwise from above), y: radius (m), z: reach of the wind (m)
     vec4 twisterTop;   // xy: where it meets the cloud (world xz, m)
+    // Sheet lightning on the horizon (D-W53), see farstorm.glsl.
+    vec4 farStorm; // xy: direction towards it (x/z), z: distance (m), w: brightness of the flash (0 = none)
+    vec4 farFlash; // x: seed, yz: place of the flash in the cloud (m across, m above the sea), w: haze 0..1
+    vec4 signs;    // x: blossoms closed 0..1 (at night, before rain)
+    // Hurricane (D-W54), see hurricane.glsl.
+    vec4 hurricane;     // xy: its middle (world xz, m), z: m from there to the strongest wind, w: strength (0 = none)
+    vec4 hurricaneLook; // x: 1 counterclockwise, -1 clockwise, y: turn of the rain bands (rad), z: reach of the clouds (m), w: how clear the eye is
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -355,6 +362,8 @@ float orographicLift(vec2 xz) {
     return sign(l) * max(abs(l) - A.oroEffect.x, 0.0);
 }
 
+#include "hurricane.glsl"
+
 // Cover, density, cumulus, stratus at world xz: the fronts' profile, shaped by the terrain (Orography::apply).
 vec4 frontCloudsAt(vec2 xz) {
     float c = frontCoord(xz);
@@ -371,6 +380,7 @@ vec4 frontCloudsAt(vec2 xz) {
             fc.xy *= vec2(1.0 - 0.85 * sink, 1.0 - 0.5 * sink);
         }
     }
+    if (A.hurricane.w > 0.0) fc = hurricaneClouds(xz, fc);
     return fc;
 }
 vec4 frontMoreAt(vec2 xz) {
@@ -381,6 +391,7 @@ vec4 frontMoreAt(vec2 xz) {
         float l = orographicLift(xz);
         m.y = min(m.y * (l > 0.0 ? 1.0 + min(l / A.oroRain.x, 1.0) : 1.0 - min(-l / A.oroRain.y, 0.95)), 1.0);
     }
+    if (A.hurricane.w > 0.0) m.xy = hurricaneMore(xz, m.xy);
     return m;
 }
 
@@ -496,6 +507,7 @@ vec4 cirrusLayer(vec3 rd, vec3 camWorld) {
 
 // Transmittance of the main light through the cloud layer at a world point (moving cloud shadows).
 float dustShadow(vec3 worldMeters);
+float eyeWallShadow(vec3 worldMeters, vec3 L);
 float cloudShadow(vec3 worldMeters) {
     vec3 L = U.sunDir.xyz;
     float cloudAlt = cloudPlane(), dust = dustShadow(worldMeters); // sandstorm (D-W42)
@@ -503,7 +515,7 @@ float cloudShadow(vec3 worldMeters) {
     vec2 xz = worldMeters.xz + L.xz / max(L.y, 0.08) * (cloudAlt - worldMeters.y);
     // Same coverage as the volumetric clouds (D-W12), so shadows match the clouds in the sky.
     float d = cloudDensity(xz, 3, A.cloudMapParams.x > 0.5 ? 1.5 : 0.0);
-    return exp(-d * A.clouds.w / 300.0) * dust;
+    return exp(-d * A.clouds.w / 300.0) * dust * (A.hurricaneLook.w > 0.0 ? eyeWallShadow(worldMeters, L) : 1.0);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -856,6 +868,9 @@ bool chasmSeesSky(vec3 rd, bool secondary) {
     return length(rd.xz * (U.chasm.y / rd.y) - U.chasm.xz) < U.chasm.w * mix(1.35, 1.0, clamp(U.chasm.y / 1200.0, 0.0, 1.0));
 }
 
+#include "farstorm.glsl"
+#include "eyewall.glsl"
+
 // Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)
 // and uses cheaper clouds.
 vec3 dustSky(vec3 sky, vec3 rd);
@@ -880,8 +895,13 @@ vec3 skyColor(vec3 rd, float sunDisk) {
     }
     if (night > 0.0 && A.aurora.y > 0.0)
         col += auroraLight(rd, sunDisk > 0.0 ? 18 : 5, sunDisk > 0.0 ? skyJitter : 0.5) * night * transmittanceToTop(cameraRadius(), max(rd.y, 0.0));
+    if (sunDisk > 0.0) col += farStormLight(rd, camW);
     vec4 ci = cirrusLayer(rd, camW);
     col = mix(col, ci.rgb, ci.a);
+    if (A.hurricaneLook.w > 0.0) { // inside the eye of a hurricane (D-W54)
+        vec4 wall = eyeWall(rd, camW, sunDisk > 0.0);
+        col = mix(col, wall.rgb, wall.a);
+    }
     vec4 cl = cloudsAlong(rd, camW, sunDisk > 0.0 ? 5 : 3);
     col = col * (1.0 - cl.a) + cl.rgb;
     // Diamond dust (D-W28): ice crystals floating in the clear air of a hard frost, below the clouds.

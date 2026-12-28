@@ -1,5 +1,7 @@
 {
   "//": "Physikalische Konstanten des Himmels (Rayleigh/Mie/Ozon, Hillaire 2020) und Gestirne. Laengen in Metern, Koeffizienten pro Meter. Wetterabhaengiges steht in weather.json.",
+  "//sheetLightning": "Wetterleuchten ferner Gewitter (D-W53, shaders/farstorm.glsl): Helligkeit, 0 = aus.",
+  "sheetLightning": 1.0,
   "planetRadius": 6360000,
   "atmosphereHeight": 100000,
   "rayleighScattering": [5.802e-6, 13.558e-6, 33.1e-6],

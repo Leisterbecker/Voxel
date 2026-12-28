@@ -47,12 +47,14 @@ void MaterialRegistry::loadFromJson(const nlohmann::json& j) {
         def.flags = 0;
         const std::string type = m.value("type", "solid");
         if (type == "solid") def.flags |= MAT_SOLID;
+        else if (type == "clear") def.flags |= MAT_SOLID | MAT_CLEAR; // D-H34
         else if (type == "liquid") def.flags |= MAT_LIQUID;
         else if (type == "plant") def.flags |= MAT_PLANT;
         else throw std::runtime_error("Unknown material type: " + type);
         if (def.emissive > 0.0f) def.flags |= MAT_EMISSIVE;
         if (m.value("blades", false)) def.flags |= MAT_BLADES;
         if (m.value("bark", false)) def.flags |= MAT_BARK;
+        if (m.value("closes", false)) def.flags |= MAT_CLOSES;
         if (const std::string anim = m.value("animate", std::string()); anim == "fall") def.flags |= MAT_FALL;
         else if (anim == "foam") def.flags |= MAT_FOAM;
         else if (anim == "lava") def.flags |= MAT_MOLTEN;
@@ -170,7 +172,7 @@ std::vector<GpuMaterial> MaterialRegistry::gpuData() const {
     for (const auto& d : defs_)
         // A trace of emission marks materials that can glow at night, so their light boxes are collected by day too.
         out.push_back({vec4(d.color, d.variation),
-                       vec4(d.nightGlow > 0.0f ? 1e-5f : d.emissive, static_cast<float>(d.flags), d.tint, d.sway)});
+                       vec4(d.nightGlow > 0.0f ? 1e-5f : d.emissive, static_cast<float>(d.flags & MAT_CLEAR ? d.flags | MAT_LIQUID : d.flags), d.tint, d.sway)});
     return out;
 }
 

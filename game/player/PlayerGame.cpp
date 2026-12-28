@@ -32,6 +32,7 @@ void Game::initPlayerBody(const nlohmann::json& settings) {
     // Start facing the look direction.
     avatar_->anim().bodyYaw = registry_.get<Transform>(player_).yaw;
 
+    initRiver(); // driftwood (D-W52)
     // Items (D-P2): every item model is registered once; the hands are filled per frame (updateHeldItems).
     try {
         items_.load(nlohmann::json::parse(paths::readText(paths::asset("items.json")), nullptr, true, true));

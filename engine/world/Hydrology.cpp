@@ -1125,6 +1125,17 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             }
             gNode = gs;
         }
+        // Speed of the water (D-W52) from the fall of its surface over some 15 m up and down the river, its depth and size.
+        const auto speedAt = [&](size_t i) {
+            size_t up = i, down = i;
+            float len = 0.0f;
+            const float reach = 15.0f / voxelSize_;
+            for (float d = 0.0f; up > 0 && d < reach; --up) d += glm::length(smooth[up].p - smooth[up - 1].p), len += glm::length(smooth[up].p - smooth[up - 1].p);
+            for (float d = 0.0f; down + 1 < S && d < reach; ++down) d += glm::length(smooth[down + 1].p - smooth[down].p), len += glm::length(smooth[down + 1].p - smooth[down].p);
+            const float slope = std::clamp((smooth[up].water - smooth[down].water) / std::max(len, 1.0f), 0.0f, 0.2f);
+            const float size = std::clamp((halfWidth(smooth[i].area) - 0.5f * minWidth_) / std::max(0.5f * (maxWidth_ - minWidth_), 1.0f), 0.0f, 1.0f);
+            return std::clamp(0.25f + 0.35f * size + 9.0f * std::sqrt(slope) * std::pow(depthOf(smooth[i].area) * voxelSize_, 0.6667f), 0.2f, 3.0f);
+        };
         for (size_t i = 0; i + 1 < smooth.size(); ++i) {
             const Node& a = smooth[i];
             const Node& b = smooth[i + 1];
@@ -1161,6 +1172,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
                     t->falls.push_back({lip, glm::normalize(b.p - a.p), s.wa, s.wb, std::max(s.ra, s.rb)});
             }
             s.rimA = rimNode[i], s.rimB = rimNode[i + 1];
+            s.va = speedAt(i), s.vb = speedAt(i + 1);
             addSegment(s);
         }
     }
@@ -1520,10 +1532,7 @@ void Hydrology::sampleRivers(const Tile& t, double x, double z, float weight, Sa
         }
 }
 
-Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
-    Sample out;
-    out.height = h;
-    if (!enabled_) return out;
+int Hydrology::tilesAt(double x, double z, std::shared_ptr<const Tile>* tiles, float* weights) const {
     // Tiles touching the column, with blend weights near tile borders (product of one weight per axis).
     const i64 tileVox = static_cast<i64>(coreCells_) * cellVox_;
     auto axis = [&](double v, i64* ts, float* ws) {
@@ -1546,8 +1555,6 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     i64 txs[2], tzs[2];
     float wxs[2], wzs[2];
     const int nx = axis(x, txs, wxs), nz = axis(z, tzs, wzs);
-    std::shared_ptr<const Tile> tiles[4];
-    float weights[4];
     int count = 0;
     for (int a = 0; a < nz; ++a)
         for (int b = 0; b < nx; ++b) {
@@ -1556,6 +1563,16 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
             tiles[count] = tile(txs[b], tzs[a]);
             weights[count++] = w;
         }
+    return count;
+}
+
+Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
+    Sample out;
+    out.height = h;
+    if (!enabled_) return out;
+    std::shared_ptr<const Tile> tiles[4];
+    float weights[4];
+    const int count = tilesAt(x, z, tiles, weights);
 
     // Coarse fields: erosion delta, wetness, lake distance and surface (bilinear, blended across tiles).
     float delta = 0.0f, wet = 0.0f, lakeDist = 0.0f, levelSum = 0.0f, levelW = 0.0f;

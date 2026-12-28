@@ -265,6 +265,13 @@ MaterialId court(vec3 p, float t, bool gate, const Wonder& w, const WonderStyle&
 }
 } // namespace
 
+namespace dwarf {
+MaterialId masonry(vec3 p, const WonderStyle& m, u64 seed) { return vox::masonry(p, m, seed); }
+bool rune(float x, float y, u64 seed) { return vox::rune(x, y, seed); }
+MaterialId statue(vec3 q, const WonderStyle& m, bool headless, u64 seed) { return vox::statue(q, m, headless, seed); }
+MaterialId lamp(vec3 at, const WonderStyle& m, bool lit) { return vox::lamp(at, m, lit); }
+} // namespace dwarf
+
 HandStyle loadHandStyle(const nlohmann::json& s, const MaterialRegistry& mats) {
     auto id = [&](const char* n) { return mats.id(s.at(n).get<std::string>()); };
     auto flower = [&](size_t i) { return mats.id(s.at("flowers").at(i).get<std::string>()); };
@@ -325,7 +332,17 @@ void WorldGenerator::loadWonders(const nlohmann::json& j) {
         for (const auto& n : h.at("names")[1]) w.hand.second.push_back(n.get<std::string>());
         if (w.hand.styles.empty() || w.hand.first.empty() || w.hand.second.empty()) throw std::runtime_error("caves.json wonders.titanHand: styles or names missing");
     }
-    if (w.cell < 4.0 * (std::max({w.length.y, w.root.radius.y, w.lake.radius.y, w.hand.radius.y}) + 500.0)) throw std::runtime_error("caves.json wonders: cellSize too small");
+    if (const auto it = j.find("forge"); it != j.end() && belt_.enabled) { // D-H33
+        const auto& h = *it;
+        auto range = [&](const char* n) { return vec2(h.at(n)[0].get<float>(), h.at(n)[1].get<float>()) * v; };
+        w.forge.share = h.at("share").get<float>(), w.forge.label = h.value("label", "Zwergenschmiede"), w.forge.roof = h.at("roof").get<float>() * v;
+        w.forge.radius = range("radius"), w.forge.height = range("height");
+        for (const auto& s : h.at("styles")) w.forge.styles.push_back(loadForgeStyle(s, mats_));
+        for (const auto& n : h.at("names")[0]) w.forge.first.push_back(n.get<std::string>());
+        for (const auto& n : h.at("names")[1]) w.forge.second.push_back(n.get<std::string>());
+        if (w.forge.styles.empty() || w.forge.first.empty() || w.forge.second.empty()) throw std::runtime_error("caves.json wonders.forge: styles or names missing");
+    }
+    if (w.cell < 4.0 * (std::max({w.length.y, w.root.radius.y, w.lake.radius.y, w.hand.radius.y, w.forge.radius.y}) + 500.0)) throw std::runtime_error("caves.json wonders: cellSize too small");
 }
 
 std::vector<std::pair<std::string, std::string>> WorldGenerator::wonderKinds() const {
@@ -334,6 +351,8 @@ std::vector<std::pair<std::string, std::string>> WorldGenerator::wonderKinds() c
     if (wonders_.root.share > 0.0f) out.push_back({"root_heart", wonders_.root.label});
     if (wonders_.lake.share > 0.0f) out.push_back({"mirror_lake", wonders_.lake.label});
     if (wonders_.hand.share > 0.0f) out.push_back({"titan_hand", wonders_.hand.label});
+    if (caveShrines_.cell > 0.0) out.push_back({"cave_shrine", caveShrines_.label});
+    if (wonders_.forge.share > 0.0f) out.push_back({"dwarf_forge", wonders_.forge.label});
     return out;
 }
 
@@ -493,6 +512,66 @@ std::unique_ptr<WorldGenerator::WonderSite> WorldGenerator::buildTitanHand(i64 c
     return nullptr;
 }
 
+// Dwarven forge (D-H33): in the lava belt, one at most per cell, below whatever else the cell has. Its hall stays clear of the
+// natural lakes of lava: it brings one of its own.
+std::unique_ptr<WorldGenerator::WonderSite> WorldGenerator::buildForge(i64 cx, i64 cz) const {
+    const auto& set = wonders_.forge;
+    Rng rng(hash3(cx, 0x3C, cz, static_cast<u64>(seed_) ^ 0x3175ull));
+    if (!rng.chance(set.share)) return nullptr;
+    const Wonder* above = wonderOf(cx, cz);
+    for (int attempt = 0; attempt < 40; ++attempt) {
+        auto site = std::make_unique<WonderSite>();
+        Wonder& w = site->wonder;
+        CaveForm& f = site->form;
+        w.kind = Wonder::Kind::Forge, w.seed = rng.next() >> 8;
+        const dvec2 at = glm::floor((dvec2(static_cast<double>(cx), static_cast<double>(cz)) + dvec2(rng.range(0.25f, 0.75f), rng.range(0.25f, 0.75f))) * wonders_.cell);
+        w.along = rng.chance(0.5f) ? vec2(1, 0) : vec2(0, 1);
+        f.type = CaveForm::Type::ForgeHall, f.label = &set.label, f.wonder = true;
+        f.a = std::floor(rng.range(set.radius.x, set.radius.y)), f.h = std::floor(rng.range(set.height.x, set.height.y));
+        const vec2 belt = beltAt(at.x, at.y) / voxelSize_;
+        const float depth = std::max(belt.x + rng.range(0.15f, 0.6f) * belt.y, set.roof + f.h);
+        w.origin = f.origin = dvec3(at.x, 4.0 * std::floor((compose(sampleRaw(at.x, at.y), at.x, at.y, false).rawHeight - depth) / 4.0), at.y);
+        f.dir = w.along;
+        for (float& k : f.k) k = rng.uniform();
+        f.seed = rng.next() >> 8;
+        const double end = f.a + 150.0, far = 1.12 * f.a;
+        const dvec3 dir(w.along.x, 0.0, w.along.y);
+        f.port = w.origin + dir * end + dvec3(0, 5, 0), f.to = w.origin - dir * end + dvec3(0, 5, 0);
+        const dvec3 reach(w.along.x > 0 ? end + 60.0 : far, 0.0, w.along.x > 0 ? far : end + 60.0);
+        w.lo = f.lo = w.origin - reach - dvec3(0, ForgePlan::DEEP - ForgePlan::LEVEL + 20.0f, 0), w.hi = f.hi = w.origin + reach + dvec3(0, f.h + 50.0f, 0);
+        if (above && above->lo.y < w.hi.y + 200.0) continue;
+        int biome = 0;
+        if (beltSide(w.origin) != -1 || !wonderGround(w, biome) || (pools_.enabled && pools_.frozen[static_cast<size_t>(biome)] != 0)) continue;
+        float total = 0.0f;
+        for (const ForgeStyle& s : set.styles) total += s.dwarf.weight;
+        float roll = rng.uniform() * total;
+        for (size_t i = 0; i < set.styles.size(); ++i) {
+            w.style = static_cast<int>(i);
+            if ((roll -= set.styles[i].dwarf.weight) < 0.0f) break;
+        }
+        auto part = [&](const std::vector<std::string>& v) { return v[std::min(static_cast<size_t>(rng.uniform() * static_cast<float>(v.size())), v.size() - 1)]; };
+        const std::string a = part(set.first);
+        w.label = set.label + " " + a + part(set.second);
+        w.form = &f;
+        layForge(w);
+        return site;
+    }
+    return nullptr;
+}
+
+const Wonder* WorldGenerator::forgeOf(i64 cx, i64 cz) const {
+    if (wonders_.forge.share <= 0.0f) return nullptr;
+    const u64 key = hash3(cx, 0x3D, cz, 0x3171);
+    {
+        std::lock_guard lock(wonderMutex_);
+        if (auto it = wonderCache_.find(key); it != wonderCache_.end()) return it->second ? &it->second->wonder : nullptr;
+    }
+    auto site = buildForge(cx, cz);
+    std::lock_guard lock(wonderMutex_);
+    const auto& kept = wonderCache_.emplace(key, std::move(site)).first->second;
+    return kept ? &kept->wonder : nullptr;
+}
+
 // The wonder of a cell, null = none. Asks for nothing that asks for forms: those make room for it.
 const Wonder* WorldGenerator::wonderOf(i64 cx, i64 cz) const {
     const u64 key = hash3(cx, 0x36, cz, 0x3171);
@@ -501,6 +580,7 @@ const Wonder* WorldGenerator::wonderOf(i64 cx, i64 cz) const {
         if (auto it = wonderCache_.find(key); it != wonderCache_.end()) return it->second ? &it->second->wonder : nullptr;
     }
     auto build = [&]() -> std::unique_ptr<WonderSite> {
+        if (auto shrine = shrineHallOf(cx, cz)) return shrine; // D-H32
         Rng rng(hash3(cx, 0x37, cz, static_cast<u64>(seed_) ^ 0x3170ull));
         if (!rng.chance(wonders_.chance)) {
             auto heart = buildRootHeart(cx, cz);
@@ -594,7 +674,7 @@ void WorldGenerator::wondersNear(dvec3 lo, dvec3 hi, std::vector<const Wonder*>&
     // A wonder keeps to its own cell: its middle lies in the inner half, see loadWonders.
     for (i64 cz = static_cast<i64>(std::floor(lo.z / wonders_.cell)); cz <= static_cast<i64>(std::floor(hi.z / wonders_.cell)); ++cz)
         for (i64 cx = static_cast<i64>(std::floor(lo.x / wonders_.cell)); cx <= static_cast<i64>(std::floor(hi.x / wonders_.cell)); ++cx)
-            if (const Wonder* w = wonderOf(cx, cz); w && glm::all(glm::lessThanEqual(w->lo, hi)) && glm::all(glm::greaterThanEqual(w->hi, lo))) out.push_back(w);
+            for (const Wonder* w : {wonderOf(cx, cz), forgeOf(cx, cz)}) if (w && glm::all(glm::lessThanEqual(w->lo, hi)) && glm::all(glm::greaterThanEqual(w->hi, lo))) out.push_back(w);
 }
 
 void WorldGenerator::wondersNear(dvec3 center, double radius, std::vector<WonderInfo>& out) const {
@@ -638,6 +718,20 @@ void WorldGenerator::drawWonders(MaterialId* ws, int level, i64vec3 origin) cons
         }
         if (w->kind == Wonder::Kind::TitanHand) {
             drawTitanHand(ws, level, origin, *w, wonders_.hand.styles[static_cast<size_t>(w->style)], mats_);
+            continue;
+        }
+        if (w->kind == Wonder::Kind::Forge) {
+            drawForge(ws, level, origin, *w, wonders_.forge.styles[static_cast<size_t>(w->style)], mats_);
+            continue;
+        }
+        if (w->kind == Wonder::Kind::Shrine) {
+            drawShrineHall(ws, level, origin, *w, caveShrines_.styles[static_cast<size_t>(w->style)], mats_);
+            const i64vec3 originL = floorDiv(origin, static_cast<i64>(1) << level);
+            for (const Wonder::Stamp& s : w->stamps) {
+                Placement p;
+                p.structure = s.structure, p.variant = s.variant, p.rotation = s.rotation, p.anchor = s.anchor;
+                stamp(ws, level, originL, p);
+            }
             continue;
         }
         const WonderStyle& m = wonders_.styles[static_cast<size_t>(w->style)];

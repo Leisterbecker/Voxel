@@ -979,4 +979,61 @@ Auftrag des Nutzers („Soll ich stattdessen Hochwasser und Dürre bauen?“ –
   Naht (`stagetest check`; wo zwei Gewässer verschiedener Höhe in einer Flut zusammentreffen, bleiben einzelne kleine Stufen). Nachgeführte Welt gleich frisch erzeugter, Grube und Mauer
   des Spielers bleiben (`stagetest follow`): je Schritt ≈ 1000 Chunks in 0,1–0,4 s auf 4 Kernen. Simulierter Frühling im Spiel, vier Zustände an zwei Bächen, Validierung ohne Meldungen;
   das Meer vor und nach der Änderung am Shader gleich. Auf echter GPU offen.
-- **Offen**: keine Strömung, die den Spieler mitnimmt; Karte zeigt den gewöhnlichen Stand; Fernsicht ebenso.
+- **Offen**: Strömung (kam mit D-W52); Karte zeigt den gewöhnlichen Stand; Fernsicht ebenso.
+
+## D-W52 – Strömung in Bächen und Flüssen
+Auftrag des Nutzers („Ja, Strömung bauen“).
+- **Eine Abfrage** (`WorldGenerator::currentAt`, 1–3 µs): Jedes Flusssegment der Hydrologie kennt sein Tempo aus dem Gefälle über ± 15 m, der Tiefe und der Breite (0,2–3 m/s); am schnellsten in der
+  Mitte, langsam am Ufer. Bei Hochwasser schneller und auch über den Auen, in Dürren nur ein Rinnsal. Große Ströme liefern ihres aus dem Abfluss, zur Mündung hin gebremst. Seen, Altarme und Meer
+  stehen. Reine Funktion aus Ort und Pegel, keine Simulation.
+- **Spieler**: Wer schwimmt, treibt mit. Wer steht, wird erst geschoben, wenn Tiefe × Tempo groß genug ist (0,8–1,9 m²/s): Im gewöhnlichen Bach steht man bis gut hüfttief sicher und wird erst schultertief langsam geschoben, eine Flut reißt mit. Nur ein Feld
+  in `Locomotion` (Standard 0); Tiere bekommen es nicht, ihre Wege kennen keine Strömung. Nicht in Höhlen unter dem Fluss, nicht beim Fliegen.
+- **Treibgut** (`RiverDrift`): Blätter (viele im Herbst), Zweige und Schilf; bei Hochwasser belaubte Äste, Grassoden und Stämme; Eisschollen, wenn das Eis taut. Kleine Voxelmodelle, höchstens rund 70 im Umkreis
+  von 58 m, sie weichen Ufern aus, tauchen auf und gehen unter, wenn sie lange festliegen. Ohne Kollision. Skripte und Szenen haben keins, außer nach `drift now`.
+- **Fläche** (`riverflow.glsl`): Eine Karte der Strömung (128² × 1,5 m, im Job) steuert Wellen und Schaumfäden, die mit dem Wasser ziehen, in schnellem Wasser Schaum in ganzen Voxeln. Sitzt in `waterFace`, also
+  gleich in Bild und Spiegelung.
+- **Nebenbei behoben**: Die Spiegelung (`farfield.comp`) hielt fließendes Wasser schon für gefroren, sobald stehendes Eis hatte. Mit Wellen darauf wären schwarze Flecken entstanden.
+- `current [x z]`, `drift now|end`, `current.pull|look|drift` (0 = aus). Szene `scenes/current.json`, Werkzeug `docs/history/weather/tools/currents.cpp`.
+- **Geprüft**: Vier Bäche und ein großer Strom bei drei Pegeln (`currents`: je 200 Schwimmkörper zwei Minuten verfolgt; bei gewöhnlichem Pegel treibt keiner bergauf, bei Flut geraten höchstens
+  8 % von einem Gewässer in ein höheres daneben). Spieler im Bach (1 m/s): bei gewöhnlichem Pegel aus 1,6 m Tiefe langsam ins 1,1 m tiefe Wasser geschoben und dort fest, treibt bei + 1,6 m mit rund 2 m/s ab, mit `current.pull 0` gar nicht. Bilder im Sommer,
+  Herbst, bei Flut, mit Eisschollen und aus Schwimmerhöhe; Validierung ohne Meldungen; Dorf und Meer unverändert. Kosten in einem Bild voller Hochwasser (640 × 360, auf der CPU): 610 → 670 ms, mit
+  Treibgut 685 ms. Auf echter GPU offen.
+- **Offen**: Tiere, Boote, Strömung in Höhlenflüssen, Klang des Treibguts, Wirbel hinter Steinen.
+
+## D-W53 – Wetter vorhersehen: Vorzeichen, Luftdruck, Wetterglas
+Auftrag des Nutzers („Ja“ zu „Wetter vorhersehen“: erkennen, was kommt, an Zeichen in der Natur und an einem Barometer zum Bauen). Hochwasser, Lawinen und Stürme sind gefährlich, also muss man sie ahnen können.
+- **Vorhersage** (`WeatherOutlook`, `engine/world/WeatherForecast.*`): Die Wetterlagen sind eine reine Funktion der Zeit. Die Simulation sieht darum einfach 24 Stunden voraus (in Schritten von 15 Minuten,
+  neu je Viertelstunde Spielzeit) und rät nicht: Regen, Schnee, Gewitter, Sturm, Frost, Nebel, Hochwasser (mit den Speichern der Flüsse, D-W51). `WeatherSim::outlook()` steht allen offen (Tiere, Klang, Fraktionen).
+- **Luftdruck**: Feld `pressure` je Voreinstellung (Hochdruck 1029, Regen 998 hPa), in der Simulation über die Lagen von 5 Stunden vorher bis 10 Stunden danach gemittelt. So fällt er Stunden vor der Front und
+  steigt dahinter. `pressureTrend` = Änderung in drei Stunden. In den Tropen schwankt er wenig.
+- **Vorzeichen in der Natur** (`simulation.signs`): Vor Regen wird die Luft klar, ferne Berge rücken näher. Vor Gewittern und Kaltfronten lässt der Wind nach (Ruhe vor dem Sturm, ab 1,4 h vorher). Blumen auf den
+  Wiesen schließen sich ab 3 h vor Regen und nachts (Material `"closes": true`, `flowersShut`). Schleierwolken vor Warmfronten gab es schon (D-W18), Ringe um Sonne und Mond darin ebenso (D-W28).
+- **Wetterleuchten** (`shaders/farstorm.glsl`): Gewitter, die noch 15–130 km entfernt sind, flackern nachts stumm am Horizont, vorher auf der Seite, aus der die Fronten kommen, danach auf der anderen. Die Entfernung folgt aus
+  der Zeit bis zum Gewitter und dem Tempo der Fronten. Ein Wolkenturm mit Amboss wird von innen erleuchtet, durch die Erdkrümmung abgesenkt, und spiegelt sich im Wasser. Nur im Bild, nicht im gemittelten Licht.
+- **Wetterglas** (`game/BarometerGame.cpp`, `survival.json` → `barometer`): Glaskolben mit Rohr auf einem Holzständer, aus 20 Holz und 30 Sand (Inventar → Herstellen). Das Wasser im Rohr steigt, wenn der Druck
+  fällt, in fünf Stufen. Taste E zeigt Druck, Richtung und in Worten, was der Tag bringt („Gewitter in der Nacht“), bewusst ohne Uhrzeiten; abbauen gibt das Material zurück.
+- `forecast [flash <km> [richtung] [hold]]`, `barometer [build | read]`, `sky.sheetLightning` (0 = aus). Szene `scenes/forecast.json`. Skripte ohne Simulation: nichts davon ist zu sehen.
+- **Geprüft**: 100 von 100 Regenfällen aus fünf Spieljahren 3 bis 6 Stunden vorher richtig angesagt (`--weather-test 200`); Vorzeichen Stunde für Stunde (`docs/history/weather/tools/forecast.cpp`): vor einem Gewitter fällt der
+  Druck in neun Stunden um 20 hPa, der Dunst halbiert sich, der Wind geht in der letzten Stunde von 4 auf 1,4 m/s zurück. Bilder von Wetterglas, Blumen und Wetterleuchten über Land und Meer; ablesen im
+  Überleben; Validierung ohne Meldungen; das Dorf gleich wie zuvor bis auf 1,3 % der Pixel (dazwischen lagen auch andere Änderungen aus `main`). Die Vorhersage kostet 0,1 ms je Viertelstunde Spielzeit. Auf echter GPU offen.
+- **Offen**: Tief fliegende Schwalben und unruhige Tiere (creatures), Klang der Stille vor dem Sturm, Bauernregeln von Bewohnern; das Wetterglas wird wie das Lagerfeuer noch nicht gespeichert.
+
+## D-W54 – Hurrikane
+Auftrag des Nutzers („Ja, Hurrikane bauen“).
+- **Zugbahnen** (`engine/world/Hurricane.*`): Jeder Hurrikan ist eine reine Funktion aus Startwert, Planetenkarte und Zeit. Er entsteht im Spätsommer über warmem Meer (6–27° Breite), zieht mit dem Passat nach
+  Westen, biegt zum Pol ab und kehrt mit den Westwinden zurück. Über warmem Wasser wächst er, über Land und kaltem Meer stirbt er. Rund 12–20 im Jahr auf dem ganzen Planeten, jeder mit Namen. Auf der
+  Südhalbkugel ein halbes Jahr versetzt und andersherum drehend. Ein Jahr zu berechnen kostet unter 1 ms.
+- **Durchzug** (etwa anderthalb Spieltage): Dünung und Schleierwolken laufen voraus, dann Regenbänder, die spiralig hereinziehen, Sturm bis 40 m/s um das Auge, das stille Auge (rund eine Stunde), danach der Sturm
+  aus der anderen Richtung. Der Wind dreht sich um die Mitte, der Luftdruck fällt um bis zu 85 hPa. Weil die Simulation den Sturm in die Luft am Ort einrechnet, folgen Vorhersage und Wetterglas (D-W53, „Hurrikan
+  Konrad am Abend“), Hochwasser (D-W51) und Körper (D-W44) von selbst.
+- **Bild**: Schirm, Regenbänder und Auge verändern die Wolken je Ort (`hurricane.glsl`, Zwilling von `Hurricanes::shape`). Im Auge steht ringsum die Wolkenwand, 11 km hoch (`eyewall.glsl`): Kegel um die Mitte,
+  Kumulusköpfe aus 3D-Rauschen, Licht aus dem Gefälle der Köpfe zur Sonne, Schatten des gegenüberliegenden Rands auf Wand und Boden. In der Augenwand treiben Regen und Gischt in Schleiern vorbei. Ohne
+  Hurrikan kostet es nichts.
+- **Umgebung**: Die Brandung (D-R33) bekommt die Dünung des Sturms, Bäume biegen sich ab 20 m/s weiter als bisher (`TreeWind`), Kokospalmen besonders. Im Überleben schiebt der Sturm Menschen im Freien vor sich her,
+  im Windschatten nicht (`hurricane.push`).
+- `hurricane [<km> [richtung] [staerke] [hold] | end | list]` (`list`: wann und wo die nächsten an Land gehen), `hurricane.strength` (0 = keine), `weather.json` → `hurricanes`. Szene `scenes/hurricane.json`, Werkzeug
+  `docs/history/weather/tools/hurricanes.cpp` (Karte der Zugbahnen, Durchzug Stunde für Stunde).
+- **Geprüft**: Zugbahnen über drei Jahre (Karte, 12–20 Stürme je Jahr, sterben über Land); ein Durchzug Stunde für Stunde ohne Bild; „Quirin“ (Tag 33, `hurricane list`) in der laufenden Simulation im Spiel mit
+  Vorhersage, Druck 961 hPa und Auge. Am Strand schiebt der Sturm den Spieler, bei `hurricane.push 0` bleibt er stehen, im Windschatten kaum. Bilderserie vom selben Strand, Auge über dem Riff; Validierung in Augenwand und Auge ohne Meldungen; das Dorf gleich wie zuvor bis auf 1,6 % der Pixel (Rauschen, dazwischen andere Änderungen aus `main`).
+  Auf echter GPU offen.
+- **Offen**: Sturmflut (das Meer kennt nur eine Höhe), Schäden an Bäumen und Hütten, Sturmzeichen auf der Karte.

@@ -47,7 +47,8 @@ void WorldGenerator::loadDunes(const nlohmann::json& j, int sandBiome) {
     d.withers.assign(mats_.count(), 0);
     for (size_t i = 1; i < d.withers.size(); ++i) {
         const std::string& n = mats_.get(static_cast<MaterialId>(i)).name;
-        d.withers[i] = mats_.isPlant(static_cast<MaterialId>(i)) || n.find("moss") != std::string::npos || n.find("vine") != std::string::npos || n.find("ivy") != std::string::npos ||
+        const bool tree = n == "oak_bark" || n == "birch_bark" || n.starts_with("oak_leaves") || n.starts_with("birch_leaves") || n.starts_with("bush_leaves"); // self-sown in ruins (D-G55)
+        d.withers[i] = tree || mats_.isPlant(static_cast<MaterialId>(i)) || n.find("moss") != std::string::npos || n.find("vine") != std::string::npos || n.find("ivy") != std::string::npos ||
                        n.find("fern") != std::string::npos;
     }
     d.enabled = true;
@@ -63,7 +64,7 @@ float WorldGenerator::duneSea(const Raw& r, double x, double z) const {
     const float n = vnoise(x, z, d.fieldScale, 0xD0E1) + 0.35f * vnoise(x, z, d.fieldScale * 0.22f, 0xD0E2) + 0.08f * vnoise(x, z, d.fieldScale * 0.03f, 0xD0E3);
     w *= smooth(d.threshold, d.threshold + 0.22f, n);
     // The sand comes to rest in the lowlands, not on plateaus and jagged ranges.
-    return w * (1.0f - smooth(0.25f, 0.6f, r.rock.rugged)) * (1.0f - smooth(500.0f, 1000.0f, r.planet * voxelSize_));
+    return w * awayFromInselberg(r, x, z) * (1.0f - smooth(0.25f, 0.6f, r.rock.rugged)) * (1.0f - smooth(500.0f, 1000.0f, r.planet * voxelSize_));
 }
 
 // Height of the sand (voxels) on top of the ground. `shift`: the dunes and ripples have moved so far with the wind; the

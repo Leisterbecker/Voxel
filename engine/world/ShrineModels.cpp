@@ -26,7 +26,7 @@ struct Shrine {
     u64 seed;
 
     explicit Shrine(Ctx& ctx)
-        : c(ctx), rng(ctx.rng), ms(masonry(ctx)), rune(ctx.mats.id("portal_rune")), glow(ctx.mats.id("portal_glow")), moss(ctx.mats.id("moss")), turf(ctx.mats.id("grass")),
+        : c(ctx), rng(ctx.rng), ms(masonry(ctx)), rune(ctx.mats.id("portal_rune")), glow(ctx.mats.id("portal_glow")), moss(ctx.mat("mossMaterial", "moss")), turf(ctx.mats.id("grass")),
           joint(ms.dark), F(static_cast<int>(std::lround(ctx.lenNum("floor", 6.0f)))), sockets(std::clamp(static_cast<int>(ctx.num("sockets", 2.0f)), 1, 3)), mossy(ctx.num("moss", 0.5f)), seed(ctx.rng.next()) {}
 
     // Letters nobody reads any more: 3 x 5 points, mirrored in themselves.
@@ -355,6 +355,28 @@ VoxelModel shrineJungle(Ctx& c) {
     return b.build();
 }
 
+// Under the earth (D-H32): a round floor grown over by crystals; the hall around it is drawn by CaveShrines.cpp.
+VoxelModel shrineDeep(Ctx& c) {
+    Shrine s(c);
+    Rng& rng = c.rng;
+    ModelBuilder b({-70, -30, -70}, {71, 76, 71}, c.scale);
+    s.platform(b, 48.0f, 5.0f, 2, [](vec3 q) { return std::sqrt(q.x * q.x + q.z * q.z); }, true);
+    s.gate(b);
+    s.pedestals(b);
+    const MaterialId crystal = c.mats.id(c.params.at("crystal").get<std::string>());
+    for (int k = 0; k < 5; ++k) { // clusters at the sides and behind the gate, clear of the way in front
+        const float a = rng.range(-1.9f, 1.9f), r = rng.range(42.0f, 54.0f); // 0 = behind
+        for (int i = rng.rangeInt(3, 5); i > 0; --i) {
+            const vec3 at(std::sin(a) * r + rng.range(-4.0f, 4.0f), static_cast<float>(s.F) - 5.0f, std::cos(a) * r + rng.range(-4.0f, 4.0f));
+            const float w = rng.range(1.2f, 2.4f);
+            b.capsule(at, at + vec3(rng.range(-5.0f, 5.0f), rng.range(9.0f, 20.0f), rng.range(-5.0f, 5.0f)), w, 0.5f, crystal);
+        }
+    }
+    debris(b, rng, vec3(rng.range(-20.0f, 20.0f), static_cast<float>(s.F), 28), 14.0f, 10, s.ms);
+    s.greenTops(b, {-69, -2, -69}, {69, 74, 69});
+    return b.build();
+}
+
 VoxelModel portalShrineLand(Ctx& c) {
     const std::string style = c.params.value("style", std::string("round"));
     if (style == "round") return shrineRound(c);
@@ -362,6 +384,7 @@ VoxelModel portalShrineLand(Ctx& c) {
     if (style == "north") return shrineNorth(c);
     if (style == "desert") return shrineDesert(c);
     if (style == "jungle") return shrineJungle(c);
+    if (style == "deep") return shrineDeep(c);
     throw std::runtime_error("portal_shrine: unknown style " + style);
 }
 

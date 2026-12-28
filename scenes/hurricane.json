@@ -1,0 +1,94 @@
+{
+ "//": "Hurrikan (D-W54): der ganze Durchzug vom selben Palmenstrand aus - Vorboten, Regenband, Augenwand, Auge - und der Blick aus dem Auge ueber dem Riff. hurricane <km> setzt die Mitte in diese Entfernung.",
+ "defaults": {
+  "hour": 15
+ },
+ "shots": [
+  {
+   "name": "hurrikan_1_vorboten",
+   "pos": [
+    94000,
+    11,
+    496720
+   ],
+   "look": [
+    42,
+    3
+   ],
+   "hour": 15,
+   "commands": [
+    "weather clear",
+    "hurricane 470 90 1 hold",
+    "waitframes 30"
+   ]
+  },
+  {
+   "name": "hurrikan_2_regenband",
+   "pos": [
+    94000,
+    11,
+    496720
+   ],
+   "look": [
+    42,
+    3
+   ],
+   "hour": 15,
+   "commands": [
+    "hurricane 86 90 1 hold",
+    "waitframes 60"
+   ]
+  },
+  {
+   "name": "hurrikan_3_augenwand",
+   "pos": [
+    94000,
+    11,
+    496720
+   ],
+   "look": [
+    42,
+    3
+   ],
+   "hour": 15,
+   "commands": [
+    "hurricane 23 90 1 hold",
+    "waitframes 60"
+   ]
+  },
+  {
+   "name": "hurrikan_4_auge",
+   "pos": [
+    94000,
+    11,
+    496720
+   ],
+   "look": [
+    42,
+    14
+   ],
+   "hour": 15,
+   "commands": [
+    "hurricane 3 90 1 hold",
+    "waitframes 120"
+   ]
+  },
+  {
+   "name": "hurrikan_5_auge_riff",
+   "pos": [
+    316850.0,
+    25.0,
+    592080.0
+   ],
+   "look": [
+    250,
+    14
+   ],
+   "hour": 9,
+   "commands": [
+    "hurricane 5 90 1 hold",
+    "waitframes 90"
+   ]
+  }
+ ]
+}

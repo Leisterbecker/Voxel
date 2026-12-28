@@ -480,3 +480,57 @@ Die Grüne Meeresschildkröte hat einen eigenen Körper `turtle`: flacher Panzer
 Schnabel, lange Vorderflossen (`flipper_fl/fr`, schlagen langsam auf und ab wie Flügel), kleine Hinterflossen. Sie ist ein Schwarm aus einem Tier
 und atmet wie die Wale über `school.breathe` (alle 1–3 Minuten an die Oberfläche). Sie weidet auf Seegraswiesen, in Lagunen und am Riff; der Weiße
 Hai jagt sie selten.
+
+## D-C50 – Walross, Taschenkrebs und Hummer
+Das Walross ist eine dritte Robbenform (`appearance.kind: "walrus"` im Körper `seal`): 3 m, dicke, faltige rosabraune Haut, breites Borstenpolster an
+der Schnauze und Stoßzähne (Bullen länger, Kälber ohne). Es lebt in Gruppen von 3–8 an kalten Küsten (Meer bis 6 °C), liegt an Land und taucht
+nach Muscheln (die `fish`-Aktion der Robben, ohne Fischfang aus Schwärmen und ohne `diet`).
+Taschenkrebs und Europäischer Hummer haben einen gemeinsamen Körper `crab` (`kind`: `crab` oder `lobster`): Beine je Seite als ein Teil
+(`legs_l`, `legs_r`, schwingen beim Laufen gegeneinander), Scheren `claw_l`, `claw_r` (zwicken ab und zu, erhoben bei Alarm). Der Krebs ist seitlich
+gebaut (Gesicht nach +x), damit er seitwärts läuft, wenn das Tier geradeaus zieht. Beide sind Bodenschwärme (`school.bottom`) wenige Zentimeter über
+dem Grund, nachts unterwegs, tagsüber in Spalten versteckt (Ruhe); Felsgrund, Muschelbänke, Tang, Sand. Die Kegelrobbe frisst selten Taschenkrebse.
+
+## D-C51 – Basstölpel: Stoßtauchen aus der Luft
+Der Basstölpel ist ein schwimmender Vogel (`swim`, Verhalten `actWaterBird`) mit einem neuen Teil `seaBird`, der vor der Schwimmlogik läuft,
+sobald die Art `diet.plunge` hat:
+- **Streifen** (`wander` mit `seaFlight: [min, max]`): Flugstrecken 10–35 m über offenem Meer (Meer laut `climateAt`, mind. 2 m tief), erst nahe der
+  letzten, immer im `homeRadius` um die Kolonie.
+- **Stoß** (`hunt`): Beute sind Schwärme im Wasser, deren Tiefe höchstens `diet.dive` m beträgt (Wahrnehmung wie bei den Meerjägern, D-C47). Der Vogel
+  steigt auf `diet.plunge` m über den Schwarm (Zustand `Motion::plunge` 1), legt darüber die Flügel an und stößt mit 22 m/s senkrecht auf den
+  nächsten Fisch (2, Pose `Stand` = Flügel angelegt, Neigung aus der Flugrichtung), bleibt 2–5 s unter Wasser (3; mit `diet.plungeCatch` ein Fisch
+  über `takeFish`, der Schwarm stiebt auseinander), steigt auf (4) und schluckt schwimmend (`eat`). Höchstens vier Versuche je Jagd, dann Pause.
+- Andere Aktionen, die in der Luft beginnen, gleiten aufs Meer hinunter (Ruhe an Land: zurück zur Kolonie).
+- Flug, Stoß und Schlucken brauchen keine geladenen Voxel; die Vögel fliegen weit hinaus und verschwinden wie alle Tiere jenseits von 95 m.
+- **Kolonie**: `habitat.cliff` (m) – Meeresvögel siedeln nur auf trockenem Boden, der so hoch über dem Meer liegt (innerhalb `waterDistance`).
+  Dunenjunge (`ages.baby.nest`) bleiben dort sitzen und betteln, statt wie Entenküken mitzuschwimmen.
+Modell `gannet` über `buildBirdShape` (zigarrenförmig, lange schmale Flügel, spitzer Schwanz, Dolchschnabel ohne Haken). Die Klänge sind Platzhalter
+(Reiher, Robbe), eigene Rufe und ein Aufschlag sind ein Wunsch an sound.
+
+
+## D-C52 – Robben fliehen vor Orca und Hai an Land
+Bisher tauchten Robben vor jeder Gefahr ab, auch vor Jägern des Wassers. Jetzt gilt: Ist die Gefahr eine Art mit Fortbewegung `fish` (Orca, Weißer Hai),
+merkt sich die Robbe das 30 s lang (`Motion::seaFear`, auch wenn der Jäger abtaucht oder kurz außer Sicht ist). Bei Flucht oder Sichern in dieser Zeit
+- taucht sie nicht ab (ist sie schon unter Wasser, kommt sie hoch), sondern schwimmt zum nächsten flachen Ufer, 0,3–2 m über dem Wasser (keine Klippen):
+  erst ihr Liegeplatz (`home`), wenn er höchstens 60 m entfernt ist, sonst der nächste solche Punkt im Umkreis von 40 m, Punkte vom Jäger weg zählen näher;
+- an Land kriecht sie ein Stück vom Wasser weg und schaut zum Wasser; andere Aktionen, die ins Wasser führen, wartet sie ab.
+An Land wirkt ein Jäger des Wassers nur mit 35 % (`senseCreatures`). Der Test zählt „Robbenflucht“.
+
+## D-C53 – Meerestiere nach Wassertemperatur
+Tümmler, Schweinswal, Riesenhai, Weißer Hai, Blauhai und Krake hatten keine `habitat.seaTemp` und erschienen deshalb auch im Eismeer bzw. in
+den Tropen. Jetzt (Jahresmittel des Meeres, °C): Schweinswal −1–18, Großer Tümmler 10–32, Riesenhai 6–20, Weißer Hai 12–26, Blauhai 12–28,
+Gemeiner Krake 10–30. Weltweit bleiben Orca, Buckel-, Blau-, Finn- und Pottwal (wandern zwischen Polar- und Warmwasser) sowie Riesenkalmar und
+die Fabelwesen.
+
+## D-C54 – Robben tauchen sichtbar nach Fischen
+Robben fingen Fische eines Schwarms bisher an der Oberfläche, bis `diet.dive` m tief unter sich. Jetzt tauchen sie sichtbar: Ist der Schwarm
+höchstens 10 m entfernt, sinkt die Robbe auf die Tiefe des nächsten Fisches (höchstens `diet.dive`, 0,6 m über dem Grund; 1,2 m/s hinab, 1,6 m/s hinauf),
+Kopf beim Abtauchen nach unten, beim Auftauchen nach oben (`Motion::diveDepth`). Gefangen wird, wenn sie bis auf `catch` und 1 m Höhe am Fisch ist.
+Mit dem Fang steigt sie auf und frisst erst an der Oberfläche; nach 40 s unter Wasser holt sie Luft; jede andere Aktion bringt sie langsam nach oben.
+Sie bleibt dabei sichtbar (anders als das Abtauchen auf der Flucht, `Hidden`). Der Test zählt „Robbenjagd“.
+
+## D-C55 – Wildkaninchen
+Das Wildkaninchen nutzt den Körper `hare` mit neuen `appearance`-Werten: `earLength` und `legLength` (Faktoren; kürzere Läufe setzen den Rumpf tiefer),
+`earTips: false` (keine schwarzen Ohrspitzen) und `tailTop: "fur"` (Blume oben fellfarben statt schwarz); Größe 0,66–0,74 des Hasen, ≈ 40 cm.
+Es lebt in Kolonien von 3–7 Tieren um einen Bau (`home.type: "sett"`, bevorzugt sandig und trocken), äst in der Dämmerung höchstens 25 m vom Bau,
+sonnt sich tags und flieht nicht weit wie der Hase, sondern in den Bau (`flee` mit `home`), wo es eine Weile bleibt. Beute von Rotfuchs (0,8),
+Luchs (0,6), Mäusebussard (0,3) und Wolf (0,2). Klänge (Klopfen mit den Hinterläufen) fehlen noch – Wunsch an sound.

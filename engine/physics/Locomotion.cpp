@@ -31,6 +31,7 @@ void stepLocomotion(CharacterBody& body, Locomotion& loco, const World& world, c
         if (body.inLava) target *= loco.lavaSpeed;
         else if (body.inLiquid) target *= loco.liquidSpeed;
         else if (body.onGround) target *= loco.groundSpeed;
+        if (!body.inLava && (body.inLiquid || body.onGround)) target += dvec3(loco.current.x, 0, loco.current.y) * toVox;
         const double accel = body.onGround ? loco.accelGround * (body.onIce ? loco.iceGrip : 1.0f) : (body.inLiquid ? loco.accelLiquid : loco.accelAir);
         const double k = 1.0 - std::exp(-dt * accel);
         body.velocity.x += (target.x - body.velocity.x) * k;

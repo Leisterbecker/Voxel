@@ -136,6 +136,14 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             c.scourScale = sc.value("scale", 30.0f) * toVox;
             c.scourWidth = sc.value("width", 0.1f);
         }
+        if (j.contains("fingers")) { // D-U33, lengths in m
+            const auto& fj = j["fingers"];
+            c.finger = fj.value("height", 3.0f) * toVox;
+            c.fingerSpacing = fj.value("spacing", 40.0f) * toVox;
+            c.fingerWidth = fj.value("width", 0.35f);
+            c.fingerShare = fj.value("share", 0.5f);
+            c.fingerScale = fj.value("scale", 600.0f) * toVox;
+        }
         if (j.contains("fringe")) {
             const auto& f = j["fringe"];
             c.fringeCrest = std::max(f.value("crest", 1.5f) * toVox, d.keepTop);
@@ -346,6 +354,16 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 m.maxDepth = j.value("maxDepth", 12.0f) * toVox;
                 m.depthFade = j.value("depthFade", 3.0f) * toVox;
                 m.seed = 0x5E61 + 0x100 * static_cast<u64>(d.overlays.size()); // the first (seagrass, D-U27) keeps its noise
+                if (j.contains("rocks")) { // only over these rocks of the rock map (volcanic grounds, D-U32)
+                    if (!rockMap_) continue;  // without the planet map there is no rock map: the overlay is off
+                    m.rock.assign(rockMap_->typeCount(), 0);
+                    for (const auto& r : j["rocks"]) {
+                        bool found = false;
+                        for (int i = 0; i < rockMap_->typeCount(); ++i)
+                            if (rockMap_->type(i).name == r.get<std::string>()) m.rock[i] = 1, found = true;
+                        if (!found) throw std::runtime_error("underwater.json: sea.overlays: unknown rock '" + r.get<std::string>() + "'");
+                    }
+                }
                 if (j.value("enabled", true)) d.overlays.push_back(m);
             }
         }
@@ -439,6 +457,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
     loadWaterMedia(uw);
     loadUnderwaterShrines(uw);
     loadBlueHoles(uw.contains("sea") ? uw["sea"] : nlohmann::json::object()); // D-U18 (after the sea characters)
+    loadSeepVents(uw.contains("sea") ? uw["sea"] : nlohmann::json::object());  // D-U31
 }
 
 // --- Shape (D-U2) ------------------------------------------------------------------------------------------------------
@@ -491,7 +510,7 @@ float WorldGenerator::ridgeAt(double x, double z) const {
 
 float WorldGenerator::estuaryAt(double x, double z, float* riverHalfWidth) const {
     const UnderwaterDef::Estuary& e = uw_.estuary;
-    if (!e.enabled || !hydro_->enabled()) return 0.0f;
+    if (!e.enabled || tlPlainSea || !hydro_->enabled()) return 0.0f;
     // Mouths within reach of a 256 m cell, kept per thread: neighbouring columns ask about the same cell.
     const double r = e.maxReach * std::max(e.stretch, 1.0f), cell = 2560.0;
     const i64 cx = static_cast<i64>(std::floor(x / cell)), cz = static_cast<i64>(std::floor(z / cell));
@@ -590,6 +609,13 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
                           smooth01(mc.tempMin - mc.tempFade, mc.tempMin + mc.tempFade, t) *
                           (1.0f - smooth01(mc.tempMax - mc.tempFade, mc.tempMax + mc.tempFade, t));
                 if (m.minDepth > -1e29f) k *= smooth01(m.minDepth - m.depthFade, m.minDepth + m.depthFade, depth);
+                if (!m.rock.empty() && k > 0.0f) { // share of the wanted rocks where the provinces blend (D-U32)
+                    const LandMix rm = rockMix(x, z);
+                    float r = 0.0f;
+                    for (int q = 0; q < rm.n; ++q)
+                        if (rm.type[q] < m.rock.size() && m.rock[rm.type[q]]) r += rm.w[q];
+                    k *= smooth01(0.2f, 0.6f, r);
+                }
                 const float v = 0.5f + 0.5f * (vnoise(x, z, m.scale, m.seed) + 0.3f * vnoise(x, z, m.scale * 0.25f, m.seed + 1)) / 1.1f;
                 if (v < k) {
                     if (inside) *inside = std::min(*inside, smooth01(0.0f, 0.06f, k - v));
@@ -647,6 +673,41 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         const float g = 1.0f - std::abs(vnoise(along * 0.15, across, c.scourScale, c.seed ^ 0x5C1));
         const float groove = smooth01(1.0f - c.scourWidth, 1.0f - 0.3f * c.scourWidth, g);
         add -= c.scour * groove * inside * smooth01(0.0f, 2.0f * c.scour, depth - d.keepTop); // not in the shallowest strip
+    }
+    if (c.finger > 0.0f && planet_) {
+        // Lava fingers (D-U33): where lava ran into the sea it left ridges down the slope. The slope comes from the planet
+        // map (2 km cells, sampled 1.5 km apart), so it turns slowly; across it a wobbling comb of crests, along it the
+        // crests break into lobes; only in patches (`fingerShare`).
+        const float mask = smooth01(0.5f - c.fingerShare * 0.5f, 0.6f - c.fingerShare * 0.5f,
+                                    0.5f + 0.5f * vnoise(x, z, c.fingerScale, c.seed ^ 0xF16A));
+        if (mask > 0.0f) {
+            // The direction must not turn from column to column: times the large world coordinates even a tiny turn
+            // would shift the crests by metres. Each corner of a 400-m grid keeps one direction and its own origin; the
+            // ridges of the four corners around a column are blended.
+            const double cell = 400.0 / voxelSize_;
+            const double fx = x / cell - 0.5, fz = z / cell - 0.5;
+            const double ix = std::floor(fx), iz = std::floor(fz);
+            float sum = 0.0f;
+            for (int k = 0; k < 4; ++k) {
+                const double cx = (ix + (k & 1) + 0.5) * cell, cz = (iz + (k >> 1) + 0.5) * cell;
+                const float w = static_cast<float>(((k & 1) ? fx - ix : 1.0 - (fx - ix)) * ((k >> 1) ? fz - iz : 1.0 - (fz - iz)));
+                const dvec2 p = planetPosition(cx, cz);
+                const double e = 1500.0;
+                vec2 g(planet_->elevationAt(p.x + e, p.y) - planet_->elevationAt(p.x - e, p.y),
+                       planet_->elevationAt(p.x, p.y + e) - planet_->elevationAt(p.x, p.y - e));
+                g.y *= static_cast<float>(planetNorth_); // planet z to world z
+                if (glm::length(g) < 1e-3f) continue;
+                g = glm::normalize(g);
+                const double lx = x - cx, lz = z - cz;
+                const double across = -lx * g.y + lz * g.x, along = lx * g.x + lz * g.y;
+                const float wob = 0.35f * vnoise(x, z, c.fingerSpacing * 3.0f, c.seed ^ 0xF16B);
+                const float f = 0.5f + 0.5f * std::cos(6.28318f * (static_cast<float>(across / c.fingerSpacing) + wob));
+                const float crest = smooth01(1.0f - c.fingerWidth, 1.0f, f);
+                const float lobes = 0.6f + 0.4f * vnoise(cx + along / 3.0, cz + across, c.fingerSpacing, c.seed ^ 0xF16C);
+                sum += w * crest * lobes;
+            }
+            add += c.finger * sum * mask * inside;
+        }
     }
     if (c.patchHeight > 0.0f) {
         // Patch reefs (D-U7): flat-topped knolls with a lumpy crown, never above the untouched top.

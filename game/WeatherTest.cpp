@@ -5,6 +5,7 @@
 #include "world/Avalanche.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/DuneMotion.hpp"
+#include "world/Hurricane.hpp"
 #include "world/Materials.hpp"
 #include "world/Monsoon.hpp"
 #include "world/MountainClouds.hpp"
@@ -24,6 +25,7 @@
 #include <cmath>
 #include <format>
 #include <map>
+#include <memory>
 #include <string>
 
 namespace game {
@@ -45,8 +47,12 @@ int runWeatherTest(const LaunchOptions& options) {
     // Climate of the planet map at --pos x,_,z (world meters, like the game's climate at the player, D-W19); the
     // ground altitude then counts from the climate's datum (y <= 0: 10 m above it).
     const nlohmann::json wg = nlohmann::json::parse(paths::readText(paths::asset("worldgen.json")), nullptr, true, true);
+    std::unique_ptr<PlanetMap> planetMap; // outlives the simulation's look at the hurricanes
+    Hurricanes hurricanes;                // D-W54
+    dvec2 here(0.0);
     if (wg.contains("planet") && wg.at("planet").value("enabled", false)) {
-        const PlanetMap planet(wg.at("planet"), wg.value("seed", 1337));
+        planetMap = std::make_unique<PlanetMap>(wg.at("planet"), wg.value("seed", 1337));
+        const PlanetMap& planet = *planetMap;
         const ivec2 sc = planet.startCell();
         const double cm = planet.cellMeters();
         const double north = planet.latitudeOfRow(sc.y + 1.0) > planet.latitudeOfRow(sc.y) ? -1.0 : 1.0;
@@ -55,6 +61,12 @@ int runWeatherTest(const LaunchOptions& options) {
         const dvec2 pp((sc.x + 0.5) * cm + pos.x, (sc.y + 0.5) * cm + north * pos.z);
         const float monsoon = monsoonAt(planet, pp.x, pp.y);
         sim.setClimate({c.tempMean, c.tempAmp, c.precip, c.latitude, c.continentality, monsoon, c.elevation});
+        if (wj.contains("hurricanes")) hurricanes.params.load(wj.at("hurricanes"));
+        hurricanes.setPlanet(&planet, dvec2((sc.x + 0.5) * cm, (sc.y + 0.5) * cm), north, wg.value("seed", 1337));
+        hurricanes.setCalendar(static_cast<float>(sim.daysPerYear()));
+        sim.setHurricanes(&hurricanes);
+        here = dvec2(pos.x, pos.z);
+        sim.setObserver(here);
         ground = pos.y > 0.0 ? static_cast<float>(pos.y) - c.elevation : 10.0f;
         log::info("Klima am Ort ({:.0f}, {:.0f}): {:.1f} C (+-{:.1f} C), {:.0f} mm, {:.1f} Grad, Monsun {:.2f}, Bezugshoehe {:.0f} m, Klasse {}",
                   pos.x, pos.z, c.tempMean, c.tempAmp, c.precip, c.latitude, monsoon, c.elevation,
@@ -75,6 +87,9 @@ int runWeatherTest(const LaunchOptions& options) {
     DuneMotion dunes; // as far as the dunes of a desert would wander here (D-G51)
     if (wg.contains("dunes") && wg["dunes"].contains("motion")) dunes.load(wg["dunes"]["motion"]);
     std::array<int, 6> windHours{}; // quarters of an hour by wind: steps of 2 m/s from 4 m/s
+    int rainChecks = 0, rainHits = 0; // D-W53
+    double promised = -1.0;
+    bool wasWet = false;
     float totalRain = 0.0f, totalSnow = 0.0f, maxDepth = 0.0f, snowDays = 0.0f;
     for (int d = startDay; d < startDay + days; ++d) {
         float tMin = 1e9f, tMax = -1e9f, frostMax = 0.0f, rainH = 0.0f, snowH = 0.0f, fogH = 0.0f, valleyH = 0.0f, stormH = 0.0f, hailH = 0.0f, hailMax = 0.0f;
@@ -84,6 +99,8 @@ int runWeatherTest(const LaunchOptions& options) {
         float firstRain[3] = {-1.0f, -1.0f, -1.0f};
         float frontGap = 0.0f, frontHour = 0.0f, coverHere = 0.0f, coverUp = 0.0f; // largest cloud difference upstream
         float danger = 0.0f;
+        std::string pressures, outlook;
+        WeatherOutlook morning;
         const u32 slides = avalanche.count();
         for (int q = 0; q < 96; ++q) { // every 15 minutes
             const double t = d * 24.0 + q * 0.25;
@@ -92,10 +109,10 @@ int runWeatherTest(const LaunchOptions& options) {
             dunes.advance(0.25f, s.windSpeed);
             ++windHours[static_cast<size_t>(std::clamp((s.windSpeed - 2.0f) * 0.5f, 0.0f, 5.0f))];
             for (int k = 0; k < 3; ++k) {
-                const AtmosphereState a = sim.airAt(t, sim.frontShiftHours(dvec2(0.0)) + (k - 1) * along);
+                const AtmosphereState a = sim.airAt(t, sim.frontShiftHours(here) + (k - 1) * along);
                 if (firstRain[k] < 0.0f && std::max(a.rain, a.snow) > 0.1f) firstRain[k] = q * 0.25f;
                 if (k == 0) {
-                    const AtmosphereState h = sim.airAt(t, sim.frontShiftHours(dvec2(0.0)));
+                    const AtmosphereState h = sim.airAt(t, sim.frontShiftHours(here));
                     if (std::abs(a.cloudCover - h.cloudCover) > frontGap) {
                         frontGap = std::abs(a.cloudCover - h.cloudCover);
                         frontHour = q * 0.25f;
@@ -104,6 +121,20 @@ int runWeatherTest(const LaunchOptions& options) {
                     }
                 }
             }
+            if (q % 24 == 0) pressures += std::format("{}{:.0f}", q ? " " : "", s.pressure); // D-W53
+            if (q == 28) { // the forecast at 7 h
+                morning = sim.outlook();
+                for (const std::string& line : outlookText(morning, 7.0f)) outlook += (outlook.empty() ? "" : "; ") + line;
+            }
+            // Does the forecast hold? The rain it promises against the rain that comes.
+            const bool wet = s.rain > 0.12f;
+            if (wet && !wasWet && promised >= 0.0) {
+                ++rainChecks;
+                rainHits += std::abs(promised - t) < 0.6 ? 1 : 0;
+            }
+            if (wet) promised = -1.0;
+            else if (const WeatherOutlook o = sim.outlook(); o.rainIn >= 3.0f && o.rainIn < 6.0f) promised = t + o.rainIn;
+            wasWet = wet;
             const float temp = s.temperature - s.lapseRate * ground;
             avalanche.update(15.0f, 0.25f, {s.snowCover, s.snowLine, 150.0f, s.snowLineCover, std::max(s.rain, s.snow), s.windSpeed, temp, true}, dvec3(0.0), slope);
             danger = std::max(danger, avalanche.danger());
@@ -136,6 +167,7 @@ int runWeatherTest(const LaunchOptions& options) {
             log::info("        Schnee {:.0f} cm, auf Aesten {:.2f}, verweht nach ({:.2f}, {:.2f})", s.snowDepth * 100.0f, s.treeSnow, s.driftX, s.driftZ); // D-W48, D-W49
         if (std::abs(s.waterStage) > 0.05f || s.waterMark > 0.05f)
             log::info("        Pegel {:+.2f} m (Abfluss {:.2f} des ueblichen), Schlamm bis {:.2f} m", s.waterStage, sim.riverFlow(), s.waterMark); // D-W51
+        log::info("        Luftdruck {} hPa | um 7 Uhr: {}; {}", pressures, pressureText(morning), outlook); // D-W53
         if (danger > 0.1f) log::info("        Lawinengefahr bis {:.2f}, Abgaenge an einem steilen Hang: {}", danger, avalanche.count() - slides); // D-W50
         if (s.seaIce > 0.0f || sim.seaIce().water < 0.5f)
             log::info("        Meer {:.1f} C, Eis {:.0f} cm, offen {:.2f}", sim.seaIce().water, s.seaIce * 100.0f, s.seaIceOpen); // D-W45
@@ -157,6 +189,7 @@ int runWeatherTest(const LaunchOptions& options) {
     }
     std::string share;
     const float quarters = static_cast<float>(std::max(days * 96, 1)) / 100.0f;
+    if (rainChecks) log::info("Vorhersage: {} von {} Regen 3 bis 6 Stunden vorher richtig angesagt", rainHits, rainChecks); // D-W53
     log::info("Wind: unter 4 m/s {:.0f} %, 4-6 {:.0f} %, 6-8 {:.0f} %, 8-10 {:.0f} %, 10-12 {:.0f} %, darueber {:.0f} % | Duenen wanderten hier {:.1f} m, {:.2f} m je Tag",
               windHours[0] / quarters, windHours[1] / quarters, windHours[2] / quarters, windHours[3] / quarters, windHours[4] / quarters, windHours[5] / quarters,
               dunes.distance, dunes.distance / std::max(days, 1));

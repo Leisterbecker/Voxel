@@ -34,17 +34,17 @@ Spuren von Wesen, einmalige Orte, an die man sich erinnert, und stehendes Wasser
    abgesoffen. Beginnt an den Stolleneingängen, die worldgen an der Oberfläche schon baut.
 2. **Katakomben** (gebaut unter Kapellenruinen, D-H21): Gänge mit Grabnischen, Beinhaus, Kapelle; unter Kapellenruinen und Hügelgräbern.
 3. **Schmugglerhöhle** (an der Küste gebaut, D-H24; Seen offen): an Küste und Seen, Bootssteg im Höhlenwasser, Fässer, versteckter zweiter Ausgang.
-4. **Schatzkammer**: versiegelt, nur ein Riss oder ein anderer Klang in der Wand verrät sie.
-5. **Pilzgarten**: angelegte Beete, Wasserrinnen, Trockengestelle; jemand hat hier lange gelebt.
-6. **Einsiedelei in der Tiefe**: eine Kammer mit Bett, Büchern und einem Fenster in eine Kristallhalle.
-7. **Vergessener Schrein**: Portalschreine und Steinfunde (Schnittstelle der player-Sitzung), Austritt immer frei.
-8. **Versteinerter Wald**: Stämme aus Quarz und Achat, wo früher Oberfläche war.
-9. **Eisgrab**: etwas Großes, eingefroren im klaren Eis, von allen Seiten zu sehen.
+4. **Schatzkammer** (gebaut, D-H34): versiegelt, nur ein Riss oder ein anderer Klang in der Wand verrät sie.
+5. **Pilzgarten** (gebaut, D-H34): angelegte Beete, Wasserrinnen, Trockengestelle; jemand hat hier lange gelebt.
+6. **Einsiedelei in der Tiefe** (gebaut, D-H35): eine Kammer mit Bett, Büchern und einem Fenster in eine Kristallhalle.
+7. **Vergessener Schrein**: Portalschreine und Steinfunde (Schnittstelle der player-Sitzung), Austritt immer frei. **Gebaut (D-H32).**
+8. **Versteinerter Wald** (gebaut, D-H35): Stämme aus Quarz und Achat, wo früher Oberfläche war.
+9. **Eisgrab** (gebaut, D-H34): etwas Großes, eingefroren im klaren Eis, von allen Seiten zu sehen.
 
 ## C. Wunder (groß, selten, mit Namen)
 
 1. **Zwergenbrücke** (gebaut, D-H17): gemauerte Bogenbrücke über eine Schlucht, Tor am Ende, Wächterstatuen. Später Teil einer Zwergenstraße.
-2. **Zwergenschmiede am Lavasee**: Essen mit Lavarinnen, Ambosse, Kettenkrane, Schlackenhalden.
+2. **Zwergenschmiede am Lavasee** (gebaut, D-H33): Essen mit Lavarinnen, Ambosse, Kettenkrane, Schlackenhalden.
 3. **Versunkener Tempel**: halb im Untergrundsee, Säulenreihen spiegeln sich, der Altar steht trocken.
 4. **Uhrwerkhalle**: riesige bronzene Zahnräder, stillstehend, überwachsen. Wer baute das?
 5. **Titanenhand** (gebaut, D-H20): eine versteinerte Hand von 40 m ragt aus dem Hallenboden; in der Handfläche ein Garten.

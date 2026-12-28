@@ -1036,6 +1036,29 @@
   { "structure": "uw_sea_spiders", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.01 },
   { "structure": "uw_tripod_fish", "in": ["schwammgarten"], "depth": [400, 1500], "density": 0.006, "cluster": 30 },
   {
+   "//": "Methanquelle (D-U30): Röhrenwurm-Büsche, Muschelbänke, Muschelfelder, dazu Seegurken, Asseln und Seespinnen.",
+   "structure": "uw_seep_tubeworms", "in": ["methanquelle"], "depth": [300, 4000], "density": 0.3, "layer": "small", "cluster": 10, "clump": 0.6
+  },
+  { "structure": "uw_seep_mussels", "in": ["methanquelle"], "depth": [300, 4000], "density": 0.45, "cluster": 8, "clump": 0.6 },
+  { "structure": "uw_seep_clams", "in": ["methanquelle"], "depth": [300, 4000], "density": 0.2, "cluster": 8 },
+  { "structure": "uw_sea_cucumbers", "in": ["methanquelle"], "depth": [300, 4000], "density": 0.03 },
+  { "structure": "uw_giant_isopods", "in": ["methanquelle"], "depth": [800, 4000], "density": 0.01 },
+  { "structure": "uw_sea_spiders", "in": ["methanquelle"], "depth": [800, 4000], "density": 0.01 },
+  {
+   "//": "Vulkangrund (D-U32): Kissenlava, Lavabrocken, Säulenstümpfe; Seeigel und Anemonen überall, Tang und Rotalgen im kühlen, Korallen im warmen Wasser.",
+   "structure": "uw_pillow_lava", "in": ["vulkangrund"], "depth": [6, 4000], "density": 0.12, "layer": "small", "cluster": 14, "clump": 0.7
+  },
+  { "structure": "uw_lava_blocks", "in": ["vulkangrund"], "depth": [0.5, 4000], "density": 0.1, "layer": "small", "emerge": true, "cluster": 10 },
+  { "structure": "uw_basalt_columns", "in": ["vulkangrund"], "depth": [2, 40], "density": 0.004, "layer": "large", "cluster": 40, "clump": 0.8 },
+  { "structure": "uw_urchins_stars", "in": ["vulkangrund"], "depth": [1, 60], "density": 0.14, "cluster": 12, "clump": 0.9 },
+  { "structure": "uw_anemones", "in": ["vulkangrund"], "depth": [4, 80], "density": 0.06, "cluster": 10 },
+  { "structure": "uw_kelp", "in": ["vulkangrund"], "depth": [2, 18], "density": 0.15, "cluster": 10, "temperatureMax": 18 },
+  { "structure": "uw_red_algae", "in": ["vulkangrund"], "depth": [3, 40], "density": 0.15, "cluster": 8, "temperatureMax": 22 },
+  { "structure": "uw_coral_massive", "in": ["vulkangrund"], "depth": [1.5, 30], "density": 0.05, "layer": "small", "temperatureMin": 21 },
+  { "structure": "uw_coral_branching", "in": ["vulkangrund"], "depth": [1.5, 20], "density": 0.06, "cluster": 6, "temperatureMin": 22 },
+  { "structure": "uw_sea_fan", "in": ["vulkangrund"], "depth": [5, 40], "density": 0.04, "layer": "small", "temperatureMin": 21 },
+  { "structure": "uw_sea_cucumbers", "in": ["vulkangrund"], "depth": [10, 220], "density": 0.03 },
+  {
    "//": "Tangwald (D-U22): hoher Riesentang je nach Tiefe, darunter Fingertang und Bodenbewuchs.",
    "structure": "uw_kelp_forest_low", "in": ["tangwald"], "depth": [3, 9], "density": 0.85, "cluster": 40, "clump": 0.3, "layer": "large"
   },
@@ -1206,8 +1229,7 @@
    "structure": "uw_cog_wreck",
    "in": [
     "sand",
-    "misch"
-   ],
+    "misch", "vulkangrund"],
    "depth": [
     5,
     60
@@ -1221,8 +1243,7 @@
    "in": [
     "sand",
     "misch",
-    "riff"
-   ],
+    "riff", "vulkangrund"],
    "depth": [
     3,
     40
@@ -1234,8 +1255,7 @@
   {
    "structure": "uw_cargo",
    "in": [
-    "sea"
-   ],
+    "sea", "vulkangrund"],
    "depth": [
     3,
     80
@@ -1318,8 +1338,7 @@
    "structure": "uw_column_hall",
    "in": [
     "riff",
-    "sand"
-   ],
+    "sand", "vulkangrund"],
    "depth": [
     6,
     40
@@ -3010,6 +3029,41 @@
     "steep": 1.2,
     "steepMaterial": "sea_rock_dark",
     "temperature": [-10, 22]
+   },
+   {
+    "//": "Methanquelle (D-U30): nie per Zufall gewählt (weight 0), nur als seltene Auflage auf Hang und Tiefsee (sea.overlays). Schlick mit weißen und orangen Bakterienmatten, graue Karbonatkrusten, Röhrenwurm-Büsche, Muschelbänke und -felder.",
+    "name": "methanquelle",
+    "label": "Methanquelle",
+    "weight": 0,
+    "reef": 0.8,
+    "reefScale": 10,
+    "mottle": 0.5,
+    "mottleScale": 3,
+    "bands": [ { "depth": 99999, "top": "deep_ooze", "alt": "bacteria_mat", "mix": 0.35, "sub": "seep_carbonate" } ],
+    "patches": [ { "material": "seep_carbonate", "depth": [0, 99999], "share": 0.2, "scale": 5 },
+                 { "material": "bacteria_mat_orange", "depth": [0, 99999], "share": 0.12, "scale": 2 },
+                 { "material": "bacteria_mat", "depth": [0, 99999], "share": 0.18, "scale": 3 } ],
+    "steep": 1.2,
+    "steepMaterial": "seep_carbonate",
+    "temperature": [-10, 40]
+   },
+   {
+    "//": "Vulkangrund (D-U32): nie per Zufall gewählt (weight 0), nur als Auflage über Basalt (sea.overlays, rocks). Schwarzer Sand und Basalt, Kissenlava und Lavabrocken, Säulenstümpfe; im warmen Wasser Korallen auf dem Lavafels, im kühlen Tang und Seeigel.",
+    "name": "vulkangrund",
+    "label": "Vulkangrund",
+    "weight": 0,
+    "reef": 1.2,
+    "reefScale": 8,
+    "mottle": 0.4,
+    "mottleScale": 4,
+    "bands": [ { "depth": 30, "top": "sand_black", "alt": "lava_black", "mix": 0.3, "sub": "basalt" },
+               { "depth": 99999, "top": "sand_black", "alt": "basalt_grey", "mix": 0.2, "sub": "basalt" } ],
+    "patches": [ { "material": "lava_black", "depth": [0, 99999], "share": 0.18, "scale": 5 },
+                 { "material": "basalt_grey", "depth": [0, 99999], "share": 0.1, "scale": 9 } ],
+    "fingers": { "//": "Lavafinger (D-U33): Rücken hangabwärts ins Meer, Höhe und Abstand in m, Breite = Anteil des Abstands, nur in Flecken (share, scale m).", "height": 2.5, "spacing": 35, "width": 0.3, "share": 0.5, "scale": 500 },
+    "steep": 1.2,
+    "steepMaterial": "basalt",
+    "temperature": [-10, 40]
    }
   ],
   "overlays": [
@@ -3041,6 +3095,26 @@
     "minDepth": 220,
     "maxDepth": 1300,
     "depthFade": 60
+   },
+   {
+    "//": "Methanquellen (D-U30): selten, kleine Felder auf flachem Hang und Tiefseeboden.",
+    "character": "methanquelle",
+    "replace": ["hang", "tiefsee"],
+    "share": 0.07,
+    "scale": 900,
+    "minDepth": 400,
+    "maxDepth": 3000,
+    "depthFade": 80
+   },
+   {
+    "//": "Vulkangrund (D-U32): über Basalt (rocks der Gesteinskarte, D-G32) werden Fels-, Sand- und Mischgrund, Lagune und Korallengarten auf dem Schelf zum Vulkangrund; weicher Rand an den Grenzen der Provinz. Saumriffe, Barriereriffe und das Eismeer bleiben.",
+    "character": "vulkangrund",
+    "replace": ["riff", "sand", "misch", "lagune", "korallengarten"],
+    "rocks": ["basalt"],
+    "share": 0.9,
+    "scale": 400,
+    "maxDepth": 220,
+    "depthFade": 40
    }
   ],
   "coralWalls": {
@@ -3096,6 +3170,7 @@
    "barrier": { "share": 0.6, "regionScale": 150000, "km": [2.5, 9], "scale": 30000, "wiggleKm": 0.6, "wiggleScale": 4000, "width": 250, "wallSlope": 1.2, "backSlope": 0.15, "maxBase": [35, 70], "passScale": 2500, "passShare": 0.18 },
    "atolls": { "share": 0.6, "scale": 60000, "rise": 800, "width": 350, "lagoonDepth": [25, 50], "wall": 1.0, "back": 0.4 }
   },
+  "seepVents": { "//": "Gasaustritte der Methanquellen (D-U31): ein Kandidat je Zelle (m), Anteil der Zellen, Mindestabstand ins Innere der Methanquelle, Blasen je Sekunde (selten stark). Rendering lässt dort Blasen steigen (seepVentsNear).", "character": "methanquelle", "cell": 6, "share": 0.35, "inside": 0.3, "rate": [1, 5] },
   "blueHoles": {
    "//": "Blaue Löcher (D-U18): runde Schächte im flachen Grund warmer Meere (Lagunen, Riffdächer, Bänke). Je Zelle von cell m höchstens eines (Anteil chance, tries Versuchspunkte); der Grund am Mittelpunkt muss bed m tief sein, ringsum (1,5 Radien) Meer bis ringMax m. radius m (radiusPow > 1: kleine häufiger), Boden depth m unter dem Spiegel, Schacht mindestens minShaft × Durchmesser tief. Rand: Wulst lip m hoch, lipWidth Anteil des Radius breit; Trichter funnel Anteil des Radius, funnelDrop m tief; dann senkrechte Wand. Umriss schwingt um lobes, Wand rau um rough m (roughScale m). Boden: floorRough m Unebenheit, Schutthügel mound Anteil der Schachttiefe auf moundRadius Anteil des Radius. character gilt im Schacht. Hohlräume unter der Kante (Glocke, Gänge, Tropfsteine) baut caves über blueHolesNear.",
    "character": "blaues_loch",

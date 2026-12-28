@@ -1078,6 +1078,12 @@ void WorldGenerator::drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, con
     constexpr int N = CHUNK_SIZE;
     const float step = static_cast<float>(1 << level), size = N * step;
     if (static_cast<double>(origin.y) > seaLevel_ + TOP) return;
+    if (trails_.looks[CaveTrails::SMUGGLERS].reach > 0.0f && static_cast<double>(origin.y) + size > seaLevel_) { // signs on the land (D-H31)
+        thread_local std::vector<const CavePlace*> signs;
+        signs.clear();
+        trailSignsNear(dvec3(origin) - 40.0, dvec3(origin) + dvec3(size) + 40.0, false, true, signs);
+        for (const CavePlace* p : signs) drawCavePlace(ws, level, origin, *p);
+    }
     thread_local std::vector<const SeaCaveSite*> near;
     seaCavesNear(dvec3(origin), dvec3(origin) + dvec3(size), near);
     for (const SeaCaveSite* site : near) {

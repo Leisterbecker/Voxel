@@ -237,6 +237,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
         caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
+        shaftShade_ = wf->value("shaftShade", shaftShade_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -277,7 +278,11 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (const auto& d = assetJson_.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]); // D-G51
         if (wj.contains("sandPlumes")) sandPlumes_.params.load(wj.at("sandPlumes"));
         renderer_.sandPlumes = &sandPlumes_;
+        if (wj.contains("currents")) riverFlow_.params.load(wj.at("currents")); // D-W52
+        if (wj.contains("surf")) surf_.params.load(wj.at("surf"));
+        renderer_.surf = &surf_;
         sky_.sandStorm = &sandStorm_;
+        if (wj.contains("hurricanes")) hurricanes_.params.load(wj.at("hurricanes")); // D-W54
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
@@ -394,6 +399,7 @@ Game::~Game() {
     world_.reset();
     farField_.reset(); // likewise
     sandPlumes_.reset();
+    surf_.reset();
     portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
@@ -560,6 +566,27 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     w.iceLight = moved > 100.0 || dt <= 0.0f ? through : glm::mix(w.iceLight, through, 1.0f - std::exp(-dt / 0.5f));
 }
 
+// The nearest blue hole (D-R34): the water in its shaft gets less light the deeper it lies below the rim. Fades in with the
+// distance, for whoever comes along above the sea.
+void Game::writeShaft(FrameUniforms& u, i64vec3 origin, const dvec3& eye) {
+    if (!generator_) return;
+    constexpr double REACH = 700.0;
+    if (glm::length(dvec2(eye.x - shaft_.at.x, eye.z - shaft_.at.z)) * voxelSize_ > 25.0) {
+        shaft_.at = eye;
+        shaft_.near.clear();
+        generator_->blueHolesNear(dvec2(eye.x, eye.z), REACH / voxelSize_, shaft_.near);
+    }
+    const WorldGenerator::BlueHole* best = nullptr;
+    double least = REACH;
+    for (const auto& h : shaft_.near) {
+        const double d = (glm::length(dvec2(eye.x - h.center.x, eye.z - h.center.z)) - h.radius) * voxelSize_;
+        if (d < least) best = &h, least = d;
+    }
+    if (!best) return;
+    u.shaft = vec4(vec3(best->center - dvec3(origin)), best->radius * voxelSize_);
+    u.shaftLook.x = shaftShade_ * (1.0f - glm::smoothstep(450.0f, 650.0f, static_cast<float>(least)));
+}
+
 // What the bubbles need to know of the player and the water (D-R23).
 Bubbles::Frame Game::bubbleFrame(const dvec3& eye, float time) const {
     Bubbles::Frame f;
@@ -693,6 +720,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         bubbles_.update(bubbleFrame(eye, time));
         bubbles_.write(u, origin);
     }
+    writeShaft(u, origin, eye); // D-R34
     writePortal(u, origin); // D-R24
     u.bubbleInfo.y = static_cast<float>(waterView_.flags);
     u.bubbleInfo.w = caveGlimmer_;
@@ -1133,7 +1161,9 @@ int Game::run() {
                               [this](std::function<void()> job) { jobs_->submit(1000.0f, std::move(job), "Orographie"); });
             weather_.setOrography(&orography_);
             sky_.setOrography(weather_.orography(), weather_.base().humidity);
+            bindHurricanes(); // D-W54
             weather_.update(dt, hour_);
+            updateHurricane();
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
             // Fog gathers in the valleys (D-W24), mist over wet ground (D-W32).
             updatePlaceMood(dvec2(p.x, p.z), dt);
@@ -1161,6 +1191,15 @@ int Game::run() {
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
                 const double t = weather_.gameTime(hour_);
                 sky_.setYearPhase(sim->yearPhase(t));
+                // Thunderstorms beyond the horizon (D-W53) while the simulation makes the weather.
+                Sky::FarStorm storms[2];
+                if (weather_.source() == WeatherController::Source::Simulation) {
+                    const WeatherOutlook o = sim->outlook();
+                    const float mps = sim->frontSpeed() * 3600.0f;
+                    if (o.stormIn > 0.0f) storms[0] = {-sim->frontAxis(), o.stormIn * mps};
+                    if (o.stormGone > 0.0f) storms[1] = {sim->frontAxis(), o.stormGone * mps};
+                }
+                sky_.setFarStorms(storms[0], storms[1]);
                 sky_.setAuroraTime(t);
                 sky_.setMoonTime(t, animTime_ < 0.0f || phenologyMode_ >= 2.0f); // D-W41
                 localSeasonPhase_ = sim->seasonPhase(t); // colors and leaves: season of the place (D-W20)
@@ -1343,6 +1382,8 @@ int Game::run() {
                 loco.iceGrip = glm::mix(0.12f, 0.8f, glm::smoothstep(0.005f, 0.04f, depth)); // bare ice is slippery (D-W25)
             }
         }
+        updateCurrent(); // rivers take the player along (D-W52)
+        updateStormPush(); // and the gale of a hurricane (D-W54)
         updateMovement(registry_, *world_, *materials_, voxelSize_, dt); // player and creatures
         if (automated && options_.move && !options_.walk && movedFrames >= 0) {
             // Fly-through streaming tests: fixed 1/30 s steps (deterministic) or the real frame time
@@ -1373,6 +1414,7 @@ int Game::run() {
         updateFogBase(eye, dt);
         updateDunes(dt);
         updateWaterStage();
+        updateRiver(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
         if (inspector_.open) inspector_.update(inspectorContext());
@@ -1430,6 +1472,7 @@ int Game::run() {
         ImGui::Render();
         creatureInstances_.clear();
         if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
+        riverDrift_.append(creatureInstances_, voxelSize_); // D-W52
         appendPlayerInstances(creatureInstances_); // body, held items, props (D-P1–D-P3)
         renderer_.setInstances(creatureInstances_); // creatures + player body (an instance provider, e.g. the demo, wins)
         phase.emplace(PH_RENDER);
@@ -1631,6 +1674,15 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     // Waves (D-W40).
     if (placeMood_.waterMap(wavesCorner_, wavesWater_)) waves_.setWater(wavesCorner_, PlaceMood::MIST_CELL, wavesWater_);
     waves_.update(sky_.wind().mean());
+    renderer_.surfWater = materials_->id("water_flow"); // the sea
+    surf_.update(p, std::max(glm::length(sky_.wind().mean()), hurricaneShape_.swell), // the swell runs ahead of a hurricane (D-W54)
+                 [gen, vs](float* out, dvec2 corner, int n, float spacing) {
+                     gen->seaDepths(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
+                 },
+                 [gen, vs](u8* out, dvec2 corner, int n, float spacing) {
+                     gen->seaWalls(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
+                 },
+                 [this](std::function<void()> job) { jobs_->submit(0.0f, std::move(job), "Brandung"); });
 
     // Hot days (D-W38).
     Heat::Place hot;

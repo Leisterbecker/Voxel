@@ -417,7 +417,82 @@ Entwurf:
 ### Gestrichen
 
 * **Urschrein der Schreinbauer** (Nutzer: kein Urschrein).
-* **Turmstädte der Magier**: zurückgestellt.
+* **Turmstädte der Magier**: zurückgestellt, inzwischen ausgearbeitet (Abschnitt „Turmstädte der Magier“).
+
+## Turmstädte der Magier (abgestimmt 2026-12-27)
+
+**Vorgaben des Nutzers**: Die Turmstädte liegen sehr weit auseinander, jede mit eigenem Charakter, alle mit großen,
+verschachtelten Türmen; Verderbnis und Wahnsinn sind an der Umgebung abzulesen. Eine Stadt liegt im Wasser: Das Land
+ringsum ist weggesprengt, ein riesiger Krater ist vollgelaufen. Eine schwebt über einem Schlund, viele Teile schweben
+schwerelos oder liegen unten verstreut; an diesem Schlund gibt es keine Zivilisation, unten ist der Durchbruch zum Abgrund.
+Die übrigen (Glutkrone, Reifspitze, Donnerhaupt) sind Entwurf der Sitzung, vom Nutzer angenommen. Namen sind Arbeitsnamen.
+
+### Gemeinsam
+
+* **Fünf Turmstädte**, je 800–1500 km auseinander, in verschiedenen Klimazonen, jede an einem großen Knoten der
+  Schreinbauer (deren Relikte sie anzapften). Kein gemeinsames Turmland; jede hat ihr eigenes verderbtes Umland. Das
+  Bündnis kämpfte an mehreren Fronten, die Entscheidungsschlacht fand vor der Hauptstadt statt (Kraterstadt).
+* **Türme aus Türmen**: Großturm 300–600 m, über Jahrhunderte gewachsen – Türme sprießen aus Türmen, Erker, Anbauten,
+  Türme auf Bögen über anderen, Außentreppen, Brücken kreuz und quer, schiefe Spitzen, Kristalllinsen, eingefügte
+  Schreinsteine als Fundament und Kraftquelle, nachgemachte verzerrte Runen der Schreinbauer. Die zerklüftete Silhouette
+  ist über die Fernsicht (D-R27) aus Dutzenden Kilometern zu erkennen. Am Fuß Unterstadt mit Ringmauer (Diener,
+  Werkstätten, Gärten), darunter Versuchsanlagen (Laborgrotten), Kerker, Zuchtbecken. Heute: abgebrochene Teile schweben,
+  Brücken zerbrochen, Mauern teils verglast.
+* **Gebäudearten**: Großturm des Erzmagiers, Akademie (Hörsäle, Lesesaal), Bibliothek verbotener Schriften, Sternwarte,
+  Alchemistenhaus, Reliktkammer (das angezapfte Relikt), Menagerie und Zuchthallen, Portalkammer (künstliche Portale,
+  missbrauchter Schrein mit Riss, der zu falschen Orten blickt), Gefängnisturm, Kristallgarten, Wohntürme der Meister,
+  Dienerhäuser; Schwerpunkte je Stadt.
+* **Lesbar von außen nach innen**: (1) Welkland – ausgezehrt, grau, still, hier wurde Kraft gezogen; (2) Verderbtes Land in
+  der Farbe der Stadt, nach innen dichter; (3) Zone des Wahnsinns – die Landschaft trägt die Handschrift des Magiers,
+  seine Besessenheit wiederholt sich in Formen, Inschriften, Standbildern, das Unmögliche nimmt zu; (4) ein Zeichen am
+  Himmel (kreisende Wolken, Lichtsäule oder Glühen in der Farbe der Stadt), schon von fern sichtbar.
+* **Bewohner in derselben Abfolge**: außen Abenteurer (Basislager in einer Ruine: Zelte, Schenke, Händler, Heiler,
+  Söldner; kleine Lager von Schatzsuchern weiter innen), Plünderer am Rand (Goblins, Rattenvolk), innen die Ergebnisse der
+  Experimente (Chimären, mutierte Tiere, Elementarwesen, Steingolems ohne Herren, Geister der Gelehrten), ganz innen der
+  wahnsinnige Magier – von der Verderbnis zerfressen, manchmal halb Elementarwesen, setzt die Versuche fort, gefährlich,
+  manchmal ansprechbar.
+* **Der kleine Zirkel**: 5–8 Magier in einem halbwegs heilen Außenturm der Kraterstadt, wirken nur noch mit dem
+  Magiemineral, wollen Wissen bewahren und die Verderbnis eindämmen; zweideutig. Handeln mit Abenteurern (kaufen Mineral
+  und Funde).
+* **Elementare Wunden** (`docs/FANTASY_BIOMES.md`): Jede Elementarstadt hatte eine Schule; der zerbrochene Bindungskristall
+  im Großturm strömt bis heute aus. Wunde je 5–15 km, Kern um den Turm mit Elementarwesen, breiter Übergang. Kleine Wunden
+  verstreut außerhalb (Einschläge aus der Schlacht). Mögliches späteres Spielziel: einen Kristall bändigen.
+
+### Die fünf Städte
+
+1. **Die Kraterstadt** (Vorgabe) – Hauptstadt, Schule von Leben und Seelen. Die Magie der Entscheidungsschlacht hat das Land
+   ringsum weggesprengt: ein Krater von 20–40 km, mit Wasser gefüllt, steile Kraterwände. Der Turmberg steht auf einem
+   Felsstumpf mitten im See; die unteren Geschosse sind geflutet (Hallen, Bibliothek, Zuchtbecken nur tauchend), abgerutschte
+   Teile liegen auf dem Seegrund. Auf dem Kraterrand das Schlachtglas (Wiedergänger, Magiemineral in den Rissen). Verderbtes
+   Land in Violett und Gold, auch im Wasser (Wucherungen am Seegrund, Mischwesen im See). Wahnsinn: Der Magier wollte den Tod
+   abschaffen – Bäume mit Augen, Gärten aus Mischwesen, Reihen flüsternder Seelengefäße, Chimärenzucht. Zirkel im Außenturm
+   am Kraterrand, daneben das Abenteurerlager mit Booten. Lage am Rand der Kernlande (Haldinger trugen die Hauptlast).
+2. **Die schwebende Stadt** (Vorgabe) – Schule von Schwere und Leere, über dem Schlund, der bis in den Abgrund reicht
+   (`docs/ideas/unterwelt.md`). Der Turmberg hängt frei über dem Loch; viele Teile sind losgebrochen und treiben schwerelos
+   ringsum (Türme, Brückenstücke, ganze Säle, langsam kreisend), anderes liegt auf Gesimsen und Terrassen der Schlundwände
+   verstreut. Die Magier zogen Kraft aus der Tiefe und brachen dabei den Grund des Schlunds zum Abgrund durch – darum
+   reicht dieser Schlund bis ganz unten. Keine Zivilisation am Rand und in den Wänden; Welkland ringsum, schwebende Steine,
+   Schwebeland als Vorbote der Zerrüttung. Wahnsinn: Der Magier hörte etwas von unten – Treppen ins Nichts, verdrehte
+   Räume auf dem Kopf, Inschriften über „unten“ immer wieder. Schwere-Experimente (Trümmer schweben, Wasser fließt nach
+   oben). Zugang nur kletternd und springend von Trümmer zu Trümmer.
+3. **Glutkrone** (Feuer) – Vulkanland nahe der Wüste und den Tamareth. Türme aus schwarzem Glas und Obsidian mit glühenden
+   Fugen; Umland das Glutfeld. Wahnsinn: Der Magier wollte alles Unreine läutern – Aschestandbilder von Menschen in
+   Alltagshaltung, Flammen in Gesichtsform, Kohlebäume mit glühenden Adern. Elementbindung (Wesen in Kristallen).
+4. **Reifspitze** (Eis) – bewusst im warmen Küstenland mit Hartlaubwald. Weißer Stein, durch Eis weitergewachsen,
+   Eisnadeln als Spitzen; Umland die Starre. Wahnsinn: Der Magier wollte den Augenblick festhalten – Vögel im Flug
+   erstarrt, eine brechende Welle steht still, Tänzer aus Eis feiern ein Fest; absolute Stille. Im Turm der Zeitsaal
+   (alles läuft langsamer, Funken stehen fast still, Staub schwebt). Elementbindung.
+5. **Donnerhaupt** (Blitz) – auf einem Grat im Hochgebirge. Kupfer und dunkler Stein, Kronen aus Blitzfängern, Ketten
+   zwischen den Spitzen; Umland die Sturmhöhe mit stehendem Gewitter. Wahnsinn: Der Magier suchte die Stimme im Donner –
+   endlose Inschriften in den Felsen, nachgebaute Morrdan-Maschinen, die ins Leere funken, Blitzglas in sich wiederholenden
+   Mustern. Elementbindung.
+
+### Außerhalb der Turmstädte
+
+* **Einzeltürme**: 30–50 verstreute Magiertürme (Außenposten, Sternwarten, Klausen), fast alle Ruinen, wenige mit einem
+  Einsiedler-Magier.
+* **Laborgrotten**: unterirdische Versuchsanlagen ohne Turm (`docs/FANTASY_BIOMES.md`); geheime Kammern mit verbotenen
+  Schriften bei den Tamareth.
 
 ## Wie Siedlungen in die Landschaft wachsen (Entwurf 2026-12-27)
 
@@ -571,6 +646,140 @@ Terrassenebenen, Dächer als Gassen und Plätze der nächsten Ebene. Gilt besond
   Interieur: karg, Eisenbetten, Werktische mit Plänen, Gussformen, Kristalllampen, Masken, Hitzevorhänge aus Metallgeflecht;
   Minen mit Absperrungen und summenden Splittern; erste Verderbnis (violette Adern, Kranke).
 
+### Gruppe 5: Große Völker (abgestimmt 2026-12-27)
+
+* **Vyrden** – Bausatz: lebendes Holz, zu Wänden und Geländern geformt (kaum gesägt, nur Fallholz), Plattformen um die
+  Stämme, Hängebrücken aus Seil und Ranken, Rinden- und Moosdächer, geschwungene Formen ohne rechte Winkel, Licht aus
+  Glühwürmchen-Laternen und Leuchtpilzen; vom Boden kaum zu sehen, Strickleitern einziehbar. Gebäude: Kronenhaus, Stammhaus
+  im hohlen Baum, Baumhalle mit Baumgeist, Wendeltreppen, Wachkanzel, Heilhain, Baumschule, Grabbäume (Tote unter einem
+  Setzling), Mondlichtung für Versammlungen. Ortsformen: Hainsiedlung in der Krone (häufig), Wachkanzel am Waldrand,
+  Einsiedler im Uraltbaum, Grabhain, Taigalager mit Rindenhütten auf niedrigen Plattformen, Quellrast. Interieur: gewachsene
+  runde Wände, Betten in Astgabeln, Regale aus Wurzeln, Samen- und Kräutergläser, Bogenbauer-Werkbank, Harfen, Rindenbücher.
+* **Nereth** – Bausatz: in Formen gezüchtete Korallen, Steine alter Schreinruinen, Perlmutt, Schwammwände, Tangvorhänge statt
+  Türen; Kuppeln und schlanke Türme ohne Dächer, Eingänge auch von oben; Licht von Leuchtwesen in Muschelschalen und
+  Kristallen. Gebäude: Wohnturm, Korallenkuppel, Perlenbank, Tanggarten, Muschelzucht, Werkgrotte, Wächterturm, Tempel,
+  Schreinwacht über versunkenen Schreinen, Fischpferch mit Tangnetzen, Luftkammer als Handelsraum für Landvölker.
+  Ortsformen: Riffdorf am Saumriff (häufig), Lagunensiedlung, Wachposten an Wracks und Schreinen, Grottensiedlung in
+  Unterwasserhöhlen, Kaltwasserposten im Tangwald, Tiefposten am Hang. Interieur: Schlafnischen in Schwämmen, Netzregale,
+  Muschelhörner, geritzte Steintafeln, Gezeitenkalender; Luftkammern mit Bänken, Tischen und Lampen für Landgäste.
+* **Kessari** – Bausatz: Lehm mit Schilf auf Erdhügeln, Pfahlbauten am Wasser, runde Formen, tief herabgezogene Dächer aus
+  Schilf und Palmblatt, dunkle Sonnenterrassen aus Stein, Lehmreliefs der Echsenahnen, Schuppen- und Schädelschmuck.
+  Gebäude: Hügelhaus, halb eingegrabener Ruhebau (kalte oder trockene Zeit), Sonnenterrasse, Bruthügel mit Wächterhütte,
+  Kanäle mit Einbaumschuppen, Fischwehre, Ahnenaltar am Wasser, Häuptlingshügel. Ortsformen: Hügeldorf im Sumpf (häufig),
+  Pfahlweiler in den Mangroven, einzelner Brutplatz mit Wächtern, Jagdlager auf der Sandbank, Handelsplattform mit den
+  Saruwen. Interieur: von Glut darunter gewärmte Lehmböden, Schlafmulden statt Betten, Körbe, Speere, Häute, Strohnester;
+  Ruhebauten dunkel und eng.
+* **Kyrrha** – Bausatz: Horste aus Treibholz, Ästen und Fels, Flechtkorb-Häuser an den Wänden, auskragende Plattformen,
+  Federschmuck, Windspiele; keine Treppen, nur Seilwege und Leitern. Gebäude: Familienhorst, Wohnhöhle mit Fellvorhang,
+  Botenhorst, Abflugkanzel, Aufwindplatz, Botenarchiv in einer Höhle, Brutnischen, hängende Gärten, Gästeplattform mit
+  Seilweg. Ortsformen: Horst auf einer Felsnadel an der Steilküste (häufig), Klippennest, Botenstation am Pass (Streit mit
+  den Aldren), Gipfelhorst im Hochgebirge. Interieur: Daunennester, Sitzstangen statt Stühlen, Kartenwand, Hängekörbe als
+  Vorrat, Windglocken; Bänke für Gäste zu Fuß.
+* **Thursen** – Bausatz: Megalithe von 5–10 m, Dächer aus Steinplatten und ganzen Stämmen mit Grassoden, 6 m hohe Tore,
+  Felsbilder, Runenkreise; gröbere Voxel wie bei den Trollen. Gebäude: Herdhalle, Schlafkammer, Steinkreis, Grabdolmen,
+  Vorratsgrube im Eis, Steinbruch mit halbfertigen Monolithen. Ortsformen: Einzelhalle am Gletscher, verlassene Halle (am
+  häufigsten), Steinkreis auf dem Pass, Riesensessel aus Fels mit Aussicht. Interieur: Felsmöbel, auf die man klettern
+  muss, Becher so groß wie Fässer, riesiger Herd, Ritzbilder aus der Zeit der Schreinbauer.
+* **Hurnen** – Bausatz: Kegelzelte aus Häuten auf Stangen mit Hörnern und Schädeln, Trockenmauerpferche, Menhire,
+  Erdhütten für den Winter, Bänder in Rot und Ocker. Gebäude: Stammeszelt, Häuptlingszelt mit Hornportal, Pferch,
+  Menhirkreis, Grabhügel, Kampfplatz, Rauchgestelle, einfache Schmiede. Ortsformen: Wanderlager (häufig), Winterlager mit
+  Erdhütten, Hornkreis als Versammlungsplatz, Kriegslager an der Grenze zu Teyren und Azhur, Tränke mit Pferch.
+  Interieur: Feuergrube, Fellhaufen, Trommeln, Hornbecher, Ahnenschädel, Waffen an der Mittelstange, Ehrenplatz.
+* **Ignarr** – Bausatz: Basalt und Obsidian mit glühenden Fugen, nichts Brennbares, Kuppeln, Fenster aus Schlackenglas,
+  Metallguss. Gebäude: Halle am Lavasee, Schmiede an der Glut, Brücken über die Lava, warme Schlafgrube, Gussplatz,
+  Erzlager, Tempel des Kerns, kühle Gästekammer für die Vaskar. Ortsformen: Glutsee-Halle, Schmiedeposten am Lavastrom,
+  Handelsposten am kalten Fenster, Badeplatz an der Glut. Interieur: Steinbänke über Glutrinnen, Lavabecken als Herd,
+  Gussformen, Ambosse, Obsidianspiegel.
+
+### Gruppe 6: Unter der Erde und im Wasser (abgestimmt 2026-12-27)
+
+Selkhar siehe Gruppe 2.
+
+* **Sirrith** – Bausatz: nicht gebaut, sondern gezüchtet; Kristalle wachsen zu Säulen, Bögen und Waben, die klingen, wenn
+  Luft oder Wasser durchzieht; Licht aus dem Kristall selbst, Farbe je Kammer; keine Möbel, nur Formen zum Ruhen und Klingen.
+  Gebäude: Wohnwabe, Klanghalle, Saatgarten junger Kristalle, Resonanzturm (Botschaften durch den Fels), Ruhekammer der
+  Ältesten (fast ganz versteinert), Schwingungsschwelle als Tor. Ortsformen: Kristallkammer (häufig), Dornenhorst an den
+  Kristalldornen der Schlünde, einzelner Ältester in einer Ader, junger Garten, der noch ohne Bewohner wächst. Interieur:
+  glatte Mulden, Stimmgabeln aus Kristall, wachsende Splitter in Reihen, Klangschalen, Echowände.
+* **Olmar** – Bausatz: Pfahlstege über dem Wasser, Grotten mit glattgeschliffenen Wänden, Netze und Reusen aus Fasern, Boote
+  aus Häuten; nach Tastsinn gebaut: Rillenmuster an den Wänden zur Orientierung, kaum Licht (nur zufällig Leuchtmoos).
+  Gebäude: Grottenhaus, Steghaus, Reusenbank, Bootsgrotte, Trockenplatz für Fisch, Trommelstein (Erschütterungsruf),
+  Tauchkammer, Halle der Ältesten mit Wasserbecken. Ortsformen: Stegdorf am Untergrundsee (häufig), Grottenweiler am
+  Höhlenfluss, Fischerplatz an der Seegrotte, Einsiedler im Siphon. Interieur: Liegebänke aus Stein im Halbwasser,
+  Tastschnüre an den Wänden, Körbe mit blinden Fischen, Knochenhaken, Klangsteine – kein einziges Licht.
+* **Talpen** – Bausatz: gegrabene Gänge, Wände aus gestampftem Lehm, Wurzeln als Decke, Stützen aus gefundenen Hölzern,
+  runde Kammern, Lüftungshügel an der Oberfläche; Licht aus Glühwürmchentöpfen oder durch Schächte. Gebäude: Wohnkammer,
+  Vorratskammer, Wurmgarten, Lüftungshügel, Kinderstube, Sammelkammer mit Fundstücken aus Kellern und Stollen, Ratskammer
+  unter dem größten Baum. Ortsformen: Bau unter einer Wiese (häufig, oben nur Hügel), Bau unter einem Feld (Streit mit
+  Bauern), Bau am Rand eines Zwergenstollens (Streit mit Zwergen), einzelner Gräber, verlassener eingestürzter Bau.
+  Interieur: Nester aus Gras, Wurzelregale, Krüge, Grabkrallen-Werkzeug, Kram aus angegrabenen Kellern.
+* **Vhoss** – Bausatz: Schlotgestein und Kalk aus den Schloten, organisch gewachsene Röhren und Türme, schleimige Häute als
+  Wände, Leuchtorgane in allen Farben; fremdartige Formen ohne Symmetrie. Gebäude: Röhrenwohnung, Leuchtturm (Signale durch
+  Lichtfolgen), Schlotgarten mit Röhrenwürmern, Brutblase, Ratshalle am heißesten Schlot. Ortsformen: Leuchtgarten am
+  Schlotfeld (häufig), Grabenposten, einzelner Wächter an einem Seeberg. Interieur: Ruhehöhlen in Röhren, Lichtschalen,
+  Sammlungen aus herabgesunkenem Schiffsgut, das ihnen unverständlich ist.
+* **Karkinen** – Bausatz: Wracks, Schiffsplanken, Taue, Segeltuch, Muschelschalen, Treibgut; Rümpfe übereinandergetürmt und
+  mit Stegen verbunden, mit Schlick abgedichtet, alles schief und geflickt. Gebäude: Rumpfhaus, Wracklager, Tauschmarkt,
+  Ausguck im Mast, Häutungshöhle (geschützt, solange der Panzer weich ist), Fundkammer der Ältesten. Ortsformen: Wrackdorf
+  im Watt (häufig), Strandlager unter einem umgekippten Rumpf, Plündertrupp am frischen Wrack, Tauchposten im Wrackfeld.
+  Interieur: Fundstücke in Haufen nach Glanz sortiert, Kisten, Fässer, Galionsfiguren, Kompasse ohne Nutzen, Schlafmulden
+  im Sand.
+* **Nöcken** – keine Bauten; Orte am Wasser mit kleinen Spuren: Steinbank am Fall, Gaben am Ufer, Grotte hinter dem
+  Wasserfall. Ortsformen: Wasserfallgrotte, Mühlteich mit Seerosenkreis, Flussschwelle mit Gabenstein, Brückenpfeiler.
+  Interieur: Grotte hinter dem Fall mit Harfe oder Geige, Muscheln, ein verlorener Gegenstand je Opfer, Wasserlicht.
+* **Umbren** – bewusst ein Rätsel, nur Spuren: dunkle Steinsetzungen an den Titanengerippen, glattpolierte Knochen, Linien,
+  die man erst im Licht sieht. Ortsformen: ein Ort am Grund des Schlunds (Gerücht), verwaiste Rastplätze in den tiefsten
+  Hallen. Kein Interieur.
+
+### Gruppe 7: Übrige (abgestimmt 2026-12-27)
+
+* **Orks** – Bausatz: ganze Stämme, grob behauene Steine, Lehm mit Stroh, beschlagen mit Schrott der alten Schlachtfelder
+  (Schilde, Klingen, Helme als Zierde), Dächer aus Fellen und Schindeln, überall Banner, Totems und Clanfarben, Schädel von
+  Großtieren an Toren. Gebäude: Langhaus des Clans, Großhalle des Häuptlings, Monolithtempel mit Feuerbecken, Arena und
+  Kampfgrube, Trophäenhalle, Schmiede, Gerberei, Färberei für die Bemalung, Viehpferch, Markt, Wachturm auf Stelzen,
+  Palisade mit Toren. Ortsformen: Palisadendorf eines Clans (häufig), Kriegslager mit Zelten und Gräben, Tempel auf den
+  Ruinen eines alten Schlachtfelds, Grenzwacht auf der Kuppe, Jagdlager, Schrottsammlerlager am Schlachtfeld. Interieur:
+  Feuergrube, Fellhaufen, Waffen und Trophäen an den Wänden, Trommeln, Farbtöpfe für die Bemalung, bemalte Ahnenschädel;
+  in der Häuptlingshalle ein Thron aus Schrott.
+* **Goblins** – Bausatz: alles, was sie finden (Bretter, Schrott, Lumpen, Seile, Knochen), keine geraden Linien, alles
+  geflickt, gestützt, angelehnt; Leitern, Seilzüge, Hängebrücken, Fackeln und Laternen aus Dosen, überall Fallen. Gebäude:
+  Schlafkammer, Fallenwerkstatt, Pilzzucht, Vorratsloch, Versammlungshöhle des Bosses, Ausguck, Seilaufzug, Kammer für
+  Diebesgut. Ortsformen: Höhlenbau im Karst (häufig), Lager im Wald unter Wurzeln, Viertel in der Ork-Stadt, Räubernest an
+  der Straße, Bau in einer Ruine. Interieur: Lumpenhaufen, wackelige Regale, Fallenteile, Töpfe, Diebesgut ohne Ordnung,
+  Thron des Bosses aus Kisten, Käfig für Gefangene.
+* **Rattenvolk** – Bausatz: nur übernommene Orte (Stollen, Katakomben, Kanäle, Keller), Lumpenzelte, Bretterverschläge,
+  Nagespuren, Fässer mit fahl leuchtender Flüssigkeit; kein eigenes Bauen. Gebäude: Nestkammer, Sammelhaufen, Seuchengrube,
+  Brutnest, Schreinwinkel mit seltsamen Götzen, Lauerposten. Ortsformen: großes Nest im Bergwerk, kleines Nest im Stollen
+  (häufig), Kanalnest unter einer Ruine, Kellernest, Plünderlager am Schlachtfeld. Interieur: Nester aus Stroh und Stoff,
+  angefressene Vorräte, Knochen, Glasscherben, leuchtende Fläschchen.
+* **Pilzwesen** – Bausatz: nichts gebaut; Myzel wächst zu Wänden, Bögen und Kammern, Hüte von Riesenpilzen als Dächer,
+  pulsierendes Licht aus den Adern. Gebäude: Myzelherz, Brutbeet junger Pilzwesen, Sporenkammer, Ruhegrund (Pilzwesen, die
+  zurück in den Boden wachsen), Pilgerplatz für die Hollen. Ortsformen: Pilzhalle (häufig), Hexenring im Wald an der
+  Oberfläche, einzelnes Wesen in einer Höhle, verlassene abgestorbene Halle (grau, ohne Licht). Interieur: keine Möbel;
+  Mulden, Becken mit Tropfwasser, schwebende Sporen.
+* **Trolle** – Ortsformen: Brückentroll, Höhlentroll, Waldtroll auf der Lichtung, Bergtroll am Geröll. Ausstattung:
+  Steintürme, glänzende Sammelstücke (je Troll anders: Glas, Münzen, Hörner, Pilze), Felssessel, Moosgarten, Knochenhaufen.
+* **Kobolde** – Ortsformen: Hauskobold im bewohnten Haus, Mühlenkobold, Stollenkobold (Grubenlicht, Klopfzeichen),
+  Ruinenkobold. Ausstattung: winzige Türen in Mauerlücken, Nester aus Stoffresten, Schälchen mit Gaben, kleine Lichter,
+  Werkzeug in Miniatur, geflickte Socken.
+
+### Gruppe 8: Ruinen der Morrdan (abgestimmt 2026-12-27)
+
+* **Bausatz**: dunkler glatter Stein mit eingelegten Messing- und Stahlbändern, Nieten, Rohre an den Wänden, Runenrinnen im
+  Boden (manchmal läuft noch Licht darin), streng geometrisch (Achtecke, Bögen aus Eisenträgern), Zahnradtore, Aufzüge mit
+  Gegengewichten, Lorenschienen, Standbilder mit Messingbärten. Verfall: Moos, Rost, Grünspan, Tropfstein über Maschinen,
+  eingestürzte Decken.
+* **Gebäude**: Wohnhalle, Ahnenhalle, Runenschmiede, Maschinenhalle, Gießerei, Lorenbahnhof, Aufzugsschacht, Wasserrad,
+  Pumpwerk, Archiv mit Metalltafeln, Konstruktwerkstatt, Runenkern-Lager (gefährlich), Grabkammer, Torfeste.
+* **Ortsformen der Spuren**: einzelne Maschinenreste in Stollen (häufig), eingestürztes Tor im Berghang, Außenwerkstatt mit
+  schlafendem Konstrukt, Lorentunnel, der irgendwo endet, Archivkammer, halb versunkene Halle in einem Untergrundsee,
+  überwachsenes Standbild an der Oberfläche. Nachnutzung: Vaskar plündern Pläne, Rattenvolk nistet, Goblins holen Schrott.
+* **Zustand**: etwa jeder zehnte Ort hat noch Strom aus einem Runenkern (Lichter flackern, ein Tor öffnet sich, ein
+  Konstrukt erwacht); der Rest ist tot und still.
+* **Interieur**: Werktische mit erstarrten Arbeiten, Metalltafeln mit Plänen, Gussformen, Werkzeug an Wandhaken, Wohnräume
+  mit Steinbetten (Staub in der Form der letzten Bewohner), erloschene Runenlampen, umgestürzte Konstrukte, ein Kern, der
+  noch summt.
+
 ### Interieur (Nutzer 2026-12-27: bei allen Völkern bedenken)
 
 Jedes Gebäude ist begehbar und eingerichtet; Einrichtung aus Bauregeln wie das Haus (Raumaufteilung nach Gebäudeart,
@@ -596,6 +805,9 @@ Möbel und Kleinkram nach Volk, Stand und Zustand). Verlassene Häuser zeigen um
 * **Selkhar**: Liegeplätze, Muschelschalen, Treibholz, versteckte Felle in Kammern.
 
 ## Offen
+
+* Schwebende Stadt: Pilzterrassen der Hollen (Bookmark `pilzterrassen`) dürfen nur am anderen Schlund liegen – mit caves
+  abstimmen; welcher der beiden Schlünde (D-H11) der Schlund bis zum Grund ist.
 
 * Aurdun: wie man die Feste öffnet (Zeitsiegel gefällt dem Nutzer).
 * Wo der Lavagürtel flach genug liegt für Torvarnheim, Vaskar und Ignarr (caves fragen).

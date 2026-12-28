@@ -38,5 +38,13 @@
     "emberRadius": 0.15,
     "model": "campfire",
     "flames": ["campfire_flame_a", "campfire_flame_b", "campfire_flame_c"]
+  },
+  "//barometer": "Wetterglas (D-W53, game/Barometer.hpp): cost Gegenstaende zum Bauen, glasses Modelle nach dem Stand im Rohr (hoher Luftdruck zuerst), pressure hPa beim hoechsten und niedrigsten Stand.",
+  "barometer": {
+    "cost": { "block_holz": 20, "block_sand": 30 },
+    "stand": "barometer",
+    "glasses": ["barometer_glass_a", "barometer_glass_b", "barometer_glass_c", "barometer_glass_d", "barometer_glass_e"],
+    "glassHeight": 0.98,
+    "pressure": [997, 1028]
   }
 }

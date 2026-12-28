@@ -36,6 +36,39 @@ vec3 waterDaySun(vec3 rd) {
 }
 vec3 waterDaySky() { return skyAmbient() * U.sunColor.w * U.lighting.y; }
 
+// The shaft of a blue hole (D-R34): its walls hide most of the sky and the sun from the water in it. Share of the daylight that
+// scatters at a point, compared to open water; x: light of the sky, y: of the sun. Surfaces need none of this, their rays find the walls.
+vec3 gWaterFrom = U.camPos.xyz; // where the way through the water begins that waterInscatter looks along (relative)
+vec2 shaftDaylight(vec3 p) {
+    float below = (U.shaft.y - p.y) * U.camPos.w;
+    if (below <= 0.0) return vec2(1.0);
+    vec2 r = (p.xz - U.shaft.xz) * U.camPos.w / U.shaft.w;
+    float r2 = min(dot(r, r), 1.4), q = below / U.shaft.w;
+    float open = 1.0 / (1.0 + q * q * (1.0 + r2));       // of the sky, seen through the mouth
+    open *= 1.4 / (1.0 + 0.4 * open);                     // light from the surface comes steeply down
+    open *= 1.0 - 0.45 * r2 * smoothstep(0.0, 0.3, q);  // the wall close by takes nearly half of it
+    float beyond = max(length(r) - 1.2, 0.0) * U.shaft.w;   // caves behind the wall
+    open *= exp(-beyond / 6.0);
+    vec2 up = r + U.sunDir.xz / max(U.sunDir.y, 0.05) * q; // where the sunbeam crosses the mouth, as for the shadows of the voxels
+    float lit = (1.0 - smoothstep(0.85, 1.15, length(up))) * exp(-beyond / 6.0);
+    return mix(vec2(1.0), vec2(open, mix(0.4 * open, 1.0, lit)), U.shaftLook.x);
+}
+// The same as a mean over what one sees along rd, `share`: (1, 0) for light of the sky, (0, 1) for the sun.
+float shaftAlong(vec3 rd, float dist, vec2 share) {
+    if (U.shaft.w <= 0.0 || U.shaftLook.x <= 0.0) return 1.0;
+    vec3 end = gWaterFrom + rd * (dist / U.camPos.w);
+    if (min(end.y, gWaterFrom.y) >= U.shaft.y) return 1.0;
+    float c = U.waterAbsorb.b + U.waterScatter.b, k = 1.15 * (U.waterAbsorb.b + 0.25 * U.waterScatter.b); // blue reaches furthest
+    float sum = 0.0, all = 0.0;
+    for (int i = 0; i < 10; ++i) {
+        float u = (float(i) + 0.5) / 10.0, t = dist * u * u;
+        float w = u * exp(-c * t + k * rd.y * t);
+        sum += w * dot(shaftDaylight(gWaterFrom + rd * (t / U.camPos.w)), share);
+        all += w;
+    }
+    return sum / max(all, 1e-12);
+}
+
 // Light `day` (on the surface) scattered towards the eye along `dist` meters of water from depth `depth0`.
 vec3 waterInscatter(vec3 day, float depth0, vec3 rd, float dist) {
     vec3 k = waterDownK();
@@ -54,8 +87,9 @@ vec3 waterGlimmer(vec2 xz, float depth) {
 
 // Looking through `dist` meters of water from depth `depth0` along rd at something of radiance `col`.
 vec3 waterFog(vec3 col, float depth0, vec3 rd, float dist) {
-    return col * exp(-(U.waterAbsorb.rgb + U.waterScatter.rgb) * dist) +
-           waterInscatter(gSunInVolume ? waterDaySky() : waterDaySun(rd) + waterDaySky(), depth0, rd, dist);
+    vec3 day = waterDaySky() * shaftAlong(rd, dist, vec2(1.0, 0.0));
+    if (!gSunInVolume) day += waterDaySun(rd) * shaftAlong(rd, dist, vec2(0.0, 1.0));
+    return col * exp(-(U.waterAbsorb.rgb + U.waterScatter.rgb) * dist) + waterInscatter(day, depth0, rd, dist);
 }
 
 // Waves repeat every 64 m, so they stay exact anywhere in the world: wave vectors are whole multiples of WATER_K.
@@ -199,7 +233,8 @@ vec3 waterSpecks(vec3 ldr, ivec2 px, ivec2 size) {
                 float a = 1.0 - smoothstep(0.5 * r, 1.25 * r, length(q - rd * s));
                 a *= min(size1 * size1 / (r * r), 1.0) * smoothstep(0.2, 0.7, s) * (1.0 - smoothstep(0.6 * RANGE, RANGE, s));
                 if (a > 0.0) {
-                    vec3 light = (sun + sky) * U.water.z * waterSkyLight(dSurface);
+                    vec2 shade = U.shaft.w > 0.0 ? shaftDaylight(U.camPos.xyz + q / U.camPos.w) : vec2(1.0);
+                    vec3 light = (sun * shade.y + sky * shade.x) * U.water.z * waterSkyLight(dSurface);
                     if ((U.flags.x & FEATURE_LANTERN) != 0u) {
                         float r2 = U.lantern.w * U.lantern.w, atten = r2 / (r2 + s * s);
                         light += U.lantern.rgb * atten * atten * 0.06; // faint: a cloud of dust, not stars

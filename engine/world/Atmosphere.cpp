@@ -1,3 +1,4 @@
+#include "world/Hurricane.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/Orography.hpp"
 #include "world/SandStorm.hpp"
@@ -38,6 +39,7 @@ constexpr FloatField FLOAT_FIELDS[] = {
     {"ice", &AtmosphereState::ice}, {"frost", &AtmosphereState::frost}, {"icicles", &AtmosphereState::icicles},
     {"seaIce", &AtmosphereState::seaIce}, {"seaIceOpen", &AtmosphereState::seaIceOpen},
     {"waterStage", &AtmosphereState::waterStage}, {"waterMark", &AtmosphereState::waterMark},
+    {"pressure", &AtmosphereState::pressure}, {"pressureTrend", &AtmosphereState::pressureTrend}, {"flowersShut", &AtmosphereState::flowersShut},
 };
 struct ColorField {
     const char* name;
@@ -186,8 +188,14 @@ void WeatherController::setOrography(const Orography* o) {
     if (sim_) sim_->setOrography(o);
 }
 
+void WeatherController::setHurricanes(Hurricanes* h) {
+    hurricanes_ = h;
+    if (sim_) sim_->setHurricanes(h);
+}
+
 void WeatherController::updateLocal() {
     local_ = current_;
+    if (hurricanes_ && hurricanes_->forced() && source_ != Source::Simulation) hurricanes_->apply(local_, observer_, gameTime(std::max(lastHour_, 0.0f)));
     if (const Orography* o = orography(); o && o->active()) Orography::apply(local_, o->liftAt(observer_), o->params);
     if (sand_) sand_->apply(local_);
 }

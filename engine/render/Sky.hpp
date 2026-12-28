@@ -4,6 +4,7 @@
 // and red), wind-driven cloud motion, lightning, and the uniform block for shaders/atmosphere.glsl.
 // Physical constants come from assets/atmosphere.json.
 #include "core/Types.hpp"
+#include "world/Hurricane.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/MountainClouds.hpp"
 #include "world/StrikeSite.hpp"
@@ -168,6 +169,13 @@ struct AtmosphereUniforms {
     vec4 twisterLean;  // xy: the top is ahead of the foot (per m of height), z: dust 0..1, w: swing of the funnel (m)
     vec4 twisterWind;  // x: m/s at its edge (> 0: counterclockwise from above), y: radius (m), z: reach of the wind (m)
     vec4 twisterTop;   // xy: where it meets the cloud (world xz, m)
+    // Sheet lightning on the horizon (D-W53), shaders/farstorm.glsl.
+    vec4 farStorm; // xy: direction towards it (x/z), z: distance (m), w: brightness of the flash (0 = none)
+    vec4 farFlash; // x: seed, yz: place of the flash in the cloud (m across, m above the sea), w: haze 0..1
+    vec4 signs;    // x: blossoms closed 0..1 (at night, before rain)
+    // Hurricane (D-W54), shaders/hurricane.glsl.
+    vec4 hurricane;     // xy: its middle (world xz, m), z: m from there to the strongest wind, w: strength (0 = none)
+    vec4 hurricaneLook; // x: 1 counterclockwise, -1 clockwise, y: turn of the rain bands (rad), z: reach of the clouds (m), w: how clear the eye is
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -359,6 +367,17 @@ public:
     vec3 sunDirection(float hour) const;
     vec3 moonDirection(float hour) const;
     float moonPhase = 0.42f; // 0 new moon, 0.5 full moon (setMoonTime)
+    // Hurricane around the observer (D-W54); an empty `h`: none. `reach` in m.
+    void setHurricane(const Hurricanes::Here& h, float reach);
+    // Thunderstorms beyond the horizon (D-W53): direction towards them (unit x/z) and distance (m, <= 0: none), the one that
+    // comes and the one that has passed. They flicker silently at night.
+    struct FarStorm {
+        vec2 dir{0.0f, -1.0f};
+        float distance = 0.0f;
+    };
+    void setFarStorms(const FarStorm& coming, const FarStorm& gone) { farStorms_[0] = coming, farStorms_[1] = gone; }
+    void forceFarFlash(const FarStorm& s, bool hold) { farForced_ = s, farHold_ = hold; } // tests
+    float sheetLightning = 1.0f; // strength, 0 = off
     float lightning() const { return flash_; }
     const LightningStrike& strike() const { return strike_; }
     const WindField& wind() const { return wind_; }
@@ -489,6 +508,14 @@ private:
     dvec2 frontOrigin_{0.0};
     bool frontSet_ = false; // without a profile every sample is the weather state passed to uniforms()
     vec2 fogDrift_{0.0f};
+    vec4 hurricane_{0.0f}, hurricaneLook_{1.0f, 0.0f, 400000.0f, 0.0f};
+    FarStorm farStorms_[2], farForced_, farNow_;
+    bool farHold_ = false;
+    float farLight_ = 0.0f, farTimer_ = 0.0f, farSeed_ = 0.0f;
+    vec2 farPlace_{0.0f, 5000.0f};
+    u32 farRng_ = 0x5EEDu;
+    int farPulses_ = 0;
+    void updateFarStorm(float dt, const AtmosphereState& w);
     float flash_ = 0.0f, flashTimer_ = 0.0f;
     bool restrike_ = false; // the next flash is a return stroke of the same bolt
     bool hold_ = false;     // forced strike stays lit

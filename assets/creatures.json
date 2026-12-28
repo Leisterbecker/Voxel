@@ -387,7 +387,7 @@
         "cub": "#7a6658", "white": "#efe9de", "black": "#1e1916", "eye": "#b8862a"
       },
       "sounds": { "bark": "creature.fox.bark", "scream": "creature.fox.scream" },
-      "diet": { "prey": { "alpine_marmot": 0.5, "european_mole": 0.3, "hedgehog": 0.3, "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "jay": 0.2, "great_spotted_woodpecker": 0.1, "mallard": 0.6 },
+      "diet": { "prey": { "alpine_marmot": 0.5, "european_mole": 0.3, "hedgehog": 0.3, "red_squirrel": 1.0, "robin": 0.6, "pond_frog": 0.7, "field_cricket": 0.15, "wood_mouse": 0.9, "bank_vole": 0.9, "brown_hare": 0.35, "wild_rabbit": 0.8, "jay": 0.2, "great_spotted_woodpecker": 0.1, "mallard": 0.6 },
                 "huntRange": 25, "pounce": 4, "catch": 0.4, "stalk": 0.45, "rushTime": 3.5, "eat": 25, "satiety": 0.7,
                 "leap": { "//": "Maeusesprung: anschleichen bis distance, still lauschen (listen s), dann im hohen Bogen (height m) auf die Beute",
                           "prey": ["wood_mouse", "bank_vole", "field_cricket"], "distance": [1.0, 2.4], "listen": [1.0, 2.5], "height": 0.75 } },
@@ -755,7 +755,7 @@
         "yellow": "#e0b83a", "beak": "#2a2624", "eye": "#5a3a1e"
       },
       "sounds": { "mew": "creature.buzzard.mew", "flap": "creature.robin.flap" },
-      "diet": { "prey": { "alpine_marmot": 0.15, "european_mole": 0.4, "wood_mouse": 1.0, "bank_vole": 1.0, "pond_frog": 0.3, "brown_hare": 0.15, "jay": 0.05, "great_spotted_woodpecker": 0.05 },
+      "diet": { "prey": { "alpine_marmot": 0.15, "european_mole": 0.4, "wood_mouse": 1.0, "bank_vole": 1.0, "pond_frog": 0.3, "brown_hare": 0.15, "wild_rabbit": 0.3, "jay": 0.05, "great_spotted_woodpecker": 0.05 },
                 "huntRange": 70, "catch": 0.6, "eat": 30, "satiety": 0.5 },
       "actions": [
         { "id": "soar", "type": "wander", "from": "juvenile", "weight": 1.0, "duration": [40, 120], "gait": "fly", "sound": "mew", "interval": [8, 25],
@@ -1400,7 +1400,7 @@
       },
       "sounds": { "howl": "creature.wolf.howl", "bark": "creature.wolf.bark" },
       "diet": {
-        "prey": { "alpine_marmot": 0.4, "chamois": 0.7, "roe_deer": 1.0, "red_deer": 0.8, "wild_boar": 0.6, "brown_hare": 0.5, "red_fox": 0.15, "badger": 0.1, "beaver": 0.4 },
+        "prey": { "alpine_marmot": 0.4, "chamois": 0.7, "roe_deer": 1.0, "red_deer": 0.8, "wild_boar": 0.6, "brown_hare": 0.5, "wild_rabbit": 0.2, "red_fox": 0.15, "badger": 0.1, "beaver": 0.4 },
         "huntRange": 80, "pounce": 25, "catch": 0.6, "stalk": 0.55, "rushTime": 14, "eat": 90, "satiety": 0.9, "stealth": 0.9,
         "pack": true, "flank": 14,
         "overpower": { "chamois": 0.7, "red_deer": 0.35, "wild_boar": 0.3, "roe_deer": 0.8 }
@@ -1447,7 +1447,7 @@
       },
       "sounds": { "call": "creature.lynx.call" },
       "diet": {
-        "prey": { "alpine_marmot": 0.6, "chamois": 0.8, "roe_deer": 1.0, "brown_hare": 0.8, "red_fox": 0.3, "red_squirrel": 0.3, "red_deer": 0.4, "wood_mouse": 0.15, "bank_vole": 0.15, "jay": 0.15 },
+        "prey": { "alpine_marmot": 0.6, "chamois": 0.8, "roe_deer": 1.0, "brown_hare": 0.8, "wild_rabbit": 0.6, "red_fox": 0.3, "red_squirrel": 0.3, "red_deer": 0.4, "wood_mouse": 0.15, "bank_vole": 0.15, "jay": 0.15 },
         "huntRange": 45, "pounce": 12, "catch": 1.0, "stalk": 0.3, "rushTime": 3.5, "eat": 150, "satiety": 1.0, "stealth": 0.5,
         "overpower": { "chamois": 0.85, "red_deer": 0.25, "roe_deer": 0.9 }
       },
@@ -1478,7 +1478,7 @@
       "collider": { "width": 0.5, "height": 0.5 },
       "speeds": { "swim": 2.2, "turn": 2.0 },
       "school": { "size": [1, 3], "fry": 1.0, "radius": 2.0, "depth": [1.0, 6.0], "beat": 6, "breathe": [5, 14], "arcTime": 1.1, "crest": -0.1, "leap": 0.0, "minDepth": 4 },
-      "habitat": { "sea": true, "waterDistance": 20, "spawnSites": [1, 2], "siteChance": 0.35 },
+      "habitat": { "sea": true, "seaTemp": [-1, 18], "waterDistance": 20, "spawnSites": [1, 2], "siteChance": 0.35 },
       "density": 0, "group": [1, 1], "homeRadius": 200,
       "senses": { "alert": 30, "flee": 14, "hearing": 1.5, "nightVision": 1.0, "groupAlarm": 0.9, "heardAlarm": 0.0, "habituate": 10 },
       "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
@@ -1509,7 +1509,7 @@
       "collider": { "width": 0.5, "height": 0.5 },
       "speeds": { "swim": 3.2, "turn": 2.0 },
       "school": { "size": [3, 8], "fry": 0.4, "radius": 4.0, "depth": [1.0, 8.0], "beat": 5, "breathe": [6, 18], "arcTime": 1.4, "crest": -0.12, "leap": 0.18, "leapHeight": 1.6, "minDepth": 6 },
-      "habitat": { "sea": true, "waterDistance": 30, "spawnSites": [1, 1], "siteChance": 0.18 },
+      "habitat": { "sea": true, "seaTemp": [10, 32], "waterDistance": 30, "spawnSites": [1, 1], "siteChance": 0.18 },
       "density": 0, "group": [1, 1], "homeRadius": 200,
       "senses": { "alert": 20, "flee": 6, "hearing": 1.5, "nightVision": 1.0, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 60 },
       "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
@@ -1683,7 +1683,7 @@
       "collider": { "width": 1.0, "height": 1.0 },
       "speeds": { "swim": 1.0, "turn": 1.5 },
       "school": { "size": [1, 3], "fry": 0.5, "radius": 8.0, "depth": [0.5, 0.9], "beat": 1.2, "minDepth": 6 },
-      "habitat": { "sea": true, "waterDistance": 40, "spawnSites": [1, 1], "siteChance": 0.05 },
+      "habitat": { "sea": true, "seaTemp": [6, 20], "waterDistance": 40, "spawnSites": [1, 1], "siteChance": 0.05 },
       "density": 0, "group": [1, 1], "homeRadius": 300,
       "senses": { "alert": 20, "flee": 6, "hearing": 1.2, "nightVision": 1.0, "groupAlarm": 0.5, "heardAlarm": 0.0, "habituate": 60 },
       "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
@@ -1711,7 +1711,7 @@
       "collider": { "width": 1.0, "height": 1.0 },
       "speeds": { "swim": 2.0, "turn": 1.5 },
       "school": { "size": [1, 1], "fry": 1.0, "radius": 1.0, "depth": [1.5, 18.0], "beat": 2.5, "minDepth": 10 },
-      "habitat": { "sea": true, "waterDistance": 50, "spawnSites": [1, 1], "siteChance": 0.04 },
+      "habitat": { "sea": true, "seaTemp": [12, 26], "waterDistance": 50, "spawnSites": [1, 1], "siteChance": 0.04 },
       "density": 0, "group": [1, 1], "homeRadius": 400,
       "senses": { "alert": 25, "flee": 4, "hearing": 1.5, "nightVision": 1.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 60 },
       "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
@@ -1742,7 +1742,7 @@
       "collider": { "width": 1.0, "height": 1.0 },
       "speeds": { "swim": 2.5, "turn": 1.5 },
       "school": { "size": [1, 4], "fry": 0.5, "radius": 6.0, "depth": [1.0, 15.0], "beat": 3.5, "minDepth": 15 },
-      "habitat": { "sea": true, "waterDistance": 50, "spawnSites": [1, 1], "siteChance": 0.08 },
+      "habitat": { "sea": true, "seaTemp": [12, 28], "waterDistance": 50, "spawnSites": [1, 1], "siteChance": 0.08 },
       "density": 0, "group": [1, 1], "homeRadius": 300,
       "senses": { "alert": 20, "flee": 5, "hearing": 1.5, "nightVision": 1.0, "groupAlarm": 0.3, "heardAlarm": 0.0, "habituate": 60 },
       "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
@@ -1773,7 +1773,7 @@
       "collider": { "width": 1.0, "height": 1.0 },
       "speeds": { "swim": 0.35, "turn": 1.5 },
       "school": { "size": [1, 1], "fry": 1.0, "radius": 0.5, "depth": [0.05, 0.35], "beat": 2.0, "bottom": true, "minDepth": 2 },
-      "habitat": { "sea": true, "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.3 },
+      "habitat": { "sea": true, "seaTemp": [10, 30], "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.3 },
       "density": 0, "group": [1, 1], "homeRadius": 15,
       "senses": { "alert": 6, "flee": 2.5, "hearing": 1.0, "nightVision": 1.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 30 },
       "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
@@ -2031,10 +2031,46 @@
       "variants": 6,
       "appearance": { "kind": "grey", "length": 2.1, "scale": [0.9, 1.08], "bull": ["#4a4744", "#57524c", "#3e3c3a"], "cow": ["#b8b2a6", "#a8a296", "#c2bcb0"], "pup": "#f0ece2", "dark": "#24201e", "eye": "#0c0a0a" },
       "sounds": { "call": "creature.seal.call", "splash": "creature.seal.splash" },
-      "diet": { "prey": { "pollack": 1.0, "ballan_wrasse": 0.7, "atlantic_herring": 0.8, "atlantic_mackerel": 0.5, "european_squid": 0.3, "atlantic_cod": 0.9, "european_plaice": 0.5, "european_flounder": 0.4 }, "huntRange": 22, "pounce": 6, "catch": 0.7, "rushTime": 10, "eat": 12, "satiety": 0.3, "dive": 25 },
+      "diet": { "prey": { "pollack": 1.0, "ballan_wrasse": 0.7, "atlantic_herring": 0.8, "atlantic_mackerel": 0.5, "european_squid": 0.3, "atlantic_cod": 0.9, "european_plaice": 0.5, "european_flounder": 0.4, "edible_crab": 0.2 }, "huntRange": 22, "pounce": 6, "catch": 0.7, "rushTime": 10, "eat": 12, "satiety": 0.3, "dive": 25 },
       "actions": [
         { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.5, "duration": [15, 40],
           "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0.15, 0], [0.5, 0.8], [1, 1]]]] },
+        { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 120], "gait": "swim", "radius": 20, "water": true, "dive": true,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [20, 60], "gait": "swim", "radius": 30, "water": true,
+          "considerations": [["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "haulout", "type": "rest", "weight": 1.0, "duration": [120, 400],
+          "considerations": [["fatigue", [[0, 0.2], [0.5, 0.7], [1, 1]]], ["daylight", [[0, 0.6], [0.5, 1]]]] },
+        { "id": "bask", "type": "idle", "weight": 0.5, "duration": [20, 60],
+          "considerations": [["random", [[0, 1], [0.6, 0.4], [1, 0.2]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "call", "type": "call", "from": "adult", "weight": 0.25, "duration": [4, 10], "sound": "call", "interval": [2, 5], "water": true,
+          "considerations": [["random", [[0, 0], [0.6, 0.2], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.3, "duration": [2, 6],
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [8, 20], "gait": "swim", "distance": 30,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "swim",
+          "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
+      ]
+    },
+
+    {
+      "id": "walrus", "label": "Walross",
+      "//": "Walross (D-C50, Odobenus rosmarus): Robbe des Eismeers, Bullen 3,2 m und 1,2 t; massig, faltige rosabraune Haut, breite Schnauze mit Borstenpolster, lange Stosszaehne (Bullen laenger, Kaelber ohne). Gruppen liegen dicht gedraengt an Straenden und Felsen kalter Kuesten, tauchen nach Muscheln am Grund und fliehen bei Stoerung ins Wasser.",
+      "body": "seal", "locomotion": "swimmer", "modelVoxel": 0.045,
+      "collider": { "width": 0.9, "height": 0.9 },
+      "speeds": { "walk": 0.45, "run": 1.3, "swim": 1.8, "turn": 3.0 },
+      "swim": { "//": "draft: Koerper bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 0.4, "depth": 0.9 },
+      "habitat": { "sea": true, "seaTemp": [-2, 6], "waterDistance": 8, "spawnSites": [1, 1], "siteChance": 0.18 },
+      "density": 0, "group": [3, 8], "homeRadius": 60,
+      "senses": { "alert": 45, "flee": 18, "hearing": 1.3, "nightVision": 1.0, "groupAlarm": 0.9, "heardAlarm": 0.3, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.05 },
+      "sexes": [ { "id": "male", "label": "Bulle", "share": 0.4 }, { "id": "female", "label": "Kuh", "share": 0.6 } ],
+      "ages": { "baby": { "label": "Kalb", "scale": 0.4, "chance": 0.3, "count": [1, 1], "follows": true }, "juvenile": { "label": "Jungtier", "scale": 0.8, "chance": 0.3, "count": [1, 1], "follows": true } },
+      "variants": 6,
+      "appearance": { "kind": "walrus", "length": 3.0, "scale": [0.9, 1.08], "fur": ["#9a6a56", "#a8765e", "#8c6252"], "pup": "#5a4a40", "dark": "#3a2a24", "eye": "#0c0a0a", "tusk": ["#e8dcc0", "#dccfb0"], "whisker": "#d8c4a0" },
+      "sounds": { "call": "creature.seal.call", "splash": "creature.seal.splash" },
+      "actions": [
         { "id": "fish", "type": "forage", "from": "juvenile", "weight": 1.1, "duration": [40, 120], "gait": "swim", "radius": 20, "water": true, "dive": true,
           "considerations": [["hunger", [[0, 0.3], [1, 1]]]] },
         { "id": "cruise", "type": "wander", "weight": 0.6, "duration": [20, 60], "gait": "swim", "radius": 30, "water": true,
@@ -2596,6 +2632,75 @@
       ]
     },
     {
+      "id": "edible_crab", "label": "Taschenkrebs",
+      "//": "Taschenkrebs (D-C50, Cancer pagurus): Krebs des Felsgrunds im kuehlen Kuestenmeer, Panzer 20 cm breit; oval, gewellter Vorderrand wie ein Kuchenrand, rotbraun, Scheren mit schwarzen Spitzen. Laeuft seitwaerts ueber Fels, Sand und Muschelbaenke, nachts unterwegs, tagsueber in Spalten.",
+      "body": "crab", "locomotion": "fish", "modelVoxel": 0.006,
+      "collider": { "width": 0.2, "height": 0.08 },
+      "speeds": { "swim": 0.12, "turn": 3.0 },
+      "school": { "size": [1, 2], "fry": 2.0, "radius": 0.8, "depth": [0.03, 0.06], "beat": 6.0, "bottom": true, "minDepth": 1.5 },
+      "habitat": { "sea": true, "seaTemp": [2, 18], "seaCharacters": ["riff", "misch", "tangwald", "sand", "maerl"], "waterDistance": 10, "spawnSites": [1, 3], "siteChance": 0.5 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 10,
+      "senses": { "alert": 3, "flee": 1.2, "hearing": 0.8, "nightVision": 0.8, "groupAlarm": 0.2, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.12, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Jungkrebs (klein)", "scale": 0.12, "chance": 0.2, "count": [1, 1] },
+        "juvenile": { "label": "Jungkrebs", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "rotbraun, unten cremefarben, Scherenspitzen schwarz",
+        "kind": "crab", "length": 0.2, "scale": [0.8, 1.2],
+        "shell": ["#9a4a2a", "#a4542e", "#8e4628"], "under": "#e0c8a0", "tip": "#1a1612", "legs": ["#a85a34", "#9c5232"]
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "scavenge", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 5,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.4, 0.3]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 200],
+          "considerations": [["daylight", [[0, 0.2], [0.4, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [2, 4], "gait": "swim", "distance": 2,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "european_lobster", "label": "Europaeischer Hummer",
+      "//": "Europaeischer Hummer (D-C50, Homarus gammarus): Krebs des Felsgrunds, 45 cm; blauschwarz gesprenkelt, unten gelblich, zwei grosse Scheren, langer gegliederter Schwanz mit Faecher, lange rote Fuehler. Lebt einzeln in Hoehlen zwischen Felsen, kommt nachts heraus, schnellt bei Gefahr mit dem Schwanz rueckwaerts.",
+      "body": "crab", "locomotion": "fish", "modelVoxel": 0.014,
+      "collider": { "width": 0.15, "height": 0.08 },
+      "speeds": { "swim": 0.15, "turn": 2.5 },
+      "school": { "size": [1, 1], "fry": 2.0, "radius": 0.5, "depth": [0.04, 0.08], "beat": 5.0, "bottom": true, "minDepth": 3 },
+      "habitat": { "sea": true, "seaTemp": [4, 18], "seaCharacters": ["riff", "misch", "tangwald"], "waterDistance": 15, "spawnSites": [1, 2], "siteChance": 0.35 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 8,
+      "senses": { "alert": 3, "flee": 1.2, "hearing": 0.8, "nightVision": 0.9, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.1, "fatiguePerMinute": 0.03 },
+      "sexes": [ { "id": "male", "label": "Maennchen", "share": 0.5 }, { "id": "female", "label": "Weibchen", "share": 0.5 } ],
+      "ages": {
+        "baby": { "label": "Jungkrebs (klein)", "scale": 0.1, "chance": 0.15, "count": [1, 1] },
+        "juvenile": { "label": "Junghummer", "scale": 0.4, "chance": 0.35, "count": [1, 1] }
+      },
+      "variants": 4,
+      "appearance": {
+        "//": "blauschwarz mit hellen Sprenkeln, unten gelblich, Fuehler rot",
+        "kind": "lobster", "length": 0.45, "scale": [0.8, 1.2],
+        "shell": ["#1e2a44", "#22304a", "#1a2440"], "under": "#d8c890", "tip": "#a83a2a", "legs": ["#2a3a5a", "#30405e"]
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "scavenge", "type": "forage", "weight": 1.0, "duration": [20, 60], "gait": "swim", "radius": 4,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.3, 0.1]]]] },
+        { "id": "hide", "type": "rest", "weight": 1.0, "duration": [60, 300],
+          "considerations": [["daylight", [[0, 0.1], [0.3, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [1, 3], "gait": "swim", "distance": 3,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.75, 1]]]] }
+      ]
+    },
+    {
       "id": "red_deer", "label": "Rothirsch",
       "body": "red_deer", "locomotion": "walker",
       "modelVoxel": 0.036,
@@ -2952,6 +3057,59 @@
         { "id": "beg", "type": "call", "weight": 0.9, "duration": [5, 12], "considerations": [["young", [[0, 0], [1, 1]]], ["hunger", [[0.2, 0], [1, 1]]], ["daylight", [[0, 0.1], [0.2, 1]]]] },
         { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "fly", "distance": 25, "sound": "call", "soundChance": 0.8, "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.8, 1]]]] },
         { "id": "roost", "type": "rest", "weight": 1.0, "duration": [40, 150], "considerations": [["daylight", [[0, 1], [0.08, 0.6], [0.2, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+    {
+      "id": "northern_gannet", "label": "Basstoelpel",
+      "//": "Groesster Seevogel des Nordatlantiks (D-C51): Kolonien an Steilkuesten ueber dem Meer, streift 10-35 m hoch ueber See, steigt ueber einen Hering- oder Makrelenschwarm, legt die Fluegel an und stoesst kopfueber senkrecht ins Wasser, taucht einige Sekunden und schluckt den Fisch schwimmend. Ruht auf dem Wasser oder in der Kolonie. Altvoegel weiss mit gelbem Kopf und schwarzen Fluegelspitzen, Jungvoegel graubraun mit weissen Tupfen, Dunenjunge weiss.",
+      "body": "gannet", "locomotion": "bird", "wingBeat": 3, "modelVoxel": 0.022,
+      "collider": {"width": 0.4, "height": 0.4},
+      "speeds": {"walk": 0.35, "run": 0.9, "swim": 0.6, "fly": 15.0, "turn": 2.5},
+      "swim": {"draft": 0.1, "depth": 0.4},
+      "habitat": {"sea": true, "seaTemp": [2, 18], "cliff": 15, "waterDistance": 60, "spawnSites": [1, 1], "siteChance": 0.25, "farSeen": true},
+      "density": 0, "group": [2, 5], "homeRadius": 300,
+      "senses": {"alert": 30, "flee": 10, "hearing": 0.8, "nightVision": 0.2, "groupAlarm": 0.5, "heardAlarm": 0.3, "habituate": 60},
+      "needs": {"hungerPerMinute": 0.12, "fatiguePerMinute": 0.025},
+      "sexes": [{"id": "male", "label": "Maennchen", "share": 0.5}, {"id": "female", "label": "Weibchen", "share": 0.5}],
+      "ages": {"baby": {"label": "Dunenjunges", "scale": 0.7, "chance": 0.25, "count": [1, 2], "nest": true}, "juvenile": {"label": "Jungvogel", "scale": 0.97, "chance": 0.2, "count": [1, 2]}},
+      "variants": 6,
+      "appearance": {"//": "Altvogel weiss, Kopf und Nacken gelblich, Handschwingen schwarz, Schnabel blaugrau, Auge hell mit schwarzem Ring, Fuesse dunkel; Jungvogel graubraun mit weissen Tupfen; Dunenjunges weiss", "scale": [0.95, 1.05], "white": ["#f4f3ee", "#efeee8"], "head": ["#e8d08a", "#e2c67c", "#ecd696"], "black": "#1c1c1e", "juvenile": ["#4e4a46", "#58534c"], "dot": "#e6e2d8", "bill": "#a8b4c2", "eye": "#c8d4dc", "legs": "#3a3c3e", "down": "#f4f2ec"},
+      "sounds": {"call": "creature.heron.croak", "beg": "creature.heron.beg", "flap": "creature.heron.flap", "splash": "creature.seal.splash", "plunge": "creature.seal.splash"},
+      "diet": {"prey": {"atlantic_herring": 1.0, "atlantic_mackerel": 1.0}, "huntRange": 70, "dive": 8, "plunge": [10, 30], "plungeCatch": 0.55, "eat": 12, "satiety": 0.3},
+      "actions": [
+        { "id": "preen", "type": "idle", "weight": 0.3, "duration": [20, 60], "considerations": [["random", [[0, 0.4], [1, 1]]], ["alarm", [[0, 1], [0.1, 0]]]] },
+        { "id": "beg", "type": "call", "to": "baby", "weight": 0.8, "duration": [3, 8], "sound": "beg", "interval": [0.6, 1.8], "considerations": [["hunger", [[0, 0.2], [0.6, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "cruise", "type": "wander", "from": "juvenile", "weight": 1.2, "duration": [40, 120], "gait": "fly", "seaFlight": [10, 35], "considerations": [["daylight", [[0, 0], [0.25, 0.5], [0.5, 1]]], ["fatigue", [[0, 1], [1, 0.2]]], ["hunger", [[0, 0.5], [0.5, 1]]]] },
+        { "id": "plunge", "type": "hunt", "from": "juvenile", "weight": 2.0, "duration": [20, 50], "considerations": [["prey", [[0, 0], [0.05, 0.7], [0.4, 1]]], ["hunger", [[0, 0.3], [0.5, 0.8], [1, 1]]], ["daylight", [[0, 0], [0.2, 1]]]] },
+        { "id": "drift", "type": "wander", "weight": 0.6, "duration": [30, 90], "gait": "swim", "radius": 10, "water": true, "considerations": [["random", [[0, 0.3], [1, 1]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "call", "type": "call", "from": "juvenile", "weight": 0.4, "duration": [3, 8], "sound": "call", "interval": [1.0, 3.0], "considerations": [["random", [[0, 0.1], [0.7, 0.4], [1, 1]]], ["daylight", [[0, 0], [0.3, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.2, "duration": [2, 5], "considerations": [["threat", [[0.1, 0], [0.3, 0.8], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 9], "gait": "fly", "distance": 40, "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.8, 1]]]] },
+        { "id": "roost", "type": "rest", "weight": 1.0, "duration": [60, 240], "considerations": [["daylight", [[0, 1], [0.15, 0.5], [0.3, 0]]], ["fatigue", [[0, 0.5], [1, 1]]]] }
+      ]
+    },
+    {
+      "id": "wild_rabbit", "label": "Wildkaninchen",
+      "//": "Wildkaninchen (D-C55): kleiner und kurzbeiniger als der Feldhase, kurze Ohren ohne schwarze Spitzen, Blume oben braun, unten weiss. Lebt in Kolonien in einem Bau mit vielen Roehren, am liebsten in sandigem Offenland (Duenen, Heide, Wiesenraender), aest in der Daemmerung nahe am Bau, flieht bei Gefahr in den Bau statt wie der Hase weit zu rennen.",
+      "body": "hare", "locomotion": "walker", "modelVoxel": 0.008,
+      "collider": {"width": 0.16, "height": 0.25, "stepHeight": 0.25, "jumpHeight": 0.6},
+      "speeds": {"walk": 0.6, "trot": 2.5, "run": 9.0, "turn": 8.0},
+      "habitat": {"biomes": {"meadow": 1.0, "dunes": 1.4, "heath": 1.1, "poppy_field": 0.8, "shore": 0.6, "birch_forest": 0.2}, "edge": 1.6, "village": 0.4},
+      "density": 0.5, "group": [3, 7], "homeRadius": 25,
+      "home": {"type": "sett", "label": "Kaninchenbau", "radius": 20, "hideDistance": 0.3, "bank": 0.2, "site": {"moisture": [0.0, 0.55], "sand": [0.3, 1.0], "peat": [0.0, 0.2]}},
+      "senses": {"alert": 25, "flee": 9, "hearing": 1.5, "nightVision": 0.8, "groupAlarm": 0.7, "heardAlarm": 0.5, "habituate": 30},
+      "needs": {"hungerPerMinute": 0.1, "fatiguePerMinute": 0.04},
+      "sexes": [{"id": "male", "label": "Rammler", "share": 0.5}, {"id": "female", "label": "Haesin", "share": 0.5}],
+      "ages": {"baby": {"label": "Jungkaninchen", "scale": 0.45, "chance": 0.25, "count": [2, 4]}, "juvenile": {"label": "Halbwuechsiges", "scale": 0.75, "chance": 0.25, "count": [1, 3]}},
+      "variants": 8, "steps": {"perCycle": 2, "gain": 0.12, "pitch": 1.7, "minSpeed": 0.4},
+      "appearance": {"//": "Wildkaninchen: graubraun meliert mit rostbraunem Nacken, Bauch und Blumenunterseite weiss, kurze Ohren ohne Spitzen, dunkle Augen", "scale": [0.66, 0.74], "earLength": 0.72, "legLength": 0.72, "earTips": false, "tailTop": "fur", "furs": ["#7c6a56", "#84705a", "#75644f", "#8a735a", "#6f604f"], "belly": "#ece8e0", "black": "#2a221c", "eye": "#24180e"},
+      "actions": [
+        { "id": "graze", "type": "forage", "weight": 1.0, "duration": [10, 30], "gait": "walk", "radius": 4, "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 0.9], [0.25, 1], [0.6, 0.35], [1, 0.3]]]] },
+        { "id": "hop", "type": "wander", "weight": 0.35, "duration": [4, 10], "gait": "trot", "radius": 8, "considerations": [["random", [[0, 0.3], [1, 1]]]] },
+        { "id": "sun", "type": "idle", "weight": 0.4, "duration": [10, 40], "considerations": [["daylight", [[0, 0], [0.5, 0.6], [1, 1]]], ["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "burrow", "type": "rest", "weight": 1.0, "duration": [60, 200], "home": true, "considerations": [["daylight", [[0, 0.3], [0.5, 0.8], [1, 1]]], ["fatigue", [[0, 0.3], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.5, "duration": [2, 6], "considerations": [["alarm", [[0.05, 0], [0.2, 0.8], [0.4, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [15, 45], "gait": "run", "distance": 12, "home": true, "zigzag": 0.5, "considerations": [["threat", [[0, 0], [0.45, 0.1], [0.6, 1]]]] }
       ]
     }
   ]

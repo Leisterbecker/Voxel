@@ -16,6 +16,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "avalanche.glsl"
 #include "afterrain.glsl"
 #include "sandplume.glsl"
+#include "surfspray.glsl"
 
 // Depth-aware upsampling of the half-resolution volumetric light: bilinear weights times depth similarity of the
 // block's representative pixel (the one volumetric.comp traced from).
@@ -86,15 +87,19 @@ void main() {
         vec3 rd = cameraRay(vec2(px), size);
         float depth = max((U.water.x - U.camPos.y) * U.camPos.w, 0.0), dist = albedo.w * U.camPos.w;
         vec3 c = U.waterAbsorb.rgb + U.waterScatter.rgb;
-        col = col * exp(-c * dist) + waterInscatter(waterDaySky(), depth, rd, dist);
+        col = col * exp(-c * dist) + waterInscatter(waterDaySky() * shaftAlong(rd, dist, vec2(1.0, 0.0)), depth, rd, dist);
         vec3 sun = waterDaySun(rd);
         if (A.volume.x > 0.5 && U.water.w > 0.0) {
             // Sunlight in the water with shadows and shafts from volumetric.comp (D-R21), analytic beyond its range.
             float near = min(dist, WATER_SHAFT_RANGE);
             col += upsampleVolume(px, size, dist).rgb;
-            if (dist > near) col += exp(-c * near) * waterInscatter(sun, depth - rd.y * near, rd, dist - near);
+            if (dist > near) {
+                gWaterFrom = U.camPos.xyz + rd * (near / U.camPos.w);
+                col += exp(-c * near) * waterInscatter(sun * shaftAlong(rd, dist - near, vec2(0.0, 1.0)), depth - rd.y * near, rd, dist - near);
+                gWaterFrom = U.camPos.xyz;
+            }
         } else {
-            col += waterInscatter(sun, depth, rd, dist);
+            col += waterInscatter(sun * shaftAlong(rd, dist, vec2(0.0, 1.0)), depth, rd, dist);
         }
     } else if (albedo.w >= 0.0 || albedo.w < -1.5) {
         float distM = albedo.w >= 0.0 ? albedo.w * U.camPos.w : skyHazeDistance(cameraRay(vec2(px), size));
@@ -117,6 +122,7 @@ void main() {
         col = applyAvalanche(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, grain, powder, powderAt);
         distM = mix(distM, min(distM, powderAt), powder);
         col = applySandPlumes(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, grain); // D-G52
+        col = applySurfSpray(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, grain); // D-R33
         // Tornado (D-W43): what one sees of it lies nearer than the scene, so it gets less haze.
         float hidden = 0.0, funnelAt = distM;
         col = applyTornado(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, grain, hidden, funnelAt);

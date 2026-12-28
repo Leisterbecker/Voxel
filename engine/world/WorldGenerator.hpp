@@ -19,6 +19,7 @@
 #include "world/Landscape.hpp"
 #include "world/Materials.hpp"
 #include "world/Catacombs.hpp"
+#include "world/CaveChambers.hpp"
 #include "world/SeaCaves.hpp"
 #include "world/Mines.hpp"
 #include "world/Ores.hpp"
@@ -229,7 +230,7 @@ struct CaveForm {
     enum class Type : u8 {
         None, Canyon, LavaTube, Shaft, Cavern, Maze, Bedding, Terraces, Helix, Keyhole, Cathedral, Bubbles, Needles,
         Collapse, Fissures, Hidden, Gallery, Spiral, // the last two link other forms
-        RootHall, LakeHall // of a wonder (D-H18, D-H19)
+        RootHall, LakeHall, ForgeHall // of a wonder (D-H18, D-H19, D-H33)
     } type = Type::None;
     const std::string* label = nullptr;
     dvec3 origin{0.0};            // middle of the floor (links: one end)
@@ -299,6 +300,8 @@ struct MapSample {
 };
 
 // What a point below (or above) the surface is made of, without decorations and structures.
+dvec3 galleryFloor(const CaveForm& gallery, float e); // middle of the floor of a gallery at e = 0..1 of its length (CaveForms.cpp)
+
 struct CaveSample {
     enum State : u8 { ROCK, AIR, LIQUID, OPEN_AIR, OPEN_WATER }; // OPEN_*: above the terrain surface
     State state = ROCK;
@@ -365,8 +368,10 @@ struct PlaceGrowth { // per underground biome: how it takes a place back
     MaterialId floor = AIR;                  // ground of the rooms
     CaveFeature rubble;
 };
-// Trails to the wonders (D-H30, CaveTrails.cpp): signs along the passages that lead there. Lengths in voxels.
+// Trails to the wonders (D-H30), mines, catacombs and smugglers (D-H31), CaveTrails.cpp: signs along the ways that lead
+// there. Lengths in voxels.
 struct CaveTrails {
+    enum Goal : u8 { MINE = 4, CATACOMB, SMUGGLERS, SHRINE, FORGE, GOALS }; // after the first four kinds of Wonder
     struct Sign {
         std::vector<int> structures;  // one per style of the wonder
         float weight = 1.0f;
@@ -376,11 +381,13 @@ struct CaveTrails {
     struct Look {
         CavePlaceKind kind, arrow;
         std::vector<Sign> signs;
+        std::vector<std::string> styles; // names of the styles, if they have some (ore of a mine)
+        float reach = 0.0f;           // way along the passages (smugglers: over the land), 0 = none
+        int arms = 3;
     };
-    float reach = 0.0f;               // way along the passages, 0 = none
-    int arms = 3;
+    float reach = 0.0f;               // the longest of them
     vec2 spacing{160.0f, 420.0f};     // between two signs: at the wonder .. at the far end
-    std::array<Look, 4> looks;        // per Wonder::Kind
+    std::array<Look, GOALS> looks;    // per Wonder::Kind, then per Goal
 };
 struct CavePlaceInfo {
     std::string kind, label;
@@ -465,6 +472,9 @@ public:
     float waterStage() const { return waterStage_.load(); }
     float waterMark() const { return waterMark_.load(); }
     WaterStage waterStageAt(double x, double z) const;
+    // Current of rivers and brooks (D-W52): m/s towards x/z at a place (voxels) with the water as high as it stands now. Says
+    // nothing about whether water is there. Pure otherwise, thread-safe, a few microseconds.
+    vec2 currentAt(double x, double z) const;
     // 0..1: share of dunes that move at a position (0 outside sand seas and around places), a hint for the game.
     float movingSand(double x, double z) const;
     bool movesDunes() const { return dunes_.enabled; }
@@ -599,6 +609,11 @@ public:
     // Terrain and surface materials for the land beyond the voxels (D-R27, FarField.cpp): n x n samples from (x0, z0), `step`
     // voxels apart. Like the finished terrain but without the fine hydrology, so any distance costs the same. Pure, thread-safe.
     void farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) const;
+    // Depth of the sea floor (m below the sea level, land < 0), likewise without the fine hydrology
+    // and so without river mouths and blue holes (D-R33).
+    void seaDepths(float* out, i64 x0, i64 z0, int n, int step) const;
+    // Masonry that rises out of the sea between such a point and the next one: bit 0 in +x, bit 1 in +z (D-G56). `out` starts as 0.
+    void seaWalls(u8* out, i64 x0, i64 z0, int n, int step) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
@@ -690,8 +705,14 @@ public:
     void caveSightsNear(dvec3 center, double r, std::vector<CaveSight>& out) const;
     // Traces and small places in caves (D-H13).
     void cavePlacesNear(dvec3 center, double radius, std::vector<CavePlaceInfo>& out) const;
-    // Signs on the trail to a wonder (D-H30), from the far ends inwards; `normal` points the way.
-    void trailSigns(const Wonder& w, std::vector<CavePlaceInfo>& out) const;
+    // Trails to places near `center` (D-H30, D-H31): their signs from the far ends inwards; `normal` points the way.
+    struct TrailInfo {
+        std::string label;
+        dvec3 goal{0.0};
+        int doors = 0; // ways in that the caves could lead to
+        std::vector<CavePlaceInfo> signs;
+    };
+    void trailsNear(dvec3 center, double radius, std::vector<TrailInfo>& out) const;
     // Wonders (D-H17): large named places under the earth; name of the one at a position, empty outside.
     void wondersNear(dvec3 center, double radius, std::vector<WonderInfo>& out) const;
     std::string wonderLabelAt(dvec3 p) const;
@@ -706,6 +727,21 @@ public:
     void seaCavesNear(dvec3 center, double radius, std::vector<SeaCaveInfo>& out) const;
     std::string seaCaveLabelAt(dvec3 p) const;
     std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind, then the smugglers
+    // Chambers beside the passages (CaveChambers.cpp, D-H34): treasuries, mushroom gardens, tombs of ice.
+    void chambersNear(dvec3 center, dvec3 radius, std::vector<ChamberInfo>& out) const;
+    // What can be heard in the chambers of a box (D-H36). Thread-safe; the first query of an area takes a while, ask in a job.
+    void chamberVoicesNear(dvec3 center, dvec3 radius, std::vector<ChamberVoice>& out) const;
+    std::string chamberLabelAt(dvec3 p) const;
+    std::vector<std::pair<std::string, std::string>> chamberKinds() const; // name, label; the order is that of CaveChamber::type
+    dvec2 chamberCell() const { return dvec2(static_cast<double>(chambers_.cell.x) * netSize_.x, static_cast<double>(chambers_.cell.y) * netSize_.y); }
+    // Drowned harbour towns (SunkenTown.cpp, D-G56) whose land gate lies in the box (voxels).
+    struct TownInfo {
+        dvec3 position{0.0}; // voxels, on the beach before the land gate
+        std::string label;
+        dvec2 out{0.0};      // towards the sea
+    };
+    std::vector<TownInfo> sunkenTownsNear(double x0, double z0, double x1, double z1) const;
+    std::string sunkenTownLabel() const { return towns_.on ? towns_.label : std::string(); }
     // Ore deposits (Ores.cpp, D-H25) in a box around a position (voxels); label of the one at a position, empty outside.
     void oresNear(dvec3 center, dvec3 radius, std::vector<OreInfo>& out) const;
     std::string oreLabelAt(dvec3 p) const;
@@ -733,13 +769,15 @@ private:
         float volcanoes = 0.0f, drumlins = 0.0f, sinkholes = 0.0f, city = 0.0f;  // amount of single landforms (D-G33)
         float seaCliff = 0.0f, dunes = 0.0f, flats = 0.0f, skerries = 0.0f;     // coast (D-G34): m, 0..1, 0..1, 0..1
         float gullies = 0.0f, domes = 0.0f, pillars = 0.0f, buttes = 0.0f, gorges = 0.0f; // forms of the badlands (D-G49), 0..1
-        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
+        float inselbergs = 0.0f, monoliths = 0.0f; // D-G54, 0..1
+        static RockRelief zero() { return {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; }
         void add(const RockRelief& o, float w) {
             rugged += w * o.rugged, height += w * o.height, hills += w * o.hills, crest += w * o.crest, valley += w * o.valley;
             dome += w * o.dome, wall += w * o.wall, bench += w * o.bench, towers += w * o.towers;
             soilRock += w * o.soilRock, soilSand += w * o.soilSand, moisture += w * o.moisture;
             volcanoes += w * o.volcanoes, drumlins += w * o.drumlins, sinkholes += w * o.sinkholes, city += w * o.city;
             seaCliff += w * o.seaCliff, dunes += w * o.dunes, flats += w * o.flats, skerries += w * o.skerries;
+            inselbergs += w * o.inselbergs, monoliths += w * o.monoliths;
             gullies += w * o.gullies, domes += w * o.domes, pillars += w * o.pillars, buttes += w * o.buttes, gorges += w * o.gorges;
         }
     };
@@ -784,6 +822,7 @@ private:
         // Hydrology context for site conditions (D-G5)
         float flow = 0.0f, wet = 0.0f, waterDist = 1e9f, scree = 0.0f; // waterDist in voxels
         float position = 0.0f; // 1 crest .. -1 foot (D-G50)
+        u8 face = 0;           // RockFace of an inselberg (D-G54)
         vec2 gradient{0.0f};
         bool dunes = false;      // in a sand sea, and
         float sandMoved = 0.0f;  // voxels the wandering dunes stand higher here than where they began (D-G51)
@@ -859,6 +898,8 @@ private:
         double seekRadius = 0;      // voxels
         float seekGap = 0;          // voxels between the anchor and the bank / track
         float aligned = 0;          // wall: only where it runs along an axis (cosine of the angle)
+        vec2 joint{0.0f};           // wall: half size of the model (voxels, across and along its front), the wall ends there (D-G55)
+        u64 salt = 0;               // seed of the type; places added in the middle of the list bring their own, the others keep theirs
         float prominence = 0;       // summit: voxels above the mean ground at `seekRadius`
         vec2 elevation{-1e9f, 1e9f}; // voxels above the sea at the anchor (high pastures)
         bool planetOnly = false;    // only in the planet world (the old world keeps its places)
@@ -948,6 +989,7 @@ private:
         float ground = 0, height = 0, ditch = 0; // voxels; height 0 = nothing left
         u8 rock = 255;
     };
+    struct TownColumn;
     struct WallColumn {
         float top[CHUNK_SIZE * CHUNK_SIZE], along[CHUNK_SIZE * CHUNK_SIZE], across[CHUNK_SIZE * CHUNK_SIZE];
         u8 rock[CHUNK_SIZE * CHUNK_SIZE];
@@ -977,6 +1019,7 @@ private:
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
+        std::unique_ptr<TownColumn> town;        // drowned town (D-G56)
         bool dunes = false;                      // sand that wanders (D-G51) ...
         float sandShift = 0.0f;                  // ... as far (voxels) as when the column was built
         std::vector<float> still;                // with `dunes`: the ground where they began. The caves know only that
@@ -1088,7 +1131,68 @@ private:
     void laySpan(Poi& p, const PoiDef& d, dvec2 start, dvec2 towards, Rng& rng) const; // LargeRuins.cpp
     void loadBorderWall(const nlohmann::json& j); // BorderWall.cpp
     double wallField(dvec2 p) const;
+    // Drowned harbour towns (D-G56, SunkenTown.cpp). Lengths in m, local frame: u along the shore, v out to sea.
+    struct TownDef {
+        bool on = false;
+        std::string label = "Versunkene Stadt";
+        double cell = 360000.0; // voxels
+        float chance = 0.8f, wall = 7.5f, minTemperature = 2.0f;
+        vec2 halfWidth{95.0f, 150.0f}, reach{150.0f, 240.0f}, depth{1.8f, 9.5f};
+        MaterialId coat = AIR, mussel = AIR, red = AIR, moss = AIR, cobble = AIR, timber = AIR;
+        std::vector<MaterialId> corals;
+        int chest = -1, wreck = -1, cargo = -1;
+    } towns_;
+    enum class TownPart : u8 { None, Street, Floor, Rubble, Mole, Room, House, Wall, Gate, Tower, Church, Belfry };
+    struct SunkenTown {
+        static constexpr int BED = 40, BED0 = -60; // every 10 m, from 60 m inland
+        bool valid = false;
+        dvec2 origin{0.0}, out{0.0, 1.0}, along{1.0, 0.0}; // shoreline (voxels), unit vectors
+        float a = 0, b = 0, cv = 0;                        // half axes of the ring, its middle
+        float warm = 0;                                    // 0..1 warm sea: corals
+        u8 rock = 255;
+        u64 seed = 0;
+        float bed[BED] = {};       // m above the sea
+        std::vector<float> towers; // angles
+        float bedAt(float v) const;
+        bool reaches(vec2 p) const;
+        float ring(vec2 p, float& angle) const;
+    };
+    struct TownCell {
+        TownPart part = TownPart::None;
+        float top = 0;               // m above its ground
+        float along = 0, across = 0; // m, for courses and openings
+        float turn = 0;              // angle in a tower
+        u32 id = 0;
+        float base = 0, above = 0;   // voxels, set per column
+    };
+    struct TownColumn {
+        const SunkenTown* town = nullptr;
+        float top = -1e30f;
+        TownCell cells[CHUNK_SIZE * CHUNK_SIZE];
+    };
+    void loadSunkenTowns(const nlohmann::json& def);
+    float townGround(dvec2 p) const; // m above the sea, before the fine hydrology
+    const SunkenTown& sunkenTown(i64 cx, i64 cz) const;
+    const SunkenTown* townNear(double x0, double z0, double x1, double z1) const;
+    TownCell townPlan(const SunkenTown& t, vec2 p, float grow) const;
+    std::unique_ptr<TownColumn> townColumn(int level, i64 x0, i64 z0, const float* height) const;
+    void drawTown(MaterialId* ws, const TownColumn& w, const Column& col, int level, i64vec3 origin) const;
+    void townFinds(std::vector<Placement>& out, i64 x0, i64 z0, i64 extent) const;
+    bool townBlocks(int role, dvec2 p) const;
+    void shelterTown(float* depths, i64 x0, i64 z0, int n, int step) const;
+    mutable std::mutex townMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<const SunkenTown>> townCells_;
     WallLine wallLine(dvec2 p, double reach) const;
+    struct WallJoint { // where a tower, gate or fort takes over from the wall
+        dvec2 center{0.0};
+        double radius = 0.0;
+        dvec2 half{0.0}; // of a rectangle instead (forts, D-G55)
+        bool covers(dvec2 p, double grow) const {
+            const dvec2 d = glm::abs(p - center);
+            return half.x > 0.0 ? d.x < half.x + grow && d.y < half.y + grow : glm::length(d) < radius + grow;
+        }
+    };
+    WallJoint wallJoint(const PoiDef& d, const Poi& p) const;
     float wallStretch(dvec2 p) const;
     bool wallNearBox(double x0, double z0, double x1, double z1) const; // towers and gates can matter here
     const WallSegment& wallSegment(bool alongX, i64 index, double across) const;
@@ -1099,6 +1203,7 @@ private:
     void drawBorderWall(MaterialId* ws, const WallColumn& w, const Column& col, int level, i64vec3 origin) const;
     void wallRubble(std::vector<Placement>& out, i64 x0, i64 z0, i64 extent) const;
     bool wallBlocks(int role, dvec2 p) const;
+    bool seekFort(const PoiDef& d, dvec2 lo, dvec2 hi, double& x, double& z, dvec2& towards) const; // D-G55
     bool seekWall(double& x, double& z, dvec2& towards, double radius, float aligned) const;
     float planetTemperature(dvec2 planetMeters) const;
     void loadPortalShrines(const nlohmann::json& j);
@@ -1222,6 +1327,7 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+    static inline thread_local bool tlPlainSea = false; // seaDepths: no hydrology, no river mouths and blue holes
     UnderwaterDef::ReefSite reefSite(double x, double z, float depth) const; // barrier reefs and atolls (D-U16)
 public:
     // Sunken portal shrines (D-U9): see underwaterShrinesNear.
@@ -1300,9 +1406,17 @@ public:
         bool karst = false;      // a karst hole on cooler coasts (D-U20), else a warm one (D-U18)
     };
     void blueHolesNear(dvec2 center, double radius, std::vector<BlueHole>& out) const;
+    // Gas vents of the methane seeps (D-U31, UnderwaterSeeps.cpp): where methane bubbles rise from the sea floor.
+    struct SeepVent {
+        dvec3 at{0};       // on the bed (level-0 voxels)
+        float rate = 1.0f; // bubbles per second
+        u64 seed = 0;
+    };
+    void seepVentsNear(dvec2 center, double radius, std::vector<SeepVent>& out) const;
 private:
     // Blue holes (UnderwaterHoles.cpp, D-U18).
     void loadBlueHoles(const nlohmann::json& sea);
+    void loadSeepVents(const nlohmann::json& sea); // D-U31
     dvec2 blueHoleCandidate(i64 ci, i64 cj, int k) const;
     const std::optional<BlueHole>& blueHoleCell(i64 ci, i64 cj) const;
     float blueHoleDistance(const BlueHole& hole, double x, double z) const;
@@ -1347,6 +1461,12 @@ public:
     // floor (x right, z behind, seen along the front), the stone on its find spot from the foot of the model.
     static constexpr dvec3 SHRINE_SOCKETS[3] = {{2.9, 0.9, -2.6}, {-2.9, 0.9, -2.6}, {-3.9, 0.9, -1.7}};
     static constexpr dvec3 SHRINE_STONE = {0.0, 0.9, 0.4};
+    // The same in the caves (D-H32, CaveShrines.cpp): a shrine in a hall of its own per cell of the planet with land above
+    // it. Its name leads to its cell. Stones: in its hall (to a shrine on land), at the wonders and at places of offering.
+    void caveShrinesNear(dvec3 center, double radius, std::vector<PortalShrine>& out) const;
+    std::optional<PortalShrine> caveShrineByName(const std::string& name) const;
+    bool isCaveShrine(const std::string& name) const; // cheap: the name belongs to a cell with land
+    void caveStonesNear(dvec3 center, double radius, std::vector<PortalStone>& out) const;
 private:
     // Bed materials under water: top layer and the layer below, `fallback` = the biome's bed (sea).
     void bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome, MaterialId fallback,
@@ -1484,9 +1604,22 @@ private:
         std::once_flag once;
         std::vector<CavePlace> signs;
     };
-    std::vector<CavePlace> buildTrail(const Wonder& w) const;
-    const std::vector<CavePlace>& trailOf(const Wonder& w) const; // cached
-    void trailSignsNear(dvec3 lo, dvec3 hi, std::vector<const CavePlace*>& out) const;
+    struct TrailGoal {
+        int look = 0, style = 0;      // index into CaveTrails::looks
+        u64 seed = 0;
+        dvec3 origin{0.0};
+        std::vector<dvec3> ends;      // nodes of the net where it begins (wonders)
+        std::vector<dvec3> doors;     // or holes in the wall of some cave (mines, catacombs)
+        vec2 out{1.0f, 0.0f};         // smugglers: the way out between their boulders
+    };
+    void trailGoalsNear(dvec3 lo, dvec3 hi, bool below, bool above, std::vector<TrailGoal>& out) const;
+    std::vector<dvec3> wayToNet(dvec3 door, const CaveForm*& link, float& e, i64vec3& owner) const; // on foot, from the door
+    CavePlace trailSign(const TrailGoal& goal, const CaveTrails::Sign* sign, dvec3 at, vec2 along, Rng& rng) const;
+    std::vector<CavePlace> buildTrail(const TrailGoal& goal) const;
+    std::vector<CavePlace> buildLandTrail(const TrailGoal& goal) const;
+    const std::vector<CavePlace>& trailOf(const TrailGoal& goal) const; // cached
+    // below: signs in the caves, above: on the land.
+    void trailSignsNear(dvec3 lo, dvec3 hi, bool below, bool above, std::vector<const CavePlace*>& out) const;
     // Wonders (Wonders.cpp, D-H17).
     struct WonderSite {
         Wonder wonder;
@@ -1497,7 +1630,30 @@ private:
     std::unique_ptr<WonderSite> buildRootHeart(i64 cellX, i64 cellZ) const;
     std::unique_ptr<WonderSite> buildMirrorLake(i64 cellX, i64 cellZ) const;
     std::unique_ptr<WonderSite> buildTitanHand(i64 cellX, i64 cellZ) const;
+    std::unique_ptr<WonderSite> buildForge(i64 cellX, i64 cellZ) const;
+    const Wonder* forgeOf(i64 cellX, i64 cellZ) const; // in the lava belt, below the wonder of the cell
     bool wonderGround(const Wonder& w, int& biome) const;
+    // Portal shrines in the caves (CaveShrines.cpp, D-H32).
+    struct CaveShrineCell {
+        std::unique_ptr<WonderSite> site; // null = none
+        i64vec2 at{0};                    // its cell of the wonders
+        PortalShrine shrine;
+        PortalStone stone;
+    };
+    void loadCaveShrines(const nlohmann::json& j);
+    dvec2 caveShrineSpot(i64 ci, i64 cj, int k) const;              // k-th place to try, level-0 voxels
+    struct CaveShrineSpots {
+        std::array<i64vec2, 3> at{};      // cells of the wonders
+        int n = 0;                        // 0 = the sea
+    };
+    CaveShrineSpots caveShrineSpots(i64 ci, i64 cj) const;
+    std::string caveShrineName(i64 ci, i64 cj) const;
+    const std::vector<std::pair<i64, i64>>& caveShrinePairs() const; // fixed partners (numbers of cells)
+    const CaveShrineCell& caveShrineCell(i64 ci, i64 cj) const;     // cached
+    std::unique_ptr<WonderSite> shrineHallOf(i64 cellX, i64 cellZ) const;
+    std::unique_ptr<WonderSite> buildShrineHall(i64 cellX, i64 cellZ, u64 seed) const;
+    std::string caveStoneTarget(dvec3 p, bool land) const;
+    std::string nearestLandShrine(dvec3 p, std::string* style = nullptr) const;
     void wondersNear(dvec3 lo, dvec3 hi, std::vector<const Wonder*>& out) const;
     void drawWonders(MaterialId* ws, int level, i64vec3 origin) const;
     // Mines (Mines.cpp, D-H15). They are laid out around the natural caves, so those never ask for them.
@@ -1535,6 +1691,15 @@ private:
     float seaCaveAir(const SeaCaveSite& s, vec3 p, const SeaCave::Part* const* parts, size_t n, const SeaCave::Part** at, float wall) const;
     void sampleSeaCaves(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
     void drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, const Column& col) const;
+    // Chambers (CaveChambers.cpp, D-H34), laid out around all other caves.
+    void loadChambers(const nlohmann::json& j);
+    CaveChamber buildChamber(i64vec3 cell) const;
+    const CaveChamber& chamberOf(i64vec3 cell) const;
+    void chambersNear(dvec3 lo, dvec3 hi, std::vector<const CaveChamber*>& out) const;
+    void sampleChambers(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
+    void drawChambers(MaterialId* ws, int level, i64vec3 origin) const;
+    void sampleBuiltCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
+                          const BiomeId* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the chambers
     // Ore deposits (Ores.cpp, D-H25).
     void loadOres(const nlohmann::json& j);
     int pickOre(double x, double z, float depth, bool outcrop, float roll) const;
@@ -1808,6 +1973,40 @@ private:
         u64 seed = 0;
     };
     LandformParams landforms_;
+    // Inselbergs (D-G54, Inselbergs.cpp). Lengths in m.
+    struct InselbergParams {
+        bool enabled = false;
+        int dome = -1, foot = -1;       // biomes: on the rock, in the belt around its foot
+        vec2 mean{14.0f, 18.5f};        // annual mean at sea level: none below, all above
+        vec2 top{1300.0f, 2100.0f};     // height of the land where they end
+        float fieldScale = 26000.0f, fieldShare = 0.5f;
+        double cell = 2300.0, smallCell = 300.0;
+        vec2 radius{75.0f, 640.0f}, steep{0.5f, 1.25f}, smallRadius{7.0f, 85.0f};
+        float maxHeight = 390.0f, smallShare = 0.6f;
+    } inselbergs_;
+    enum class InselbergKind : u8 { None, Dome, Monolith, Koppie, Whaleback };
+    enum class RockFace : u8 { None, Beds, Bare, Dark, Pale }; // the layers of the rock, or one massive stone in three colours
+    struct InselbergBody {
+        dvec2 center{0.0};
+        float roll = 0, radius = 0, height = 0, turn = 0, stretch = 1;
+        u64 key = 0;
+    };
+    struct Inselberg {
+        float land = 0.0f;                // 0..1 land of inselbergs: its hills are worn down to a plain
+        float height = 0.0f;              // m of rock above the plain
+        float q = 9.0f;                   // 0 middle .. 1 foot
+        float across = 0.0f;              // m around the rock, for what runs straight down its walls
+        float cleft = 0.0f, scar = -1.0f; // in a cleft; above ~0.12 a sheet of rock has split off
+        InselbergKind kind = InselbergKind::None;
+    };
+    void loadInselbergs(const nlohmann::json& def, const std::function<int(const std::string&)>& biomeIndex);
+    float inselbergLand(const Raw& r, double x, double z) const;
+    bool inselbergBody(i64 cx, i64 cz, InselbergBody& b) const;
+    Inselberg inselbergAt(const Raw& r, double x, double z) const;
+    float awayFromInselberg(const Raw& r, double x, double z) const; // 0 on the rock .. 1: sand, badlands and sinkholes keep off
+    RockFace inselbergFace(const Inselberg& b, double x, double z) const;
+    int inselbergBiome(const Raw& r, double x, double z) const; // -1 elsewhere
+    std::vector<glm::dvec4> inselbergsNear(double x0, double z0, double x1, double z1) const; // x, z (voxels), radius, height (m, < 0 = monolith)
     // Coasts (D-G34, Coast.cpp). Depths in m, distances in km, sizes in m.
     struct CoastParams {
         bool enabled = false;
@@ -2236,8 +2435,14 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<CavePlace>> cavePlaces_;
     CaveTrails trails_; // D-H30
     mutable std::mutex trailMutex_;
-    mutable std::unordered_map<u64, std::unique_ptr<Trail>> trailCache_; // by seed of the wonder
+    mutable std::unordered_map<u64, std::unique_ptr<Trail>> trailCache_; // by seed of the goal
     WonderSettings wonders_; // D-H17
+    CaveShrineSettings caveShrines_; // D-H32
+    mutable std::mutex caveShrineMutex_, caveStoneMutex_;
+    mutable std::unordered_map<u64, PortalStone> caveStones_; // by id, target empty = none
+    mutable std::unordered_map<u64, std::unique_ptr<CaveShrineCell>> caveShrineCells_;
+    mutable std::once_flag caveShrineOnce_;
+    mutable std::vector<std::pair<i64, i64>> caveShrinePairs_;
     mutable std::mutex wonderMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<WonderSite>> wonderCache_;
     int minePoi_ = -1; // type of the adits (D-H15)
@@ -2249,6 +2454,8 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<Catacomb>> catacombCache_; // mineMutex_
     SeaCaveSettings seaCaves_; // D-H23
     mutable std::unordered_map<u64, std::unique_ptr<SeaCaveCell>> seaCaveCells_; // mineMutex_
+    ChamberSettings chambers_; // D-H34
+    mutable std::unordered_map<u64, std::unique_ptr<CaveChamber>> chamberCache_; // mineMutex_
     OreSettings ores_; // D-H25
     mutable std::mutex oreMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<OreCell>> oreCells_;

@@ -323,10 +323,17 @@ void main() {
     gTreeWarp = false;
     gIcicles = false;
     gThinGrass = true;
+    bool breaker = false; // hit a crest of the surf (D-R33)
     // Snow lies over the voxel tops as a height field (D-R6): in front of the voxel hit it wins.
     if (!diving) {
         SnowHit snow = snowTrace(ro, rd, h.hit ? h.t : 1e7);
         if (snow.hit) h = snowAsHit(snow, ro, rd);
+        float crest = surfTrace(ro, rd, h.hit ? h.t : 1e7); // breakers stand above the flat water (D-R33)
+        if (crest >= 0.0) {
+            breaker = true;
+            h.hit = true, h.t = crest, h.level = 0, h.normal = ivec3(0, 1, 0), h.mat = uint(surfHead[1].z);
+            h.voxel = ivec3(floor(ro + rd * crest)), h.shift = ivec3(0), h.blade = -1.0, h.bend = vec2(0.0), h.motion = vec2(0.0);
+        }
     }
     const vec4 noPos = vec4(0.0, 0.0, 0.0, -1.0);
     if (gate.hit && gate.t > (h.hit ? h.t : tSurface)) gate.hit = false;
@@ -375,6 +382,7 @@ void main() {
     Hit target = h;
     vec3 from = ro, dir = rd;
     vec3 through = vec3(1.0), over = vec3(0.0); // the target's radiance as it arrives, and what the water adds
+    bool clearIce = false;
     bool viaWater = false, viaIce = false;
     float openWater = -1.0;
     vec3 iceBelow = vec3(0.0);
@@ -409,17 +417,18 @@ void main() {
 
     if (debugView == 0u && (fromBelow || (opticalFlags(h.mat) & MAT_LIQUID) != 0u)) { // clear liquids; lava shades like a solid
         viaWater = true;
+        clearIce = !fromBelow && (materialFlags(h.mat) & MAT_CLEAR) != 0u; // a solid block one looks into (D-H34)
         // A river falls in steps of one voxel: their sides look like the surface, else each is a line across the water (D-W51).
-        if (!fromBelow && h.normal.y == 0 && voxelAt(h.level, h.voxel + ivec3(0, 1, 0)) == 0u) h.normal = ivec3(0, 1, 0);
+        if (!fromBelow && !clearIce && h.normal.y == 0 && voxelAt(h.level, h.voxel + ivec3(0, 1, 0)) == 0u) h.normal = ivec3(0, 1, 0);
         vec3 n = vec3(h.normal);
         vec3 waterM = (surf.xyz + vec3(U.origin.xyz)) * U.camPos.w;
         float maxT = 4000.0;
         bool window = false;
         float surfaceShare = 1.0; // of the light that crosses the surface
         float ice = 0.0, iceDepth = 50.0;
-        bool underIce = false, sea = seaWater(waterM.y, opticalFlags(h.mat));
+        bool underIce = false, sea = breaker || seaWater(waterM.y, opticalFlags(h.mat)); // breakers count as well
         vec3 mirrored = vec3(0.0);
-        WaterFace face = WaterFace(n, 0.0, 0.0);
+        WaterFace face = WaterFace(n, 0.0, 0.0, vec3(0.0, 1.0, 0.0), 0.0);
         if (fromBelow) {
             // The surface from below (D-R19): inside a cone of 97 degrees the world above, bent (Snell's window); outside of
             // it the surface mirrors the water and its bottom. composite.comp adds the water in front.
@@ -431,8 +440,20 @@ void main() {
         } else {
             // From above: reflection of the sky plus the bottom seen through the surface.
             // Rain rings (D-W11): only the reflection and the glint see the disturbed surface.
-            n = rainRippleNormal(waterM, n, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y), 1.0);
-            n = fallChurnNormal(surf.xyz, n); // stirred up below waterfalls (D-R10)
+            if (clearIce) { // the way the face lies, not the steps of its voxels
+                vec3 sum = vec3(0.0);
+                for (int k = 0; k < 26; ++k) {
+                    int c = k < 13 ? k : k + 1;
+                    ivec3 o = ivec3(c % 3, c / 3 % 3, c / 9) - 1;
+                    for (int far = 2; far <= 4; far += 2)
+                        if (voxelAt(h.level, h.voxel + o * far) != 0u) sum -= normalize(vec3(o));
+                }
+                n = dot(sum, sum) > 1.0 ? normalize(sum) : n;
+                if (dot(n, rd) > -0.05) n = normalize(n - (dot(n, rd) + 0.05) * rd);
+            } else {
+                n = rainRippleNormal(waterM, n, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y), 1.0);
+                n = fallChurnNormal(surf.xyz, n); // stirred up below waterfalls (D-R10)
+            }
             from = surf.xyz + rd * 0.01;
         }
         if (sea) { // D-W45
@@ -442,12 +463,24 @@ void main() {
         // Seen out of a cave: a pool in it lies in the dark, the lake in front of its mouth does not. From below: thin ice
         // starts in the shallows, so the depth tells whether it is closed (D-R23).
         bool thin = ice > 0.0 && ice < 0.85 * A.frostRange.z && !sea;
-        if (fromBelow ? thin : U.water.z < 0.5) {
+        if (clearIce || (fromBelow ? thin : U.water.z < 0.5)) {
             // Second round, for water in a cave: what its surface mirrors (D-H14). A loop, each inlined traceRay costs compile time.
-            for (int i = 0; i < 2; ++i) {
+            for (int i = 0; i < (clearIce ? 3 : 2); ++i) {
                 vec3 o = surf.xyz + vec3(0.0, fromBelow ? -0.01 : 0.01, 0.0);
                 vec3 d = i == 0 ? normalize(vec3(0.05, fromBelow ? -1.0 : 1.0, 0.03)) : reflect(rd, n);
-                Hit probe = traceRay(o, d, 0.0, fromBelow ? 2.0 / U.camPos.w : 3000.0, h.level, MAT_LIQUID);
+                float reach = fromBelow ? 2.0 / U.camPos.w : 3000.0;
+                if (clearIce) { // what stands in it or behind it; back from there: how much of the way is ice? What does its face mirror?
+                    o = i == 0 ? from : i == 1 ? from + rd * (target.t - 0.02) : surf.xyz + n * 2.0;
+                    d = i == 0 ? rd : i == 1 ? -rd : reflect(rd, n);
+                    reach = i == 0 ? maxT : i == 1 ? target.t : 600.0;
+                }
+                Hit probe = traceRay(o, d, 0.0, reach, h.level, clearIce && i == 1 ? 0u : MAT_LIQUID);
+                if (clearIce) {
+                    if (i == 0) target = probe;
+                    else if (i == 1 && target.hit) iceDepth = max(target.t - (probe.hit ? probe.t : 0.0), 0.0) * U.camPos.w;
+                    else if (i == 2 && probe.hit) mirrored = mirrorLight(probe, o + d * probe.t);
+                    continue;
+                }
                 if (i == 1) {
                     if (probe.hit && probe.mat != 0u) mirrored = mirrorLight(probe, o + d * probe.t);
                     break;
@@ -460,7 +493,7 @@ void main() {
                 if (!probe.hit || h.normal.y < 1) break;
             }
         }
-        if (!fromBelow) {
+        if (!fromBelow && !clearIce) {
             face.n = n;
             // Wind on open water (D-W40): not in caves, on the steps of a cascade or where ice begins to form.
             if (h.normal.y > 0 && gWaterDay != 0.0 && !withinChasm() && (sea || waterIce(waterM.y, opticalFlags(h.mat)) <= 0.0)) {
@@ -469,7 +502,7 @@ void main() {
                 dir = normalize(rd - 0.25 * vec3(n.x, 0.0, n.z)); // the bottom wobbles with the waves
             }
         }
-        if (!fromBelow && withinChasm()) gWaterDay = chasmDay((surf.xyz - U.camPos.xyz) * U.camPos.w); // D-H11
+        if (!fromBelow && !clearIce && withinChasm()) gWaterDay = chasmDay((surf.xyz - U.camPos.xyz) * U.camPos.w); // D-H11
         if (fromBelow && ice > 0.0 && (sea ? gSea.closed : iceClosed(waterM, ice, iceDepth))) {
             // Under ice there are no waves; its underside is only a little uneven.
             vec2 q = waterM.xz * 1.7;
@@ -486,7 +519,8 @@ void main() {
             gSunInVolume = !window && U.water.w > 0.0 && A.volume.x > 0.5;
             from = surf.xyz + vec3(0.0, window ? 0.01 : -0.01, 0.0);
         }
-        target = traceRay(from, dir, 0.0, maxT, h.level, MAT_LIQUID);
+        if (!clearIce) target = traceRay(from, dir, 0.0, maxT, h.level, MAT_LIQUID);
+        gWaterFrom = surf.xyz;
         gViewBefore = h.t;
         bool solid = target.hit && target.mat != 0u;
         float dist = target.t * U.camPos.w;
@@ -496,13 +530,26 @@ void main() {
             through = vec3(1.0 - fresnel);
             over = waterFog(vec3(0.0), 0.0, reflect(rd, n), 200.0) * fresnel;
             if (!solid) over += skyColor(dir, 1.0) * through;
+            if (sea && !underIce && surfHead[0].w > 0.0) { // white water from below lets little light through (D-R33)
+                vec2 slope;
+                float high, foam = surfFoam(surfAt(surf.xz * U.camPos.w), surf.xz * U.camPos.w, waterPlane(surf.xz), h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y), slope, high);
+                over = mix(over, waterFoamLight(1.0) * vec3(0.3, 0.42, 0.45), foam);
+                through *= 1.0 - foam;
+            }
+        } else if (clearIce) {
+            // Blue with depth, milky where one looks along a face. The ice itself takes the light of what is seen in it.
+            float edge = pow(1.0 - clamp(-dot(rd, n), 0.0, 1.0), 4.0);
+            through = exp(-iceDepth * vec3(0.17, 0.06, 0.035)) * (0.92 - 0.45 * edge);
+            over = min(mirrored, vec3(0.8)) * (0.05 + 0.6 * edge) + (1.0 - through) * vec3(0.002, 0.006, 0.009); // a trace of light stays in it
+            if (!solid) over += skyColor(dir, 1.0) * through;
+            gWaterTop = -1e30;
         } else {
             gWaterTop = surf.y;
             // The water as a medium: daylight fades on its way down, the view on its way back.
             through = exp(-dist * (U.waterAbsorb.rgb + U.waterScatter.rgb));
             over = waterFog(vec3(0.0), 0.0, dir, solid ? dist : 200.0);
         }
-        if (!fromBelow) {
+        if (!fromBelow && !clearIce) {
             float fresnel = waterFresnel(rd, face);
             // Ice (D-W25): the sheet is lit like the ground; what lies below shows through by its color only.
             if (!sea) ice = h.normal.y >= 0 ? waterIce(waterM.y, opticalFlags(h.mat)) : 0.0; // sides: steps of a cascade
@@ -530,11 +577,22 @@ void main() {
                 float sunHere = face.rough > 0.0 ? cloudShadow(waterM) : 1.0;
                 over += U.sunColor.rgb * waterGlint(rd, face) * U.sunDir.w * sunHere * (gWaterDay < 0.0 ? 1.0 : gWaterDay); // glint
                 if (gWaterDay != 0.0) over += waterStars(rd, face);
+                if (sea && surfHead[0].w > 0.0 && h.t * U.camPos.w < 250.0) { // breakers: wall of water, shadow at their foot (D-R33)
+                    vec2 relM = surf.xz * U.camPos.w;
+                    SurfPoint there = surfAt(relM);
+                    if (there.high > 0.15) {
+                        float lit = surfShadow(relM, face.high);
+                        vec4 wall = surfWall(waterPlane(surf.xz), rd, sunHere * mix(1.0, lit, 0.6), face, there.high * surfCrest(there, waterM.xz).z);
+                        over = mix(over, wall.rgb + skyColor(waterMirror(rd, face), 0.0) * fresnel, wall.a);
+                        through *= (1.0 - wall.a) * mix(0.6, 1.0, lit);
+                        sunHere *= lit;
+                    }
+                }
                 if (face.foam > 0.0) {
                     float far = smoothstep(20.0, 60.0, h.t * U.camPos.w); // the shadow map is coarse: a point well above the water, and only close by
                     if (far < 1.0 && A.volume.x > 0.5 && (features & FEATURE_SHADOWS) != 0u) sunHere *= mix(sunShadowMapVisibility(waterM + vec3(0.0, 0.8, 0.0)), 1.0, far);
                     if (far > 0.0) sunHere *= mix(1.0, landShadow(surf.xyz, U.sunDir.xyz), far);
-                    over = mix(over, waterFoamLight(sunHere), face.foam);
+                    over = mix(over, surfFoamLight(sunHere, face), face.foam);
                     through *= 1.0 - face.foam;
                 }
                 if (sea && ice > 0.0) { // D-W45: the foot of the floes shines through the water beside them, slush between young ice is dull
@@ -562,7 +620,7 @@ void main() {
             if (ih.hit) {
                 vec3 albedo;
                 vec3 col = shadeInstance(ih, from, dir, albedo);
-                if (!window) {
+                if (!window && !clearIce) {
                     // Less water in between than up to the bottom.
                     float near = ih.t * U.camPos.w;
                     vec3 k = U.waterAbsorb.rgb + U.waterScatter.rgb;
@@ -590,6 +648,10 @@ void main() {
     if (debugView != 0u) {
         float v = debugView == 4u ? sh.sunTerm : (debugView == 6u ? sh.ao : sh.lantern);
         writeOutputs(noPos, vec3(0.0), -1.0, vec3(v), vec3(0.0));
+        return;
+    }
+    if (clearIce) {
+        writeOutputs(surf, sh.albedo * through + (1.0 - through) * vec3(0.3, 0.52, 0.62), h.t, sh.direct * through + over, sh.light);
         return;
     }
     if (viaWater) {

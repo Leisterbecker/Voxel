@@ -49,7 +49,13 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/wonders.json` mit `scenes/headless_caves.json`; Wurzelherz `RootHeart.cpp`, `wonders.rootHeart`, `find root_heart`, D-H18,
                  Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`; Titanenhand `TitanHand.cpp`,
                  `wonders.titanHand`, `find titan_hand`, D-H20, Testszene `scenes/titan_hand.json`; Spurenketten durch das Gangnetz zu jedem Wunder
-                 `CaveTrails.cpp`, Modelle `TrailModels.cpp`, `trails`, D-H30, Werkzeug `docs/history/caves/tools/trailcheck.cpp`, Testszene `scenes/trails.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
+                 `CaveTrails.cpp`, Modelle `TrailModels.cpp`, `trails`, D-H30, auch zu Bergwerken, Katakomben und an Land zu Schmugglern D-H31, Werkzeug `docs/history/caves/tools/trailcheck.cpp`, Testszenen `scenes/trails.json`, `scenes/trails_places.json`;
+                 Zwergenschmiede am Lavasee `DwarfForge.cpp`, `wonders.forge`, `find dwarf_forge`, Werkzeuge `docs/history/caves/tools/forgeview.cpp`, `forgecheck.cpp`, D-H33, Testszene `scenes/dwarf_forge.json` mit `scenes/headless_caves.json`;
+                 Kammern neben den Gängen `CaveChambers.cpp`, Modelle `ChamberModels.cpp`, `caves.json` → `chambers`: Schatzkammer, Pilzgarten, Eisgrab (klares Eis = Materialtyp `clear`: fest, Strahlen gehen durch), `chambersNear`,
+                 `find treasury|mushroom_garden|ice_tomb`, zuletzt gezeichnet (`sampleBuiltCaves` = ohne sie), Werkzeuge `docs/history/caves/tools/chamberview.cpp` (Modell allein, Sekunden), `chambercheck.cpp`, D-H34, Testszene `scenes/cave_chambers.json` mit `scenes/headless_caves.json`;
+                 Einsiedelei `ChamberHermitage.cpp` und versteinerter Wald `ChamberForest.cpp`, Helfer aller Kammern `ChamberKit.hpp`, `find cave_hermitage|buried_forest`, neue Arten verdrängen keine alten (`insist`, Gewichte je Biom zusammen ≤ 1), D-H35, Testszene `scenes/cave_chambers2.json`;
+                 Klänge der Kammern: `chamberVoices` nennt Ort und verursachenden Voxel, `engine/audio/ChamberSounds.*` spielt sie, `sounds.json` → `chambers`, geprüft von `chambercheck` („sounds:“), D-H36;
+                 Portalschreine in Höhlen `CaveShrines.cpp`, `caves.json` → `shrines`, `caveShrinesNear`, `find cave_shrine`, Werkzeug `docs/history/caves/tools/shrinecheck.cpp`, D-H32, Testszene `scenes/cave_shrines.json` mit `scenes/headless_mines.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
                  Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), SeaCaves (Höhlen des Meeres: hinter blauen Löchern, in Klippen, unter dem Meeresgrund, `seaCaves`,
                  `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), Ores (Erzvorkommen: Gänge und Flöze, an Höhlen- und Felswänden mit eigener 3D-Form je Sorte, `ores`, `oresNear`, `find ore_coal|ore_copper|ore_tin|ore_iron|ore_lead|ore_sulfur|ore_silver|ore_gold|ore_tungsten|ore_obsidian|ore_mithril`, Werkzeug `docs/history/caves/tools/orefind.cpp`,
                  D-H25 bis D-H28, Testszene `scenes/ores.json`), LavaBelt (Untergrundbiome streng nach Klima, `climates`, D-H8; Lavagürtel je Ort verschieden tief mit dichter Kruste und
@@ -97,8 +103,8 @@ scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (over
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
-                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, nightsky.glsl,
-                 sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl
+                 seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, surf.glsl, surfspray.glsl, nightsky.glsl,
+                 sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl, riverflow.glsl, farstorm.glsl, hurricane.glsl, eyewall.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -208,6 +214,9 @@ assets/          JSON-Daten (siehe README)
   (`span`, Ursprung auf der Fahrbahn, `over`: `valley`/`river`). Szene `scenes/large_ruins.json`.
   Grenzwall (D-G41, `BorderWall.cpp`, `worldgen.json` → `borderWall`): Nulllinie eines weiten Rauschens, im Spaltendurchlauf gezeichnet (`WallColumn`),
   Türme und Tore als POI mit `seek` `wall`. Verlauf: `tools/borderwall.cpp`, Szene `scenes/border_wall.json`.
+  Kastelle (D-G55, `FortModels.cpp`, `seekFort`): `joint` = halbe Modellgröße, dort endet der Wall. Neue Orte mitten in `pointsOfInterest` brauchen `salt`, sonst würfeln alle dahinter neu. Szene `scenes/forts.json`.
+* **Versunkene Hafenstädte** (D-G56, `engine/world/SunkenTown.cpp`, `worldgen.json` → `sunkenTowns`): Plan je Spalte (`townPlan`, `TownColumn`), kein Modell; `sunkenTownsNear`, `find sunken_town`,
+  Werkzeug `docs/history/worldgen/tools/sunkentowns.cpp` (Liste, Stadtpläne), Szene `scenes/sunken_towns.json`.
 * **Naturmonumente und Märchenorte** (D-G37, `engine/world/MonumentModels.cpp`): heiße Quellen, versteinerter Wald, Blitzeiche, schlafender Riese,
   Riesenthron, Hexenhaus, Drachengerippe; `center` = Struktur in der Feldmitte. Szene `scenes/monuments.json`.
 * **Portalschreine an Land** (D-G39, `engine/world/PortalShrines.cpp`, `ShrineModels.cpp`, `worldgen.json` → `shrines`): Plan aus der Planetenkarte (Zellen 200 km,
@@ -241,6 +250,9 @@ assets/          JSON-Daten (siehe README)
   Szene `scenes/slopes.json`.
 * **Seltene Orte in Wüste, Lava, Mooren** (D-G53): 33 Mikrobiome mit `"rare"`, auch Mikrobiome von Mikrobiomen (Moortypen; `variantOf`), Modelle `RarePlants.cpp`. Biom-Nummern sind `BiomeId` (16 Bit), nie `u8`.
   Fundorte auf dem ganzen Planeten: `docs/history/worldgen/tools/raresites.cpp`, Szene `scenes/rare.json`.
+* **Inselberge** (D-G54, `engine/world/Inselbergs.cpp`, `worldgen.json` → `inselbergs`, Menge je Gestein `geology.types[].forms`): Kuppeln, Sandsteinmonolithe, Blockburgen, Walrücken in den Ebenen
+  warmer Länder; Teil von `singleForms`. Nackter Fels je Spalte `Composed::face`; was Abstand halten soll, nimmt `awayFromInselberg`. Fundorte: `docs/history/worldgen/tools/inselbergs.cpp`, Szene
+  `scenes/inselbergs.json`.
 * **Kleinstellen** (D-G44, `engine/world/Spots.cpp`, `biomes.json` → `spots`): kleine Flecken (Radius 1–30 m) in jedem Biom mit eigenem Boden, Pflanzen, Mulde/
   Kuppe/Tümpel, Einzelstücken; eine je Zelle dreier Raster, Art nach Biom und Standort der Mitte. Liegen über `compose()` (`applySpots`), Orte und Höhlen sehen
   sie nicht. Pflanzen in `WildPlants.cpp`; `inspect` nennt die Stelle, `tools/outview.cpp` sucht (`k`) und zählt (`c`). Szene `scenes/spots.json`. Neue Biome
@@ -293,6 +305,8 @@ assets/          JSON-Daten (siehe README)
   `"sway"` (< 0 = starr, hält Kronen daneben fest); `renderer.treeSway.strength 0` = aus.
 * Büsche weichen Körpern aus (D-R32): Laub höchstens 2 m über Boden ist durchlässig (`World::isBrush`, bremst und raschelt; `blocks` statt `isSolid`
   für Kollision nehmen), `brushPush`/`brushGap` in trace.glsl öffnen eine Lücke um die Körper (`A.pushers`, `pusherVel.z` = Höhe, `.w` = am Boden). Szene `scenes/bushes.json`.
+* Brandung (D-R33, `engine/world/Surf.*`, `shaders/surf.glsl`, `surfspray.glsl`, `weather.json` → `surf`): Karte (Binding 38) mit Ankunftszeit, Höhe und Schaum der Kämme aus der
+  Meerestiefe (`seaDepths`); Kämme als Höhenfeld im Primärstrahl, Schaum in `waterFace`. Mauern im Meer (`seaWalls`, `surf.walls`, D-G56) halten sie auf, an Klippen prallen sie auf (`surf.cliffs`, `surf.splash`, D-G57), `waves.walls|splash` (0 = aus); `waves.surf` (0 = aus), `waves.swell`, Befehl `waves`, Szene `scenes/surf.json`.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
@@ -310,6 +324,8 @@ assets/          JSON-Daten (siehe README)
   Sonnenlicht im Wasser mit Schatten in `volumetric.comp` (`sunInWater`), `renderer.waterFx.shafts`.
   Blasen und Eis von unten (D-R23, `game/Bubbles.*`, `shaders/bubbles.glsl`, `iceFromBelow`): Säulen als Uniforms, jede Blase eine
   Funktion der Zeit; `U.bubbleInfo.z` = Tageslicht durch das Eis über der Kamera; Befehl `bubbles`, `renderer.waterFx.bubbles`, Szene `scenes/diving.json`.
+  Blaue Löcher (D-R34, `Game::writeShaft`, `shaftDaylight`): Das Streulicht im Schacht sinkt mit dem Öffnungswinkel; wer `waterInscatter`/`waterFog` nicht ab der Kamera
+  rechnet, setzt vorher `gWaterFrom`. `renderer.waterFx.shaftShade 0` = aus, Szene `scenes/blue_holes.json`.
 * Portalblick (D-R24, `engine/world/FarView.*`, `shaders/portal.glsl`, `game/PortalView.cpp`): Gelände am Ziel des nächsten Schreins als
   Höhenfeld (Binding 34), Fenster im Primärstrahl, Warp der Reise in `taa.comp` (`portalwarp.glsl`); Befehl `portal x y z [richtung]`,
   `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`. Ziel im Frost: Reif am Rahmen (`portalFrostAt`), Flocken und
@@ -489,6 +505,15 @@ assets/          JSON-Daten (siehe README)
 * Hochwasser und Niedrigwasser (D-W51, `engine/world/WaterStage.hpp`, `HydrologyStage.cpp`, `weather.json` → `simulation.rivers`): Pegel als eine Zahl am Generator
   (`setWaterStage(stage, mark)`, `World::waterMoved` erzeugt betroffene Chunks neu), Felder `weather.waterStage` (m, −0,9 … 2) und `weather.waterMark` (Schlamm der letzten Flut).
   `climateAt`/`waterAt` nennen den Wasserspiegel von jetzt, `surfaceAt` und die Karte den gewöhnlichen. In Skripten 0. Prüfung `docs/history/weather/tools/stagetest.cpp`, Szene `scenes/flood.json`.
+* Strömung (D-W52, `engine/world/RiverCurrent.cpp`, `RiverFlow.*`, `game/RiverGame.cpp`, `RiverDrift.*`, `shaders/riverflow.glsl`, `weather.json` → `currents`): `WorldGenerator::currentAt(x, z)` in m/s mit dem
+  Pegel von jetzt; zieht den Spieler (`Locomotion::current`), trägt Treibgut (Voxel-Instanzen) und zeigt sich auf der Fläche (Karte Bindung 39, `waterFace`). `current [x z]`, `drift now|end` (Skripte haben sonst
+  kein Treibgut), `current.pull|look|drift` (0 = aus). Prüfung `docs/history/weather/tools/currents.cpp`, Szene `scenes/current.json`.
+* Vorhersage (D-W53, `engine/world/WeatherForecast.*`, `shaders/farstorm.glsl`, `game/BarometerGame.cpp`, `weather.json` → `simulation.signs`): `WeatherSim::outlook()` = was in 24 h kommt (exakt, für Tiere, Klang, Fraktionen),
+  Felder `weather.pressure|pressureTrend|flowersShut`, Material `"closes": true` = Blüte schließt sich; Wetterleuchten ferner Gewitter (`sky.sheetLightning`), Wetterglas zum Bauen (`survival.json` → `barometer`).
+  `forecast [flash <km> [richtung] [hold]]`, `barometer [build | read]`. Neue Voreinstellungen brauchen ein `pressure`. Szene `scenes/forecast.json`; `--weather-test` druckt Druck und Aussicht je Tag.
+* Hurrikane (D-W54, `engine/world/Hurricane.*`, `game/HurricaneGame.cpp`, `shaders/hurricane.glsl` = Wolken je Ort, `eyewall.glsl` = Wand um das Auge, `weather.json` → `hurricanes`): Zugbahnen als reine Funktion der Zeit über
+  der Planetenkarte; `Hurricanes::shape` und `hurricaneShape` im Shader gemeinsam ändern. In der Simulation wirkt er über `WeatherSim::airHere`, bei anderem Wetter nur ein gesetzter. `hurricane [<km> [richtung] [staerke] [hold] | end | list]`,
+  `hurricane.strength|push`. Test: `--pos 94000,11,496720 --look 42,3 --hour 15`, `weather clear`, `hurricane 23 90 1 hold` (Augenwand), `3 90 1 hold` (Auge); Szene `scenes/hurricane.json`, Bahnen `docs/history/weather/tools/hurricanes.cpp`.
 
 ### ECS
 

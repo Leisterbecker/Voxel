@@ -257,6 +257,71 @@
     "materials": { "bone": "bone", "boneDark": "bone_dark", "socket": "charcoal", "slab": "statue_stone", "mark": "timber_dark", "cloth": "sail_rot", "web": "cobweb", "dirt": "clay", "gravel": "gravel",
       "plaster": "plaster_cream", "paint": "iron_rust", "wax": "plaster_white", "glow": "lantern_glow", "iron": "iron_dark", "bronze": "bronze_green", "statue": "plaster_white" }
   },
+  "chambers": {
+      "//": "Kammern (D-H34) neben den Gaengen des Gangnetzes: hoechstens eine je Raumzelle von cell [waagrecht, senkrecht] Netzzellen (chance = Anteil der Zellen, in denen eine versucht wird), in gesundem Fels: hoechstens der Anteil holes darf vorher Hoehle gewesen sein, roof = Fels darueber (m). types: size = halbe Laenge, halbe Breite, Hoehe (m), vary = Zuwachs bis zu diesem Anteil; insist = faellt die Wahl einer Zelle auf diese Art, wird dort keine andere versucht; biomes = Gewicht je Untergrundbiom, others = in den nicht genannten; states = Zustaende (gleich haeufig), styles = Materialien (weight). treasury: Schatzkammer hinter einer Felswand mit einem Riss; mushroom_garden: angelegter Pilzgarten; ice_tomb: Tier oder Riese im klaren Eis (states in der Reihenfolge Mammut, Lindwurm, Riese); hermitage: Zimmer mit Fenster in eine Kristallhalle; petrified_forest: versteinerter Wald unter alter Asche (D-H35). Neue Arten ans Ende, Gewichte je Biom zusammen hoechstens 1, sonst wechseln vorhandene Kammern ihre Art.",
+      "cell": [5, 4],
+      "chance": 0.75,
+      "roof": 9,
+      "holes": 0.16,
+      "types": [
+          {
+              "name": "treasury", "label": "Schatzkammer", "states": ["Königshort", "Weihehort"], "size": [9.5, 5.2, 8], "vary": 0,
+              "others": 0.3, "biomes": {"stone_caves": 0.5, "magma_depths": 0, "insect_hive": 0, "obsidian_fields": 0, "frozen_caves": 0.03, "frost_basalt": 0.03, "mossy_caves": 0.25, "mushroom_forest": 0.15, "sand_caves": 0.8},
+              "styles": [
+                  {"weight": 1.0, "silver": "silver_coin", "gems": ["sky_crystal_blue", "ember_crystal", "sky_crystal_teal", "amethyst_crystal"], "wood": "timber_dark", "cloth": "cloth_red", "bone": "bone", "dust": "ash",
+                   "hall": {"wall": "stone_brick", "wallDark": "stone_brick_dark", "trim": "slate_dark", "paving": "stone", "statue": "statue_stone", "armour": "slate", "metal": "bronze_green", "gold": "gold_coin", "lamp": "lantern_glow", "rune": "portal_rune"}},
+                  {"weight": 0.8, "silver": "silver_coin", "gems": ["ember_crystal", "sky_crystal_gold", "sky_crystal_white", "sky_crystal_violet"], "wood": "oak_bark_dark", "cloth": "cloth_faded", "bone": "bone", "dust": "ash",
+                   "hall": {"wall": "basalt_grey", "wallDark": "basalt", "trim": "granite_light", "paving": "slate", "statue": "stone_light", "armour": "basalt_grey", "metal": "bronze_green", "gold": "gold_coin", "lamp": "lantern_glow", "rune": "ember_crystal"}},
+                  {"weight": 0.8, "silver": "silver_coin", "gems": ["sky_crystal_teal", "sky_crystal_blue", "ember_crystal", "sky_crystal_gold"], "wood": "timber_dark", "cloth": "cloth_red", "bone": "bone_dark", "dust": "sand",
+                   "hall": {"wall": "sandstone_brick", "wallDark": "sandstone_brick_dark", "trim": "limestone_warm", "paving": "sandstone_weathered", "statue": "limestone", "armour": "gneiss", "metal": "bronze_green", "gold": "gold_coin", "lamp": "lantern_glow", "rune": "sky_crystal_teal"}}
+              ]
+          },
+          {
+              "name": "mushroom_garden", "label": "Pilzgarten", "states": ["gepflegt", "verwildert"], "size": [15.5, 11.5, 8], "vary": 0.05,
+              "others": 0.1, "biomes": {"stone_caves": 0.4, "root_caves": 1.0, "mossy_caves": 1.0, "dripstone_caves": 0.4, "mushroom_forest": 1.4, "glow_grotto": 0.8, "jungle_caves": 0.8, "frozen_caves": 0, "frost_basalt": 0, "magma_depths": 0, "sulfur_caves": 0, "ash_caves": 0, "obsidian_fields": 0, "insect_hive": 0},
+              "styles": [
+                  {"weight": 1.0, "rock": "limestone_grey", "rockDark": "limestone_dark", "stones": "cobblestone", "stonesDark": "slate", "path": "path", "soil": "peat", "soilDark": "mycelium", "moss": "cave_moss", "wood": "planks_old", "woodDark": "timber_dark", "water": "water_flow", "fall": "waterfall", "wetStone": "slate_dark",
+                   "stem": "mushroom_stem", "giantCap": "mushroom_cap_red", "giantDots": "mushroom_dots", "gills": "mushroom_ring", "lamp": "glow_amber", "window": "window_warm", "thread": "thatch", "cloth": "cloth_red", "iron": "iron_dark", "ash": "charcoal", "bone": "bone", "flower": "cave_blossom", "basket": "thatch_dark", "pot": "pottery",
+                   "species": [{"stem": "mushroom_stem", "cap": "mushroom_cap_pale", "gills": "mushroom_ring"}, {"stem": "porcini_stem", "cap": "porcini_cap", "gills": "porcini_stem"}, {"stem": "chanterelle", "cap": "chanterelle", "gills": "chanterelle"}, {"stem": "mushroom_stem", "cap": "glowshroom_cap", "gills": "glow_gills"}, {"stem": "mushroom_stem", "cap": "mushroom_cap_violet", "gills": "mushroom_ring"}, {"stem": "mushroom_stem", "cap": "mushroom_cap_brown", "gills": "mushroom_ring"}, {"stem": "mushroom_stem", "cap": "glow_violet", "gills": "glow_gills"}]},
+                  {"weight": 0.7, "rock": "stone", "rockDark": "stone_dark", "stones": "limestone_grey", "stonesDark": "limestone_dark", "path": "path_old", "soil": "charcoal_soil", "soilDark": "mycelium", "moss": "moss", "wood": "planks", "woodDark": "oak_bark_dark", "water": "water_flow", "fall": "waterfall", "wetStone": "slate_dark",
+                   "stem": "mushroom_stem", "giantCap": "mushroom_cap_violet", "giantDots": "mushroom_cap_pale", "gills": "glow_gills", "lamp": "glowshroom_cap", "window": "window_warm", "thread": "thatch", "cloth": "cloth_faded", "iron": "iron_dark", "ash": "charcoal", "bone": "bone", "flower": "cave_blossom", "basket": "thatch_dark", "pot": "pottery",
+                   "species": [{"stem": "mushroom_stem", "cap": "mushroom_cap_brown", "gills": "mushroom_ring"}, {"stem": "mushroom_stem", "cap": "glowshroom_cap", "gills": "glow_gills"}, {"stem": "mushroom_stem", "cap": "mushroom_cap_red", "gills": "mushroom_ring"}, {"stem": "porcini_stem", "cap": "porcini_cap", "gills": "porcini_stem"}, {"stem": "chanterelle", "cap": "chanterelle", "gills": "chanterelle"}, {"stem": "mushroom_stem", "cap": "glow_amber", "gills": "glow_gills"}]}
+              ]
+          },
+          {
+              "name": "ice_tomb", "label": "Eisgrab", "states": ["Mammut", "Lindwurm", "Riese"], "size": [14.5, 15, 11.5], "vary": 0.08,
+              "others": 0, "biomes": {"frozen_caves": 1.0, "frost_basalt": 0.8},
+              "styles": [
+                  {"weight": 1.0, "ice": "glacier_ice", "iceLight": "ice", "iceDeep": "glacier_blue", "frost": "hoarfrost", "crack": "hoarfrost", "clear": "ice_clear", "crystal": "sky_crystal_blue", "light": "day_crystal",
+                   "fur": "mammoth_fur", "furDark": "mammoth_fur_dark", "skin": "mammoth_skin", "ivory": "bone", "eye": "obsidian", "scale": "chitin_green", "scaleDark": "verdigris", "belly": "bone_dark", "horn": "bone",
+                   "giant": {"wall": "slate", "wallDark": "slate_dark", "trim": "slate", "paving": "slate", "statue": "limestone_warm", "armour": "slate", "metal": "bronze_green", "gold": "gold_coin", "lamp": "ice", "rune": "sky_crystal_white"},
+                   "wood": "planks_old", "iron": "iron_dark", "cloth": "cloth_faded", "bone": "bone", "rope": "thatch"}
+              ]
+          },
+          {
+              "name": "cave_hermitage", "label": "Einsiedelei in der Tiefe", "states": ["bewohnt", "verlassen"], "size": [14.5, 10.5, 11], "vary": 0.06, "insist": true,
+              "others": 0.12, "biomes": {"glow_grotto": 0, "sand_caves": 0, "jungle_caves": 0, "stone_caves": 0.1, "mossy_caves": 0, "mushroom_forest": 0, "root_caves": 0, "magma_depths": 0, "sulfur_caves": 0, "ash_caves": 0, "obsidian_fields": 0, "insect_hive": 0, "frozen_caves": 0, "frost_basalt": 0},
+              "styles": [
+                  {"weight": 1.0, "wall": "limestone_grey", "wallDark": "limestone_dark", "floor": "slate_light", "trim": "limestone_warm", "stones": "cobblestone", "stonesDark": "slate", "glass": "glass_clear", "lead": "iron_dark",
+                   "wood": "planks", "woodDark": "timber_dark", "cloth": "cloth_red", "blanket": "cloth_faded", "straw": "thatch", "paper": "plaster_white", "brass": "gold_coin", "iron": "iron_dark", "lamp": "lantern_glow", "ember": "glow_amber", "ash": "charcoal", "bone": "bone", "web": "cobweb", "pot": "pottery", "scratch": "plaster_white", "plant": "fern",
+                   "books": ["cloth_red", "oak_bark_dark", "verdigris", "plaster_ochre"], "rock": "limestone_dark", "rockDark": "slate_dark", "crystal": "crystal_blue", "crystalGlow": "sky_crystal_blue", "crystalPale": "gypsum", "water": "water"},
+                  {"weight": 0.8, "wall": "sandstone_pale", "wallDark": "sandstone_weathered", "floor": "slate", "trim": "limestone_warm", "stones": "stone_brick", "stonesDark": "stone_brick_dark", "glass": "glass_clear", "lead": "iron_dark",
+                   "wood": "planks_old", "woodDark": "timber_dark", "cloth": "verdigris", "blanket": "plaster_ochre", "straw": "thatch", "paper": "plaster_white", "brass": "gold_coin", "iron": "iron_dark", "lamp": "lantern_glow", "ember": "glow_amber", "ash": "charcoal", "bone": "bone", "web": "cobweb", "pot": "pottery", "scratch": "charcoal", "plant": "fern",
+                   "books": ["cloth_red", "timber_dark", "plaster_ochre", "cloth_faded"], "rock": "gneiss_dark", "rockDark": "slate_dark", "crystal": "amethyst_crystal", "crystalGlow": "sky_crystal_violet", "crystalPale": "quartz", "water": "water"}
+              ]
+          },
+          {
+              "name": "buried_forest", "label": "Begrabener Wald", "states": ["Hochwald", "Windwurf"], "size": [16.5, 14, 11], "vary": 0.1, "insist": true,
+              "others": 0.13, "biomes": {"glow_grotto": 0, "jungle_caves": 0, "stone_caves": 0, "sand_caves": 0.1, "mossy_caves": 0, "mushroom_forest": 0, "root_caves": 0, "magma_depths": 0, "obsidian_fields": 0, "insect_hive": 0, "frozen_caves": 0, "frost_basalt": 0},
+              "styles": [
+                  {"weight": 1.0, "bark": "rust_rock", "barkDark": "badland_dark", "agate": ["agate_red", "bryce_cream", "mesa_orange", "chalk_white", "rhyolite_rose"], "quartz": "quartz", "druse": "amethyst_crystal", "amber": "glow_amber", "lichen": "glow_lichen",
+                   "soil": "loess_dark", "soilDark": "badland_dark", "leaf": "bryce_rust", "fern": "loess_pale", "coal": "ore_coal", "tuff": "tuff", "tuffDark": "badland_grey", "tuffPale": "ash_rock", "bone": "fossil_bone", "egg": "limestone_warm", "nest": "bryce_rust"},
+                  {"weight": 0.7, "bark": "slate", "barkDark": "slate_dark", "agate": ["rhyolite_blue", "chalk_white", "rhyolite_green", "crystal_blue", "painted_lavender"], "quartz": "quartz", "druse": "sky_crystal_teal", "amber": "glow_amber", "lichen": "glow_lichen",
+                   "soil": "badland_grey", "soilDark": "slate_dark", "leaf": "badland_dark", "fern": "chalk_grey", "coal": "ore_coal", "tuff": "badland_pale", "tuffDark": "badland_grey", "tuffPale": "chalk_white", "bone": "fossil_bone", "egg": "chalk_white", "nest": "badland_dark"}
+              ]
+          }
+      ]
+  },
   "ores": {
     "//": "Erzvorkommen (D-H25): Gaenge und Floeze als duenne, gebogene Lagen im Fels; wo sie eine Hoehlenwand oder Felswand treffen, wachsen Stuecke heraus. cell = Raster unter Tage [waagerecht, senkrecht] m, je Zelle hoechstens ein Vorkommen (chance), outcropCell = Raster an der Oberflaeche m (nur an Waenden steiler als outcropSlope, outcropChance). kinds: weight = Anteil unter Tage und outcrop = Anteil an Felswaenden (Summe unter 1 laesst Plaetze leer), depth = Tiefe m [von, bis], rocks = volle Haeufigkeit in diesen Gesteinen (worldgen.json geology), elsewhere = Faktor in allen anderen. radius, thick (halbe Dicke), gap (Abstand der Lagen), size (Stuecke), spacing (Abstand der Stuecke) in m, sheets = Zahl der Lagen, dip = Neigung 0 waagerecht .. 1 senkrecht. form: ledge = Kanten eines Floezes, branch = veraestelte Baeumchen, stub = kurze Kristalle, knob = runde Knollen, cube = Wuerfeltreppen, needle = Nadelbueschel, wire = gebogene Draehte, flake = Blaettchen auf Quarz, blade = Klingen mit leuchtenden Kristallen (second), shard = Faecher aus Glasplatten, spire = hohe Spitzen mit Lichtfaden (second). under = Meter unter dem Lavaguertel [keines, voll], ersetzt depth. room = mittlerer freier Abstand m, den das Vorkommen braucht. heat = Meter ueber dem Lavaguertel [voll, keines]: dort und im Guertel selbst in jedem Gestein. ore, second = Farben der Stuecke, crust = Kruste oder Sockel, gangue = taubes Gestein der Lage (share = Anteil Erz), stain = verfaerbter Fels daneben (stainShare).",
     "cell": [40, 26], "chance": 0.45,
@@ -543,7 +608,7 @@
     ]
   },
   "wonders": {
-    "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben. rootHeart = Wurzelherz (D-H18): share = Anteil der Zellen ohne Bruecke, depth = Hallenboden m unter der Oberflaeche, radius = der Halle (m), styles = Rinde, Holz, Moos und Leuchtsaft. mirrorLake = Spiegelsee (D-H19): share = Anteil der Zellen ohne Bruecke und Wurzelherz, depth = Ufer m unter der Oberflaeche, radius und height = der Halle (m), styles = Wasser, Ufer, Grund, Insel, Trittsteine und Baum. titanHand = Titanenhand (D-H20): share = Anteil der Zellen ohne die anderen drei, depth = Hallenboden m unter der Oberflaeche, radius und height = der Halle (m), styles = Stein, Naegel, Ring, Treppe und Garten.",
+    "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben. rootHeart = Wurzelherz (D-H18): share = Anteil der Zellen ohne Bruecke, depth = Hallenboden m unter der Oberflaeche, radius = der Halle (m), styles = Rinde, Holz, Moos und Leuchtsaft. mirrorLake = Spiegelsee (D-H19): share = Anteil der Zellen ohne Bruecke und Wurzelherz, depth = Ufer m unter der Oberflaeche, radius und height = der Halle (m), styles = Wasser, Ufer, Grund, Insel, Trittsteine und Baum. titanHand = Titanenhand (D-H20): share = Anteil der Zellen ohne die anderen drei, depth = Hallenboden m unter der Oberflaeche, radius und height = der Halle (m), styles = Stein, Naegel, Ring, Treppe und Garten. forge = Zwergenschmiede (D-H33): eigene Ebene im Lavaguertel, share = Anteil aller Zellen, roof = geringste Tiefe der Hallendecke (m), radius und height = der Halle (m), styles = Mauerwerk wie bei bridge, dazu Lava, Glut, Metall, Schlacke; bars = Barren.",
     "cellSize": 1500,
     "chance": 0.6,
     "bridge": {
@@ -593,6 +658,17 @@
         ["wasser", "grund", "auge", "schale", "ruh", "weiher", "glanz", "blick", "tiefe", "born", "schein", "rast", "hain", "flut"]
       ]
     },
+    "forge": {
+      "label": "Zwergenschmiede",
+      "share": 0.35, "roof": 130, "radius": [48, 52], "height": [38, 43],
+      "styles": [
+        {"weight": 1.0, "wall": "stone_brick_dark", "wallDark": "basalt_grey", "trim": "granite_light", "paving": "slate", "statue": "statue_stone", "armour": "iron_dark", "metal": "bronze_green", "gold": "ore_gold", "lamp": "lantern_glow", "rune": "ember_crystal", "beard": "slate_dark", "lava": "lava", "fall": "lava_fall", "shore": "basalt", "magma": "magma_rock", "ember": "ember_crystal", "heat": "smoker_glow", "iron": "iron_dark", "steel": "ore_tungsten_edge", "edge": "ore_silver", "coal": "charcoal", "ash": "ash", "slag": "lava_black", "slagRed": "cinder_red", "wood": "wood_sunken", "leather": "willow_bark_dark", "water": "water_warm", "bars": ["ore_iron_dark", "ore_gold", "ore_mithril"]},
+        {"weight": 0.8, "wall": "basalt_grey", "wallDark": "basalt", "trim": "slate", "paving": "slate_dark", "statue": "granite_light", "armour": "iron_dark", "metal": "iron_rust", "gold": "ore_gold", "lamp": "lantern_glow", "rune": "portal_rune", "beard": "basalt", "lava": "lava", "fall": "lava_fall", "shore": "basalt", "magma": "magma_rock", "ember": "ember_crystal", "heat": "smoker_glow", "iron": "iron_dark", "steel": "ore_tungsten_edge", "edge": "ore_silver", "coal": "charcoal", "ash": "ash", "slag": "lava_black", "slagRed": "cinder_red", "wood": "wood_sunken", "leather": "willow_bark_dark", "water": "water_warm", "bars": ["ore_iron_dark", "ore_silver", "ore_mithril"]},
+        {"weight": 0.6, "wall": "granite_dark", "wallDark": "obsidian", "trim": "ash_rock", "paving": "basalt_grey", "statue": "ash_rock", "armour": "iron_dark", "metal": "ore_gold", "gold": "ore_gold", "lamp": "lantern_glow", "rune": "sky_crystal_gold", "beard": "obsidian_sheen", "lava": "lava", "fall": "lava_fall", "shore": "basalt", "magma": "magma_rock", "ember": "ember_crystal", "heat": "smoker_glow", "iron": "iron_dark", "steel": "ore_mithril_dark", "edge": "ore_mithril", "coal": "charcoal", "ash": "ash", "slag": "lava_black", "slagRed": "cinder_red", "wood": "wood_sunken", "leather": "willow_bark_dark", "water": "water_warm", "bars": ["ore_copper_dark", "ore_gold", "ore_tungsten"]}
+      ],
+      "names": [["Glut", "Hammer", "Erz", "Funken", "Eisen", "Amboss", "Stahl", "Feuer", "Esse", "Runen", "Schlacken", "Kohlen"],
+                ["heim", "grund", "hall", "schlund", "tiefe", "hort", "wacht", "born", "bart", "faust", "schlag", "ruh"]]
+    },
     "titanHand": {
       "label": "Titanenhand",
       "share": 1.0, "depth": [130, 185], "radius": [44, 50], "height": [52, 56],
@@ -616,8 +692,24 @@
       ]
     }
   },
+  "shrines": {
+    "//": "Portalschreine in Hoehlen (D-H32): je Zelle des Planeten (cellKm) mit Land darueber (land = Mindesthoehe m) einer in einer eigenen Halle am Gangnetz, der erste start m um den Start; candidates = versuchte Plaetze. depth = Hallenboden m unter der Oberflaeche, radius und height = der Halle (m). names = Vor- und Nachsilben (zusammen so viele wie Zellen). styles = Bauweise nach Untergrundbiom (die erste ueberall sonst), dazu gehoeren die Strukturen cave_shrine_<name>_1..3 (Zahl der Sockel). offerings = Anteil der Opferstellen (Ort offering), an denen ein Portalstein liegt.",
+    "label": "Portalschrein (Höhle)", "prefix": "Schrein im ",
+    "cellKm": 250, "candidates": 60, "land": 40, "start": [3200, 6500],
+    "depth": [55, 130], "radius": [21, 24], "height": [17, 20],
+    "offering": "offering", "offerings": 0.5,
+    "styles": [
+      {"name": "stone", "stone": "slate", "dark": "slate_dark", "light": "slate_light", "crystal": "sky_crystal_blue", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "lichen", "mossy": 0.15},
+      {"name": "crystal", "stone": "limestone", "dark": "limestone_dark", "light": "flowstone_white", "crystal": "amethyst_crystal", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "lichen", "mossy": 0.05, "biomes": ["crystal_caves", "gypsum_caves", "dripstone_caves", "glow_grotto", "sand_caves"]},
+      {"name": "root", "stone": "limestone_grey", "dark": "limestone_dark", "light": "sandstone_weathered", "crystal": "sky_crystal_teal", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "cave_moss", "mossy": 0.6, "biomes": ["root_caves", "mossy_caves", "mushroom_forest", "jungle_caves", "insect_hive"]},
+      {"name": "basalt", "stone": "basalt_grey", "dark": "basalt", "light": "granite_light", "crystal": "ember_crystal", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "ash_rock", "mossy": 0.0, "biomes": ["basalt_halls", "magma_depths", "sulfur_caves", "ash_caves", "obsidian_fields"]},
+      {"name": "ice", "stone": "gneiss_light", "dark": "gneiss_dark", "light": "ice", "crystal": "sky_crystal_white", "glow": "portal_glow", "rune": "portal_rune", "lamp": "day_crystal", "moss": "hoarfrost", "mossy": 0.5, "biomes": ["frozen_caves", "frost_basalt"]}
+    ],
+    "names": [["Echo", "Schatten", "Tropf", "Quarz", "Dunkel", "Nebel", "Raun", "Sternen", "Eisen", "Ur", "Traum", "Hohl", "Ruh", "Schein", "Wurzel", "Flüster", "Erz", "Mond", "Staub", "Glimmer"],
+      ["schacht", "grund", "gewölbe", "schlund", "stollen", "hort", "kessel", "dom", "winkel", "bruch", "kamin", "gang", "sturz", "berg", "karst", "keller", "spalt", "fels", "saal", "bau"]]
+  },
   "trails": {
-    "//": "Vorzeichen und Spurenketten (D-H30): Zeichen in den Gaengen, die zu einem Wunder fuehren. reach = Weg durch die Gaenge (m), arms = Zahl der Spuren je Wunder (zuerst zu Hoehleneingaengen, dann zu den hoechsten Enden des Gangnetzes), spacing = Abstand zweier Zeichen m [am Wunder, am fernen Ende]. signs je Wunder: structures mit # = eine je Stil des Wunders (styles), near = Faktor auf weight [fern, nah], side = Abstand von der Gangmitte in halben Gangbreiten. Wo Gaenge sich treffen, zeigt ein Kreidepfeil den Weg.",
+    "//": "Vorzeichen und Spurenketten (D-H30, D-H31): Zeichen in den Gaengen, die zu einem Wunder, einem Bergwerk (mine) oder Katakomben (catacomb) fuehren, und an Land um den Ausgang der Schmuggler (smugglers). reach = Weg durch die Gaenge (m), arms = Zahl der Spuren je Ziel (zuerst zu Hoehleneingaengen, dann zu den hoechsten Enden des Gangnetzes), spacing = Abstand zweier Zeichen m [am Wunder, am fernen Ende]. signs je Ziel (reach und arms dort ueberschreibbar): structures mit # = eine je Stil (styles; bei mine das Erz), near = Faktor auf weight [fern, nah], side = Abstand von der Gangmitte in halben Gangbreiten. Wo Gaenge sich treffen, zeigt ein Kreidepfeil den Weg.",
     "reach": 420,
     "arms": 3,
     "spacing": [13, 38],
@@ -635,7 +727,27 @@
         { "structure": "trail_sapling", "weight": 0.5, "near": [0.1, 1.8], "side": 0.7 } ] },
       "titanHand": { "label": "Spur zur Titanenhand", "styles": 3, "signs": [
         { "structure": "trail_finger_#", "weight": 0.8, "near": [0.5, 1.5], "side": 0.65 },
-        { "structure": "trail_print_#", "weight": 1.0, "side": 0.1 } ] }
+        { "structure": "trail_print_#", "weight": 1.0, "side": 0.1 } ] },
+      "mine": { "label": "Spur zum Bergwerk", "reach": 260, "arms": 2, "styles": ["iron", "copper", "silver", "gold", "tin", "coal", "lead"], "signs": [
+        { "structure": "trail_rails", "weight": 1.0, "near": [0.4, 1.7], "side": 0.05 },
+        { "structure": "trail_spoil_#", "weight": 1.0, "side": 0.7 },
+        { "structure": "trail_prop", "weight": 0.8, "side": 0.7 } ] },
+      "catacomb": { "label": "Spur zu den Katakomben", "reach": 260, "arms": 2, "signs": [
+        { "structure": "trail_candles", "weight": 1.0, "side": 0.7 },
+        { "structure": "trail_skulls", "weight": 0.7, "near": [0.3, 1.7], "side": 0.65 },
+        { "structure": "trail_grave", "weight": 0.8, "near": [1.3, 0.7], "side": 0.7 } ] },
+      "smugglers": { "label": "Zeichen der Schmuggler", "reach": 160, "arms": 3, "signs": [
+        { "structure": "trail_cairn", "weight": 1.2, "near": [1.4, 0.6] },
+        { "structure": "trail_hook", "weight": 0.8, "near": [0.5, 1.5] },
+        { "structure": "trail_cargo", "weight": 0.6, "near": [0.6, 1.4] } ] },
+      "shrine": { "label": "Spur zum Portalschrein", "styles": ["stone", "crystal", "root", "basalt", "ice"], "signs": [
+        { "structure": "trail_rune_#", "weight": 1.0, "near": [1.2, 0.8], "side": 0.7 },
+        { "structure": "trail_arch_#", "weight": 0.7, "side": 0.7 },
+        { "structure": "trail_hover_#", "weight": 0.8, "near": [0.3, 1.7], "side": 0.6 } ] },
+      "forge": { "label": "Spur zur Zwergenschmiede", "styles": 3, "signs": [
+        { "structure": "trail_slag", "weight": 1.0, "near": [0.6, 1.4], "side": 0.7 },
+        { "structure": "trail_smith", "weight": 0.8, "side": 0.65 },
+        { "structure": "trail_lamp_#", "weight": 0.6, "near": [0.4, 1.6], "side": 0.75 } ] }
     }
   },
   "places": {

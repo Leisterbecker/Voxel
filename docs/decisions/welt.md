@@ -960,7 +960,7 @@ Daten in `worldgen.json` → `shrines`):
 - **Nebenbei**: Hohlwege graben sich nicht mehr in eingeebnete Plätze (`padShare`), vorher lag vor manchen Stufen ein 1,2 m tiefes Loch.
 - Ohne Planetenkarte sind die Chunks bitgleich. Werkzeug `tools/shrines.cpp` (Plan, Prüfung aller Orte, Kameraplätze), Szene `scenes/shrines.json`,
   Konsole `shrine plan`, `find portal_shrine`, `find portal_stone_place`.
-- Offen: Schreine und Fundorte in Höhlen (caves), Leuchten und Summen der Steine, Schutz des Austritts gegen Umbauten des Spielers, Speichern.
+- Schreine und Fundorte in Höhlen: D-H32. Offen: Leuchten und Summen der Steine, Schutz des Austritts gegen Umbauten des Spielers, Speichern.
 
 ## D-G40 – Große Ruinen: Kloster, Aquädukte, zerbrochene Brücken
 - **Kloster** (`monastery`, 46 × 47 m, ein Modell): Kirche mit Seitenschiffen, Rosenfenster und drei Lanzettfenstern im Ostgiebel, Kreuzgang mit
@@ -1213,3 +1213,54 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - **Modelle** (`RarePlants.cpp`): gegabelte Bäume (Köcherbaum, Drachenbaum), Riesenbromelie, Welwitschia, Schlauchpflanzen, Walskelette, Hohlformen in Lava, Salztürme.
 - **Suche** (`docs/history/worldgen/tools/raresites.cpp`): nächste Stelle jedes seltenen Mikrobioms auf dem Planeten; erst Klima und Rauschen, dann echtes Gelände. Moore findet `tools/bogsites.cpp`.
 - Szene `scenes/rare.json`.
+
+## D-G54 – Inselberge
+- **Vorbilder**: Bornhardts in Namibia und Mosambik, der Zuckerhut, der Uluru, die Kopjes der Serengeti. Wo warmes Klima das Land tief verwittert und abträgt, bleibt der harte, kluftarme Fels stehen.
+- **Regeln** (`engine/world/Inselbergs.cpp`, `worldgen.json` → `inselbergs`): Gestein (`geology.types[].forms`: `inselbergs` für Granit und Gneis, `monoliths` für Bunt- und Quadersandstein), Jahresmittel
+  auf Meereshöhe ab etwa 14 °C, Land bis etwa 1000–1700 m. Ein weites Rauschen (26 km) macht daraus Landschaften; dort ist das übrige Relief zur Ebene abgetragen, damit die Felsen allein stehen.
+- **Vier Formen**: Kuppeln (bis vier zusammengewachsen, abgeplatzte Schalen, Klüfte mit Bäumen, Rinnen), Monolithe (gerippte Wände, gefurchter Rücken), Blockburgen aus runden Blöcken, flache
+  Walrücken. Die meisten sind klein; große bis rund 340 m sind selten.
+- **Teil des Grundgeländes** wie Vulkane (D-G33): Flüsse weichen aus, die Fernsicht zeigt sie, sie stehen auch am Meer. Dünen, Badlands, Dolinen und Felsenstädte halten Abstand (`awayFromInselberg`).
+- **Nackter Fels** (`Composed::face`): Dunkle Streifen, wo das Wasser herabläuft, helle Narben abgeplatzter Schalen, Erde nur in Klüften und Mulden. Farben aus den `stones` des Gesteins. Gesteuert über die
+  Nummern 13 bis 15 der Bodenflecken je Spalte; ein Biom darf deshalb höchstens 12 `groundPatches` haben.
+- **Biome**: Inselberg, Urwaldkuppe (Klimazonen des Regen- und Lorbeerwalds), Kuppenfuß und Fuß des Wüstenfelsens: Regen, der vom Fels läuft, nährt einen Gürtel aus Bäumen zwischen gestürzten Blöcken. 12 eigene
+  Kleinstellen (Felsbecken, Wackelstein, Feigenhain …), neue Pflanzen Felsenfeige, Bromelien, Wiederauferstehungsstrauch.
+- Suche: `docs/history/worldgen/tools/inselbergs.cpp`, Formen allein: `tools/formview.cpp` mit `insel`. Szene `scenes/inselbergs.json`.
+
+## D-G55 – Kastelle am Grenzwall
+- **Zwei Größen** (`engine/world/FortModels.cpp`), beide seit Langem verlassen und ohne Bezug zu einem Volk: Das **Kastell** (48 × 42 m) hat eine Mauer mit runden Ecken und Erdwall, vier Tore mit
+  Türmen, Straßen, Stabsgebäude mit Säulenhof, Speicher auf Pfeilern, Kommandantenhaus und Baracken. Das **Kleinkastell** (17 × 19 m) ist ein Torturm im Wall mit Hof und zwei Raumreihen.
+- **Jedes anders**: Erhaltungsgrad vom fast ganzen Bau bis zu Grundmauern. Beim Kastell steht in einem Viertel, was spätere Jahrhunderte daraus machten: Baracke, Wohnturm, Schafpferch oder Kapelle.
+- **Platzsuche** (`seekFort`): Entlang der Walllinie gewinnt die ebenste Stelle, an der der Wall fast achsenparallel läuft und noch steht. Verglichen wird das Gelände vor der Hydrologie, erst die besten
+  Stellen werden mit Wasser geprüft. Gesucht wird nur, wenn der Wall in der Nähe ist.
+- **Anschluss** (`joint`): Der Wall endet genau an der Flanke des Modells (Rechteck statt Kreis). Im Kastell gibt es weder Wall noch Graben oder Schutt des Walls.
+- **`salt` an Orten**: Der Zufall eines Ortstyps hing bisher an seinem Platz in der Liste. Neue Orte mitten in der Liste bringen jetzt eigenen Zufall mit, die übrigen bleiben, wo sie sind.
+- In der Wüste wachsen in Ruinen keine Eichen, Birken und Büsche mehr (`withers`).
+- Häufigkeit in einer Stichprobe von 80 Stellen am erhaltenen Wall: ein Kastell in jeder vierten Zelle von 4,6 km. Suche: `docs/history/worldgen/tools/borderwall.cpp` mit drittem Argument. Szene `scenes/forts.json`.
+
+## D-G56 – Versunkene Hafenstädte
+- **Idee**: Das Land ist gesunken und mit ihm eine ummauerte Stadt. Der Mauerring beginnt am Strand, läuft durch die Brandung und schließt sich auf dem Meeresgrund. Türme, Kirche und einzelne Giebel
+  ragen aus dem Wasser. Verlassen, ohne Bezug zu einem Volk.
+- **Plan statt Modell** (`engine/world/SunkenTown.cpp`, `worldgen.json` → `sunkenTowns`): Jede Spalte rechnet aus, was auf ihr steht (`townPlan`): Mauer mit Türmen und eingestürzten Strecken, Landtor und
+  Hafentor, Mole, Kirche am Markt, gewundene Gassen, Häuser vom Fundament bis zum Giebel. So folgt die Stadt ihrer Bucht in jeder Größe (190–300 m breit) und kostet keinen Speicher für Modelle.
+- **Verfall nach Lage**: In der Brandung steht am wenigsten, an Land wurden Steine geholt, im ruhigen tieferen Wasser blieb am meisten.
+- **Lage nach Regeln**: höchstens eine je 36-km-Zelle, in der flachsten Bucht ihrer Küste, mit 1,8 bis 9,5 m Wassertiefe in 130 m Abstand vom Ufer, nicht an großen Strömen und nicht im Eis. Die Suche fragt nur das Gelände vor der
+  Hydrologie (Millisekunden je Zelle) und wird abseits der Küsten nie gestellt.
+- **Bewuchs**: Moos an Land, Muscheln in Höhe der Gezeiten, Algen und Rotalgen darunter, im warmen Meer Korallen. Meeresgrund, Flora und Funde kommen unverändert von underwater; durch Mauern wächst
+  nichts, Straßen bleiben halb frei. Dazu Truhe in der Kirche, Ladung und manchmal eine Kogge an der Mole.
+- **Brandung an den Mauern** (Wunsch des Nutzers): `WorldGenerator::seaWalls` meldet, wo zwischen zwei Zellen der Brandungskarte (8 m) Mauerwerk aus dem Meer ragt; so hält auch eine 2,3 m dicke Mauer.
+  `Surf` lässt dort keine Welle durch. Wer dagegen läuft, steigt um bis zu ein Drittel, zerplatzt zu weißem Wasser mit Gischt und lässt Schaum davor zurück (`weather.json` → `surf.walls`). Über eingestürzte
+  Strecken und durch die offenen Tore laufen die Wellen hinein, im Schutz der Mauer bleibt das Wasser ruhig. Kosten: 11–16 ms je Karte, im Job. Grenzen: keine zurücklaufenden Wellen,
+  die Karte ist 8 m grob (dicht hinter der Mauer bleibt ein Rest der Welle).
+- Bis 200 km um den Start liegen 10 Städte, die nächste 66 km entfernt. Suche: `find sunken_town` oder `docs/history/worldgen/tools/sunkentowns.cpp` (zeichnet auch Stadtpläne). Szene `scenes/sunken_towns.json`.
+
+## D-G57 – Brandung prallt an Klippen auf
+- **Anlass**: Die Wellen brachen seit D-G56 an den Mauern der versunkenen Städte, an steilen Naturküsten liefen sie weiter sanft aus. Der Nutzer wollte beides gleich.
+- **Steilheit statt Biom** (`Surf::run`): Zwischen einer Wasserzelle und der Landzelle daneben (8 m) zählt nur das Gefälle, Wassertiefe plus Höhe des Ufers. Ab 0,45 beginnt der Aufprall, ab 0,9 ist er so stark wie an
+  einer Mauer (`weather.json` → `surf.cliffs`). So gilt es für jede Klippe, Schäre und breite Felstürme von selbst (schmaler als 8 m fallen durchs Raster), und Strände laufen weiter aus.
+- **Bis an den Fels**: Die erste Landzelle übernimmt Kamm, Schaum und Ankunftszeit der Zelle davor, sonst verschwände die Welle schon vor der Wand. Über tiefem Wasser taucht die Dünung kurz vor der Klippe auf.
+- **Hochschießendes Wasser** (`surfPlume` in `surfspray.glsl`, `surf.splash` = 5 m je m Wellenhöhe): Der Schaum allein war an Klippen kaum zu sehen, weil die Wellen schon auf der flachen Stufe davor brechen. Beim Aufprall
+  steigt das Wasser jetzt wie geworfen in Fontänen auf, reißt zu einem Schleier auf und fällt zurück, auch an den Mauern. Wie hart es trifft, steht in den vier untersten Bits der Ankunftszeit; kein weiterer Puffer.
+- Geschützte Fjorde und Lagunen bleiben ruhig, dort kommt keine Dünung an. `waves.walls` (0 = aus) schaltet Mauern und Klippen zusammen, `waves.splash` (0 = aus) nur das hochschießende Wasser. Grenze wie bisher: keine zurücklaufenden Wellen.
+- Gemessen (lavapipe, 640 × 360, bildfüllend vor der Klippe bei 14 m/s Wind, 5 × 15 Bilder abwechselnd aus/an): 803 gegen 828 ms je Bild, etwa 3 % mehr. Echte GPU noch nicht gemessen. Szene `brandung_klippe` in
+  `scenes/surf.json`, Bookmark `klippenbrandung`.

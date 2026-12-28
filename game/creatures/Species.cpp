@@ -166,6 +166,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             s.farSeen = h.value("farSeen", s.farSeen);
             s.siteChance = h.value("siteChance", s.siteChance);
             s.waterDistance = h.value("waterDistance", s.waterDistance);
+            s.cliff = h.value("cliff", s.cliff);
             s.mudDistance = h.value("mudDistance", s.mudDistance);
             if (h.contains("spawnSites")) s.spawnSites = ivec2(h["spawnSites"][0].get<int>(), h["spawnSites"][1].get<int>());
         }
@@ -381,6 +382,7 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
             a.nest = ja.value("nest", false);
             a.ascend = readVec2(ja, "ascend", a.ascend);
             a.hover = readVec2(ja, "hover", a.hover);
+            a.seaFlight = readVec2(ja, "seaFlight", a.seaFlight);
             for (const auto& jc : ja.value("considerations", nlohmann::json::array())) {
                 const Input in = static_cast<Input>(indexOf(INPUT_NAMES, jc.at(0).get<std::string>(), "Eingabe"));
                 Curve curve;
@@ -417,6 +419,8 @@ CreatureConfig CreatureConfig::fromJson(const nlohmann::json& j) {
         d.satiety = jd.value("satiety", d.satiety);
         d.stealth = jd.value("stealth", d.stealth);
         d.dive = jd.value("dive", d.dive);
+        d.plunge = readVec2(jd, "plunge", d.plunge);
+        d.plungeCatch = jd.value("plungeCatch", d.plungeCatch);
         d.pack = jd.value("pack", d.pack);
         d.flank = jd.value("flank", d.flank);
         if (jd.contains("overpower"))

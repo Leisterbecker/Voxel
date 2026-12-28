@@ -30,6 +30,7 @@ EnvironmentProvider (Wetter, noch neutral)      ───► │  Akustik-Sonde 
 | `engine/audio/SoundCauses.hpp` | Schnittstellen für Verursacher: `SoundEmitter`, `SoundCauseProvider`, `CauseContext` |
 | `engine/audio/AudioTypes.hpp` | Busse, `EnvironmentState` + `EnvironmentProvider` (Wetter), `AcousticState` |
 | `engine/audio/WorldSounds.*` | Verursacher der unbelebten Welt: fließendes Wasser, Höhlentropfen |
+| `engine/audio/ChamberSounds.*` | Verursacher in den Höhlenkammern: Ofen, Kristalle, Steinstämme, Fälle, Eis (D-H36) |
 | `engine/audio/Synth.*` | prozedurale Platzhalter-Klänge (`--synth-sounds`) |
 | `game/PlayerAudio.*` | Geräusche des Spielerkörpers |
 | `game/AudioTest.*` | Test ohne GPU und Audiogerät (`--audio-test`) |
@@ -106,6 +107,11 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
   aus `seepage` des Untergrundbioms (`biomes.json`) × Feuchte der Oberfläche und sinkt bei Frost. Strahlen suchen
   Deckenvoxel über Luft; ob eine Stelle tropft, hängt von ihrem Hash ab, also tropfen bei jedem Besuch dieselben
   Stellen. Jede Stelle tropft fast periodisch, unten in eine Pfütze (Plätschern) oder auf Stein (Tick).
+
+* **Kammern in den Höhlen** (`ChamberSounds`, D-H36): Ofenfeuer und Kessel der bewohnten Einsiedelei, Kristallbalken, die unter
+  Tropfen klingen, knarrende Stämme und rieselnde Asche im begrabenen Wald, kleine Fälle im Pilzgarten, arbeitendes Eis im
+  Eisgrab. Ein Job fragt `WorldGenerator::chamberVoicesNear` (45 m, alle 8 m Weg); jede Quelle nennt den Voxel, der sie
+  verursacht, und verstummt, wenn er fehlt. Ereignisse, Abstände und Tonhöhen: `sounds.json` → `chambers`.
 
 ### Wetter (Verursacher: Wetterzustand, D-W1)
 
@@ -195,7 +201,7 @@ allen Quellen. Wann und wie oft ein Tier ruft, entscheidet allein sein Verhalten
 | Fließgeräusch aus echter Strömung | Fluidsimulation (Roadmap Physik) | Strömungsgeschwindigkeit statt Gefälle des Wasserspiegels | `WaterFlowSounds` |
 | Tiere am Boden (Rehe, Wildschweine) | Fauna | Tritte je Untergrund wie beim Spieler, Rufe | `SoundEmitter` + Schritte aus `PlayerAudio` verallgemeinern |
 | NPCs, Dorfleben | NPC-Simulation | Stimmen, Arbeit (Schmiede, Holzhacken) aus deren Tätigkeit | `SoundEmitter` |
-| Feuer, Fackeln | Feuer-Simulation / Fackel-Entitäten | Knistern an der Flamme | `SoundEmitter` |
+| Feuer, Fackeln | Feuer-Simulation / Fackel-Entitäten (der Ofen der Einsiedelei knistert schon, D-H36) | Knistern an der Flamme, Klang `synth:fire_loop` | `SoundEmitter` |
 | Lava blubbern | Lava-Voxel (existieren) + Fluidsim | als Provider analog Wasser möglich; zurückgestellt, bis Lava fließt | Provider |
 | Fallender Sand/Kies, Einsturz | Physik (Roadmap) | Rieseln/Poltern aus den bewegten Voxeln | Ereignis aus der Physik |
 | Musik | Spielzustand | über Bus `music` gestreamt | Ereignis mit `"stream": true` |

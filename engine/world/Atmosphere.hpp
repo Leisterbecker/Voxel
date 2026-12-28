@@ -68,6 +68,9 @@ struct AtmosphereState {
     float seaIce = 0.0f;     // m of ice on the sea around (D-W45, world/SeaIce.hpp)
     float waterStage = 0.0f; // m the rivers stand above (rain, thaw) or below (drought) their normal level (D-W51, world/WaterStage.hpp)
     float waterMark = 0.0f;  // m the last flood reached; its silt lies there until rain and grass have taken it
+    // Signs of the weather to come (D-W53, world/WeatherForecast.hpp): air pressure at sea level (hPa), its change in three hours, and
+    // how far the flowers of the meadows have closed (at night, before rain).
+    float pressure = 1013.0f, pressureTrend = 0.0f, flowersShut = 0.0f;
     float seaIceOpen = 0.0f; // 0 = closed sheet .. 1 = open water between the last floes
 };
 
@@ -102,6 +105,7 @@ struct FrontProfile {
 class WeatherSim;
 class Orography;
 class SandStorm;
+class Hurricanes;
 
 class WeatherController {
 public:
@@ -120,6 +124,9 @@ public:
     const AtmosphereState& base() const { return current_; }
     // The gale of a sandstorm at the observer (D-W42), on top of the weather from any source.
     void setSandStorm(const SandStorm* s) { sand_ = s; }
+    // Hurricanes (D-W54): the simulation applies them itself, here for weather from any other source (tests).
+    void setHurricanes(Hurricanes* h);
+    Hurricanes* hurricanes() const { return hurricanes_; }
     void useSimulation() { if (sim_) source_ = Source::Simulation; }
     void setGroundAltitude(float meters) { groundAltitude_ = meters; }
     // Observer position (world xz, m): with the simulation, fronts reach it later the further downstream it is.
@@ -165,6 +172,7 @@ private:
     AtmosphereState current_, local_; // the region's weather, at the observer with the terrain's effects
     const Orography* oro_ = nullptr;
     const SandStorm* sand_ = nullptr;
+    Hurricanes* hurricanes_ = nullptr;
     void updateLocal();
     bool initialized_ = false;
     WeatherSim* sim_ = nullptr;

@@ -499,6 +499,18 @@ bool GreatRivers::nearestChannel(dvec2 p, const std::vector<int>& list, float mi
     return out.a != nullptr;
 }
 
+vec2 GreatRivers::currentAt(dvec2 p, float stage) const {
+    const std::vector<int>* list = enabled_ ? riversAt(p) : nullptr;
+    Near c;
+    if (!list || !nearestChannel(p, *list, 0.0f, c) || c.a->kind == Oxbow) return vec2(0.0f);
+    const vec2 ab = c.b->pos - c.a->pos;
+    const float half = std::max(c.half(0.0f), 1.0f), q = std::abs(c.side) / half, tidal = glm::mix(c.a->tidal, c.b->tidal, c.t);
+    // Fastest over the deep middle; a flood takes the banks along, and the tide holds the mouth up.
+    const float over = smoothstep(0.35f, 1.2f, 0.8f * stage);
+    const float across = q < 1.0f ? 1.0f - 0.65f * q * q : 0.35f * std::exp(-(q - 1.0f) * half / glm::mix(0.6f, 0.5f * half + 5.0f, over));
+    const float speed = std::clamp(0.55f + 0.09f * std::pow(std::max(glm::mix(c.a->flow, c.b->flow, c.t), 0.0f), 0.25f), 0.5f, 1.6f) * (1.0f - 0.55f * tidal);
+    return ab / std::max(glm::length(ab), 1e-3f) * (across * speed * (stage > 0.0f ? 1.0f + 0.5f * stage : 1.0f + 0.4f * stage));
+}
 float GreatRivers::levelAt(dvec2 p, float minHalf) const {
     const std::vector<int>* list = enabled_ ? riversAt(p) : nullptr;
     Near c;

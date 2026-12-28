@@ -17,7 +17,9 @@ constexpr double SAMPLE_M = 8.0;   // raster; micro-biome patches are 50-100 m w
 constexpr double DRY_MARGIN_M = 0.1;
 // Structures (D-T10): placements come from generator columns, which cost far more per area than map samples.
 constexpr double STRUCTURE_TILE_M = 64.0, SMALL_STRUCTURE_TILE_M = 32.0, STRUCTURE_MAX_RADIUS_M = 400.0;
+constexpr double TOWN_TILE_M = 12000.0, TOWN_RADIUS_M = 400000.0; // drowned towns (D-G56) are rare and cheap to ask for
 constexpr double ORE_TILE_M = 160.0, ORE_MAX_RADIUS_M = 2400.0;
+constexpr double CHAMBER_TILE_M = 400.0, CHAMBER_MAX_RADIUS_M = 6000.0;
 
 std::string lowerAscii(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -43,8 +45,11 @@ std::vector<SearchTarget> searchTargets(const WorldGenerator& gen) {
     for (size_t i = 0; i < wonders.size(); ++i) out.push_back({SearchTarget::Kind::Wonder, static_cast<int>(i), wonders[i].first, wonders[i].second, {}});
     const auto seaCaves = gen.seaCaveKinds(); // D-H23
     for (size_t i = 0; i < seaCaves.size(); ++i) out.push_back({SearchTarget::Kind::SeaCave, static_cast<int>(i), seaCaves[i].first, seaCaves[i].second, {}});
+    if (const std::string town = gen.sunkenTownLabel(); !town.empty()) out.push_back({SearchTarget::Kind::Town, 0, "sunken_town", town, {}}); // D-G56
     const auto ores = gen.oreKinds(); // D-H25
     for (size_t i = 0; i < ores.size(); ++i) out.push_back({SearchTarget::Kind::Ore, static_cast<int>(i), ores[i].first, ores[i].second, {}});
+    const auto chambers = gen.chamberKinds(); // D-H34
+    for (size_t i = 0; i < chambers.size(); ++i) out.push_back({SearchTarget::Kind::Chamber, static_cast<int>(i), chambers[i].first, chambers[i].second, {}});
     const StructureLibrary& lib = gen.structureLibrary();
     const size_t first = out.size();
     for (size_t i = 0; i < lib.count(); ++i)
@@ -92,9 +97,17 @@ void WorldSearch::start(const WorldGenerator& gen, const SearchTarget& target, d
         tileVox_ = std::max<i64>(1, std::llround((structureLevel_ == 0 ? SMALL_STRUCTURE_TILE_M : STRUCTURE_TILE_M) / vs));
         maxRadiusM_ = std::min(maxRadiusM_, STRUCTURE_MAX_RADIUS_M);
     }
+    if (target.kind == SearchTarget::Kind::Town) {
+        tileVox_ = std::max<i64>(1, std::llround(TOWN_TILE_M / vs));
+        maxRadiusM_ = std::max(maxRadiusM_, TOWN_RADIUS_M);
+    }
     if (target.kind == SearchTarget::Kind::Ore) { // deposits (D-H25) are small, and there are many of them
         tileVox_ = std::max<i64>(1, std::llround(ORE_TILE_M / vs));
         maxRadiusM_ = std::min(maxRadiusM_, ORE_MAX_RADIUS_M);
+    }
+    if (target.kind == SearchTarget::Kind::Chamber) { // laying out a cell takes a while, and most kinds are near
+        tileVox_ = std::max<i64>(1, std::llround(CHAMBER_TILE_M / vs));
+        maxRadiusM_ = std::min(maxRadiusM_, CHAMBER_MAX_RADIUS_M);
     }
     tileX_ = static_cast<i64>(std::floor(from.x / static_cast<double>(tileVox_)));
     tileZ_ = static_cast<i64>(std::floor(from.z / static_cast<double>(tileVox_)));
@@ -211,6 +224,50 @@ void WorldSearch::submitRing() {
                                 if ((hideout ? !w.cave->hideout : static_cast<int>(w.cave->kind) != kind) || w.cave->origin.x < x0 || w.cave->origin.x >= x0 + size || w.cave->origin.z < z0 || w.cave->origin.z >= z0 + size) continue;
                                 const dvec2 d(w.cave->origin.x - from.x, w.cave->origin.z - from.z);
                                 if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, hideout ? w.hideout : w.entry, hideout ? g->seaCaveKinds()[4].second : w.label};
+                            }
+                            std::lock_guard lock(sh->mutex);
+                            if (best.d2 < sh->dry.d2) sh->dry = best;
+                        }
+                        sh->pending--;
+                    },
+                    "Suche");
+                continue;
+            }
+            if (target_.kind == SearchTarget::Kind::Chamber) {
+                jobs_.submit(
+                    -1.0f,
+                    [sh = shared_, g = gen_, x0, z0, size = tileVox_, from = from_, kind = target_.biome] {
+                        if (!sh->cancelled) {
+                            VOX_PROFILE_SCOPE("Suche: Kammer-Kachel");
+                            // As deep as one gets on foot, or around a player who is deeper than that.
+                            const double half = 0.5 * static_cast<double>(size), v = 1.0 / g->voxelSize();
+                            const double top = static_cast<double>(g->surfaceAt(x0 + size / 2, z0 + size / 2).height) + 50.0 * v, low = std::min(top - 650.0 * v, from.y - 250.0 * v);
+                            std::vector<ChamberInfo> found;
+                            g->chambersNear(dvec3(static_cast<double>(x0) + half, 0.5 * (top + low), static_cast<double>(z0) + half), dvec3(half, 0.5 * (top - low), half), found);
+                            Best best;
+                            for (const ChamberInfo& w : found) {
+                                if (w.chamber->type != kind) continue;
+                                const dvec2 d(w.entry.x - from.x, w.entry.z - from.z);
+                                if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, w.entry, w.label};
+                            }
+                            std::lock_guard lock(sh->mutex);
+                            if (best.d2 < sh->dry.d2) sh->dry = best;
+                        }
+                        sh->pending--;
+                    },
+                    "Suche");
+                continue;
+            }
+            if (target_.kind == SearchTarget::Kind::Town) {
+                jobs_.submit(
+                    -1.0f,
+                    [sh = shared_, g = gen_, x0, z0, size = tileVox_, from = from_] {
+                        if (!sh->cancelled) {
+                            VOX_PROFILE_SCOPE("Suche: Staedte-Kachel");
+                            Best best;
+                            for (const auto& t : g->sunkenTownsNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + size), static_cast<double>(z0 + size))) {
+                                const dvec2 d(t.position.x - from.x, t.position.z - from.z);
+                                if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, dvec3(t.position.x, g->surfaceAt(t.position.x, t.position.z).height, t.position.z), t.label};
                             }
                             std::lock_guard lock(sh->mutex);
                             if (best.d2 < sh->dry.d2) sh->dry = best;

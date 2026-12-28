@@ -486,3 +486,52 @@ Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
   Seefedern, Asselspinnen, Dreifußfische.
 - Bilder in diesen Tiefen sind ohne Laterne fast schwarz (D-U11).
 Testszene `scenes/sponges.json`.
+
+## D-U30 – Methanquellen
+Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
+- **Vierte Auflage** (`sea.overlays`): flacher Hang und Tiefseeboden (`hang`, `tiefsee`) werden zwischen 400 und 3000 m (weicher Rand 80 m)
+  zu 7 % in Flecken von 900 m zum Charakter `methanquelle` (Gewicht 0, jede Temperatur): Schlick mit weißen und orangen Bakterienmatten,
+  graue Karbonatkrusten (neue Materialien `seep_carbonate`, `bacteria_mat_orange`), flache Buckel (`reef` 0,8 m auf 10 m).
+- **Röhrenwurm-Büsche** (Lamellibrachia, neuer Generator `uw_seep_tubeworms`): Karbonatbuckel mit Matte am Fuß, 14–34 dünne, helle Röhren,
+  ein Teil mit roter Kieme. **Muschelbänke** (`uw_seep_mussels`, Generator `uw_mussel_bed` mit hellen Farben) und **Muschelfelder**
+  (`uw_seep_clams`, Generator `uw_scallops`). Dazu Seegurken, Riesenasseln, Asselspinnen. Neue Strukturen am Ende von `structures.json`.
+- Aufsteigende Gasblasen wären Sache von rendering (wie die Blasensäulen D-R23).
+Testszene `scenes/seeps.json`.
+
+## D-U31 – Gasaustritte der Methanquellen
+Vom Nutzer gewählt (Wünsche an rendering): Damit rendering Gasblasen über den Methanquellen (D-U30) aufsteigen lassen kann, sagt underwater,
+wo Gas austritt.
+- `WorldGenerator::seepVentsNear(center, radius, out)` (`UnderwaterSeeps.cpp`) liefert Punkte auf dem Grund (`SeepVent`: `at` in Voxeln,
+  Blasen je Sekunde `rate`, `seed`). Je Zelle von `cell` m ein Kandidat; ein Austritt, wo die Zelle gezogen wird (`share`) und der Grund
+  der Charakter `methanquelle` ist, mindestens `inside` tief in ihm. Reine Funktion des Seeds.
+- Daten `underwater.json` → `sea.seepVents` (6-m-Zellen, 35 %, Stärke 1–5 Blasen/s, kräftige selten).
+- An der Testszene `scenes/seeps.json`: 9 Austritte im Umkreis von 16 m, 38 in 40 m; eine Abfrage 0,1 ms (die erste baut die
+  Hydrologie-Kacheln). Werkzeug `docs/history/underwater/tools/ventfind.cpp`.
+- Die Blasen selbst zeichnet rendering (`game/Bubbles`, D-R23); gemeinsame Datei: nur die Deklaration in `WorldGenerator.hpp`.
+
+## D-U32 – Vulkangrund
+Letzte Idee aus der alten Liste (Gründe um Vulkaninseln), vom Nutzer gewählt.
+- **Fünfte Auflage** (`sea.overlays`) mit neuem Feld `rocks`: Sie gilt nur über diesen Gesteinen der Gesteinskarte (D-G32), mit weichem Rand,
+  wo die Provinzen ineinander übergehen (Anteil der Gesteine aus `rockMix`). Über Basalt werden Fels-, Sand- und Mischgrund, Lagune und
+  Korallengarten bis 220 m (weicher Rand 40 m) zu 90 % zum Charakter `vulkangrund` (Gewicht 0). Saumriffe und Barriereriffe (D-U16) und das
+  Eismeer bleiben: In der Polarszene hätte der Vulkangrund sonst den gestrandeten Eisberg und ein Wrack verdrängt.
+- **Grund**: schwarzer Sand (`sand_black`, wie die Strände der Basaltküsten), Lava- und Basaltflecken, unruhige Buckel (`reef` 1,2 m auf 8 m).
+  Keine neuen Materialien.
+- **Neue Strukturen** am Ende von `structures.json`: Kissenlava `uw_pillow_lava` (neuer Generator: gehäufte Lavasäcke mit schwarzer
+  Kruste, grau verwittert, mit Querrissen), Lavabrocken `uw_lava_blocks` (Generator `rock`), Säulenstümpfe `uw_basalt_columns` (Generator
+  `basalt_columns`, 1,2–3,5 m, Kalkrotalgen und Tang statt Moos).
+- **Bewuchs**: Seeigel und Anemonen überall, Tang und Rotalgen im kühlen Wasser, Korallen auf der Lava im warmen (Flora-Felder
+  `temperatureMin`/`temperatureMax`). Wracks, Treibgut und versunkene Säulenhallen kommen auch hier vor.
+- Prüfung: `scenecheck` über 13 Meeresszenen: Nur die Polarszene lag über Basalt; nach dem Ausnehmen des Eismeers ändert sich keine
+  Aufnahme. Werkzeug `docs/history/underwater/tools/volcfind.cpp` sucht Basaltschelfe; die nächsten liegen ≈ 146 km vom Start entfernt.
+Testszene `scenes/volcanic_sea.json`.
+
+## D-U33 – Lavafinger
+Vom Nutzer gewählt. Wo Lava ins Meer lief, hinterlässt sie Rücken, die vom Ufer den Hang hinab laufen.
+- Neues Feld `fingers` je Meeres-Charakter (`height`, `spacing`, `width`, `share`, `scale`; Längen in m), im Vulkangrund: 2,5 m hoch, alle 35 m,
+  in der Hälfte der Gegend (Flecken von 500 m). Die Richtung ist das Gefälle der Planetenkarte.
+- **Fallstrick:** Eine Richtung, die sich von Spalte zu Spalte auch nur leicht dreht, verschiebt die Rücken mal den großen Weltkoordinaten um
+  Meter: Es entstanden einzelne Spitzen alle 4 m statt Rücken. Darum hat jede Ecke eines 400-m-Rasters eine feste Richtung und einen eigenen
+  Ursprung, die Rücken der vier Ecken um eine Spalte werden überblendet. Wer Muster nach einer Richtung ausrichtet, macht es ebenso.
+- Geprüft mit einem Höhenschnitt quer zum Hang (`charline`-Werkzeug im Chat): breite Rücken bis ≈ 2,5 m, keine Spitzen mehr.
+

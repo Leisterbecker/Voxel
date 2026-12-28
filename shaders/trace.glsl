@@ -853,6 +853,10 @@ vec3 materialAlbedo(uint m, ivec3 absVoxel, vec3 worldMeters) {
             mat.params.z = 0.0;
         }
     }
+    if (A.signs.x > 0.0 && (uint(mat.params.y) & MAT_CLOSES) != 0u) { // closed blossoms (D-W53): the green outside of the petals shows, plant after plant
+        float shut = smoothstep(0.0, 0.5, A.signs.x * 1.5 - valueNoise2(worldMeters.xz * 2.3 + 5.1));
+        c = mix(c, mix(vec3(0.16, 0.24, 0.07), c, 0.06 + 0.16 * hashF(absVoxel + 71)), shut);
+    }
     c *= 1.0 + mat.color.w * (hashF(absVoxel) - 0.5) * 2.0;
     float tint = mat.params.z;
     if (tint > 0.0) {

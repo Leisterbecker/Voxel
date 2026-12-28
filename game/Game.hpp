@@ -1,4 +1,5 @@
 #pragma once
+#include "Barometer.hpp"
 #include "Bubbles.hpp"
 #include "AssetWatcher.hpp"
 #include "Console.hpp"
@@ -32,6 +33,7 @@
 #include "render/Sky.hpp"
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
+#include "world/Hurricane.hpp"
 #include "world/BodyClimate.hpp"
 #include "world/AfterRain.hpp"
 #include "world/Avalanche.hpp"
@@ -45,8 +47,11 @@
 #include "world/WeatherSim.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
+#include "RiverDrift.hpp"
 #include "world/DuneMotion.hpp"
+#include "world/RiverFlow.hpp"
 #include "world/SandPlumes.hpp"
+#include "world/Surf.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
 #include "world/WorldMap.hpp"
@@ -241,11 +246,34 @@ private:
     Heat::Soil dustSoil(dvec2 xz) const;
     SandStorm sandStorm_; // in dry country (D-W42)
     DuneMotion duneMotion_; // wandering dunes (D-G51)
+    Surf surf_; // breakers on reefs and beaches (D-R33)
     SandPlumes sandPlumes_; // sand blowing off their crests (D-G52)
     double duneClock_ = -1.0; // game days at the last update
     void updateDunes(float dt);
     void updateWaterStage(); // D-W51
     bool waterStageKnown_ = false;
+    // Current of the rivers (D-W52, RiverGame.cpp).
+    RiverFlow riverFlow_;
+    RiverDrift riverDrift_;
+    struct {
+        vec2 flow{0.0f}; // m/s
+        float depth = 0.0f, grip = 0.0f;
+    } riverHere_; // at the player's feet
+    bool driftForced_ = false;
+    void initRiver();
+    void updateCurrent();
+    void updateRiver(const dvec3& eye, float dt);
+    void registerRiverCommands();
+    // Hurricanes (D-W54), HurricaneGame.cpp
+    Hurricanes hurricanes_;
+    Hurricanes::Here hurricaneHere_;
+    Hurricanes::Shape hurricaneShape_;
+    const PlanetMap* hurricanePlanet_ = nullptr;
+    float stormPush_ = 1.0f;
+    void bindHurricanes();
+    void updateHurricane();
+    void updateStormPush();
+    void registerHurricaneCommands();
     Tornado tornado_;     // in severe thunderstorms, waterspouts over the sea (D-W43)
     Tornado::Ground tornadoGround(dvec2 xz) const;
     Tornado::Place tornadoPlace() const;
@@ -317,6 +345,12 @@ private:
         u32 flags = 0;          // of the water at the surface (MAT_FREEZES / MAT_FLOWS)
         float iceLight = 1.0f;  // share of the daylight coming through its ice and snow (D-R23)
     } waterView_;
+    struct {
+        dvec3 at{1e18};
+        std::vector<WorldGenerator::BlueHole> near;
+    } shaft_;
+    float shaftShade_ = 1.0f; // how much the walls of a blue hole darken the water in it (D-R34), 0 = off
+    void writeShaft(FrameUniforms& u, i64vec3 origin, const dvec3& eye);
     Bubbles bubbles_; // air bubbles under water (D-R23)
     Bubbles::Frame bubbleFrame(const dvec3& eye, float time) const;
     float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off
@@ -440,6 +474,8 @@ private:
     MaterialId emberMat_ = AIR, ashMat_ = AIR;
     double survivalClock_ = 0.0;
     u32 nextFireId_ = 1;
+    BarometerRules barometerRules_; // D-W53
+    u32 nextBarometerId_ = 1;
     void initSurvival();
     void applySurvivalEffects();   // after the skill bonuses: slower when freezing or overheated
     void updateSurvival(float dt); // after the physics step: harm, death, fires
@@ -450,6 +486,17 @@ private:
     void dieNow(player::Harm cause);
     void updateDying(float dt);
     void updateFires(float dt);
+    std::optional<dvec3> groundAhead(double meters) const; // where something is built: solid ground before the player (voxels)
+    void clearPlants(dvec3 base, double radius, double height); // m; grass and flowers there go
+    // Weather glass (D-W53), BarometerGame.cpp
+    void initBarometer();
+    bool canBuildBarometer() const;
+    std::string barometerCost(bool have) const;
+    bool buildBarometer();
+    void readBarometer(entt::entity self);
+    void removeBarometer(entt::entity self);
+    void drawBarometerCrafting();
+    void appendBarometers(std::vector<VoxelInstance>& out);
     bool buildCampfire();
     void useCampfire(entt::entity fire);
     void setFireEmbers(const player::Campfire& f, bool lit);

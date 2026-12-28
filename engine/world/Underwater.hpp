@@ -57,6 +57,8 @@ struct UnderwaterDef {
         // Polar sea (D-U12): furrows ploughed by grounded icebergs (long grooves, voxels deep, along a slowly turning
         // direction).
         float scour = 0.0f, scourScale = 300.0f, scourWidth = 0.1f;
+        // Lava fingers (D-U33): ridges running down the slope out to sea (direction from the planet map), voxels.
+        float finger = 0.0f, fingerSpacing = 400.0f, fingerWidth = 0.35f, fingerShare = 0.5f, fingerScale = 6000.0f;
         // Fringing reef (Saumriff): the bed shallower than `fringeEdge` is built up to a reef flat at `fringeCrest`
         // (a shallow moat behind the crest), dropping at `fringeWall` times the slope back to the old bed; grooves
         // (ridged noise) cut sand channels into the edge. Voxels.
@@ -117,6 +119,7 @@ struct UnderwaterDef {
         u64 replace = 0;
         float share = 0.0f, scale = 6000.0f, minDepth = -1e30f, maxDepth = 120.0f, depthFade = 30.0f;
         u64 seed = 0;
+        std::vector<u8> rock; // per rock type of the rock map (D-G32): 1 = here; empty = over any rock (D-U32)
     };
     std::vector<Overlay> overlays;
     // River mouths (D-U23): a brackish character in a plume in front of every river that reaches the sea; the plume
@@ -217,6 +220,17 @@ struct UnderwaterDef {
         Karst karst;
     };
     BlueHoles blueHoles;
+    // Gas vents of the methane seeps (D-U31, UnderwaterSeeps.cpp): points the rendering area lets bubbles rise from.
+    // One hashed candidate per cell; it is a vent where the floor is the seep character, well inside it. Voxels unless noted.
+    struct SeepVents {
+        bool enabled = false;
+        int character = -1;      // sea character of the seeps
+        double cell = 60.0;      // grid of candidates
+        float share = 0.35f;     // of the cells that carry a vent
+        float inside = 0.3f;     // at least this far inside the seep character (0 border … 1 well inside)
+        vec2 rate{1.0f, 4.0f};   // bubbles per second of one vent (strong vents are rare)
+    };
+    SeepVents seepVents;
     // Result of WorldGenerator::reefSite: what a reef system makes of a column of the warm sea.
     struct ReefSite {
         float target = 1e30f;                   // voxels below the surface the bed is raised to (1e30 = nothing)

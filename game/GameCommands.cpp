@@ -236,6 +236,8 @@ void Game::registerCommands() {
                      log::info("Wellen: Wind {:.1f} m/s, freies Wasser windaufwaerts {:.0f} m, Wellen {:.2f} m hoch und {:.1f} m lang | Wasser auf {:.0f} % der Karte",
                                wind, fetch, Waves::height(wind, fetch), Waves::length(wind, fetch),
                                100.0 * static_cast<double>(cells) / static_cast<double>(std::max<size_t>(wavesWater_.size(), 1)));
+                     if (const auto m = surf_.map()) log::info("Brandung (D-R33): Duenung des offenen Meeres {:.1f} m, hoechste Welle ringsum {:.1f} m", m->swell, m->highest);
+                     else log::info("Brandung (D-R33): keine in der Naehe");
                  });
     c.addCommand("night", "night [meteor [hold]]", "Nachthimmel (D-W41): Mondphase, naechster Voll- und Neumond, Sternschnuppen; meteor laesst eine in Blickrichtung fallen",
                  [this](const Args& a) {
@@ -292,7 +294,9 @@ void Game::registerCommands() {
                   duneMotion_.perDay * duneMotion_.rate(wind), wind, generator_->movingSand(p.x, p.z), world_->stats().staleChunks);
     });
     registerBodyCommands();
+    registerHurricaneCommands();
     registerAvalancheCommands();
+    registerRiverCommands();
     c.addCommand("tornado", "tornado [entfernung_m [richtung_grad]] [hold] | end", "Wirbelsturm, ueber Wasser eine Wasserhose (D-W43): Zahlen setzen einen, hold haelt ihn dort fest",
                  [this](const Args& a) {
                      const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
@@ -354,6 +358,20 @@ void Game::registerCommands() {
                      if (a.size() <= 1)
                          for (int i = 0; i < PhenologyProfile::SIZE; ++i)
                              line(climateDatum_ + pp.bandBase + pp.bandStep * static_cast<float>(i));
+                 });
+    c.addCommand("forecast", "forecast [flash <km> [richtung_grad] [hold]]",
+                 "Wetter vorhersehen (D-W53): Luftdruck und Aussicht auf den kommenden Tag; flash zeigt das Wetterleuchten eines fernen Gewitters (Tests)",
+                 [this](const Args& a) {
+                     if (a.size() > 2 && a[1] == "flash") {
+                         const float dir = glm::radians(a.size() > 3 ? std::stof(a[3]) : 270.0f);
+                         sky_.forceFarFlash({vec2(std::sin(dir), -std::cos(dir)), std::stof(a[2]) * 1000.0f}, a.size() > 4 && a[4] == "hold");
+                         return;
+                     }
+                     const WeatherSim* sim = weather_.simulation();
+                     if (!sim || !sim->loaded()) return log::info("Keine Wettersimulation");
+                     const WeatherOutlook o = sim->outlook();
+                     log::info("{}{}", pressureText(o), weather_.source() == WeatherController::Source::Simulation ? "" : " (die Simulation bestimmt das Wetter gerade nicht)");
+                     for (const std::string& line : outlookText(o, hour_)) log::info("  {}", line);
                  });
     c.addCommand("weather", "weather [sim|schedule|<voreinstellung>|day <n>]",
                  "Wetterquelle waehlen oder Zustand der Simulation anzeigen (Tag, Jahreszeit, Lage, Temperatur, Boden)",
@@ -702,6 +720,7 @@ void Game::registerCommands() {
     c.bindFloat("renderer.portalWarp", "Verzerrung der Portalreise festhalten (Tests; -1 = nach der Reise)", portalView_.warpTest, -1.0f, 1.0f);
     c.bindFloat("renderer.waterFx.bubbles", "Luftblasen unter Wasser: Haeufigkeit der Ketten vom Grund (0 = keine Blasen)", bubbles_.density, 0.0f, 3.0f);
     c.bindFloat("renderer.waterFx.glimmer", "Schimmer des Wassers in Hoehlen (0 = aus)", caveGlimmer_, 0.0f, 5.0f);
+    c.bindFloat("renderer.waterFx.shaftShade", "Blaue Loecher: Verdunkelung des Wassers im Schacht (0 = aus)", shaftShade_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.specks", "Schwebeteilchen unter Wasser: Anteil der 0,5-m-Zellen (0 = aus)", waterSpecks_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,
                 0.0f, 5.0f);
@@ -746,6 +765,10 @@ void Game::registerCommands() {
         c.bindFloat("heat.devils", "Staubwirbel in der Mittagshitze (0 = aus, D-W38)", heat_.params.devils, 0.0f, 10.0f);
         c.bindFloat("sandstorm.strength", "Dichte der Sandstuerme (0 = keine, D-W42)", sandStorm_.params.strength, 0.0f, 5.0f);
         c.bindFloat("sandstorm.perDay", "Sandstuerme je Tag, wo es am trockensten ist (D-W42)", sandStorm_.params.perDay, 0.0f, 20.0f);
+        c.bindFloat("waves.surf", "Brandung an Riffen und Straenden (0 = aus, D-R33)", surf_.params.strength, 0.0f, 3.0f);
+        c.bindFloat("waves.walls", "Aufprall der Brandung an Mauern und Klippen (0 = aus, gilt ab der naechsten Karte, D-G57)", surf_.params.walls, 0.0f, 1.0f);
+        c.bindFloat("waves.splash", "Hoehe der Gischt an Mauern und Klippen je m Welle (0 = aus, D-G57)", surf_.params.splash, 0.0f, 8.0f);
+        c.bindFloat("waves.swell", "Hoehe der Duenung bei Windstille (m, D-R33)", surf_.params.swell, 0.0f, 5.0f);
         c.bindFloat("dunes.plumes", "Sandfahnen an den Kaemmen der Duenen (0 = aus, D-G52)", sandPlumes_.params.strength, 0.0f, 5.0f);
         c.bindFloat("dunes.perDay", "Weg der Wanderduenen je Tag bei gewoehnlichem Wind in m (0 = sie stehen, D-G51)", duneMotion_.perDay, 0.0f, 200.0f);
         c.bindFloat("sandstorm.drift", "Sandschlieren am Boden bei starkem Wind (0 = aus, D-W42)", sandStorm_.params.drift, 0.0f, 5.0f);
@@ -767,6 +790,7 @@ void Game::registerCommands() {
         c.bindFloat("orography.rainDown", "Absinken, das den Regen austrocknet (m)", op.rainDown, 1.0f, 5000.0f, refresh);
     }
     c.bindFloat("sky.moonPhase", "Mondphase: 0 Neumond, 0.5 Vollmond (-1 = nach dem Kalender, D-W41)", sky_.moonOverride, -1.0f, 1.0f);
+    c.bindFloat("sky.sheetLightning", "Wetterleuchten ferner Gewitter: Helligkeit (0 = aus, D-W53)", sky_.sheetLightning, 0.0f, 5.0f);
     c.bindFloat("sky.milkyWay", "Milchstrasse: Helligkeit (0 = aus, D-W41)", sky_.nightSky.milkyWay, 0.0f, 5.0f);
     c.bindFloat("sky.starlight", "Sternenlicht am Boden in mondlosen Naechten (hoeher = hellere Naechte, D-W41)", sky_.nightSky.starlight, 0.0f, 0.2f);
     c.bindFloat("sky.meteors", "Sternschnuppen: Faktor auf die Haeufigkeit (0 = aus, D-W41)", sky_.nightSky.meteors, 0.0f, 20.0f);

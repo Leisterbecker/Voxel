@@ -1,5 +1,6 @@
 #include "world/WeatherSim.hpp"
 
+#include "world/Hurricane.hpp"
 #include "world/Orography.hpp"
 #include "world/Planet.hpp"
 #include "world/WaterStage.hpp"
@@ -174,10 +175,20 @@ void WeatherSim::load(const nlohmann::json& j, const std::vector<WeatherPreset>&
         g.monsoon = r.value("monsoon", false);
         regimes_.push_back(g);
     }
+    if (j.contains("signs")) { // D-W53
+        const auto& g = j.at("signs");
+        auto pair = [&](const char* key, vec2& v) { if (g.contains(key)) v = vec2(g.at(key).at(0).get<float>(), g.at(key).at(1).get<float>()); };
+        pair("lullHours", lullHours_);
+        pair("clearHours", clearHours_);
+        pair("shutHours", shutHours_);
+        lullCalm_ = g.value("lull", lullCalm_);
+        clearAir_ = g.value("clearAir", clearAir_);
+    }
     if (regimes_.empty()) throw std::runtime_error("weather.json simulation: no regimes");
     climate_ = defaultClimate_;
     setClimate(defaultClimate_);
     segments_.clear();
+    outlook_.at = -1e9;
     time_ = -1e9;
 }
 
@@ -336,6 +347,18 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
         s.cloudCumulus *= 1.0f - 0.7f * sheet;
         s.cloudDensity = std::max(s.cloudDensity, 0.6f * sheet);
     }
+    // Signs of what is coming (D-W53): the air clears before rain, distant hills look near; the wind drops before a cold front.
+    if (nextSeg) {
+        const float ahead = static_cast<float>(nextSeg->start - ts);
+        const AtmosphereState& next = presets_[regimes_[nextSeg->regime].preset].state;
+        if (std::max(next.rain, next.snow) > 0.2f && std::max(s.rain, s.snow) < 0.2f)
+            s.hazeDensity *= 1.0f - clearAir_ * smoothstepf(clearHours_.x, clearHours_.y, ahead);
+        if (regimes_[nextSeg->regime].front == 2) {
+            const float lull = smoothstepf(lullHours_.x, lullHours_.y, ahead) * smoothstepf(0.0f, 0.12f, ahead);
+            s.windSpeed *= 1.0f - lullCalm_ * lull;
+            s.windGust *= 1.0f - 0.8f * lull;
+        }
+    }
     // Cold front: a wall of towering clouds with a squall line at the leading edge.
     const float wall = coldFront && wallHours_ > 0.0f
                            ? smoothstepf(0.0f, 0.25f * wallHours_, since) * (1.0f - smoothstepf(0.4f * wallHours_, wallHours_, since))
@@ -422,6 +445,12 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     return s;
 }
 
+AtmosphereState WeatherSim::airHere(double t) {
+    AtmosphereState s = air(t, frontShiftHours(observer_));
+    if (hurricanes_) hurricanes_->apply(s, observer_, t);
+    return s;
+}
+
 AtmosphereState WeatherSim::atObserver(AtmosphereState s) const {
     if (oro_ && oro_->active()) Orography::apply(s, oro_->liftAt(observer_), oro_->params);
     return s;
@@ -505,7 +534,7 @@ void WeatherSim::updateSeaField(double t) {
 }
 
 void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
-    const AtmosphereState a = atObserver(air(t, frontShiftHours(observer_)));
+    const AtmosphereState a = atObserver(airHere(t));
     const float dt = static_cast<float>(dtHours);
     stepFrost(t, dt, a);
     sea_.step(seaParams_, a.temperature + lapse_ * climate_.elevation, a.windSpeed, seaDays(dtHours));
@@ -588,7 +617,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
         highSnow_ = 0.0f;
         drought_ = 0.0f;
         quick_ = slow_ = springs_ = 1.0f, mark_ = 0.0f;
-        tAvg_ = air(std::max(t - spin, 0.0), frontShiftHours(observer_)).temperature;
+        tAvg_ = airHere(std::max(t - spin, 0.0)).temperature;
         frost_.fill(0.0f, 0.0f, 0.0f);
         for (int i = 0; i < FrostProfile::SIZE; ++i)
             water_[i] = std::max(tAvg_ - lapse_ * (frost_.base + frost_.step * static_cast<float>(i)), 0.0f);
@@ -603,7 +632,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
     frost_.sea.open = sea_.open;
     time_ = t;
     groundAltitude_ = groundAltitude;
-    state_ = air(t, frontShiftHours(observer_));
+    state_ = airHere(t);
     state_.wetness = wet_;
     state_.snowCover = snow_;
     state_.hailCover = hailCover_;
@@ -621,6 +650,22 @@ void WeatherSim::advance(double t, float groundAltitude) {
     // Freezing level of the last days: above it the ground keeps snow (mountains white while the valley is green).
     state_.snowLine = tAvg_ > 0.0f ? tAvg_ / std::max(lapse_, 1e-4f) : -1000.0f;
     state_.snowLineCover = highSnow_;
+    const double shift = frontShiftHours(observer_);
+    if (std::abs(t - outlook_.at) >= 0.25 || std::abs(shift - outlookShift_) > 0.1 || std::abs(groundAltitude - outlook_.altitude) > 60.0f) {
+        updateOutlook(t);
+        outlookShift_ = shift;
+    }
+    state_.pressure = outlook_.pressure;
+    state_.pressureTrend = outlook_.trend;
+    state_.flowersShut = flowersShut(t);
+}
+
+float WeatherSim::flowersShut(double t) const {
+    const vec2 sun = sunHours(t);
+    const float hour = static_cast<float>(std::fmod(t, 24.0));
+    const float night = 1.0f - smoothstepf(sun.x + 0.3f, sun.x + 2.0f, hour) * (1.0f - smoothstepf(sun.y - 1.5f, sun.y + 0.2f, hour));
+    const float wet = outlook_.later(t).wetIn();
+    return std::max(night, wet < 0.0f ? 0.0f : smoothstepf(shutHours_.x, shutHours_.y, wet));
 }
 
 WeatherSim::Info WeatherSim::info() const {
