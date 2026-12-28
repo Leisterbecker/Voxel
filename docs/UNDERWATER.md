@@ -98,6 +98,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
   `uw_ball_sponge|_large`, Glasschwämme). Testszene `scenes/sponges.json`.
 - D-U30: Methanquellen als vierte Auflage auf Hang und Tiefsee 400–3000 m (Charakter `methanquelle`, Röhrenwurm-Büsche
   `uw_seep_tubeworms`, Muschelbänke und -felder `uw_seep_mussels|clams`, Bakterienmatten, Karbonatkrusten). Testszene `scenes/seeps.json`.
+- D-U31: Gasaustritte der Methanquellen `seepVentsNear` (`UnderwaterSeeps.cpp`, `sea.seepVents`) für die Blasen von rendering.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 

@@ -1333,9 +1333,17 @@ public:
         bool karst = false;      // a karst hole on cooler coasts (D-U20), else a warm one (D-U18)
     };
     void blueHolesNear(dvec2 center, double radius, std::vector<BlueHole>& out) const;
+    // Gas vents of the methane seeps (D-U31, UnderwaterSeeps.cpp): where methane bubbles rise from the sea floor.
+    struct SeepVent {
+        dvec3 at{0};       // on the bed (level-0 voxels)
+        float rate = 1.0f; // bubbles per second
+        u64 seed = 0;
+    };
+    void seepVentsNear(dvec2 center, double radius, std::vector<SeepVent>& out) const;
 private:
     // Blue holes (UnderwaterHoles.cpp, D-U18).
     void loadBlueHoles(const nlohmann::json& sea);
+    void loadSeepVents(const nlohmann::json& sea); // D-U31
     dvec2 blueHoleCandidate(i64 ci, i64 cj, int k) const;
     const std::optional<BlueHole>& blueHoleCell(i64 ci, i64 cj) const;
     float blueHoleDistance(const BlueHole& hole, double x, double z) const;

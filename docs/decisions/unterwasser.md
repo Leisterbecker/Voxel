@@ -497,3 +497,15 @@ Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
   (`uw_seep_clams`, Generator `uw_scallops`). Dazu Seegurken, Riesenasseln, Asselspinnen. Neue Strukturen am Ende von `structures.json`.
 - Aufsteigende Gasblasen wären Sache von rendering (wie die Blasensäulen D-R23).
 Testszene `scenes/seeps.json`.
+
+## D-U31 – Gasaustritte der Methanquellen
+Vom Nutzer gewählt (Wünsche an rendering): Damit rendering Gasblasen über den Methanquellen (D-U30) aufsteigen lassen kann, sagt underwater,
+wo Gas austritt.
+- `WorldGenerator::seepVentsNear(center, radius, out)` (`UnderwaterSeeps.cpp`) liefert Punkte auf dem Grund (`SeepVent`: `at` in Voxeln,
+  Blasen je Sekunde `rate`, `seed`). Je Zelle von `cell` m ein Kandidat; ein Austritt, wo die Zelle gezogen wird (`share`) und der Grund
+  der Charakter `methanquelle` ist, mindestens `inside` tief in ihm. Reine Funktion des Seeds.
+- Daten `underwater.json` → `sea.seepVents` (6-m-Zellen, 35 %, Stärke 1–5 Blasen/s, kräftige selten).
+- An der Testszene `scenes/seeps.json`: 9 Austritte im Umkreis von 16 m, 38 in 40 m; eine Abfrage 0,1 ms (die erste baut die
+  Hydrologie-Kacheln). Werkzeug `docs/history/underwater/tools/ventfind.cpp`.
+- Die Blasen selbst zeichnet rendering (`game/Bubbles`, D-R23); gemeinsame Datei: nur die Deklaration in `WorldGenerator.hpp`.
+
