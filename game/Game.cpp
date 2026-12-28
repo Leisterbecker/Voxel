@@ -534,6 +534,10 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
             };
             while (p.y > v.y && !filled(p)) --p.y;
             w.top = static_cast<double>(p.y + 1);
+            // In the deep the surface lies above the loaded chunks: their upper edge is not where the light comes in.
+            bool loaded = true;
+            world_->voxel(p + i64vec3(0, 1, 0), &loaded);
+            if (!loaded && trueDepth_) w.top = std::max(w.top, static_cast<double>(w.column.water));
             if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
         } else {
             i64vec3 p = v;
@@ -686,7 +690,12 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
                                                        3.0f / voxelSize_;
     // Lantern switches on at night, when the sky is far away (caves) and where hardly any daylight gets in (adits and
     // cave mouths with little ground above them, D-H16).
-    if (lanternAuto_ && (day < 0.5f || underground || daylight_.dark(*world_, *materials_, eye, voxelSize_, lanternDaylight_)))
+    // Under water where next to nothing of the day arrives (deep sea, murky lakes).
+    updateWaterView(eye, ImGui::GetIO().DeltaTime);
+    const vec3 fade = 1.15f * (waterView_.medium.absorb + 0.25f * waterView_.medium.scatter); // waterDownK in water.glsl
+    const float deep = static_cast<float>(waterView_.top - eye.y) * voxelSize_;
+    const bool blackWater = trueDepth_ && waterView_.mode > 0.0f && std::exp(-std::min({fade.r, fade.g, fade.b}) * deep) < 0.02f;
+    if (lanternAuto_ && (day < 0.5f || underground || blackWater || daylight_.dark(*world_, *materials_, eye, voxelSize_, lanternDaylight_)))
         features |= FEATURE_LANTERN;
     sky_.underground = underground;
     u.flags = uvec4(features, static_cast<u32>(debugView_), 0, 0);
@@ -713,7 +722,6 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         const float ry = std::max(static_cast<float>(ws.grid.y) * 0.5f - marginChunks, 1.0f) * CHUNK_SIZE;
         u.lod = vec4(rxz, rxz / ry, lodRegions_ ? 1.0f : 0.0f, taa_ ? lodBand_ : 0.0f);
     }
-    updateWaterView(eye, ImGui::GetIO().DeltaTime);
     u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
                    (features & FEATURE_WATER) ? waterView_.mode : 0.0f, waterView_.light, waterShafts_);
     u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);

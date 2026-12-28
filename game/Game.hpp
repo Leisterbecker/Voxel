@@ -349,6 +349,7 @@ private:
         dvec3 at{1e18};
         std::vector<WorldGenerator::BlueHole> near;
     } shaft_;
+    bool trueDepth_ = true; // daylight under water by the real depth, also where the surface is not loaded
     float shaftShade_ = 1.0f; // how much the walls of a blue hole darken the water in it (D-R34), 0 = off
     void writeShaft(FrameUniforms& u, i64vec3 origin, const dvec3& eye);
     Bubbles bubbles_; // air bubbles under water (D-R23)
