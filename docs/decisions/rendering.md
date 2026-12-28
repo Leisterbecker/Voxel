@@ -744,3 +744,5 @@ Wunsch von underwater (D-U31), vom Nutzer gewählt.
 * **Laterne**: geht unter 100 m an, wo weniger als 2 % des Tageslichts ankommen.
 * Kamera unter Wasser in einem festen Block: zählt als im Wasser, vorher erschien eine Wasserlinie mitten in der Tiefe.
 * `renderer.waterFx.trueDepth` (0 = altes Licht, Laterne nur wie an Land), Menge der Blasen weiter `renderer.waterFx.bubbles`.
+* Geprüft: Vulkan-Validierung an der Methanquelle ohne Meldung; blaue Löcher an Kante und Grund unverändert; Kaltwasserkorallen, Hang und Schlotfeld alt gegen neu, Leuchtwesen und Glut bleiben sichtbar.
+* Gemessen (lavapipe, 640 × 360, an der Methanquelle, Blasen abwechselnd aus/an, je 5 × 12 Bilder): Bildzeit 417–491 gegen 429–464 ms, also keine messbaren Mehrkosten. Echte GPU noch nicht gemessen.
