@@ -509,3 +509,20 @@ wo Gas austritt.
   Hydrologie-Kacheln). Werkzeug `docs/history/underwater/tools/ventfind.cpp`.
 - Die Blasen selbst zeichnet rendering (`game/Bubbles`, D-R23); gemeinsame Datei: nur die Deklaration in `WorldGenerator.hpp`.
 
+## D-U32 – Vulkangrund
+Letzte Idee aus der alten Liste (Gründe um Vulkaninseln), vom Nutzer gewählt.
+- **Fünfte Auflage** (`sea.overlays`) mit neuem Feld `rocks`: Sie gilt nur über diesen Gesteinen der Gesteinskarte (D-G32), mit weichem Rand,
+  wo die Provinzen ineinander übergehen (Anteil der Gesteine aus `rockMix`). Über Basalt werden Fels-, Sand- und Mischgrund, Lagune und
+  Korallengarten bis 220 m (weicher Rand 40 m) zu 90 % zum Charakter `vulkangrund` (Gewicht 0). Saumriffe und Barriereriffe (D-U16) und das
+  Eismeer bleiben: In der Polarszene hätte der Vulkangrund sonst den gestrandeten Eisberg und ein Wrack verdrängt.
+- **Grund**: schwarzer Sand (`sand_black`, wie die Strände der Basaltküsten), Lava- und Basaltflecken, unruhige Buckel (`reef` 1,2 m auf 8 m).
+  Keine neuen Materialien.
+- **Neue Strukturen** am Ende von `structures.json`: Kissenlava `uw_pillow_lava` (neuer Generator: gehäufte Lavasäcke mit schwarzer
+  Kruste, grau verwittert, mit Querrissen), Lavabrocken `uw_lava_blocks` (Generator `rock`), Säulenstümpfe `uw_basalt_columns` (Generator
+  `basalt_columns`, 1,2–3,5 m, Kalkrotalgen und Tang statt Moos).
+- **Bewuchs**: Seeigel und Anemonen überall, Tang und Rotalgen im kühlen Wasser, Korallen auf der Lava im warmen (Flora-Felder
+  `temperatureMin`/`temperatureMax`). Wracks, Treibgut und versunkene Säulenhallen kommen auch hier vor.
+- Prüfung: `scenecheck` über 13 Meeresszenen: Nur die Polarszene lag über Basalt; nach dem Ausnehmen des Eismeers ändert sich keine
+  Aufnahme. Werkzeug `docs/history/underwater/tools/volcfind.cpp` sucht Basaltschelfe; die nächsten liegen ≈ 146 km vom Start entfernt.
+Testszene `scenes/volcanic_sea.json`.
+

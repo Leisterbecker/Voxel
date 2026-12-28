@@ -117,6 +117,7 @@ struct UnderwaterDef {
         u64 replace = 0;
         float share = 0.0f, scale = 6000.0f, minDepth = -1e30f, maxDepth = 120.0f, depthFade = 30.0f;
         u64 seed = 0;
+        std::vector<u8> rock; // per rock type of the rock map (D-G32): 1 = here; empty = over any rock (D-U32)
     };
     std::vector<Overlay> overlays;
     // River mouths (D-U23): a brackish character in a plume in front of every river that reaches the sea; the plume

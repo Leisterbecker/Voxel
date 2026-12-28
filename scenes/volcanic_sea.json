@@ -1,0 +1,10 @@
+{
+  "//": "Vulkangrund (D-U32) an Basaltküsten westlich der Startregion: schwarzer Sand, Kissenlava, Lavabrocken (volcfind.cpp).",
+  "size": [960, 540],
+  "defaults": { "hour": 12, "debugView": 0 },
+  "shots": [
+    { "name": "vulkangrund", "pos": [-125500.0, -6.0, 94500.0], "look": [90, -25] },
+    { "name": "vulkangrund_tief", "pos": [-128000.0, -21.5, 98500.0], "look": [0, -20] },
+    { "name": "vulkangrund_nord", "pos": [-85000.0, -15.0, -120400.0], "look": [180, -25] }
+  ]
+}
