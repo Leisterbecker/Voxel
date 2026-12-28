@@ -257,6 +257,49 @@
     "materials": { "bone": "bone", "boneDark": "bone_dark", "socket": "charcoal", "slab": "statue_stone", "mark": "timber_dark", "cloth": "sail_rot", "web": "cobweb", "dirt": "clay", "gravel": "gravel",
       "plaster": "plaster_cream", "paint": "iron_rust", "wax": "plaster_white", "glow": "lantern_glow", "iron": "iron_dark", "bronze": "bronze_green", "statue": "plaster_white" }
   },
+  "chambers": {
+      "//": "Kammern (D-H34) neben den Gaengen des Gangnetzes: hoechstens eine je Raumzelle von cell [waagrecht, senkrecht] Netzzellen (chance = Anteil der Zellen, in denen eine versucht wird), in gesundem Fels: hoechstens der Anteil holes darf vorher Hoehle gewesen sein, roof = Fels darueber (m). types: size = halbe Laenge, halbe Breite, Hoehe (m), vary = Zuwachs bis zu diesem Anteil; biomes = Gewicht je Untergrundbiom, others = in den nicht genannten; states = Zustaende (gleich haeufig), styles = Materialien (weight). treasury: Schatzkammer hinter einer Felswand mit einem Riss; mushroom_garden: angelegter Pilzgarten; ice_tomb: Tier oder Riese im klaren Eis (states in der Reihenfolge Mammut, Lindwurm, Riese).",
+      "cell": [5, 4],
+      "chance": 0.75,
+      "roof": 9,
+      "holes": 0.16,
+      "types": [
+          {
+              "name": "treasury", "label": "Schatzkammer", "states": ["Königshort", "Weihehort"], "size": [9.5, 5.2, 8], "vary": 0,
+              "others": 0.3, "biomes": {"stone_caves": 0.5, "magma_depths": 0, "insect_hive": 0, "obsidian_fields": 0, "frozen_caves": 0.03, "frost_basalt": 0.03, "mossy_caves": 0.25, "mushroom_forest": 0.15, "sand_caves": 0.8},
+              "styles": [
+                  {"weight": 1.0, "silver": "silver_coin", "gems": ["sky_crystal_blue", "ember_crystal", "sky_crystal_teal", "amethyst_crystal"], "wood": "timber_dark", "cloth": "cloth_red", "bone": "bone", "dust": "ash",
+                   "hall": {"wall": "stone_brick", "wallDark": "stone_brick_dark", "trim": "slate_dark", "paving": "stone", "statue": "statue_stone", "armour": "slate", "metal": "bronze_green", "gold": "gold_coin", "lamp": "lantern_glow", "rune": "portal_rune"}},
+                  {"weight": 0.8, "silver": "silver_coin", "gems": ["ember_crystal", "sky_crystal_gold", "sky_crystal_white", "sky_crystal_violet"], "wood": "oak_bark_dark", "cloth": "cloth_faded", "bone": "bone", "dust": "ash",
+                   "hall": {"wall": "basalt_grey", "wallDark": "basalt", "trim": "granite_light", "paving": "slate", "statue": "stone_light", "armour": "basalt_grey", "metal": "bronze_green", "gold": "gold_coin", "lamp": "lantern_glow", "rune": "ember_crystal"}},
+                  {"weight": 0.8, "silver": "silver_coin", "gems": ["sky_crystal_teal", "sky_crystal_blue", "ember_crystal", "sky_crystal_gold"], "wood": "timber_dark", "cloth": "cloth_red", "bone": "bone_dark", "dust": "sand",
+                   "hall": {"wall": "sandstone_brick", "wallDark": "sandstone_brick_dark", "trim": "limestone_warm", "paving": "sandstone_weathered", "statue": "limestone", "armour": "gneiss", "metal": "bronze_green", "gold": "gold_coin", "lamp": "lantern_glow", "rune": "sky_crystal_teal"}}
+              ]
+          },
+          {
+              "name": "mushroom_garden", "label": "Pilzgarten", "states": ["gepflegt", "verwildert"], "size": [15.5, 11.5, 8], "vary": 0.05,
+              "others": 0.1, "biomes": {"stone_caves": 0.4, "root_caves": 1.0, "mossy_caves": 1.0, "dripstone_caves": 0.4, "mushroom_forest": 1.4, "glow_grotto": 0.8, "jungle_caves": 0.8, "frozen_caves": 0, "frost_basalt": 0, "magma_depths": 0, "sulfur_caves": 0, "ash_caves": 0, "obsidian_fields": 0, "insect_hive": 0},
+              "styles": [
+                  {"weight": 1.0, "rock": "limestone_grey", "rockDark": "limestone_dark", "stones": "cobblestone", "stonesDark": "slate", "path": "path", "soil": "peat", "soilDark": "mycelium", "moss": "cave_moss", "wood": "planks_old", "woodDark": "timber_dark", "water": "water_flow", "fall": "waterfall", "wetStone": "slate_dark",
+                   "stem": "mushroom_stem", "giantCap": "mushroom_cap_red", "giantDots": "mushroom_dots", "gills": "mushroom_ring", "lamp": "glow_amber", "window": "window_warm", "thread": "thatch", "cloth": "cloth_red", "iron": "iron_dark", "ash": "charcoal", "bone": "bone", "flower": "cave_blossom", "basket": "thatch_dark", "pot": "pottery",
+                   "species": [{"stem": "mushroom_stem", "cap": "mushroom_cap_pale", "gills": "mushroom_ring"}, {"stem": "porcini_stem", "cap": "porcini_cap", "gills": "porcini_stem"}, {"stem": "chanterelle", "cap": "chanterelle", "gills": "chanterelle"}, {"stem": "mushroom_stem", "cap": "glowshroom_cap", "gills": "glow_gills"}, {"stem": "mushroom_stem", "cap": "mushroom_cap_violet", "gills": "mushroom_ring"}, {"stem": "mushroom_stem", "cap": "mushroom_cap_brown", "gills": "mushroom_ring"}, {"stem": "mushroom_stem", "cap": "glow_violet", "gills": "glow_gills"}]},
+                  {"weight": 0.7, "rock": "stone", "rockDark": "stone_dark", "stones": "limestone_grey", "stonesDark": "limestone_dark", "path": "path_old", "soil": "charcoal_soil", "soilDark": "mycelium", "moss": "moss", "wood": "planks", "woodDark": "oak_bark_dark", "water": "water_flow", "fall": "waterfall", "wetStone": "slate_dark",
+                   "stem": "mushroom_stem", "giantCap": "mushroom_cap_violet", "giantDots": "mushroom_cap_pale", "gills": "glow_gills", "lamp": "glowshroom_cap", "window": "window_warm", "thread": "thatch", "cloth": "cloth_faded", "iron": "iron_dark", "ash": "charcoal", "bone": "bone", "flower": "cave_blossom", "basket": "thatch_dark", "pot": "pottery",
+                   "species": [{"stem": "mushroom_stem", "cap": "mushroom_cap_brown", "gills": "mushroom_ring"}, {"stem": "mushroom_stem", "cap": "glowshroom_cap", "gills": "glow_gills"}, {"stem": "mushroom_stem", "cap": "mushroom_cap_red", "gills": "mushroom_ring"}, {"stem": "porcini_stem", "cap": "porcini_cap", "gills": "porcini_stem"}, {"stem": "chanterelle", "cap": "chanterelle", "gills": "chanterelle"}, {"stem": "mushroom_stem", "cap": "glow_amber", "gills": "glow_gills"}]}
+              ]
+          },
+          {
+              "name": "ice_tomb", "label": "Eisgrab", "states": ["Mammut", "Lindwurm", "Riese"], "size": [14.5, 15, 11.5], "vary": 0.08,
+              "others": 0, "biomes": {"frozen_caves": 1.0, "frost_basalt": 0.8},
+              "styles": [
+                  {"weight": 1.0, "ice": "glacier_ice", "iceLight": "ice", "iceDeep": "glacier_blue", "frost": "hoarfrost", "crack": "hoarfrost", "clear": "ice_clear", "crystal": "sky_crystal_blue", "light": "day_crystal",
+                   "fur": "mammoth_fur", "furDark": "mammoth_fur_dark", "skin": "mammoth_skin", "ivory": "bone", "eye": "obsidian", "scale": "chitin_green", "scaleDark": "verdigris", "belly": "bone_dark", "horn": "bone",
+                   "giant": {"wall": "slate", "wallDark": "slate_dark", "trim": "slate", "paving": "slate", "statue": "limestone_rose", "armour": "slate_dark", "metal": "bronze_green", "gold": "gold_coin", "lamp": "ice", "rune": "sky_crystal_white"},
+                   "wood": "planks_old", "iron": "iron_dark", "cloth": "cloth_faded", "bone": "bone", "rope": "thatch"}
+              ]
+          }
+      ]
+  },
   "ores": {
     "//": "Erzvorkommen (D-H25): Gaenge und Floeze als duenne, gebogene Lagen im Fels; wo sie eine Hoehlenwand oder Felswand treffen, wachsen Stuecke heraus. cell = Raster unter Tage [waagerecht, senkrecht] m, je Zelle hoechstens ein Vorkommen (chance), outcropCell = Raster an der Oberflaeche m (nur an Waenden steiler als outcropSlope, outcropChance). kinds: weight = Anteil unter Tage und outcrop = Anteil an Felswaenden (Summe unter 1 laesst Plaetze leer), depth = Tiefe m [von, bis], rocks = volle Haeufigkeit in diesen Gesteinen (worldgen.json geology), elsewhere = Faktor in allen anderen. radius, thick (halbe Dicke), gap (Abstand der Lagen), size (Stuecke), spacing (Abstand der Stuecke) in m, sheets = Zahl der Lagen, dip = Neigung 0 waagerecht .. 1 senkrecht. form: ledge = Kanten eines Floezes, branch = veraestelte Baeumchen, stub = kurze Kristalle, knob = runde Knollen, cube = Wuerfeltreppen, needle = Nadelbueschel, wire = gebogene Draehte, flake = Blaettchen auf Quarz, blade = Klingen mit leuchtenden Kristallen (second), shard = Faecher aus Glasplatten, spire = hohe Spitzen mit Lichtfaden (second). under = Meter unter dem Lavaguertel [keines, voll], ersetzt depth. room = mittlerer freier Abstand m, den das Vorkommen braucht. heat = Meter ueber dem Lavaguertel [voll, keines]: dort und im Guertel selbst in jedem Gestein. ore, second = Farben der Stuecke, crust = Kruste oder Sockel, gangue = taubes Gestein der Lage (share = Anteil Erz), stain = verfaerbter Fels daneben (stainShare).",
     "cell": [40, 26], "chance": 0.45,

@@ -854,6 +854,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     if (caves.contains("mines") && planet_) loadMines(caves["mines"]); // D-H15: behind places on the surface
     if (caves.contains("catacombs") && planet_) loadCatacombs(caves["catacombs"]); // D-H21
     if (caves.contains("seaCaves") && planet_) loadSeaCaves(caves["seaCaves"]); // D-H23
+    if (caves.contains("chambers")) loadChambers(caves["chambers"]); // D-H34
 
     if (caves.contains("ores")) loadOres(caves["ores"]); // D-H25
 
@@ -3658,6 +3659,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     if (catacombPoi_ >= 0 && level <= caveMaxLevel_) drawCatacombs(ws, level, origin);
     if (wonders_.cell > 0.0 && level <= caveMaxLevel_) drawWonders(ws, level, origin);
     if (seaCaves_.cell > 0 && level <= caveMaxLevel_) drawSeaCaves(ws, level, origin, *col);
+    if (chambers_.cell.x > 0 && level <= caveMaxLevel_ && yMin < top) drawChambers(ws, level, origin); // D-H34
 
     // Uniform check (cheap early-out for the common all-air/all-stone case).
     const MaterialId first = ws[0];

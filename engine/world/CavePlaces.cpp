@@ -109,7 +109,7 @@ double WorldGenerator::caveFloorAt(dvec3 p, int up, int down, int room) const {
     const std::vector<float> ground(ys.size(), c.rawHeight);
     const std::vector<BiomeId> top(ys.size(), static_cast<BiomeId>(c.biome));
     std::vector<CaveSample> got(ys.size());
-    sampleCaves(n, xs.data(), ys.data(), zs.data(), ground.data(), top.data(), got.data());
+    sampleBuiltCaves(n, xs.data(), ys.data(), zs.data(), ground.data(), top.data(), got.data());
     int open = 0;
     for (size_t i = 0; i < got.size(); ++i) {
         const u8 s = stateOf(got[i]);
@@ -140,7 +140,7 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
             xs.push_back(q.x), ys.push_back(q.y), zs.push_back(q.z), ground.push_back(c.rawHeight), top.push_back(static_cast<BiomeId>(c.biome));
         }
         got.resize(p.size());
-        sampleCaves(static_cast<int>(p.size()), xs.data(), ys.data(), zs.data(), ground.data(), top.data(), got.data());
+        sampleBuiltCaves(static_cast<int>(p.size()), xs.data(), ys.data(), zs.data(), ground.data(), top.data(), got.data());
     };
     std::vector<dvec3> pts;
     auto floorAt = [&](double x, double z, double y, int up, int down, int room) { return caveFloorAt(dvec3(x, y, z), up, down, room); };
