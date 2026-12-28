@@ -294,7 +294,7 @@
               "styles": [
                   {"weight": 1.0, "ice": "glacier_ice", "iceLight": "ice", "iceDeep": "glacier_blue", "frost": "hoarfrost", "crack": "hoarfrost", "clear": "ice_clear", "crystal": "sky_crystal_blue", "light": "day_crystal",
                    "fur": "mammoth_fur", "furDark": "mammoth_fur_dark", "skin": "mammoth_skin", "ivory": "bone", "eye": "obsidian", "scale": "chitin_green", "scaleDark": "verdigris", "belly": "bone_dark", "horn": "bone",
-                   "giant": {"wall": "slate", "wallDark": "slate_dark", "trim": "slate", "paving": "slate", "statue": "limestone_rose", "armour": "slate_dark", "metal": "bronze_green", "gold": "gold_coin", "lamp": "ice", "rune": "sky_crystal_white"},
+                   "giant": {"wall": "slate", "wallDark": "slate_dark", "trim": "slate", "paving": "slate", "statue": "limestone_warm", "armour": "slate", "metal": "bronze_green", "gold": "gold_coin", "lamp": "ice", "rune": "sky_crystal_white"},
                    "wood": "planks_old", "iron": "iron_dark", "cloth": "cloth_faded", "bone": "bone", "rope": "thatch"}
               ]
           }

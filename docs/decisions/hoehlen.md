@@ -580,3 +580,16 @@ Auf Wunsch des Nutzers (2026-12-28), fünftes Wunder. Daten `caves.json` → `wo
 - **Drumherum**: Spuren im Gangnetz (warme Schlacke, Feldambosse, Laternenpfosten), Portalstein auf dem Podest des Ambosses, `find dwarf_forge`, Name in `inspect`.
 - **Geprüft** (`forgecheck`): kein Leck am Lavasee, vom großen Amboss aus sind Essen, Krane, Gesicht und beide Gänge erreichbar, die Gänge führen weiter. Erzeugung in der Halle 25 % teurer als ohne sie, abseits davon
   unverändert (`cavebench smith` / `deep`).
+
+## D-H34 – Schatzkammer, Pilzgarten, Eisgrab: Kammern neben den Gängen
+Auf Wunsch des Nutzers (2026-12-28), die ersten Orte mittlerer Größe (20–33 m). Daten `caves.json` → `chambers`, Code `CaveChambers.*` (Lage, Abfragen) und `ChamberModels.cpp` (was darin steht).
+- **Lage**: höchstens eine Kammer je Raumzelle (rund 310 × 310 × 144 m), seitlich an einem Gang des Gangnetzes, in gesundem, trockenem Fels. Sie werden nach allen anderen Höhlen ausgelegt und zuletzt in den fertigen
+  Chunk gezeichnet: Nichts Bestehendes zieht dafür um. `sampleBuiltCaves` kennt alles außer ihnen, `sampleCaves` auch sie. Angeschnittene Rauschhöhlen bekommen eine Felsschale. Welche Art, sagt das
+  Untergrundbiom; Gewichte unter 1 lassen Zellen leer.
+- **Schatzkammer** (zwei Zustände, drei Baustile): Gewölbehalle hinter einer unberührten Felswand. Nur ein Riss, zwei bis drei Voxel breit, verrät sie; Licht fällt durch. Wer 1 m Fels und Mauer abbaut, steht im Gang
+  dahinter, wo einer der Maurer sitzen geblieben ist. Münzhaufen, Truhen, zwei Wächter, am Ende ein König auf seinem Thron oder ein großer Edelstein.
+- **Pilzgarten** (gepflegt oder verwildert, zwei Stile): drei Terrassen, eine Quelle speist Rinnen und kleine Fälle, Beete mit je einer Pilzart, Trockengestelle, ein Haus in einem Riesenpilz, das Grab von jemandem, den der
+  Gärtner überlebt hat. Der Gärtner selbst fehlt.
+- **Eisgrab** (Mammut, Lindwurm oder Riese; nur `frozen_caves` und `frost_basalt`): Halle mit einem Block aus klarem Eis, um den man herumgehen kann. Jemand hat angefangen zu graben und ist erfroren.
+- **Klares Eis**: Materialtyp `clear` (`MAT_CLEAR`): für Physik, Abbau und Klang fest, für Licht- und Schattenstrahlen durchlässig wie Wasser. Der Primärstrahl geht gerade hindurch und misst rückwärts, wie viel des Weges Eis war;
+  davon hängen Färbung und Trübung ab. Weder Wellen noch Spiegelung, die an Voxelstufen nur flimmern würden.

@@ -1,7 +1,7 @@
 // Chambers beside the passages (D-H34).
 // `chambercheck count radius_m x z [x z ...]`: how many of each kind around these places (m), per km2, time to lay them out, list.
 // `chambercheck near radius_m x z [max]`: the chambers there in real chunks: can a walker get in from the passage (a treasury must
-// be closed, its crack open to the eye), is the shell tight, does everything stand; camera spots. Needs about 5 s for each.
+// be closed, its crack open to the eye), is the shell tight, does everything stand; camera spots. With `[max] shots.json`: a scene of them.
 #include "core/Hash.hpp"
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -28,7 +29,9 @@ int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IOLBF, 0);
     if (argc < 5) return 1;
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
-    StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
+    auto trees = loadAsset("structures.json"); // one variant of each is enough here: 25 s less
+    for (auto& t : trees["structures"]) if (t.contains("variants")) t["variants"] = 1;
+    StructureLibrary st; st.load(trees, mats, 6, 0.1f);
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
     const double radius = atof(argv[2]) * 10.0;
     const bool count = !strcmp(argv[1], "count");
@@ -64,6 +67,7 @@ int main(int argc, char** argv) {
         for (size_t i = 0; i < std::min<size_t>(all.size(), count ? 6 : 0); ++i) printf("  %-28s entry %.1f,%.1f,%.1f\n", all[i].label.c_str(), all[i].entry.x * 0.1, all[i].entry.y * 0.1, all[i].entry.z * 0.1);
         if (count) continue;
         int bad = 0;
+        nlohmann::json shots = nlohmann::json::array();
         const size_t most = argc > a + 2 ? size_t(atoi(argv[a + 2])) : 6;
         for (size_t i = 0; i < std::min(all.size(), most); ++i) {
             const CaveChamber& c = *all[i].chamber;
@@ -116,10 +120,23 @@ int main(int argc, char** argv) {
                 }
             const bool ok = start && (c.kind == CaveChamber::Kind::Treasury ? !inside && through > 0 : inside > 3000) && !holes && (!wet || c.kind == CaveChamber::Kind::Garden);
             bad += !ok;
+            struct View { const char* name; vec3 from, at; };
+            std::vector<View> views;
+            const float hx = c.half.x, mouth = -c.half.x - c.neck;
+            if (c.kind == CaveChamber::Kind::Treasury) views = {{"riss", {mouth - 2, 16, 11}, {mouth + c.wall, 15, 0}}, {"halle", {-hx + 4, 17, 0}, {60, 20, 0}}, {"thron", {22, 26, -8}, {hx - 10, 20, 2}}, {"hort", {-52, 20, 4}, {-30, 14, -50}}};
+            else if (c.kind == CaveChamber::Kind::Garden) views = {{"eingang", {-hx + 6, 17, 2}, {40, 18, -6}}, {"haus", {-58, 18, -8}, {-88, 24, -60}}, {"stube", {-86, 16, -44}, {-86, 8, -76}}, {"gestelle", {-128, 18, 14}, {-60, 12, 48}}, {"beete", {-26, 30, 24}, {30, 8, 60}}, {"quelle", {70, 36, 4}, {135, 24, 0}}};
+            else views = {{"eingang", {-hx + 4, 18, 2}, {0, 44, 0}}, {"seite", {-60, 20, 0.78f * c.half.z}, {0, 42, 0}}, {"hinten", {0.74f * hx, 26, 20}, {0, 42, 0}}, {"grabung", {-96, 22, -40}, {-40, 14, -18}}, {"graeber", {-66, 20, -36}, {-72, 6, -80}}};
+            for (const View& v : views) {
+                const dvec3 from = c.world(v.from) * 0.1, d = c.world(v.at) * 0.1 - from;
+                if (const MaterialId m = at(voxel(v.from)); m != AIR) printf("  %s: camera inside %s\n", v.name, mats.get(m).name.c_str());
+                auto r = [](double f) { return std::round(f * 100.0) / 100.0; };
+                shots.push_back({{"name", all[i].label.substr(0, all[i].label.find(' ')) + std::to_string(i) + "_" + v.name}, {"pos", {r(from.x), r(from.y - 1.62), r(from.z)}}, {"look", {r(std::atan2(d.x, -d.z) * 57.29578), r(std::atan2(d.y, std::hypot(d.x, d.z)) * 57.29578)}}, {"hour", 12}, {"fly", true}});
+            }
             const dvec3 e = all[i].entry * 0.1;
             const double yaw = std::atan2(c.along.x, -c.along.y) * 57.29578;
             printf("%s %-28s style %d entry %.1f,%.1f,%.1f yaw %.0f neck %.0f wall %.0f; start %d reach x %.0f, %zu places inside, shell %zu: %zu holes %zu wet, crack rays %d (%zu chunks %.1f s, all %.1f s)\n", ok ? "ok  " : "BAD ", all[i].label.c_str(), c.style, e.x, e.y, e.z, yaw, c.neck, c.wall, start, deepest, inside, shell, holes, wet, through, chunks.size(), made, now() - t1);
         }
+        if (argc > a + 3) std::ofstream(argv[a + 3]) << nlohmann::json{{"shots", shots}}.dump(1);
         printf("%d of %zu bad\n", bad, std::min(all.size(), most));
         break;
     }

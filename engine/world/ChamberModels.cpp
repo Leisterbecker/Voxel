@@ -64,8 +64,8 @@ float gardenFloor(const CaveChamber& c, float x, float z) {
 }
 float tombFloor(const CaveChamber& c, float x, float z) {
     const float e = outline(c, x, z), rough = glm::smoothstep(0.55f, 0.95f, e);
-    if (x < -c.half.x + 30.0f && std::abs(z) < 24.0f) return 0.0f;
-    return std::max(rough * (10.0f * (e - 0.55f) / 0.45f + 4.0f * flatNoise(x, z, 14.0f, c.seed + 2)), 0.0f);
+    const float way = (1.0f - glm::smoothstep(18.0f, 42.0f, std::abs(z))) * (1.0f - glm::smoothstep(-c.half.x + 24.0f, -c.half.x + 60.0f, x)); // level at the entrance
+    return (1.0f - way) * std::max(rough * (10.0f * (e - 0.55f) / 0.45f + 4.0f * flatNoise(x, z, 14.0f, c.seed + 2)), 0.0f);
 }
 
 constexpr float VAULT = 46.0f, CORRIDOR = 30.0f, PASSAGE = 8.0f; // treasury: spring of the vault; corridor behind the wall
@@ -254,7 +254,7 @@ MaterialId gardenAt(const CaveChamber& c, vec3 q, const GardenStyle& m) {
         if (std::max(std::abs(p.x), std::abs(p.z)) > 3.0f || y > 26.0f) continue;
         if (y < 18.0f) {
             if (std::max(std::abs(p.x), std::abs(p.z)) < 1.0f) return m.woodDark;
-        } else if (len(p.x, p.z) < 2.6f) return y < 19.0f || y >= 24.0f ? m.iron : dice(static_cast<i64>(lx), q.z > 0.0f, 6, s) < (tidy ? 0.9f : 0.12f) ? m.lamp : m.window;
+        } else if (len(p.x, p.z) < 2.6f) return y < 19.0f || y >= 24.0f ? m.iron : dice(static_cast<i64>(lx), q.z > 0.0f, 6, s) < (tidy ? 0.9f : 0.12f) ? m.lamp : m.ash;
     }
     if (std::abs(az - CHANNEL) < CHANNEL_HALF + 3.0f && y < 1.0f && y >= 0.0f)
         for (const float bx : {-44.0f - 38.0f, 10.0f, 90.0f})
@@ -283,11 +283,11 @@ MaterialId gardenAt(const CaveChamber& c, vec3 q, const GardenStyle& m) {
     if (limb(q, {-58.5f, 1.0f, -29.5f}, {-55.0f, 21.0f, -31.5f}, 0.7f, 0.7f) < 0.0f) return m.wood; // hoe
     if (in(q, {-62.0f, 0.0f, -31.0f}, {-58.0f, 1.5f, -28.0f})) return m.iron;
     // Overgrown: mushrooms all over the place, spread from the beds.
-    if (y < 16.0f && std::abs(q.z) > 5.0f && std::abs(az - CHANNEL) > CHANNEL_HALF + 2.0f && flatNoise(q.x, q.z, 26.0f, s + 18) > (tidy ? 0.55f : 0.05f) && outline(c, q.x, q.z) < 0.97f) {
+    if (y < 16.0f && flatNoise(q.x, q.z, 26.0f, s + 18) > (tidy ? 0.55f : 0.05f) && outline(c, q.x, q.z) < 0.97f) {
         const float cell = 9.0f, floor = gardenFloor(c, q.x, q.z);
         const vec2 g = glm::floor(vec2(q.x, q.z) / cell), at = (g + 0.35f + 0.3f * vec2(dice(i64(g.x), i64(g.y), 1, s), dice(i64(g.x), i64(g.y), 2, s))) * cell;
         const float r = dice(i64(g.x), i64(g.y), 3, s);
-        if (r < 0.5f && gardenFloor(c, at.x, at.y) == floor && bedAt(c, at.x, at.y).nth < 0) return mushroom({q.x - at.x, q.y - floor, q.z - at.y}, 4.0f + 16.0f * r, 1.4f + 4.0f * r, m.species[static_cast<size_t>(dice(cellOf(q.x, 50.0f), cellOf(q.z, 50.0f), 5, s) * 0.999f * static_cast<float>(m.species.size()))]);
+        if (r < 0.5f && std::abs(at.y) > (tidy ? 25.0f : 8.0f) && std::abs(std::abs(at.y) - CHANNEL) > CHANNEL_HALF + 3.0f && len(at.x - BASIN_X, at.y) > BASIN + 5.0f && len(at.x - HOUSE.x, at.y - HOUSE.y) > 32.0f && gardenFloor(c, at.x, at.y) == floor && bedAt(c, at.x, at.y).nth < 0) return mushroom({q.x - at.x, q.y - floor, q.z - at.y}, 4.0f + 16.0f * r, 1.4f + 4.0f * r, m.species[static_cast<size_t>(dice(cellOf(q.x, 50.0f), cellOf(q.z, 50.0f), 5, s) * 0.999f * static_cast<float>(m.species.size()))]);
     }
     return KEEP;
 }
@@ -469,8 +469,8 @@ MaterialId tombAt(const CaveChamber& c, const TombLayout& t, vec3 q, const TombS
             if (q.y < 4.0f && d > -10.0f) return m.iceDeep; // it stands on old ice
             // Cracks and veils of frost: thin sheets, most of them near the surface.
             const float sheet = std::abs(noise(q, 30.0f, s + 33)), far = -d;
-            if (sheet < 0.01f && far < 11.0f && noise(q, 9.0f, s + 34) > 0.35f) return m.crack;
-            if (hole < 1.3f && dice(cellOf(q.x, 1.0f), cellOf(q.y, 1.0f), cellOf(q.z, 1.0f), s) < 0.35f) return m.crack;
+            if (sheet < 0.007f && far < 9.0f && noise(q, 9.0f, s + 34) > 0.45f) return m.crack;
+            if (hole < 1.3f && noise(q, 3.0f, s + 36) > 0.35f) return m.crack;
             return m.clear;
         }
         if (c.state == 0 && d < 7.0f && q.z > 40.0f) // a tip of a tusk has melted free
