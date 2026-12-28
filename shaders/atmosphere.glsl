@@ -132,6 +132,10 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     vec4 twisterLean;  // xy: the top is ahead of the foot (per m of height), z: dust 0..1, w: swing of the funnel (m)
     vec4 twisterWind;  // x: m/s at its edge (> 0: counterclockwise from above), y: radius (m), z: reach of the wind (m)
     vec4 twisterTop;   // xy: where it meets the cloud (world xz, m)
+    // Sheet lightning on the horizon (D-W53), see farstorm.glsl.
+    vec4 farStorm; // xy: direction towards it (x/z), z: distance (m), w: brightness of the flash (0 = none)
+    vec4 farFlash; // x: seed, yz: place of the flash in the cloud (m across, m above the sea), w: haze 0..1
+    vec4 signs;    // x: blossoms closed 0..1 (at night, before rain)
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -856,6 +860,8 @@ bool chasmSeesSky(vec3 rd, bool secondary) {
     return length(rd.xz * (U.chasm.y / rd.y) - U.chasm.xz) < U.chasm.w * mix(1.35, 1.0, clamp(U.chasm.y / 1200.0, 0.0, 1.0));
 }
 
+#include "farstorm.glsl"
+
 // Sky radiance. `sunDisk` = 0 leaves out the sun disc, moon and stars (indirect rays sample the sun separately)
 // and uses cheaper clouds.
 vec3 dustSky(vec3 sky, vec3 rd);
@@ -880,6 +886,7 @@ vec3 skyColor(vec3 rd, float sunDisk) {
     }
     if (night > 0.0 && A.aurora.y > 0.0)
         col += auroraLight(rd, sunDisk > 0.0 ? 18 : 5, sunDisk > 0.0 ? skyJitter : 0.5) * night * transmittanceToTop(cameraRadius(), max(rd.y, 0.0));
+    if (sunDisk > 0.0) col += farStormLight(rd, camW);
     vec4 ci = cirrusLayer(rd, camW);
     col = mix(col, ci.rgb, ci.a);
     vec4 cl = cloudsAlong(rd, camW, sunDisk > 0.0 ? 5 : 3);
