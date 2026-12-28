@@ -214,6 +214,9 @@
     {"name": "lupinenmeer", "pos": [83891.0, 457.1, 222064.0], "look": [32.0, -6.0], "hour": 10.0, "note": "Lupinenmeer auf schwarzem Sand (D-G53)"},
     {"name": "inselberg", "pos": [467500.0, 727.2, 358300.0], "look": [63.0, 8.0], "hour": 10.0, "note": "Granitkuppeln in der Savanne, 590 km südöstlich (D-G54)"},
     {"name": "roter_monolith", "pos": [249500.0, 412.0, 275380.0], "look": [62.0, 8.0], "hour": 10.0, "note": "Sandsteinmonolith über der roten Ebene (D-G54)"},
-    {"name": "zuckerhut", "pos": [405300.0, 269.6, 852900.0], "look": [48.0, 2.0], "hour": 10.0, "note": "Felskuppel im Regenwald am Meer (D-G54)"}
+    {"name": "zuckerhut", "pos": [405300.0, 269.6, 852900.0], "look": [48.0, 2.0], "hour": 10.0, "note": "Felskuppel im Regenwald am Meer (D-G54)"},
+    {"name": "kastell", "pos": [943.0, 434.4, 1470.0], "look": [137.0, -24.0], "hour": 10.0, "note": "Kastell am Grenzwall unter dem Tafelberg, 1,8 km südöstlich (D-G55)"},
+    {"name": "kleinkastell", "pos": [2690.0, 323.3, -440.0], "look": [128.0, -20.0], "hour": 10.0, "note": "Kleinkastell am Grenzwall, 2,7 km östlich (D-G55)"},
+    {"name": "wuestenkastell", "pos": [-126485.0, 538.9, 654160.0], "look": [135.0, -24.0], "hour": 9.0, "note": "Kastell am Grenzwall in der Wüste (D-G55)"}
   ]
 }

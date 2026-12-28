@@ -878,6 +878,8 @@ private:
         double seekRadius = 0;      // voxels
         float seekGap = 0;          // voxels between the anchor and the bank / track
         float aligned = 0;          // wall: only where it runs along an axis (cosine of the angle)
+        vec2 joint{0.0f};           // wall: half size of the model (voxels, across and along its front), the wall ends there (D-G55)
+        u64 salt = 0;               // seed of the type; places added in the middle of the list bring their own, the others keep theirs
         float prominence = 0;       // summit: voxels above the mean ground at `seekRadius`
         vec2 elevation{-1e9f, 1e9f}; // voxels above the sea at the anchor (high pastures)
         bool planetOnly = false;    // only in the planet world (the old world keeps its places)
@@ -1108,6 +1110,16 @@ private:
     void loadBorderWall(const nlohmann::json& j); // BorderWall.cpp
     double wallField(dvec2 p) const;
     WallLine wallLine(dvec2 p, double reach) const;
+    struct WallJoint { // where a tower, gate or fort takes over from the wall
+        dvec2 center{0.0};
+        double radius = 0.0;
+        dvec2 half{0.0}; // of a rectangle instead (forts, D-G55)
+        bool covers(dvec2 p, double grow) const {
+            const dvec2 d = glm::abs(p - center);
+            return half.x > 0.0 ? d.x < half.x + grow && d.y < half.y + grow : glm::length(d) < radius + grow;
+        }
+    };
+    WallJoint wallJoint(const PoiDef& d, const Poi& p) const;
     float wallStretch(dvec2 p) const;
     bool wallNearBox(double x0, double z0, double x1, double z1) const; // towers and gates can matter here
     const WallSegment& wallSegment(bool alongX, i64 index, double across) const;
@@ -1118,6 +1130,7 @@ private:
     void drawBorderWall(MaterialId* ws, const WallColumn& w, const Column& col, int level, i64vec3 origin) const;
     void wallRubble(std::vector<Placement>& out, i64 x0, i64 z0, i64 extent) const;
     bool wallBlocks(int role, dvec2 p) const;
+    bool seekFort(const PoiDef& d, dvec2 lo, dvec2 hi, double& x, double& z, dvec2& towards) const; // D-G55
     bool seekWall(double& x, double& z, dvec2& towards, double radius, float aligned) const;
     float planetTemperature(dvec2 planetMeters) const;
     void loadPortalShrines(const nlohmann::json& j);

@@ -157,6 +157,8 @@ GenFn dryPlantGenerator(const std::string& name);
 GenFn hillPlantGenerator(const std::string& name);
 // Quiver and dragon trees, whale bones, pitcher plants (RarePlants.cpp, D-G53): nullptr likewise.
 GenFn rarePlantGenerator(const std::string& name);
+// Forts on the border wall (FortModels.cpp, D-G55): nullptr likewise.
+GenFn fortGenerator(const std::string& name);
 // Ruins and traces of the past (RuinModels.cpp, D-G35): nullptr if the name is not one of them.
 GenFn ruinGenerator(const std::string& name);
 // Traces in caves (CaveModels.cpp, D-H13): nullptr likewise.

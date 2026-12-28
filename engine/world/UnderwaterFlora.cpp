@@ -805,6 +805,39 @@ VoxelModel ballSponge(Ctx& c) {
     return b.build();
 }
 
+// Seep tube worms (D-U30, Lamellibrachia at cold methane seeps): a low carbonate mound with a tangle of thin, pale tubes
+// growing up and leaning, some with a red plume at the tip; bacterial mat around the foot. Sizes in meters.
+VoxelModel seepTubeworms(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId tube = c.mat("material", "tube_worm"), plume = c.mat("plume", "tube_worm_plume"),
+                     rock = c.mat("rock", "seep_carbonate"), mat = c.mat("mat", "bacteria_mat");
+    const float radius = c.lenRange("radius", 3.0f, 6.0f);
+    const float len = c.lenRange("length", 6.0f, 14.0f);
+    const int ext = static_cast<int>(radius + len * 0.6f) + 2;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, static_cast<int>(len) + 6, ext + 1}, c.scale);
+    const u64 seed = rng.next();
+    const float moundH = radius * 0.45f;
+    b.field(vec3(-radius * 1.4f, 0, -radius * 1.4f), vec3(radius * 1.4f, moundH + 1.0f, radius * 1.4f), [&](vec3 q) -> MaterialId {
+        const float r = glm::length(vec2(q.x, q.z));
+        const float top = moundH * (1.0f - r / radius) + 0.8f * valueNoise3(q * 0.7f, seed);
+        if (r > radius * 1.35f || q.y > std::max(top, 0.5f)) return AIR;
+        return r > radius * 0.9f || q.y > top - 0.6f && r > radius * 0.6f ? mat : rock;
+    });
+    for (int i = rng.rangeInt(static_cast<int>(c.num("tubesMin", 14.0f)), static_cast<int>(c.num("tubesMax", 34.0f))); i > 0; --i) {
+        const float a = rng.range(0.0f, 6.2832f), r0 = rng.range(0.0f, radius * 0.7f);
+        vec3 p(r0 * std::cos(a), moundH * (1.0f - r0 / radius) + 0.5f, r0 * std::sin(a));
+        vec3 dir = glm::normalize(vec3(rng.range(-0.35f, 0.35f) + 0.25f * std::cos(a), 1.0f, rng.range(-0.35f, 0.35f) + 0.25f * std::sin(a)));
+        const int steps = static_cast<int>(len * rng.range(0.6f, 1.1f));
+        for (int s = 0; s < steps; ++s) {
+            b.setIfAir(fl(p), tube);
+            dir = glm::normalize(dir + vec3(rng.range(-0.18f, 0.18f), 0.02f, rng.range(-0.18f, 0.18f)));
+            p += dir;
+        }
+        if (rng.chance(c.num("plumeShare", 0.45f))) b.set(fl(p), plume);
+    }
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -816,7 +849,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_seagrass", seagrass},     {"uw_kelp", kelp}, {"uw_kelp_forest", kelpForest},           {"uw_wrack", wrack},
         {"uw_red_algae", redAlgae},    {"uw_anemones", anemones},   {"uw_sponges", sponges},
         {"uw_urchins_stars", urchinsStars}, {"uw_mussel_bed", musselBed}, {"uw_scallops", scallops},
-        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster}, {"uw_maerl", maerl}, {"uw_ball_sponge", ballSponge},
+        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster}, {"uw_maerl", maerl}, {"uw_ball_sponge", ballSponge}, {"uw_seep_tubeworms", seepTubeworms},
     };
     return r;
 }

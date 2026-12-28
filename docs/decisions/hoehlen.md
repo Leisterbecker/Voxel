@@ -578,3 +578,5 @@ Auf Wunsch des Nutzers (2026-12-28), fünftes Wunder. Daten `caves.json` → `wo
 - **Die Lava ist die eigene der Halle**: Natürliche Lavaseen reichen nie hinein, der Seegrund ist dicht. Über alle Rinnen führen Platten, man erreicht jeden Platz ohne einen Schritt in die Lava.
 - Mauerwerk, Runen, Wächter und Lampen teilen sich Brücke und Schmiede (`namespace dwarf`).
 - **Drumherum**: Spuren im Gangnetz (warme Schlacke, Feldambosse, Laternenpfosten), Portalstein auf dem Podest des Ambosses, `find dwarf_forge`, Name in `inspect`.
+- **Geprüft** (`forgecheck`): kein Leck am Lavasee, vom großen Amboss aus sind Essen, Krane, Gesicht und beide Gänge erreichbar, die Gänge führen weiter. Erzeugung in der Halle 25 % teurer als ohne sie, abseits davon
+  unverändert (`cavebench smith` / `deep`).

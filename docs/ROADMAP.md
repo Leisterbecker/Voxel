@@ -289,7 +289,8 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Naturmonumente und märchenhafte Orte: heiße Quellen, versteinerter Wald, Blitzeiche, Riese, Thron, Hexenhaus, Drache (D-G37)
     - [x] Große Ruinen: Kloster mit Kreuzgang, Aquädukte, zerbrochene Brücken (D-G40)
     - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
-    - [ ] Kastelle am Grenzwall, versunkene Stadtmauer
+    - [x] Kastelle und Kleinkastelle am Grenzwall (D-G55)
+    - [ ] Versunkene Stadtmauer
     - [x] Inselberge: Granitkuppeln, Sandsteinmonolithe, Blockburgen, Walrücken in den Ebenen warmer Länder (D-G54)
     - [ ] Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
@@ -513,6 +514,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Seegraswiesen als eigener Charakter auf Sand- und Mischgrund, Zostera und Neptungras (D-U27)
 - [x] Maërl-Grund (Rotalgenkies) als zweite Auflage auf Sand- und Mischgrund (D-U28)
 - [x] Schwammgärten am Kontinentalhang (D-U29)
+- [x] Methanquellen mit Bakterienmatten, Röhrenwürmern und Muscheln (D-U30); Gasblasen darüber wären rendering
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht (rendering), Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

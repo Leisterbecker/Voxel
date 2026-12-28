@@ -486,3 +486,14 @@ Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
   Seefedern, Asselspinnen, Dreifußfische.
 - Bilder in diesen Tiefen sind ohne Laterne fast schwarz (D-U11).
 Testszene `scenes/sponges.json`.
+
+## D-U30 – Methanquellen
+Idee aus der Übergabe vom 27.12., vom Nutzer gewählt.
+- **Vierte Auflage** (`sea.overlays`): flacher Hang und Tiefseeboden (`hang`, `tiefsee`) werden zwischen 400 und 3000 m (weicher Rand 80 m)
+  zu 7 % in Flecken von 900 m zum Charakter `methanquelle` (Gewicht 0, jede Temperatur): Schlick mit weißen und orangen Bakterienmatten,
+  graue Karbonatkrusten (neue Materialien `seep_carbonate`, `bacteria_mat_orange`), flache Buckel (`reef` 0,8 m auf 10 m).
+- **Röhrenwurm-Büsche** (Lamellibrachia, neuer Generator `uw_seep_tubeworms`): Karbonatbuckel mit Matte am Fuß, 14–34 dünne, helle Röhren,
+  ein Teil mit roter Kieme. **Muschelbänke** (`uw_seep_mussels`, Generator `uw_mussel_bed` mit hellen Farben) und **Muschelfelder**
+  (`uw_seep_clams`, Generator `uw_scallops`). Dazu Seegurken, Riesenasseln, Asselspinnen. Neue Strukturen am Ende von `structures.json`.
+- Aufsteigende Gasblasen wären Sache von rendering (wie die Blasensäulen D-R23).
+Testszene `scenes/seeps.json`.
