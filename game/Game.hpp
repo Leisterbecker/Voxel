@@ -477,6 +477,7 @@ private:
     std::string barometerCost(bool have) const;
     bool buildBarometer();
     void readBarometer(entt::entity self);
+    void removeBarometer(entt::entity self);
     void drawBarometerCrafting();
     void appendBarometers(std::vector<VoxelInstance>& out);
     bool buildCampfire();

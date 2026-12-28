@@ -125,16 +125,24 @@ void Game::readBarometer(entt::entity self) {
         } else {
             out.push_back({std::format("Luftdruck {:.0f} hPa", weather_.state().pressure), "", true, {}});
         }
-        out.push_back({"Wetterglas abbauen", barometerCost(false), true, [this, self] {
-                           auto& inv = registry_.get<player::Inventory>(player_);
-                           if (survivalMode())
-                               for (const auto& [item, n] : barometerRules_.cost)
-                                   if (inv.add(items_, item, n) > 0) interaction_.notify("Das Inventar ist voll, ein Teil bleibt liegen.");
-                           registry_.destroy(self);
-                           menu_.close();
-                       }});
+        player::MenuEntry away;
+        away.label = "Wetterglas abbauen";
+        away.detail = barometerCost(false);
+        away.action = [this, self] { removeBarometer(self); };
+        out.push_back(std::move(away));
         return out;
     });
+}
+
+// Gives the material back.
+void Game::removeBarometer(entt::entity self) {
+    if (!registry_.valid(self)) return;
+    auto& inv = registry_.get<player::Inventory>(player_);
+    if (survivalMode())
+        for (const auto& c : barometerRules_.cost)
+            if (inv.add(items_, c.first, c.second) > 0) interaction_.notify("Das Inventar ist voll, ein Teil bleibt liegen.");
+    registry_.destroy(self);
+    menu_.close();
 }
 
 void Game::drawBarometerCrafting() {

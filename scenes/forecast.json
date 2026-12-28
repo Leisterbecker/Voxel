@@ -63,12 +63,12 @@
    "name": "vorhersage_wetterglas_hoch",
    "pos": [
     -636.0,
-    349.2,
+    349.25,
     -1360.0
    ],
    "look": [
     20,
-    -5
+    -19
    ],
    "hour": 15,
    "commands": [
@@ -79,8 +79,7 @@
     "waitframes 5",
     "barometer build",
     "hotbar 9",
-    "set player.flying 1",
-    "tp -635.86 347.95 -1360.45",
+    "set renderer.fov 48",
     "waitframes 60",
     "forecast"
    ]
@@ -88,13 +87,13 @@
   {
    "name": "vorhersage_wetterglas_tief",
    "pos": [
-    -635.86,
-    347.95,
-    -1360.45
+    -636.0,
+    349.25,
+    -1360.0
    ],
    "look": [
     20,
-    -5
+    -19
    ],
    "hour": 11,
    "commands": [
@@ -116,6 +115,7 @@
    ],
    "hour": 23,
    "commands": [
+    "set renderer.fov 75",
     "set sky.sheetLightning 1",
     "weather clear",
     "set weather.windSpeed 1.5",
