@@ -358,6 +358,20 @@ void Game::registerCommands() {
                          for (int i = 0; i < PhenologyProfile::SIZE; ++i)
                              line(climateDatum_ + pp.bandBase + pp.bandStep * static_cast<float>(i));
                  });
+    c.addCommand("forecast", "forecast [flash <km> [richtung_grad] [hold]]",
+                 "Wetter vorhersehen (D-W53): Luftdruck und Aussicht auf den kommenden Tag; flash zeigt das Wetterleuchten eines fernen Gewitters (Tests)",
+                 [this](const Args& a) {
+                     if (a.size() > 2 && a[1] == "flash") {
+                         const float dir = glm::radians(a.size() > 3 ? std::stof(a[3]) : 270.0f);
+                         sky_.forceFarFlash({vec2(std::sin(dir), -std::cos(dir)), std::stof(a[2]) * 1000.0f}, a.size() > 4 && a[4] == "hold");
+                         return;
+                     }
+                     const WeatherSim* sim = weather_.simulation();
+                     if (!sim || !sim->loaded()) return log::info("Keine Wettersimulation");
+                     const WeatherOutlook o = sim->outlook();
+                     log::info("{}{}", pressureText(o), weather_.source() == WeatherController::Source::Simulation ? "" : " (die Simulation bestimmt das Wetter gerade nicht)");
+                     for (const std::string& line : outlookText(o, hour_)) log::info("  {}", line);
+                 });
     c.addCommand("weather", "weather [sim|schedule|<voreinstellung>|day <n>]",
                  "Wetterquelle waehlen oder Zustand der Simulation anzeigen (Tag, Jahreszeit, Lage, Temperatur, Boden)",
                  [this](const Args& a) {
@@ -772,6 +786,7 @@ void Game::registerCommands() {
         c.bindFloat("orography.rainDown", "Absinken, das den Regen austrocknet (m)", op.rainDown, 1.0f, 5000.0f, refresh);
     }
     c.bindFloat("sky.moonPhase", "Mondphase: 0 Neumond, 0.5 Vollmond (-1 = nach dem Kalender, D-W41)", sky_.moonOverride, -1.0f, 1.0f);
+    c.bindFloat("sky.sheetLightning", "Wetterleuchten ferner Gewitter: Helligkeit (0 = aus, D-W53)", sky_.sheetLightning, 0.0f, 5.0f);
     c.bindFloat("sky.milkyWay", "Milchstrasse: Helligkeit (0 = aus, D-W41)", sky_.nightSky.milkyWay, 0.0f, 5.0f);
     c.bindFloat("sky.starlight", "Sternenlicht am Boden in mondlosen Naechten (hoeher = hellere Naechte, D-W41)", sky_.nightSky.starlight, 0.0f, 0.2f);
     c.bindFloat("sky.meteors", "Sternschnuppen: Faktor auf die Haeufigkeit (0 = aus, D-W41)", sky_.nightSky.meteors, 0.0f, 20.0f);

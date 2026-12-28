@@ -1165,6 +1165,15 @@ int Game::run() {
             if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded()) {
                 const double t = weather_.gameTime(hour_);
                 sky_.setYearPhase(sim->yearPhase(t));
+                // Thunderstorms beyond the horizon (D-W53) while the simulation makes the weather.
+                Sky::FarStorm storms[2];
+                if (weather_.source() == WeatherController::Source::Simulation) {
+                    const WeatherOutlook o = sim->outlook();
+                    const float mps = sim->frontSpeed() * 3600.0f;
+                    if (o.stormIn > 0.0f) storms[0] = {-sim->frontAxis(), o.stormIn * mps};
+                    if (o.stormGone > 0.0f) storms[1] = {sim->frontAxis(), o.stormGone * mps};
+                }
+                sky_.setFarStorms(storms[0], storms[1]);
                 sky_.setAuroraTime(t);
                 sky_.setMoonTime(t, animTime_ < 0.0f || phenologyMode_ >= 2.0f); // D-W41
                 localSeasonPhase_ = sim->seasonPhase(t); // colors and leaves: season of the place (D-W20)

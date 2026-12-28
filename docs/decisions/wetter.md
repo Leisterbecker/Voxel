@@ -999,3 +999,21 @@ Auftrag des Nutzers („Ja, Strömung bauen“).
   Herbst, bei Flut, mit Eisschollen und aus Schwimmerhöhe; Validierung ohne Meldungen; Dorf und Meer unverändert. Kosten in einem Bild voller Hochwasser (640 × 360, auf der CPU): 610 → 670 ms, mit
   Treibgut 685 ms. Auf echter GPU offen.
 - **Offen**: Tiere, Boote, Strömung in Höhlenflüssen, Klang des Treibguts, Wirbel hinter Steinen.
+
+## D-W53 – Wetter vorhersehen: Vorzeichen, Luftdruck, Wetterglas
+Auftrag des Nutzers („Ja“ zu „Wetter vorhersehen“: erkennen, was kommt, an Zeichen in der Natur und an einem Barometer zum Bauen). Hochwasser, Lawinen und Stürme sind gefährlich, also muss man sie ahnen können.
+- **Vorhersage** (`WeatherOutlook`, `engine/world/WeatherForecast.*`): Die Wetterlagen sind eine reine Funktion der Zeit. Die Simulation sieht darum einfach 24 Stunden voraus (in Schritten von 15 Minuten,
+  neu je Viertelstunde Spielzeit) und rät nicht: Regen, Schnee, Gewitter, Sturm, Frost, Nebel, Hochwasser (mit den Speichern der Flüsse, D-W51). `WeatherSim::outlook()` steht allen offen (Tiere, Klang, Fraktionen).
+- **Luftdruck**: Feld `pressure` je Voreinstellung (Hochdruck 1029, Regen 998 hPa), in der Simulation über die Lagen von 5 Stunden vorher bis 10 Stunden danach gemittelt. So fällt er Stunden vor der Front und
+  steigt dahinter. `pressureTrend` = Änderung in drei Stunden. In den Tropen schwankt er wenig.
+- **Vorzeichen in der Natur** (`simulation.signs`): Vor Regen wird die Luft klar, ferne Berge rücken näher. Vor Gewittern und Kaltfronten lässt der Wind nach (Ruhe vor dem Sturm, ab 1,4 h vorher). Blumen auf den
+  Wiesen schließen sich ab 3 h vor Regen und nachts (Material `"closes": true`, `flowersShut`). Schleierwolken vor Warmfronten gab es schon (D-W18), Ringe um Sonne und Mond darin ebenso (D-W28).
+- **Wetterleuchten** (`shaders/farstorm.glsl`): Gewitter, die noch 15–130 km entfernt sind, flackern nachts stumm am Horizont, vorher auf der Seite, aus der die Fronten kommen, danach auf der anderen. Die Entfernung folgt aus
+  der Zeit bis zum Gewitter und dem Tempo der Fronten. Ein Wolkenturm mit Amboss wird von innen erleuchtet, durch die Erdkrümmung abgesenkt, und spiegelt sich im Wasser. Nur im Bild, nicht im gemittelten Licht.
+- **Wetterglas** (`game/BarometerGame.cpp`, `survival.json` → `barometer`): Glaskolben mit Rohr auf einem Holzständer, aus 20 Holz und 30 Sand (Inventar → Herstellen). Das Wasser im Rohr steigt, wenn der Druck
+  fällt, in fünf Stufen. Taste E zeigt Druck, Richtung und in Worten, was der Tag bringt („Gewitter in der Nacht“), bewusst ohne Uhrzeiten; abbauen gibt das Material zurück.
+- `forecast [flash <km> [richtung] [hold]]`, `barometer [build | read]`, `sky.sheetLightning` (0 = aus). Szene `scenes/forecast.json`. Skripte ohne Simulation: nichts davon ist zu sehen.
+- **Geprüft**: 100 von 100 Regenfällen aus fünf Spieljahren 3 bis 6 Stunden vorher richtig angesagt (`--weather-test 200`); Vorzeichen Stunde für Stunde (`docs/history/weather/tools/forecast.cpp`): vor einem Gewitter fällt der
+  Druck in neun Stunden um 20 hPa, der Dunst halbiert sich, der Wind geht in der letzten Stunde von 4 auf 1,4 m/s zurück. Bilder von Wetterglas, Blumen und Wetterleuchten über Land und Meer; ablesen im
+  Überleben; Validierung ohne Meldungen; das Dorf gleich wie zuvor bis auf 1,3 % der Pixel (dazwischen lagen auch andere Änderungen aus `main`). Die Vorhersage kostet 0,1 ms je Viertelstunde Spielzeit. Auf echter GPU offen.
+- **Offen**: Tief fliegende Schwalben und unruhige Tiere (creatures), Klang der Stille vor dem Sturm, Bauernregeln von Bewohnern; das Wetterglas wird wie das Lagerfeuer noch nicht gespeichert.
