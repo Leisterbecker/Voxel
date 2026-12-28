@@ -99,7 +99,7 @@ shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surf
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
                  seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, surf.glsl, surfspray.glsl, nightsky.glsl,
-                 sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl, riverflow.glsl
+                 sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl, riverflow.glsl, farstorm.glsl
 assets/          JSON-Daten (siehe README)
 ```
 
@@ -301,7 +301,7 @@ assets/          JSON-Daten (siehe README)
 * Büsche weichen Körpern aus (D-R32): Laub höchstens 2 m über Boden ist durchlässig (`World::isBrush`, bremst und raschelt; `blocks` statt `isSolid`
   für Kollision nehmen), `brushPush`/`brushGap` in trace.glsl öffnen eine Lücke um die Körper (`A.pushers`, `pusherVel.z` = Höhe, `.w` = am Boden). Szene `scenes/bushes.json`.
 * Brandung (D-R33, `engine/world/Surf.*`, `shaders/surf.glsl`, `surfspray.glsl`, `weather.json` → `surf`): Karte (Binding 38) mit Ankunftszeit, Höhe und Schaum der Kämme aus der
-  Meerestiefe (`seaDepths`); Kämme als Höhenfeld im Primärstrahl, Schaum in `waterFace`. `waves.surf` (0 = aus), `waves.swell`, Befehl `waves`, Szene `scenes/surf.json`.
+  Meerestiefe (`seaDepths`); Kämme als Höhenfeld im Primärstrahl, Schaum in `waterFace`. Mauern im Meer (`seaWalls`, `surf.walls`, D-G56) halten sie auf; `waves.surf` (0 = aus), `waves.swell`, Befehl `waves`, Szene `scenes/surf.json`.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
@@ -501,6 +501,9 @@ assets/          JSON-Daten (siehe README)
 * Strömung (D-W52, `engine/world/RiverCurrent.cpp`, `RiverFlow.*`, `game/RiverGame.cpp`, `RiverDrift.*`, `shaders/riverflow.glsl`, `weather.json` → `currents`): `WorldGenerator::currentAt(x, z)` in m/s mit dem
   Pegel von jetzt; zieht den Spieler (`Locomotion::current`), trägt Treibgut (Voxel-Instanzen) und zeigt sich auf der Fläche (Karte Bindung 39, `waterFace`). `current [x z]`, `drift now|end` (Skripte haben sonst
   kein Treibgut), `current.pull|look|drift` (0 = aus). Prüfung `docs/history/weather/tools/currents.cpp`, Szene `scenes/current.json`.
+* Vorhersage (D-W53, `engine/world/WeatherForecast.*`, `shaders/farstorm.glsl`, `game/BarometerGame.cpp`, `weather.json` → `simulation.signs`): `WeatherSim::outlook()` = was in 24 h kommt (exakt, für Tiere, Klang, Fraktionen),
+  Felder `weather.pressure|pressureTrend|flowersShut`, Material `"closes": true` = Blüte schließt sich; Wetterleuchten ferner Gewitter (`sky.sheetLightning`), Wetterglas zum Bauen (`survival.json` → `barometer`).
+  `forecast [flash <km> [richtung] [hold]]`, `barometer [build | read]`. Neue Voreinstellungen brauchen ein `pressure`. Szene `scenes/forecast.json`; `--weather-test` druckt Druck und Aussicht je Tag.
 
 ### ECS
 

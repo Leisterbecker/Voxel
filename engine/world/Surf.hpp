@@ -30,13 +30,17 @@ public:
         vec2 breaks{0.75f, 0.4f};    // height / depth: where a wave breaks, where it stops breaking
         float decay = 0.13f;         // how fast a breaking wave loses its height (per depth)
         float setup = 0.35f;         // a storm piles up the water on the reef: m per m of swell more than on a calm day
-    float foam = 45.0f;          // m the foam lasts behind the breakers
+        float foam = 45.0f;          // m the foam lasts behind the breakers
+        float walls = 0.9f;          // 0..1: how hard waves burst on masonry in the sea (0 = they only end there)
         vec2 from{-0.8f, -0.6f};     // where the swell runs to (x, z)
         void load(const nlohmann::json& j);
     } params;
 
     // Depth of the sea floor below the sea level (m, land < 0): n x n points from a world corner (m).
     using DepthFn = std::function<void(float* out, dvec2 corner, int n, float spacing)>;
+    // What rises out of the sea between a point and the next one in +x (1) and in +z (2), points as for the depth.
+    enum : u8 { WALL_X = 1, WALL_Z = 2 };
+    using WallFn = std::function<void(u8* out, dvec2 corner, int n, float spacing)>;
     using SubmitFn = std::function<void(std::function<void()>)>;
 
     struct Map {
@@ -49,7 +53,7 @@ public:
         std::vector<u32> words;
     };
 
-    void update(dvec2 observer, float windSpeed, const DepthFn& depth, const SubmitFn& submit);
+    void update(dvec2 observer, float windSpeed, const DepthFn& depth, const WallFn& walls, const SubmitFn& submit);
     void reset(); // new terrain; waits for a running job
     bool settled() const { return settled_ && !pending_.valid(); }
     const std::shared_ptr<const Map>& map() const { return map_; } // null without surf around
@@ -59,8 +63,9 @@ private:
         dvec2 corner{0.0};
         bool sea = false;
         std::vector<float> depth, open; // open: 0..1 share of the open sea (VIEW x VIEW over the map)
+        std::vector<u8> walls;          // WALL_X | WALL_Z per cell
     };
-    static std::shared_ptr<const Floor> read(dvec2 observer, const DepthFn& depth);
+    static std::shared_ptr<const Floor> read(dvec2 observer, const DepthFn& depth, const WallFn& walls);
     static std::shared_ptr<const Map> run(const Floor& f, float swell, const Params& p);
 
     struct Result {

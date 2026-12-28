@@ -180,6 +180,9 @@ float WorldGenerator::SunkenTown::bedAt(float v) const {
     return glm::mix(bed[i], bed[i + 1], f - static_cast<float>(i));
 }
 
+// Anything of the town at all here?
+bool WorldGenerator::SunkenTown::reaches(vec2 p) const { return p.y > -40.0f && p.y < cv + b + 90.0f && std::abs(p.x) < a * 1.25f + 12.0f; }
+
 // Distance to the line of the wall, m (< 0 inside), and the angle around the town.
 float WorldGenerator::SunkenTown::ring(vec2 p, float& angle) const {
     const vec2 q(p.x / a, (p.y - cv) / b);
@@ -508,8 +511,8 @@ bool WorldGenerator::townBlocks(int role, dvec2 p) const {
     return townPlan(*t, q, 0.2f).part != TownPart::None;
 }
 
-// Water depths (m) for the surf: what stands in the water takes its height off them, so waves break on the walls and only
-// come in where these have fallen.
+// Water depths (m) for the surf: what lies under water takes its height off them, so waves break over fallen walls. What rises
+// out of the sea stops them instead (seaWalls).
 void WorldGenerator::shelterTown(float* depths, i64 x0, i64 z0, int n, int step) const {
     const float cell = static_cast<float>(step) * voxelSize_;
     if (cell > 16.0f) return; // the look around for the open sea
@@ -520,9 +523,54 @@ void WorldGenerator::shelterTown(float* depths, i64 x0, i64 z0, int n, int step)
         for (int i = 0; i < n; ++i) {
             const dvec2 at = (dvec2(static_cast<double>(x0) + static_cast<double>(i) * step, static_cast<double>(z0) + static_cast<double>(j) * step) - t->origin) * static_cast<double>(voxelSize_);
             const vec2 p(static_cast<float>(glm::dot(at, t->along)), static_cast<float>(glm::dot(at, t->out)));
-            if (p.y < -40.0f || p.y > t->cv + t->b + 90.0f || std::abs(p.x) > t->a * 1.25f + 12.0f) continue;
+            if (!t->reaches(p)) continue;
             const TownCell c = townPlan(*t, p, 0.45f * cell);
-            if (c.part >= TownPart::Rubble) depths[i + static_cast<size_t>(j) * n] -= c.top;
+            float& depth = depths[i + static_cast<size_t>(j) * n];
+            if (c.part >= TownPart::Rubble && t->bedAt(p.y) + c.top < 0.0f && depth > 0.0f) depth = std::max(depth - c.top, std::min(depth, 0.2f));
+        }
+}
+
+void WorldGenerator::seaWalls(u8* out, i64 x0, i64 z0, int n, int step) const {
+    const double extent = static_cast<double>(n) * step;
+    const SunkenTown* t = townNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0) + extent, static_cast<double>(z0) + extent);
+    if (!t) return;
+    const auto stands = [&](vec2 p) {
+        const float bed = t->bedAt(p.y);
+        if (bed >= 0.0f || !t->reaches(p)) return false;
+        const TownCell c = townPlan(*t, p, 0.3f);
+        return c.part >= TownPart::Rubble && c.part != TownPart::Gate && bed + c.top >= 0.0f; // the gates are open
+    };
+    // A point on a wall belongs to the free water beside it.
+    const size_t count = static_cast<size_t>(n) * n;
+    std::vector<vec2> at(count);
+    std::vector<u8> near(count);
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const dvec2 w = (dvec2(static_cast<double>(x0) + static_cast<double>(i) * step, static_cast<double>(z0) + static_cast<double>(j) * step) - t->origin) * static_cast<double>(voxelSize_);
+            const size_t k = i + static_cast<size_t>(j) * n;
+            vec2& p = at[k] = vec2(static_cast<float>(glm::dot(w, t->along)), static_cast<float>(glm::dot(w, t->out)));
+            near[k] = t->reaches(p);
+            if (!near[k] || !stands(p)) continue;
+            for (int a = 0; a < 16; ++a) {
+                const float r = a < 8 ? 1.6f : 3.0f, turn = static_cast<float>(a % 8) * 0.7854f;
+                const vec2 q = p + r * vec2(std::cos(turn), std::sin(turn));
+                if (stands(q)) continue;
+                p = q;
+                break;
+            }
+        }
+    const int parts = std::max(static_cast<int>(std::ceil(static_cast<float>(step) * voxelSize_)), 1); // every metre: walls are 2.3 m thick
+    const auto between = [&](size_t a, size_t b) {
+        if (!near[a] && !near[b]) return false;
+        for (int s = 0; s <= parts; ++s)
+            if (stands(glm::mix(at[a], at[b], static_cast<float>(s) / static_cast<float>(parts)))) return true;
+        return false;
+    };
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const size_t k = i + static_cast<size_t>(j) * n;
+            if (i + 1 < n && between(k, k + 1)) out[k] |= 1;
+            if (j + 1 < n && between(k, k + n)) out[k] |= 2;
         }
 }
 

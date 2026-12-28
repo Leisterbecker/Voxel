@@ -58,6 +58,7 @@ void Game::initSurvival() {
     };
     emberMat_ = material(survival_.fire.ember);
     ashMat_ = material(survival_.fire.ash);
+    initBarometer(); // D-W53
     for (const auto& id : survival_.startKit)
         if (!items_.find(id)) log::error("survival.json: startKit nennt unbekannten Gegenstand {}", id);
     for (const auto& id : survival_.supplies)
@@ -342,6 +343,35 @@ void Game::setFireEmbers(const player::Campfire& f, bool lit) {
     world_->editSphere(f.ember, survival_.fire.emberRadius / voxelSize_, m);
 }
 
+std::optional<dvec3> Game::groundAhead(double meters) const {
+    const double vs = voxelSize_;
+    const auto& tr = registry_.get<Transform>(player_);
+    const dvec3 p = tr.position + flatForward(tr.yaw) * (meters / vs);
+    const auto top = groundBelow(*world_, *materials_, p + dvec3(0.0, 1.5 / vs, 0.0), 4.0 / vs);
+    if (!top) return std::nullopt;
+    return dvec3(std::floor(p.x) + 0.5, static_cast<double>(*top), std::floor(p.z) + 0.5);
+}
+
+// A clear place to build on: grass and flowers go (only plants, walls and stones stay).
+void Game::clearPlants(dvec3 base, double radius, double height) {
+    const double vs = voxelSize_;
+    const int r = static_cast<int>(std::ceil(radius / vs)), h = static_cast<int>(std::ceil(height / vs));
+    const i64vec3 c(glm::floor(base));
+    for (int bz = -r; bz < r; bz += 2)
+        for (int bx = -r; bx < r; bx += 2) {
+            if ((bx + 1) * (bx + 1) + (bz + 1) * (bz + 1) > r * r) continue;
+            for (int by = 0; by < h; by += 2) {
+                bool plant = false, solid = false;
+                for (int i = 0; i < 8; ++i) {
+                    const MaterialId m = world_->voxel(c + i64vec3(bx + (i & 1), by + ((i >> 1) & 1), bz + (i >> 2)));
+                    plant |= materials_->isPlant(m);
+                    solid |= m != AIR && !materials_->isPlant(m) && !materials_->isLiquid(m);
+                }
+                if (plant && !solid) world_->editSphere(dvec3(c + i64vec3(bx, by, bz)) + 1.0, 1.0f, AIR);
+            }
+        }
+}
+
 bool Game::buildCampfire() {
     const auto& fr = survival_.fire;
     auto& inv = registry_.get<player::Inventory>(player_);
@@ -371,24 +401,7 @@ bool Game::buildCampfire() {
         interaction_.notify("Hier ist zu wenig Platz für ein Feuer.");
         return false;
     }
-    // A clear fire place: grass and flowers around it go (only plants, walls and stones stay).
-    {
-        const int r = static_cast<int>(std::ceil(0.9 / vs)), h = static_cast<int>(std::ceil(1.2 / vs));
-        const i64vec3 c(static_cast<i64>(std::floor(base.x)), ground, static_cast<i64>(std::floor(base.z)));
-        for (int bz = -r; bz < r; bz += 2)
-            for (int bx = -r; bx < r; bx += 2) {
-                if ((bx + 1) * (bx + 1) + (bz + 1) * (bz + 1) > r * r) continue;
-                for (int by = 0; by < h; by += 2) {
-                    bool plant = false, solid = false;
-                    for (int i = 0; i < 8; ++i) {
-                        const MaterialId m = world_->voxel(c + i64vec3(bx + (i & 1), by + ((i >> 1) & 1), bz + (i >> 2)));
-                        plant |= materials_->isPlant(m);
-                        solid |= m != AIR && !materials_->isPlant(m) && !materials_->isLiquid(m);
-                    }
-                    if (plant && !solid) world_->editSphere(dvec3(c + i64vec3(bx, by, bz)) + 1.0, 1.0f, AIR);
-                }
-            }
-    }
+    clearPlants(base, 0.9, 1.2);
     if (pay) inv.remove(fr.wood, fr.build);
     const entt::entity e = registry_.create();
     registry_.emplace<Transform>(e).position = base;
@@ -564,6 +577,7 @@ void Game::drawClothing() {
     ImGui::BeginDisabled(wood < fr.build);
     if (ImGui::Button(std::format("Lagerfeuer bauen ({} Holz, du hast {})", fr.build, wood).c_str()) && buildCampfire()) closePlayerUi();
     ImGui::EndDisabled();
+    drawBarometerCrafting(); // D-W53
 }
 
 // --- Display ---
@@ -622,6 +636,7 @@ void Game::drawSurvival() {
 }
 
 void Game::appendSurvivalInstances(std::vector<VoxelInstance>& out) {
+    appendBarometers(out); // D-W53
     const auto& fr = survival_.fire;
     auto model = [&](const std::string& id, const player::ItemDef*& def) {
         def = items_.find(id);

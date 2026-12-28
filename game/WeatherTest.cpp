@@ -75,6 +75,9 @@ int runWeatherTest(const LaunchOptions& options) {
     DuneMotion dunes; // as far as the dunes of a desert would wander here (D-G51)
     if (wg.contains("dunes") && wg["dunes"].contains("motion")) dunes.load(wg["dunes"]["motion"]);
     std::array<int, 6> windHours{}; // quarters of an hour by wind: steps of 2 m/s from 4 m/s
+    int rainChecks = 0, rainHits = 0; // D-W53
+    double promised = -1.0;
+    bool wasWet = false;
     float totalRain = 0.0f, totalSnow = 0.0f, maxDepth = 0.0f, snowDays = 0.0f;
     for (int d = startDay; d < startDay + days; ++d) {
         float tMin = 1e9f, tMax = -1e9f, frostMax = 0.0f, rainH = 0.0f, snowH = 0.0f, fogH = 0.0f, valleyH = 0.0f, stormH = 0.0f, hailH = 0.0f, hailMax = 0.0f;
@@ -84,6 +87,8 @@ int runWeatherTest(const LaunchOptions& options) {
         float firstRain[3] = {-1.0f, -1.0f, -1.0f};
         float frontGap = 0.0f, frontHour = 0.0f, coverHere = 0.0f, coverUp = 0.0f; // largest cloud difference upstream
         float danger = 0.0f;
+        std::string pressures, outlook;
+        WeatherOutlook morning;
         const u32 slides = avalanche.count();
         for (int q = 0; q < 96; ++q) { // every 15 minutes
             const double t = d * 24.0 + q * 0.25;
@@ -104,6 +109,20 @@ int runWeatherTest(const LaunchOptions& options) {
                     }
                 }
             }
+            if (q % 24 == 0) pressures += std::format("{}{:.0f}", q ? " " : "", s.pressure); // D-W53
+            if (q == 28) { // the forecast at 7 h
+                morning = sim.outlook();
+                for (const std::string& line : outlookText(morning, 7.0f)) outlook += (outlook.empty() ? "" : "; ") + line;
+            }
+            // Does the forecast hold? The rain it promises against the rain that comes.
+            const bool wet = s.rain > 0.12f;
+            if (wet && !wasWet && promised >= 0.0) {
+                ++rainChecks;
+                rainHits += std::abs(promised - t) < 0.6 ? 1 : 0;
+            }
+            if (wet) promised = -1.0;
+            else if (const WeatherOutlook o = sim.outlook(); o.rainIn >= 3.0f && o.rainIn < 6.0f) promised = t + o.rainIn;
+            wasWet = wet;
             const float temp = s.temperature - s.lapseRate * ground;
             avalanche.update(15.0f, 0.25f, {s.snowCover, s.snowLine, 150.0f, s.snowLineCover, std::max(s.rain, s.snow), s.windSpeed, temp, true}, dvec3(0.0), slope);
             danger = std::max(danger, avalanche.danger());
@@ -136,6 +155,7 @@ int runWeatherTest(const LaunchOptions& options) {
             log::info("        Schnee {:.0f} cm, auf Aesten {:.2f}, verweht nach ({:.2f}, {:.2f})", s.snowDepth * 100.0f, s.treeSnow, s.driftX, s.driftZ); // D-W48, D-W49
         if (std::abs(s.waterStage) > 0.05f || s.waterMark > 0.05f)
             log::info("        Pegel {:+.2f} m (Abfluss {:.2f} des ueblichen), Schlamm bis {:.2f} m", s.waterStage, sim.riverFlow(), s.waterMark); // D-W51
+        log::info("        Luftdruck {} hPa | um 7 Uhr: {}; {}", pressures, pressureText(morning), outlook); // D-W53
         if (danger > 0.1f) log::info("        Lawinengefahr bis {:.2f}, Abgaenge an einem steilen Hang: {}", danger, avalanche.count() - slides); // D-W50
         if (s.seaIce > 0.0f || sim.seaIce().water < 0.5f)
             log::info("        Meer {:.1f} C, Eis {:.0f} cm, offen {:.2f}", sim.seaIce().water, s.seaIce * 100.0f, s.seaIceOpen); // D-W45
@@ -157,6 +177,7 @@ int runWeatherTest(const LaunchOptions& options) {
     }
     std::string share;
     const float quarters = static_cast<float>(std::max(days * 96, 1)) / 100.0f;
+    if (rainChecks) log::info("Vorhersage: {} von {} Regen 3 bis 6 Stunden vorher richtig angesagt", rainHits, rainChecks); // D-W53
     log::info("Wind: unter 4 m/s {:.0f} %, 4-6 {:.0f} %, 6-8 {:.0f} %, 8-10 {:.0f} %, 10-12 {:.0f} %, darueber {:.0f} % | Duenen wanderten hier {:.1f} m, {:.2f} m je Tag",
               windHours[0] / quarters, windHours[1] / quarters, windHours[2] / quarters, windHours[3] / quarters, windHours[4] / quarters, windHours[5] / quarters,
               dunes.distance, dunes.distance / std::max(days, 1));

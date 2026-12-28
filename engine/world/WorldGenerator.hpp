@@ -609,6 +609,8 @@ public:
     // Depth of the sea floor (m below the sea level, land < 0), likewise without the fine hydrology
     // and so without river mouths and blue holes (D-R33).
     void seaDepths(float* out, i64 x0, i64 z0, int n, int step) const;
+    // Masonry that rises out of the sea between such a point and the next one: bit 0 in +x, bit 1 in +z (D-G56). `out` starts as 0.
+    void seaWalls(u8* out, i64 x0, i64 z0, int n, int step) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
@@ -1142,6 +1144,7 @@ private:
         float bed[BED] = {};       // m above the sea
         std::vector<float> towers; // angles
         float bedAt(float v) const;
+        bool reaches(vec2 p) const;
         float ring(vec2 p, float& angle) const;
     };
     struct TownCell {

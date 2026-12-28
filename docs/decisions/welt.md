@@ -1248,4 +1248,8 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
   Hydrologie (Millisekunden je Zelle) und wird abseits der Küsten nie gestellt.
 - **Bewuchs**: Moos an Land, Muscheln in Höhe der Gezeiten, Algen und Rotalgen darunter, im warmen Meer Korallen. Meeresgrund, Flora und Funde kommen unverändert von underwater; durch Mauern wächst
   nichts, Straßen bleiben halb frei. Dazu Truhe in der Kirche, Ladung und manchmal eine Kogge an der Mole.
+- **Brandung an den Mauern** (Wunsch des Nutzers): `WorldGenerator::seaWalls` meldet, wo zwischen zwei Zellen der Brandungskarte (8 m) Mauerwerk aus dem Meer ragt; so hält auch eine 2,3 m dicke Mauer.
+  `Surf` lässt dort keine Welle durch. Wer dagegen läuft, steigt um bis zu ein Drittel, zerplatzt zu weißem Wasser mit Gischt und lässt Schaum davor zurück (`weather.json` → `surf.walls`). Über eingestürzte
+  Strecken und durch die offenen Tore laufen die Wellen hinein, im Schutz der Mauer bleibt das Wasser ruhig. Kosten: 11–16 ms je Karte, im Job. Grenzen: keine zurücklaufenden Wellen, steile Naturküsten
+  brechen die Wellen weiterhin nicht so, die Karte ist 8 m grob (dicht hinter der Mauer bleibt ein Rest der Welle).
 - Bis 200 km um den Start liegen 10 Städte, die nächste 66 km entfernt. Suche: `find sunken_town` oder `docs/history/worldgen/tools/sunkentowns.cpp` (zeichnet auch Stadtpläne). Szene `scenes/sunken_towns.json`.
