@@ -80,7 +80,7 @@
     "barometer build",
     "hotbar 9",
     "set renderer.fov 48",
-    "waitframes 60",
+    "waitframes 160",
     "forecast"
    ]
   },
