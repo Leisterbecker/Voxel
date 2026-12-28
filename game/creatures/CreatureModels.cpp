@@ -1504,6 +1504,58 @@ void buildBuzzard(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, 
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Northern gannet (Morus bassanus, D-C51): a big seabird, about 95 cm long with 1.75 m wings, cigar-shaped body, long
+// narrow wings and a pointed tail, a dagger bill without a hook. Adults white with a buff-yellow head and nape and black
+// wing tips, blue-grey bill, pale eye in a black ring; juveniles dark grey-brown with white dots; chicks white down.
+// ---------------------------------------------------------------------------------------------------------------
+void buildGannet(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64 seed) {
+    const bool young = age == Age::Baby, juv = age == Age::Juvenile;
+    const auto& a = sp.appearance;
+    const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
+    const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age);
+    Palette& pal = d.m.palette;
+    const vec3 whiteC = young ? pickColor(a, "down", rng, 0.02f, "#f2f0ea") : pickColor(a, "white", rng, 0.02f);
+    const u16 white = pal.add(whiteC, 0.04f);
+    const u16 shade = pal.add(whiteC * 0.9f, 0.04f);
+    const u16 buff = pal.add(young ? whiteC : pickColor(a, "head", rng, 0.04f), 0.05f);
+    const u16 black = pal.add(pickColor(a, "black", rng, 0.03f), 0.04f);
+    const u16 brown = pal.add(pickColor(a, "juvenile", rng, 0.05f), 0.08f);
+    const u16 dot = pal.add(pickColor(a, "dot", rng, 0.03f, "#e8e4da"), 0.04f);
+    const u64 fs = hashCombine(seed, 191);
+    BirdShape b;
+    b.k = 5.4f;
+    b.bodyR = vec3(0.024f, 0.022f, 0.06f);
+    b.headSize = young ? 1.15f : 0.68f;
+    b.wingLen = young ? 0.55f : 1.55f;
+    b.tailLen = young ? 0.4f : 1.1f;
+    b.tailWidth = 0.6f;
+    b.beakLen = young ? 0.8f : 1.9f;
+    b.beakThick = 1.0f;
+    b.beakHook = 0.0f;
+    b.beak = pal.add(pickColor(a, "bill", rng, 0.03f), 0.03f);
+    b.eye = pal.add(pickColor(a, "eye", rng, 0.03f), 0.02f);
+    b.legs = pal.add(pickColor(a, "legs", rng, 0.03f), 0.03f);
+    auto dots = [&](vec3 q, u16 base) -> u16 { return valueNoise3(q * 1400.0f, fs) > 0.62f ? dot : base; };
+    b.body = [&](vec3 q) -> u16 {
+        if (juv) return q.y < -0.01f ? dots(q, shade) : dots(q, brown);
+        return q.y < -0.012f ? shade : white;
+    };
+    b.head = [&](vec3 q) -> u16 {
+        if (!young && q.z < -0.03f && q.y > 0.012f && q.y < 0.02f && std::abs(q.x) > 0.008f) return black; // bare skin at the bill
+        if (juv) return dots(q, brown);
+        return q.y > 0.006f || q.z > 0.0f ? buff : white; // buff crown and nape
+    };
+    b.wing = [&](vec3 q) -> u16 {
+        if (young) return white;
+        if (juv) return std::abs(q.x) > 0.06f ? black : dots(q, brown);
+        return std::abs(q.x) > 0.055f ? black : q.y < 0.0f ? shade : white; // black hand
+    };
+    b.tail = [&](vec3 q) -> u16 { return juv ? brown : white; };
+    buildBirdShape(d, sp, s, b);
+    d.m.label = young ? "Dunenjunges" : juv ? "Jungvogel" : male ? "Maennchen" : "Weibchen";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Common kestrel (Falco tinnunculus, D-C39): a slim falcon a little smaller than a pigeon in body, long narrow pointed
 // wings and a long tail, robin layout (buildBirdShape). Male with blue-grey head and tail (black band before the pale
 // tip), rufous back with small black spots, buff breast with dark streaks; female rufous brown barred all over, tail
@@ -4382,6 +4434,7 @@ std::vector<CreatureModel> buildSpeciesModels(const SpeciesDef& sp, u64 seed) {
         else if (sp.body == "woodpecker") buildWoodpecker(d, sp, rng, male, age, vs);
         else if (sp.body == "buzzard") buildBuzzard(d, sp, rng, male, age, vs);
         else if (sp.body == "kestrel") buildKestrel(d, sp, rng, male, age, vs);
+        else if (sp.body == "gannet") buildGannet(d, sp, rng, male, age, vs);
         else if (sp.body == "duck") buildDuck(d, sp, rng, male, age, vs);
         else if (sp.body == "heron") buildHeron(d, sp, rng, male, age, vs);
         else if (sp.body == "otter") buildOtter(d, sp, rng, male, age, vs);
@@ -5579,7 +5632,7 @@ void computePose(const SpeciesDef& sp, const CreatureModel& m, const AnimState& 
     std::vector<PartPose> p(m.parts.size());
     if (!m.prop.empty()) {} // lodge, stump, remains: no animal, no pose
     else if (sp.body == "deer" || sp.body == "red_deer" || sp.body == "boar" || sp.body == "fox" || sp.body == "wolf" || sp.body == "lynx" || sp.body == "badger" || sp.body == "chamois") poseDeer(m, an, p);
-    else if (sp.body == "bird" || sp.body == "owl" || sp.body == "jay" || sp.body == "woodpecker" || sp.body == "buzzard" || sp.body == "kestrel" || sp.body == "duck" || sp.body == "crow" || sp.body == "cuckoo" || sp.body == "lark") {
+    else if (sp.body == "bird" || sp.body == "owl" || sp.body == "jay" || sp.body == "woodpecker" || sp.body == "buzzard" || sp.body == "kestrel" || sp.body == "gannet" || sp.body == "duck" || sp.body == "crow" || sp.body == "cuckoo" || sp.body == "lark") {
         poseBird(m, an, p);
         if (const int c = m.find("crest"); c >= 0 && (an.pose == PoseKind::Call || an.pose == PoseKind::Alert)) p[c].r = rx(0.6f); // crest raised
         if (sp.body == "owl" && an.pose != PoseKind::Fly) {

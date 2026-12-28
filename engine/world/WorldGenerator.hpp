@@ -365,8 +365,10 @@ struct PlaceGrowth { // per underground biome: how it takes a place back
     MaterialId floor = AIR;                  // ground of the rooms
     CaveFeature rubble;
 };
-// Trails to the wonders (D-H30, CaveTrails.cpp): signs along the passages that lead there. Lengths in voxels.
+// Trails to the wonders (D-H30), mines, catacombs and smugglers (D-H31), CaveTrails.cpp: signs along the ways that lead
+// there. Lengths in voxels.
 struct CaveTrails {
+    enum Goal : u8 { MINE = 4, CATACOMB, SMUGGLERS, GOALS }; // after the kinds of Wonder
     struct Sign {
         std::vector<int> structures;  // one per style of the wonder
         float weight = 1.0f;
@@ -376,11 +378,13 @@ struct CaveTrails {
     struct Look {
         CavePlaceKind kind, arrow;
         std::vector<Sign> signs;
+        std::vector<std::string> styles; // names of the styles, if they have some (ore of a mine)
+        float reach = 0.0f;           // way along the passages (smugglers: over the land), 0 = none
+        int arms = 3;
     };
-    float reach = 0.0f;               // way along the passages, 0 = none
-    int arms = 3;
+    float reach = 0.0f;               // the longest of them
     vec2 spacing{160.0f, 420.0f};     // between two signs: at the wonder .. at the far end
-    std::array<Look, 4> looks;        // per Wonder::Kind
+    std::array<Look, GOALS> looks;    // per Wonder::Kind, then per Goal
 };
 struct CavePlaceInfo {
     std::string kind, label;
@@ -465,6 +469,9 @@ public:
     float waterStage() const { return waterStage_.load(); }
     float waterMark() const { return waterMark_.load(); }
     WaterStage waterStageAt(double x, double z) const;
+    // Current of rivers and brooks (D-W52): m/s towards x/z at a place (voxels) with the water as high as it stands now. Says
+    // nothing about whether water is there. Pure otherwise, thread-safe, a few microseconds.
+    vec2 currentAt(double x, double z) const;
     // 0..1: share of dunes that move at a position (0 outside sand seas and around places), a hint for the game.
     float movingSand(double x, double z) const;
     bool movesDunes() const { return dunes_.enabled; }
@@ -599,6 +606,9 @@ public:
     // Terrain and surface materials for the land beyond the voxels (D-R27, FarField.cpp): n x n samples from (x0, z0), `step`
     // voxels apart. Like the finished terrain but without the fine hydrology, so any distance costs the same. Pure, thread-safe.
     void farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) const;
+    // Depth of the sea floor (m below the sea level, land < 0), likewise without the fine hydrology
+    // and so without river mouths and blue holes (D-R33).
+    void seaDepths(float* out, i64 x0, i64 z0, int n, int step) const;
     float voxelSize() const { return voxelSize_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
@@ -690,8 +700,14 @@ public:
     void caveSightsNear(dvec3 center, double r, std::vector<CaveSight>& out) const;
     // Traces and small places in caves (D-H13).
     void cavePlacesNear(dvec3 center, double radius, std::vector<CavePlaceInfo>& out) const;
-    // Signs on the trail to a wonder (D-H30), from the far ends inwards; `normal` points the way.
-    void trailSigns(const Wonder& w, std::vector<CavePlaceInfo>& out) const;
+    // Trails to places near `center` (D-H30, D-H31): their signs from the far ends inwards; `normal` points the way.
+    struct TrailInfo {
+        std::string label;
+        dvec3 goal{0.0};
+        int doors = 0; // ways in that the caves could lead to
+        std::vector<CavePlaceInfo> signs;
+    };
+    void trailsNear(dvec3 center, double radius, std::vector<TrailInfo>& out) const;
     // Wonders (D-H17): large named places under the earth; name of the one at a position, empty outside.
     void wondersNear(dvec3 center, double radius, std::vector<WonderInfo>& out) const;
     std::string wonderLabelAt(dvec3 p) const;
@@ -1238,6 +1254,7 @@ private:
     float shapeBed(float h, float water, u8 waterKind, double x, double z) const;
     // Sea floor relief below the untouched top (D-U5): reefs, ripples, dunes.
     float shapeSea(float h, double x, double z) const;
+    static inline thread_local bool tlPlainSea = false; // seaDepths: no hydrology, no river mouths and blue holes
     UnderwaterDef::ReefSite reefSite(double x, double z, float depth) const; // barrier reefs and atolls (D-U16)
 public:
     // Sunken portal shrines (D-U9): see underwaterShrinesNear.
@@ -1500,9 +1517,22 @@ private:
         std::once_flag once;
         std::vector<CavePlace> signs;
     };
-    std::vector<CavePlace> buildTrail(const Wonder& w) const;
-    const std::vector<CavePlace>& trailOf(const Wonder& w) const; // cached
-    void trailSignsNear(dvec3 lo, dvec3 hi, std::vector<const CavePlace*>& out) const;
+    struct TrailGoal {
+        int look = 0, style = 0;      // index into CaveTrails::looks
+        u64 seed = 0;
+        dvec3 origin{0.0};
+        std::vector<dvec3> ends;      // nodes of the net where it begins (wonders)
+        std::vector<dvec3> doors;     // or holes in the wall of some cave (mines, catacombs)
+        vec2 out{1.0f, 0.0f};         // smugglers: the way out between their boulders
+    };
+    void trailGoalsNear(dvec3 lo, dvec3 hi, bool below, bool above, std::vector<TrailGoal>& out) const;
+    std::vector<dvec3> wayToNet(dvec3 door, const CaveForm*& link, float& e, i64vec3& owner) const; // on foot, from the door
+    CavePlace trailSign(const TrailGoal& goal, const CaveTrails::Sign* sign, dvec3 at, vec2 along, Rng& rng) const;
+    std::vector<CavePlace> buildTrail(const TrailGoal& goal) const;
+    std::vector<CavePlace> buildLandTrail(const TrailGoal& goal) const;
+    const std::vector<CavePlace>& trailOf(const TrailGoal& goal) const; // cached
+    // below: signs in the caves, above: on the land.
+    void trailSignsNear(dvec3 lo, dvec3 hi, bool below, bool above, std::vector<const CavePlace*>& out) const;
     // Wonders (Wonders.cpp, D-H17).
     struct WonderSite {
         Wonder wonder;
@@ -2286,7 +2316,7 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<CavePlace>> cavePlaces_;
     CaveTrails trails_; // D-H30
     mutable std::mutex trailMutex_;
-    mutable std::unordered_map<u64, std::unique_ptr<Trail>> trailCache_; // by seed of the wonder
+    mutable std::unordered_map<u64, std::unique_ptr<Trail>> trailCache_; // by seed of the goal
     WonderSettings wonders_; // D-H17
     mutable std::mutex wonderMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<WonderSite>> wonderCache_;

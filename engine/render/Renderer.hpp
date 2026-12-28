@@ -16,7 +16,9 @@
 #include "render/VulkanContext.hpp"
 #include "world/FarField.hpp"
 #include "world/FarView.hpp"
+#include "world/RiverFlow.hpp"
 #include "world/SandPlumes.hpp"
+#include "world/Surf.hpp"
 
 #include <array>
 #include <filesystem>
@@ -284,7 +286,10 @@ public:
     float exposure() const;
     float averageLuminance() const;
     TreeWind* treeWind = nullptr; // trees in the wind (D-R18), owned by the game
+    const Surf* surf = nullptr;             // breakers (D-R33), owned by the game
+    u32 surfWater = 0;                      // material of the sea
     const SandPlumes* sandPlumes = nullptr; // sand on the crests of dunes (D-G52), owned by the game
+    const RiverFlow* riverFlow = nullptr;   // current of the rivers (D-W52), owned by the game
     bool sandPlumesHidden = false;          // the camera is under ground
     float windSpeed = 0.0f;       // mean wind (m/s), for the flutter of the foliage
     float litShare() const; // share of the view lit by more than the lantern (D-R16), smoothed
@@ -317,6 +322,10 @@ private:
         u32 portalVersion = 0;
         Buffer plumes; // SandPlumes map (D-G52, binding 37)
         std::shared_ptr<const SandPlumes::Map> plumesShown;
+        Buffer surf; // Surf map (D-R33, binding 38)
+        std::shared_ptr<const Surf::Map> surfShown;
+        Buffer rivers; // RiverFlow map (D-W52, binding 39)
+        std::shared_ptr<const RiverFlow::Map> riversShown;
         Buffer farStaging; // one ring on its way to farBuffer_ (D-R27)
         Buffer lights; // MAX_LIGHTS GpuLight
         Buffer instances; // MAX_INSTANCES VoxelInstanceGpu

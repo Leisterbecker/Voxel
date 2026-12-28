@@ -560,8 +560,9 @@ Catacomb WorldGenerator::buildCatacomb(i64 cellX, i64 cellZ) const {
                     }
         }
         std::sort(all.begin(), all.end(), [](const Way& a, const Way& b) { return a.len < b.len; });
-        for (size_t i = 0; i < std::min<size_t>(all.size(), 24) && !c.breakthroughs; ++i) {
-            Way w = all[i];
+        // One that leads on: from its end one can walk to the passages of the caves. Else a tunnel dug all the way to such a
+        // passage, else a hole into some small cave.
+        const auto dig = [&](const Way& w, bool whole, vec3& out) {
             const float len = glm::length(flat(w.b) - flat(w.a));
             const int n = static_cast<int>(len / 5.0f);
             pts.clear();
@@ -577,31 +578,48 @@ Catacomb WorldGenerator::buildCatacomb(i64 cellX, i64 cellZ) const {
                 if (k * 5 > 40)
                     for (const Part& e : c.parts) ok = ok && hit(e, at).d < -16.0f;
                 open = probe.what[q] == 1 && probe.what[q + 1] == 1 ? open + 1 : 0;
-                if (open >= 5) through = true, reach = static_cast<float>(k - 3) * 5.0f;
+                if (whole && open > 0 && k < n - 6) return false;
+                if (open >= 5 || (whole && k == n)) through = true, reach = static_cast<float>(whole ? k : k - 3) * 5.0f;
             }
-            if (!ok || !through || reach > 450.0f) continue;
+            if (!ok || !through || reach > 450.0f) return false;
             // It comes out on the floor of the cave, not under its roof.
-            vec3 out = glm::mix(w.a, w.b, (reach + 6.0f) / len);
+            out = glm::mix(w.a, w.b, (reach + 6.0f) / len);
             pts.clear();
             for (float d = -14.0f; d <= 90.0f; d += 2.0f) add(out - vec3(0, d, 0));
             probeRock(pts, probe);
             size_t k = 0;
             while (k < pts.size() && probe.what[k] != 1) ++k;
             while (k < pts.size() && probe.what[k] == 1) ++k;
-            if (k >= pts.size() || probe.what[k] != 0) continue;
+            if (k >= pts.size() || probe.what[k] != 0) return false;
             out.y += 14.0f - 2.0f * static_cast<float>(k) + 1.0f;
-            if (std::abs(out.y - w.a.y) > 0.55f * reach) continue;
+            if (std::abs(out.y - w.a.y) > 0.55f * reach) return false;
             pts.clear();
             for (float x = 0.0f; x < 1.0f; x += 0.05f)
                 for (const float h : {-6.0f, 3.0f, 22.0f}) add(glm::mix(w.a, out, x) + vec3(0, h, 0));
             probeRock(pts, probe);
-            if (std::any_of(probe.what.begin(), probe.what.end(), [](u8 v) { return v > 1; })) continue;
+            if (std::any_of(probe.what.begin(), probe.what.end(), [](u8 v) { return v > 1; })) return false;
             for (float x = 45.0f / reach; x < 1.0f && ok; x += 0.05f)
                 for (const Part& e : c.parts) ok = ok && hit(e, glm::mix(w.a, out, x) + vec3(0, 10, 0)).d < -16.0f;
-            if (!ok) continue;
-            Part& p = push(PT::Rough, Use::Plain, w.a, out, 7.5f, 23.0f);
+            return ok;
+        };
+        bool found = false;
+        vec3 from(0.0f), out(0.0f);
+        bool on = false; // it leads on
+        for (int pass = 0; pass < 2 && !on; ++pass)
+            for (size_t i = 0; i < std::min<size_t>(all.size(), 24) && !on; ++i) {
+                vec3 at(0.0f);
+                if (!dig(all[i], pass == 1, at)) continue;
+                const CaveForm* link = nullptr;
+                float e = 0.0f;
+                i64vec3 owner(0);
+                wayToNet(c.world(at), link, e, owner);
+                on = link != nullptr;
+                if (on || !found) found = true, from = all[i].a, out = at;
+            }
+        if (found) {
+            Part& p = push(PT::Rough, Use::Plain, from, out, 7.5f, 23.0f);
             p.endA = 2.0f, p.endB = 4.0f;
-            ++c.breakthroughs;
+            ++c.breakthroughs, c.doors.push_back(out);
             spot("Durchbruch", p.a - at3(p.u * 12.0f, 0.0f), p.u);
         }
     }

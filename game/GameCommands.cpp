@@ -236,6 +236,8 @@ void Game::registerCommands() {
                      log::info("Wellen: Wind {:.1f} m/s, freies Wasser windaufwaerts {:.0f} m, Wellen {:.2f} m hoch und {:.1f} m lang | Wasser auf {:.0f} % der Karte",
                                wind, fetch, Waves::height(wind, fetch), Waves::length(wind, fetch),
                                100.0 * static_cast<double>(cells) / static_cast<double>(std::max<size_t>(wavesWater_.size(), 1)));
+                     if (const auto m = surf_.map()) log::info("Brandung (D-R33): Duenung des offenen Meeres {:.1f} m, hoechste Welle ringsum {:.1f} m", m->swell, m->highest);
+                     else log::info("Brandung (D-R33): keine in der Naehe");
                  });
     c.addCommand("night", "night [meteor [hold]]", "Nachthimmel (D-W41): Mondphase, naechster Voll- und Neumond, Sternschnuppen; meteor laesst eine in Blickrichtung fallen",
                  [this](const Args& a) {
@@ -293,6 +295,7 @@ void Game::registerCommands() {
     });
     registerBodyCommands();
     registerAvalancheCommands();
+    registerRiverCommands();
     c.addCommand("tornado", "tornado [entfernung_m [richtung_grad]] [hold] | end", "Wirbelsturm, ueber Wasser eine Wasserhose (D-W43): Zahlen setzen einen, hold haelt ihn dort fest",
                  [this](const Args& a) {
                      const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
@@ -746,6 +749,8 @@ void Game::registerCommands() {
         c.bindFloat("heat.devils", "Staubwirbel in der Mittagshitze (0 = aus, D-W38)", heat_.params.devils, 0.0f, 10.0f);
         c.bindFloat("sandstorm.strength", "Dichte der Sandstuerme (0 = keine, D-W42)", sandStorm_.params.strength, 0.0f, 5.0f);
         c.bindFloat("sandstorm.perDay", "Sandstuerme je Tag, wo es am trockensten ist (D-W42)", sandStorm_.params.perDay, 0.0f, 20.0f);
+        c.bindFloat("waves.surf", "Brandung an Riffen und Straenden (0 = aus, D-R33)", surf_.params.strength, 0.0f, 3.0f);
+        c.bindFloat("waves.swell", "Hoehe der Duenung bei Windstille (m, D-R33)", surf_.params.swell, 0.0f, 5.0f);
         c.bindFloat("dunes.plumes", "Sandfahnen an den Kaemmen der Duenen (0 = aus, D-G52)", sandPlumes_.params.strength, 0.0f, 5.0f);
         c.bindFloat("dunes.perDay", "Weg der Wanderduenen je Tag bei gewoehnlichem Wind in m (0 = sie stehen, D-G51)", duneMotion_.perDay, 0.0f, 200.0f);
         c.bindFloat("sandstorm.drift", "Sandschlieren am Boden bei starkem Wind (0 = aus, D-W42)", sandStorm_.params.drift, 0.0f, 5.0f);

@@ -277,6 +277,9 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (const auto& d = assetJson_.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]); // D-G51
         if (wj.contains("sandPlumes")) sandPlumes_.params.load(wj.at("sandPlumes"));
         renderer_.sandPlumes = &sandPlumes_;
+        if (wj.contains("currents")) riverFlow_.params.load(wj.at("currents")); // D-W52
+        if (wj.contains("surf")) surf_.params.load(wj.at("surf"));
+        renderer_.surf = &surf_;
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
@@ -394,6 +397,7 @@ Game::~Game() {
     world_.reset();
     farField_.reset(); // likewise
     sandPlumes_.reset();
+    surf_.reset();
     portalView_.scene.reset(); // waits for its jobs
     console_.reset();
     jobs_.reset();
@@ -1343,6 +1347,7 @@ int Game::run() {
                 loco.iceGrip = glm::mix(0.12f, 0.8f, glm::smoothstep(0.005f, 0.04f, depth)); // bare ice is slippery (D-W25)
             }
         }
+        updateCurrent(); // rivers take the player along (D-W52)
         updateMovement(registry_, *world_, *materials_, voxelSize_, dt); // player and creatures
         if (automated && options_.move && !options_.walk && movedFrames >= 0) {
             // Fly-through streaming tests: fixed 1/30 s steps (deterministic) or the real frame time
@@ -1373,6 +1378,7 @@ int Game::run() {
         updateFogBase(eye, dt);
         updateDunes(dt);
         updateWaterStage();
+        updateRiver(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
         if (inspector_.open) inspector_.update(inspectorContext());
@@ -1430,6 +1436,7 @@ int Game::run() {
         ImGui::Render();
         creatureInstances_.clear();
         if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
+        riverDrift_.append(creatureInstances_, voxelSize_); // D-W52
         appendPlayerInstances(creatureInstances_); // body, held items, props (D-P1–D-P3)
         renderer_.setInstances(creatureInstances_); // creatures + player body (an instance provider, e.g. the demo, wins)
         phase.emplace(PH_RENDER);
@@ -1631,6 +1638,12 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     // Waves (D-W40).
     if (placeMood_.waterMap(wavesCorner_, wavesWater_)) waves_.setWater(wavesCorner_, PlaceMood::MIST_CELL, wavesWater_);
     waves_.update(sky_.wind().mean());
+    renderer_.surfWater = materials_->id("water_flow"); // the sea
+    surf_.update(p, glm::length(sky_.wind().mean()),
+                 [gen, vs](float* out, dvec2 corner, int n, float spacing) {
+                     gen->seaDepths(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
+                 },
+                 [this](std::function<void()> job) { jobs_->submit(0.0f, std::move(job), "Brandung"); });
 
     // Hot days (D-W38).
     Heat::Place hot;

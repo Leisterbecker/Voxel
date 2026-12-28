@@ -225,6 +225,10 @@ struct Motion {
     float circleAngle = 0, circleRadius = 20, circleAlt = 30;
     float strike = 0;       // s left of a stab with the beak (herons) or a slap with the tail (beavers)
     float chew = 0;         // s left of eating a fish (otters)
+    // Plunge dive (gannet, D-C51): 1 climbing above the school, 2 diving, 3 under water, 4 coming up; `plungeLeft` s under water.
+    u8 plunge = 0;
+    float plungeLeft = 0;
+    float seaFear = 0;      // s left of keeping out of the water after an orca or shark was about (seals, D-C52)
     bool sliding = false;   // on the belly down the bank (otters)
     dvec3 slideTo{0};       // where the slide ends in the water
     float speed = 0;        // m/s actually moved (animation)

@@ -24,6 +24,7 @@ struct Locomotion {
     float groundSpeed = 1.0f; // speed factor from the ground, set each frame by the game (deep snow, D-W10)
     float iceGrip = 0.12f;    // share of accelGround on bare ice, set each frame by the game (snow gives grip, D-W25)
     float swimSpeed = 2.5f;   // m/s upwards when paddling
+    dvec2 current{0};         // m/s: water that takes the body along, set each frame by the game (D-W52)
     float lavaSpeed = 0.2f;   // speed factor with the feet in lava: tough, one sinks in to the waist (D-H10)
 };
 

@@ -45,8 +45,11 @@
 #include "world/WeatherSim.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
+#include "RiverDrift.hpp"
 #include "world/DuneMotion.hpp"
+#include "world/RiverFlow.hpp"
 #include "world/SandPlumes.hpp"
+#include "world/Surf.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
 #include "world/WorldMap.hpp"
@@ -241,11 +244,24 @@ private:
     Heat::Soil dustSoil(dvec2 xz) const;
     SandStorm sandStorm_; // in dry country (D-W42)
     DuneMotion duneMotion_; // wandering dunes (D-G51)
+    Surf surf_; // breakers on reefs and beaches (D-R33)
     SandPlumes sandPlumes_; // sand blowing off their crests (D-G52)
     double duneClock_ = -1.0; // game days at the last update
     void updateDunes(float dt);
     void updateWaterStage(); // D-W51
     bool waterStageKnown_ = false;
+    // Current of the rivers (D-W52, RiverGame.cpp).
+    RiverFlow riverFlow_;
+    RiverDrift riverDrift_;
+    struct {
+        vec2 flow{0.0f}; // m/s
+        float depth = 0.0f, grip = 0.0f;
+    } riverHere_; // at the player's feet
+    bool driftForced_ = false;
+    void initRiver();
+    void updateCurrent();
+    void updateRiver(const dvec3& eye, float dt);
+    void registerRiverCommands();
     Tornado tornado_;     // in severe thunderstorms, waterspouts over the sea (D-W43)
     Tornado::Ground tornadoGround(dvec2 xz) const;
     Tornado::Place tornadoPlace() const;

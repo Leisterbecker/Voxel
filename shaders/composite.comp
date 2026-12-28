@@ -16,6 +16,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "avalanche.glsl"
 #include "afterrain.glsl"
 #include "sandplume.glsl"
+#include "surfspray.glsl"
 
 // Depth-aware upsampling of the half-resolution volumetric light: bilinear weights times depth similarity of the
 // block's representative pixel (the one volumetric.comp traced from).
@@ -117,6 +118,7 @@ void main() {
         col = applyAvalanche(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, grain, powder, powderAt);
         distM = mix(distM, min(distM, powderAt), powder);
         col = applySandPlumes(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, grain); // D-G52
+        col = applySurfSpray(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, grain); // D-R33
         // Tornado (D-W43): what one sees of it lies nearer than the scene, so it gets less haze.
         float hidden = 0.0, funnelAt = distM;
         col = applyTornado(col, cameraRay(vec2(px), size), albedo.w >= 0.0 ? distM : 1e9, grain, hidden, funnelAt);

@@ -99,6 +99,10 @@ public:
     // h: base height (voxels) at (x, z) as produced by the noise terrain (same function as BaseFn).
     Sample sample(double x, double z, float h) const;
 
+    // Current (D-W52, RiverCurrent.cpp): m/s towards x/z that the water of a brook or river has at a place, whether there is
+    // water or not; 0 in lakes and far from rivers. `stage`: m above the normal level. Pure, a few microseconds.
+    vec2 current(double x, double z, float stage) const;
+
     // Game trails (D-G7): paths animals wear between the land and the nearest water, following the drainage tree
     // downhill to a stream, river or lake shore, merging like the drainage itself. Distance (voxels) to the nearest
     // trail centre line and that trail's half width (voxels); dist = 1e9 if none within reach. Pure, deterministic.
@@ -134,6 +138,7 @@ private:
         bool beforeFall = false;  // a fall follows within a few segments: no water or rim beyond its lip
         bool still = false;       // oxbow lake (D-G28): standing water
         vec2 lipP{0.0f}, lipD{0.0f};
+        float va = 0, vb = 0;     // m/s in the middle of the river at its normal level (D-W52)
     };
     struct Tile {
         i64 x0 = 0, z0 = 0; // voxel coords of grid sample (0,0)
@@ -192,6 +197,7 @@ private:
             levels += w * w * l, weights += w * w;
         }
     };
+    int tilesAt(double x, double z, std::shared_ptr<const Tile>* tiles, float* weights) const; // up to 4 that share a place
     void sampleRivers(const Tile& t, double x, double z, float weight, Sample& out, Shore& shore) const;
     std::shared_ptr<Tile> buildTile(i64 tx, i64 tz) const;
     void buildStage(Tile& t, const std::vector<float>& h, const std::vector<float>& level, const std::vector<float>& area, const std::vector<int>& recv,
