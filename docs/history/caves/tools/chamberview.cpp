@@ -1,5 +1,5 @@
 // A chamber (D-H34) alone, without the caves around it: evenly lit views in seconds, for work on its shape.
-// Usage: chamberview outdir treasury|mushroom_garden|ice_tomb|hermitage|petrified_forest [seed = 1] [style = 0] [state = 0] [level = 0]   -> outdir/<view>.ppm
+// Usage: chamberview outdir treasury|mushroom_garden|ice_tomb|cave_hermitage|buried_forest [seed = 1] [style = 0] [state = 0] [level = 0]   -> outdir/<view>.ppm
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
 #include "world/Materials.hpp"
@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
     ChamberStyle style;
     const nlohmann::json all = loadAsset("caves.json");
     for (const auto& t : all["chambers"]["types"]) if (t["name"] == name) {
-        c.kind = name == "treasury" ? CaveChamber::Kind::Treasury : name == "ice_tomb" ? CaveChamber::Kind::IceTomb : name == "hermitage" ? CaveChamber::Kind::Hermitage : name == "petrified_forest" ? CaveChamber::Kind::Forest : CaveChamber::Kind::Garden;
+        c.kind = name == "treasury" ? CaveChamber::Kind::Treasury : name == "ice_tomb" ? CaveChamber::Kind::IceTomb : name == "cave_hermitage" ? CaveChamber::Kind::Hermitage : name == "buried_forest" ? CaveChamber::Kind::Forest : CaveChamber::Kind::Garden;
         c.half = vec3(t["size"][0].get<float>(), t["size"][2].get<float>(), t["size"][1].get<float>()) * 10.0f;
         style = loadChamberStyle(c.kind, t["styles"][arg(4, 0)], mats);
     }

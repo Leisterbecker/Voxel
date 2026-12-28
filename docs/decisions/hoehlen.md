@@ -604,9 +604,10 @@ Auf Wunsch des Nutzers (2026-12-28), auf der Technik von D-H34. Code `ChamberHer
 - **Einsiedelei** (bewohnt oder verlassen, zwei Baustile): ein in den Fels gehauenes Zimmer mit Bett, Bücherwand, Schreibtisch, Ofen und gezählten Tagen an der Wand. Ein rundes Fenster aus klarem Glas (`glass_clear`,
   Materialtyp `clear` aus D-H34) blickt in eine Halle voller Kristallbalken. Daneben führt eine Tür auf einen Balkon und eine Treppe hinunter zu einem stillen Teich. Bewohnt heißt: Lampe und Ofen brennen, niemand ist da;
   verlassen: Er sitzt noch im Sessel vor dem Fenster. Die Halle liegt 2,8 m unter dem Zimmer (`depth` je Art).
-- **Versteinerter Wald** (Hochwald oder Windwurf; roter Achat oder blauer Opal): Asche hat einen Wald begraben. Stämme bis zur Decke, gebrochene Stümpfe, liegende Stämme in Trommeln zerbrochen, an deren Enden man Ringe und Drusen
+- **Versteinerter Wald**, im Spiel „Begrabener Wald“ (Hochwald oder Windwurf; roter Achat oder blauer Opal): Asche hat einen Wald begraben. Stämme bis zur Decke, gebrochene Stümpfe, liegende Stämme in Trommeln zerbrochen, an deren Enden man Ringe und Drusen
   sieht; Bernstein an der Rinde, Farnabdrücke im alten Boden, eine Fährte quer durch die Halle, ein Nest mit Eiern, ein Gerippe. In den Wänden liegen Boden, Kohleflöz und Ascheschichten übereinander.
   Licht kommt aus dem Ort selbst (die Laterne reicht nur ein paar Meter): Bernsteinband in der Wand, Leuchtpilze an den Stämmen, Drusen in der Decke.
+- **Suche**: `find cave_hermitage` und `find buried_forest`; `hermitage` und `petrified_forest` heißen schon die Einsiedlerklause und der versteinerte Wald an der Oberfläche.
 - **Nichts zieht um**: Neue Arten stehen hinten in der Liste und nehmen nur Zellen, die bisher leer blieben. Dafür müssen die Gewichte je Biom zusammen höchstens 1 sein, und eine Zelle, die sich für sie entschieden hat, versucht keine
   andere Art mehr (`insist`). Verglichen: alle 248 Kammern in zwei Gebieten von 2 × 2 km stehen unverändert.
 - **Geprüft** mit `chambercheck.cpp` (`ONLY=Einsiedelei` wählt eine Art): 5 Einsiedeleien und 5 Wälder um den Start, alle vom Gang aus bis hinten begehbar, Schale dicht.

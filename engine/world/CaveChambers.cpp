@@ -20,7 +20,7 @@ void WorldGenerator::loadChambers(const nlohmann::json& j) {
     ChamberSettings s;
     const float v = 1.0f / voxelSize_;
     s.chance = j.at("chance").get<float>(), s.roof = j.at("roof").get<float>() * v, s.holes = j.at("holes").get<float>();
-    static const char* names[5] = {"treasury", "mushroom_garden", "ice_tomb", "hermitage", "petrified_forest"};
+    static const char* names[5] = {"treasury", "mushroom_garden", "ice_tomb", "cave_hermitage", "buried_forest"};
     for (const auto& t : j.at("types")) {
         ChamberType c;
         c.name = t.at("name").get<std::string>(), c.label = t.at("label").get<std::string>();
