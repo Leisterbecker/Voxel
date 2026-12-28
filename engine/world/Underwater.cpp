@@ -439,6 +439,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
     loadWaterMedia(uw);
     loadUnderwaterShrines(uw);
     loadBlueHoles(uw.contains("sea") ? uw["sea"] : nlohmann::json::object()); // D-U18 (after the sea characters)
+    loadSeepVents(uw.contains("sea") ? uw["sea"] : nlohmann::json::object());  // D-U31
 }
 
 // --- Shape (D-U2) ------------------------------------------------------------------------------------------------------

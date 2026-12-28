@@ -217,6 +217,17 @@ struct UnderwaterDef {
         Karst karst;
     };
     BlueHoles blueHoles;
+    // Gas vents of the methane seeps (D-U31, UnderwaterSeeps.cpp): points the rendering area lets bubbles rise from.
+    // One hashed candidate per cell; it is a vent where the floor is the seep character, well inside it. Voxels unless noted.
+    struct SeepVents {
+        bool enabled = false;
+        int character = -1;      // sea character of the seeps
+        double cell = 60.0;      // grid of candidates
+        float share = 0.35f;     // of the cells that carry a vent
+        float inside = 0.3f;     // at least this far inside the seep character (0 border … 1 well inside)
+        vec2 rate{1.0f, 4.0f};   // bubbles per second of one vent (strong vents are rare)
+    };
+    SeepVents seepVents;
     // Result of WorldGenerator::reefSite: what a reef system makes of a column of the warm sea.
     struct ReefSite {
         float target = 1e30f;                   // voxels below the surface the bed is raised to (1e30 = nothing)
