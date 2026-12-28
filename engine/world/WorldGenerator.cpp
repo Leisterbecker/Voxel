@@ -2748,14 +2748,14 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
         for (int o = 0; o < N * N; ++o)
             if (still[o] > 1e29f) col->still[o] = col->height[o];
     }
-    col->openSea = std::all_of(stages.begin(), stages.end(), [](const WaterStage& s) { return s.openSea(); }) && col->maxHeight < seaLevel_; // D-W55
-    if (!col->openSea && std::any_of(stages.begin(), stages.end(), [](const WaterStage& s) { return (s.base > -1e29f && s.gain + s.low > 0.01f) || s.seaSill < WaterStage::SURGE + 1.0f; })) { // D-W51
+    col->openSea = col->maxHeight < seaLevel_ && col->maxWater <= seaLevel_ && std::none_of(stages.begin(), stages.end(), [](const WaterStage& s) { return s.base > -1e29f; }); // D-W55
+    if (!col->openSea && (col->minHeight < seaLevel_ || std::any_of(stages.begin(), stages.end(), [](const WaterStage& s) { return (s.base > -1e29f && s.gain + s.low > 0.01f) || s.seaSill < WaterStage::SURGE + 1.0f; }))) { // D-W51
         for (int o = 0; o < N * N; ++o) {
             const WaterStage& s = stages[o];
             const float high = s.surface(col->water[o], col->height[o], WaterState{WaterStage::HIGH, 0.0f, WaterStage::SURGE, 0.0f}, seaLevel_, voxelSize_), low = s.surface(col->water[o], col->height[o], WaterStage::LOW, voxelSize_);
             if (high == col->water[o] && low == col->water[o]) continue;
             if (high <= col->height[o]) continue; // a bank that stays dry
-            col->surge |= s.seaSill < WaterStage::SURGE && s.seaSurface(seaLevel_, WaterStage::SURGE, voxelSize_) > std::max(col->water[o], col->height[o]);
+            col->surge |= high > s.surface(col->water[o], col->height[o], WaterStage::HIGH, voxelSize_);
             col->stageLow = std::min(col->stageLow, std::max(std::min(low, col->water[o]), col->height[o])), col->stageHigh = std::max(col->stageHigh, high);
         }
         if (col->stageHigh > col->stageLow) {
@@ -3363,10 +3363,12 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     std::vector<std::unique_ptr<Placement>> floats; // lily pads and the like where the water carries them now
     for (const Placement& still : col->placements) {
         const Placement* at = &still;
-        if (still.afloat > 0.0f && stage != 0.0f && still.stage.base > -1e29f) {
+        if (still.afloat > 0.0f && ((stage != 0.0f && still.stage.base > -1e29f) || now.sea > 0.0f)) {
             // On the surface as the columns see it, never below the bed.
-            const float now = still.stage.base + std::max(still.stage.moves(stage), -still.afloat) / voxelSize_;
-            const int dy = static_cast<int>(static_cast<i64>(std::ceil(now - 0.5f)) - still.anchor.y);
+            const float usual = static_cast<float>(still.anchor.y);
+            float level = still.stage.base > -1e29f ? still.stage.base + std::max(still.stage.moves(stage), -still.afloat) / voxelSize_ : usual;
+            if (now.sea > 0.0f) level = std::max(level, still.stage.surface(usual, usual - still.afloat / voxelSize_, WaterState{0.0f, 0.0f, now.sea, 0.0f}, seaLevel_, voxelSize_)); // D-W55
+            const int dy = static_cast<int>(static_cast<i64>(std::ceil(level - 0.5f)) - still.anchor.y);
             if (dy != 0) {
                 floats.push_back(std::make_unique<Placement>(still));
                 floats.back()->anchor.y += dy;

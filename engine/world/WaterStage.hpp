@@ -47,11 +47,12 @@ struct WaterStage {
     }
     float surface(float water, float ground, const WaterState& now, float sea, float voxelSize) const {
         const float s = surface(water, ground, now.stage, voxelSize);
-        if (now.sea <= 0.0f || seaSill > SURGE + 1.0f) return s;
+        if (now.sea <= 0.0f) return s;
+        if (water <= sea && ground < sea) return std::max(s, sea + now.sea / voxelSize); // the sea itself, up to the foot of a cliff
+        if (seaSill > SURGE + 1.0f) return s;
         const float in = seaSurface(sea, now.sea, voxelSize);
         return in > std::max(s, ground) ? in : s;
     }
-    bool openSea() const { return seaSill <= 0.0f && seaLoss <= 0.0f && base < -1e29f; }
 };
 
 } // namespace vox

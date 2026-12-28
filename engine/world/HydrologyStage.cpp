@@ -129,6 +129,25 @@ void Hydrology::buildSurge(Tile& t, const std::vector<float>& h, const std::vect
             open.push({need, q});
         }
     }
+    // Cliffs: the voxels at their foot are finer than these cells and may lie low where the cell lies high. Up to three cells into
+    // ground no surge reaches, the sea in front counts, unless low land lies right behind (then it is a dune or a dike).
+    const auto high = [&](size_t k) { return sill[k] > WaterStage::SURGE && h[k] - sea_ > WaterStage::SURGE / voxelSize_; };
+    for (int pass = 0; pass < 3; ++pass) {
+        const std::vector<float> from = sill, way = dist;
+        for (int j = 1; j < n - 1; ++j)
+            for (int i = 1; i < n - 1; ++i) {
+                const size_t k = static_cast<size_t>(i) + static_cast<size_t>(j) * n;
+                if (from[k] <= WaterStage::SURGE || !high(k)) continue;
+                size_t best = k;
+                bool dike = false;
+                for (int e = 0; e < 8; ++e) {
+                    const size_t q = static_cast<size_t>(i + DX[e]) + static_cast<size_t>(j + DZ[e]) * n;
+                    if (from[q] < from[best]) best = q;
+                    dike |= from[q] > WaterStage::SURGE && h[q] - sea_ <= WaterStage::SURGE / voxelSize_;
+                }
+                if (!dike && from[best] <= WaterStage::SURGE) sill[k] = from[best], dist[k] = way[best];
+            }
+    }
     t.seaSill.resize(N), t.seaLoss.resize(N);
     for (size_t k = 0; k < N; ++k) {
         t.seaSill[k] = static_cast<u8>(std::min(std::ceil(sill[k] / 0.025f), 255.0f));
