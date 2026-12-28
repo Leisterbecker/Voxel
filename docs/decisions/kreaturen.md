@@ -527,3 +527,10 @@ höchstens 10 m entfernt, sinkt die Robbe auf die Tiefe des nächsten Fisches (h
 Kopf beim Abtauchen nach unten, beim Auftauchen nach oben (`Motion::diveDepth`). Gefangen wird, wenn sie bis auf `catch` und 1 m Höhe am Fisch ist.
 Mit dem Fang steigt sie auf und frisst erst an der Oberfläche; nach 40 s unter Wasser holt sie Luft; jede andere Aktion bringt sie langsam nach oben.
 Sie bleibt dabei sichtbar (anders als das Abtauchen auf der Flucht, `Hidden`). Der Test zählt „Robbenjagd“.
+
+## D-C55 – Wildkaninchen
+Das Wildkaninchen nutzt den Körper `hare` mit neuen `appearance`-Werten: `earLength` und `legLength` (Faktoren; kürzere Läufe setzen den Rumpf tiefer),
+`earTips: false` (keine schwarzen Ohrspitzen) und `tailTop: "fur"` (Blume oben fellfarben statt schwarz); Größe 0,66–0,74 des Hasen, ≈ 40 cm.
+Es lebt in Kolonien von 3–7 Tieren um einen Bau (`home.type: "sett"`, bevorzugt sandig und trocken), äst in der Dämmerung höchstens 25 m vom Bau,
+sonnt sich tags und flieht nicht weit wie der Hase, sondern in den Bau (`flee` mit `home`), wo es eine Weile bleibt. Beute von Rotfuchs (0,8),
+Luchs (0,6), Mäusebussard (0,3) und Wolf (0,2). Klänge (Klopfen mit den Hinterläufen) fehlen noch – Wunsch an sound.
