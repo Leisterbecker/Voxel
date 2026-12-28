@@ -86,7 +86,7 @@ float crackAir(const CaveChamber& c, vec3 q) {
 float chamberAir(const CaveChamber& c, vec3 q) {
     if (c.kind == Kind::Treasury) {
         const float room = std::min({c.half.x - std::abs(q.x), c.half.z - std::abs(q.z), q.y, vaultAt(c, q.z) - q.y});
-        const bool open = q.x < -c.half.x - c.neck + c.wall;
+        const bool open = q.x < -c.half.x - c.neck + c.wall + 1.0f;
         return std::max({room, corridorAir(c, q), crackAir(c, q), open ? neckAir(c, q, 11.0f, 24.0f) : -1e6f});
     }
     const bool garden = c.kind == Kind::Garden;
@@ -467,6 +467,11 @@ MaterialId tombAt(const CaveChamber& c, const TombLayout& t, vec3 q, const TombS
             }
             if (v != KEEP) return v;
             if (q.y < 4.0f && d > -10.0f) return m.iceDeep; // it stands on old ice
+            for (int k = 0; k < 7; ++k) { // small crystals grew into its foot, they light what stands there from below
+                const float a = 0.45f + 2.0f * PI / 7.0f * static_cast<float>(k);
+                const vec3 at(t.block.middle.x + 0.74f * t.block.size.x * std::cos(a), 3.0f, t.block.middle.z + 0.74f * t.block.size.z * std::sin(a));
+                if (d < -2.0f && limb(q, at, at + vec3(3.0f * std::cos(a), 7.0f + 5.0f * dice(k, 0, 37, s), 3.0f * std::sin(a)), 2.2f, 0.9f) < 0.0f) return m.crystal;
+            }
             // Cracks and veils of frost: thin sheets, most of them near the surface.
             const float sheet = std::abs(noise(q, 30.0f, s + 33)), far = -d;
             if (sheet < 0.007f && far < 9.0f && noise(q, 9.0f, s + 34) > 0.45f) return m.crack;
@@ -743,8 +748,9 @@ void drawChamber(MaterialId* ws, int level, i64vec3 origin, const CaveChamber& c
                 if (air <= -SHELL) continue;
                 MaterialId& v = ws[voxelIndex(x, y, z)];
                 const bool hollow = v == AIR || mats.isLiquid(v) || mats.isPlant(v);
-                if (q.x < open) { // the mouth in the passage; a sealed one is only scratched by the crack
-                    if (air > 0.0f && (c.kind != Kind::Treasury || crackAir(c, q) > 0.0f)) v = AIR;
+                if (q.x < open) { // the mouth in the passage: nothing stands before it, a ramp leads down where the floor there is lower
+                    if (air > 0.0f) v = AIR;
+                    else if (hollow && std::abs(q.z) < 12.0f && q.y < -std::floor(0.4f * (open - q.x)) && q.y > -SHELL) v = rock[0];
                     continue;
                 }
                 if (air > 0.0f) {

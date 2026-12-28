@@ -12,7 +12,6 @@
 namespace vox {
 namespace {
 using Kind = CaveChamber::Kind;
-constexpr double REACH = 520.0;  // a chamber may stick out of its cell this far
 constexpr float SHELL = 12.0f;   // rock around a chamber that no cave opens
 constexpr float SEAL = 10.0f, CORRIDOR = 30.0f; // rock and masonry before the corridor of a treasury, its length
 } // namespace
@@ -116,6 +115,9 @@ CaveChamber WorldGenerator::buildChamber(i64vec3 cell) const {
                 const vec3 q0(-c.half.x - c.neck + c.wall + 6.0f, -SHELL, -c.half.z - SHELL), q1(c.half.x + SHELL, c.half.y + SHELL, c.half.z + SHELL);
                 const dvec3 a = c.world(q0), b = c.world(q1);
                 c.lo = glm::min(a, b), c.hi = glm::max(a, b);
+                const dvec3 door = c.world({-c.half.x - c.neck, 0.0f, -20.0f}), door1 = c.world({-c.half.x - c.neck, 40.0f, 20.0f}); // the mouth in the passage
+                const dvec3 lo = glm::min(c.lo, glm::min(door, door1)), hi = glm::max(c.hi, glm::max(door, door1));
+                if (glm::any(glm::lessThan(lo, dvec3(cell) * size)) || glm::any(glm::greaterThan(hi, dvec3(cell + i64(1)) * size))) continue; // two never touch
                 {
                     std::vector<const Mine*> mines;
                     std::vector<const Catacomb*> graves;
@@ -150,9 +152,7 @@ CaveChamber WorldGenerator::buildChamber(i64vec3 cell) const {
                 }
                 if (!ok) continue;
                 c.rock = rockMap_ ? rockTypeAt(c.origin.x, c.origin.z) : -1;
-                const dvec3 door = c.world({-c.half.x - c.neck, 0.0f, -20.0f}), door1 = c.world({-c.half.x - c.neck, 40.0f, 20.0f}); // the mouth in the passage
-                c.lo = glm::min(c.lo, glm::min(door, door1)), c.hi = glm::max(c.hi, glm::max(door, door1));
-                c.valid = true;
+                c.lo = lo, c.hi = hi, c.valid = true;
                 return c;
             }
         }
@@ -176,7 +176,7 @@ void WorldGenerator::chambersNear(dvec3 lo, dvec3 hi, std::vector<const CaveCham
     if (chambers_.cell.x <= 0) return;
     const dvec3 size = dvec3(chambers_.cell) * netSize_;
     if (hi.x - lo.x > 14.0 * size.x) return; // maps of whole regions
-    const i64vec3 c0(glm::floor((lo - REACH) / size)), c1(glm::floor((hi + REACH) / size));
+    const i64vec3 c0(glm::floor(lo / size)), c1(glm::floor(hi / size));
     for (i64 z = c0.z; z <= c1.z; ++z)
         for (i64 y = c0.y; y <= c1.y; ++y)
             for (i64 x = c0.x; x <= c1.x; ++x)

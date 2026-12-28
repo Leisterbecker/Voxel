@@ -1,0 +1,28 @@
+{
+  "//": "Kammern neben den Gaengen (D-H34): Eisgraeber, Schatzkammern, Pilzgaerten, Auswahl aus docs/history/caves/tools/chambercheck.cpp; mit scenes/headless_caves.json.",
+  "shots": [
+    {"fly": true, "hour": 12, "look": [-0.8, 10.3], "name": "mammut_eingang", "pos": [-435124.1, 1057.18, -252361.4]},
+    {"fly": true, "hour": 12, "look": [-63.16, 9.4], "name": "mammut_seite", "pos": [-435112.44, 1057.38, -252369.7]},
+    {"fly": true, "hour": 12, "look": [-169.58, 8.23], "name": "mammut_hinten", "pos": [-435122.3, 1057.98, -252386.58]},
+    {"fly": true, "hour": 12, "look": [21.45, -7.57], "name": "mammut_grabung", "pos": [-435128.3, 1057.58, -252366.1]},
+    {"fly": true, "hour": 12, "look": [-90.78, 10.03], "name": "lindwurm_eingang", "pos": [-435423.4, 1011.68, -252380.1]},
+    {"fly": true, "hour": 12, "look": [-153.9, 9.16], "name": "lindwurm_seite", "pos": [-435432.1, 1011.88, -252392.15]},
+    {"fly": true, "hour": 12, "look": [89.23, 9.96], "name": "riese_eingang", "pos": [-435667.2, 803.68, -252090.5]},
+    {"fly": true, "hour": 12, "look": [-79.92, 7.97], "name": "riese_hinten", "pos": [-435641.15, 804.48, -252088.7]},
+    {"fly": true, "hour": 12, "look": [133.78, -5.16], "name": "weihehort_riss", "pos": [-435562.6, 1062.68, -251986.0]},
+    {"fly": true, "hour": 12, "look": [180.0, 1.14], "name": "weihehort_halle", "pos": [-435560.2, 1062.68, -251979.5]},
+    {"fly": true, "hour": 12, "look": [-170.98, -5.37], "name": "weihehort_thron", "pos": [-435559.4, 1063.58, -251968.2]},
+    {"fly": true, "hour": 12, "look": [-46.22, -5.16], "name": "koenigshort_riss", "pos": [-435321.7, 251.48, -252087.6]},
+    {"fly": true, "hour": 12, "look": [0.0, 1.14], "name": "koenigshort_halle", "pos": [-435324.1, 251.48, -252094.1]},
+    {"fly": true, "hour": 12, "look": [-67.83, -5.88], "name": "koenigshort_hort", "pos": [-435323.7, 251.78, -252098.0]},
+    {"fly": true, "hour": 12, "look": [-2.37, 0.3], "name": "garten_gepflegt_eingang", "pos": [-435563.3, 370.28, -252306.1]},
+    {"fly": true, "hour": 12, "look": [-119.98, 5.71], "name": "garten_gepflegt_haus", "pos": [-435564.3, 370.38, -252315.6]},
+    {"fly": true, "hour": 12, "look": [-90.0, -14.04], "name": "garten_gepflegt_stube", "pos": [-435567.9, 370.18, -252312.8]},
+    {"fly": true, "hour": 12, "look": [26.57, -4.51], "name": "garten_gepflegt_gestelle", "pos": [-435562.1, 370.38, -252308.6]},
+    {"fly": true, "hour": 12, "look": [32.74, -18.29], "name": "garten_gepflegt_beete", "pos": [-435561.1, 371.58, -252318.8]},
+    {"fly": true, "hour": 12, "look": [-3.52, -10.44], "name": "garten_gepflegt_quelle", "pos": [-435563.1, 372.18, -252328.4]},
+    {"fly": true, "hour": 12, "look": [177.63, 0.3], "name": "garten_verwildert_eingang", "pos": [-435318.3, 465.08, -252436.7]},
+    {"fly": true, "hour": 12, "look": [60.02, 5.71], "name": "garten_verwildert_haus", "pos": [-435317.3, 465.18, -252427.2]},
+    {"fly": true, "hour": 12, "look": [176.48, -10.44], "name": "garten_verwildert_quelle", "pos": [-435318.5, 466.98, -252414.4]}
+  ]
+}

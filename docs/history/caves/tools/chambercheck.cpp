@@ -105,10 +105,11 @@ int main(int argc, char** argv) {
                     for (int up = 5; up >= -5; --up) if (const i64vec3 to = p + d + i64vec3(0, up, 0); stands(to) && fits(to)) { if (glm::abs(c.local(dvec3(to)).z) < c.half.z * 1.2f) add(to); break; }
             }
             // The shell: 3 to 9 voxels behind every wall there is rock.
+            vec3 holeLo(1e9f), holeHi(-1e9f);
             size_t holes = 0, wet = 0, shell = 0;
             for (float qz = -c.half.z - 12; qz <= c.half.z + 12; qz += 2) for (float qy = -11; qy < c.half.y + 14; qy += 2) for (float qx = -c.half.x + 2; qx <= c.half.x + 12; qx += 2) {
-                const vec3 q(qx, qy, qz);
-                if (const float d = chamberAir(c, q); d < -3.0f && d > -9.0f) { const MaterialId v = at(voxel(q)); ++shell, holes += v == AIR, wet += mats.isLiquid(v); }
+                const vec3 q(std::floor(qx) + 0.5f, qy + 0.5f, std::floor(qz) + 0.5f); // middle of a voxel
+                if (const float d = chamberAir(c, q); d < -3.0f && d > -9.0f) { const MaterialId v = at(voxel(q)); ++shell, holes += v == AIR, wet += mats.isLiquid(v); if (v == AIR) holeLo = glm::min(holeLo, q), holeHi = glm::max(holeHi, q); }
             }
             // Treasury: rays through the crack.
             int through = 0;
@@ -120,10 +121,11 @@ int main(int argc, char** argv) {
                 }
             const bool ok = start && (c.kind == CaveChamber::Kind::Treasury ? !inside && through > 0 : inside > 3000) && !holes && (!wet || c.kind == CaveChamber::Kind::Garden);
             bad += !ok;
+            if (holes) printf("  holes in %.0f..%.0f, %.0f..%.0f, %.0f..%.0f of %.0f %.0f %.0f\n", holeLo.x, holeHi.x, holeLo.y, holeHi.y, holeLo.z, holeHi.z, c.half.x, c.half.y, c.half.z);
             struct View { const char* name; vec3 from, at; };
             std::vector<View> views;
             const float hx = c.half.x, mouth = -c.half.x - c.neck;
-            if (c.kind == CaveChamber::Kind::Treasury) views = {{"riss", {mouth - 2, 16, 11}, {mouth + c.wall, 15, 0}}, {"halle", {-hx + 4, 17, 0}, {60, 20, 0}}, {"thron", {22, 26, -8}, {hx - 10, 20, 2}}, {"hort", {-52, 20, 4}, {-30, 14, -50}}};
+            if (c.kind == CaveChamber::Kind::Treasury) views = {{"riss", {mouth + 1, 17, 24}, {mouth + c.wall + 2, 14, 0}}, {"halle", {-hx + 4, 17, 0}, {60, 20, 0}}, {"thron", {22, 26, -8}, {hx - 10, 20, 2}}, {"hort", {-52, 20, 4}, {-30, 14, -50}}};
             else if (c.kind == CaveChamber::Kind::Garden) views = {{"eingang", {-hx + 6, 17, 2}, {40, 18, -6}}, {"haus", {-58, 18, -8}, {-88, 24, -60}}, {"stube", {-86, 16, -44}, {-86, 8, -76}}, {"gestelle", {-128, 18, 14}, {-60, 12, 48}}, {"beete", {-26, 30, 24}, {30, 8, 60}}, {"quelle", {70, 36, 4}, {135, 24, 0}}};
             else views = {{"eingang", {-hx + 4, 18, 2}, {0, 44, 0}}, {"seite", {-60, 20, 0.78f * c.half.z}, {0, 42, 0}}, {"hinten", {0.74f * hx, 26, 20}, {0, 42, 0}}, {"grabung", {-96, 22, -40}, {-40, 14, -18}}, {"graeber", {-66, 20, -36}, {-72, 6, -80}}};
             for (const View& v : views) {

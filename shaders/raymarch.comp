@@ -540,7 +540,7 @@ void main() {
             // Blue with depth, milky where one looks along a face. The ice itself takes the light of what is seen in it.
             float edge = pow(1.0 - clamp(-dot(rd, n), 0.0, 1.0), 4.0);
             through = exp(-iceDepth * vec3(0.17, 0.06, 0.035)) * (0.92 - 0.45 * edge);
-            over = mirrored * (0.05 + 0.6 * edge) + (1.0 - through) * vec3(0.002, 0.006, 0.009); // a trace of light stays in it
+            over = min(mirrored, vec3(0.8)) * (0.05 + 0.6 * edge) + (1.0 - through) * vec3(0.002, 0.006, 0.009); // a trace of light stays in it
             if (!solid) over += skyColor(dir, 1.0) * through;
             gWaterTop = -1e30;
         } else {
