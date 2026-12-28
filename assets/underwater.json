@@ -1036,6 +1036,15 @@
   { "structure": "uw_sea_spiders", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.01 },
   { "structure": "uw_tripod_fish", "in": ["schwammgarten"], "depth": [400, 1500], "density": 0.006, "cluster": 30 },
   {
+   "//": "Methanquelle (D-U30): Röhrenwurm-Büsche, Muschelbänke, Muschelfelder, dazu Seegurken, Asseln und Seespinnen.",
+   "structure": "uw_seep_tubeworms", "in": ["methanquelle"], "depth": [300, 4000], "density": 0.3, "layer": "small", "cluster": 10, "clump": 0.6
+  },
+  { "structure": "uw_seep_mussels", "in": ["methanquelle"], "depth": [300, 4000], "density": 0.45, "cluster": 8, "clump": 0.6 },
+  { "structure": "uw_seep_clams", "in": ["methanquelle"], "depth": [300, 4000], "density": 0.2, "cluster": 8 },
+  { "structure": "uw_sea_cucumbers", "in": ["methanquelle"], "depth": [300, 4000], "density": 0.03 },
+  { "structure": "uw_giant_isopods", "in": ["methanquelle"], "depth": [800, 4000], "density": 0.01 },
+  { "structure": "uw_sea_spiders", "in": ["methanquelle"], "depth": [800, 4000], "density": 0.01 },
+  {
    "//": "Tangwald (D-U22): hoher Riesentang je nach Tiefe, darunter Fingertang und Bodenbewuchs.",
    "structure": "uw_kelp_forest_low", "in": ["tangwald"], "depth": [3, 9], "density": 0.85, "cluster": 40, "clump": 0.3, "layer": "large"
   },
@@ -3010,6 +3019,23 @@
     "steep": 1.2,
     "steepMaterial": "sea_rock_dark",
     "temperature": [-10, 22]
+   },
+   {
+    "//": "Methanquelle (D-U30): nie per Zufall gewählt (weight 0), nur als seltene Auflage auf Hang und Tiefsee (sea.overlays). Schlick mit weißen und orangen Bakterienmatten, graue Karbonatkrusten, Röhrenwurm-Büsche, Muschelbänke und -felder.",
+    "name": "methanquelle",
+    "label": "Methanquelle",
+    "weight": 0,
+    "reef": 0.8,
+    "reefScale": 10,
+    "mottle": 0.5,
+    "mottleScale": 3,
+    "bands": [ { "depth": 99999, "top": "deep_ooze", "alt": "bacteria_mat", "mix": 0.35, "sub": "seep_carbonate" } ],
+    "patches": [ { "material": "seep_carbonate", "depth": [0, 99999], "share": 0.2, "scale": 5 },
+                 { "material": "bacteria_mat_orange", "depth": [0, 99999], "share": 0.12, "scale": 2 },
+                 { "material": "bacteria_mat", "depth": [0, 99999], "share": 0.18, "scale": 3 } ],
+    "steep": 1.2,
+    "steepMaterial": "seep_carbonate",
+    "temperature": [-10, 40]
    }
   ],
   "overlays": [
@@ -3041,6 +3067,16 @@
     "minDepth": 220,
     "maxDepth": 1300,
     "depthFade": 60
+   },
+   {
+    "//": "Methanquellen (D-U30): selten, kleine Felder auf flachem Hang und Tiefseeboden.",
+    "character": "methanquelle",
+    "replace": ["hang", "tiefsee"],
+    "share": 0.07,
+    "scale": 900,
+    "minDepth": 400,
+    "maxDepth": 3000,
+    "depthFade": 80
    }
   ],
   "coralWalls": {
