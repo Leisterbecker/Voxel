@@ -160,6 +160,8 @@ const WorldGenerator::SunkenTown* WorldGenerator::townNear(double x0, double z0,
     if (!towns_.on) return nullptr;
     const dvec2 mid((x0 + x1) * 0.5, (z0 + z1) * 0.5);
     const double half = 0.5 * std::max(x1 - x0, z1 - z0);
+    const dvec2 onMap = planetPosition(mid.x, mid.y);
+    if (std::abs(planet_->coastDistanceKm(onMap.x, onMap.y)) > 9.0f) return nullptr; // cheap; bays are moved by up to 6 km (D-G38)
     if (std::abs(planetSample(mid.x, mid.y, false).coast) > 1.6 + half * voxelSize_ * 1.5e-3) return nullptr; // nearly everywhere
     const i64 cx = static_cast<i64>(std::floor(mid.x / towns_.cell)), cz = static_cast<i64>(std::floor(mid.y / towns_.cell));
     for (i64 j = cz - 1; j <= cz + 1; ++j)
