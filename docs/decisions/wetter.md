@@ -1013,5 +1013,7 @@ Auftrag des Nutzers („Ja“ zu „Wetter vorhersehen“: erkennen, was kommt, 
 - **Wetterglas** (`game/BarometerGame.cpp`, `survival.json` → `barometer`): Glaskolben mit Rohr auf einem Holzständer, aus 20 Holz und 30 Sand (Inventar → Herstellen). Das Wasser im Rohr steigt, wenn der Druck
   fällt, in fünf Stufen. Taste E zeigt Druck, Richtung und in Worten, was der Tag bringt („Gewitter in der Nacht“), bewusst ohne Uhrzeiten; abbauen gibt das Material zurück.
 - `forecast [flash <km> [richtung] [hold]]`, `barometer [build | read]`, `sky.sheetLightning` (0 = aus). Szene `scenes/forecast.json`. Skripte ohne Simulation: nichts davon ist zu sehen.
-@@CHECKS@@
+- **Geprüft**: 100 von 100 Regenfällen eines halben Jahrzehnts Stunden vorher richtig angesagt (`--weather-test 200`); Vorzeichen Stunde für Stunde (`docs/history/weather/tools/forecast.cpp`): vor einem Gewitter fällt der
+  Druck in neun Stunden um 20 hPa, der Dunst halbiert sich, der Wind geht in der letzten Stunde von 4 auf 1,4 m/s zurück. Bilder von Wetterglas, Blumen und Wetterleuchten über Land und Meer; ablesen im
+  Überleben; Validierung ohne Meldungen; Dorf unverändert. Die Vorhersage kostet 0,1 ms je Viertelstunde Spielzeit. Auf echter GPU offen.
 - **Offen**: Tief fliegende Schwalben und unruhige Tiere (creatures), Klang der Stille vor dem Sturm, Bauernregeln von Bewohnern; das Wetterglas wird wie das Lagerfeuer noch nicht gespeichert.

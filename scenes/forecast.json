@@ -81,7 +81,7 @@
     "hotbar 9",
     "set player.flying 1",
     "tp -635.86 347.95 -1360.45",
-    "waitframes 5",
+    "waitframes 60",
     "forecast"
    ]
   },
