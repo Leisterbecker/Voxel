@@ -1,10 +1,24 @@
 // Spray over the breakers (D-R33, surf.glsl), for composite.comp: thrown up where a crest topples, torn off by the wind.
 #include "surf.glsl"
 
+// Water thrown up where a crest hits a wall or a cliff (D-G57): it shoots up in jets, opens into a veil and falls back.
+float surfPlume(SurfPoint s, vec2 w, float over) {
+    vec4 c = surfCrest(s, w);
+    float reach = surfHead[2].x * s.high * c.z * (0.45 + 0.9 * valueNoise2(w / 3.1 + vec2(c.w * 5.1, c.w * 2.3))) * smoothstep(0.05, 0.6, s.burst); // m, higher here and lower there
+    if (reach < 0.4 || c.y < 0.0) return 0.0;
+    float v = sqrt(19.6 * reach), rise = v * c.y - 4.9 * c.y * c.y; // thrown as a whole
+    float top = c.y < v / 9.8 ? rise : mix(reach, max(rise, 0.0), 0.75); // the finest of it hangs longer
+    if (over > top || top < 0.1) return 0.0;
+    vec3 q = vec3(w.x, over - rise, w.y);
+    float n = valueNoise3(q * vec3(1.3, 0.5, 1.3) + c.w * 3.7) * 0.55 + valueNoise3(q * vec3(4.7, 2.6, 4.7)) * 0.45;
+    float edge = 1.0 - smoothstep(0.35, 1.0, over / top);
+    return smoothstep(0.62 - 0.5 * edge, 0.85 - 0.5 * edge, n) * exp(-c.y * 0.6);
+}
+
 vec3 applySurfSpray(vec3 col, vec3 rd, float dist, float grain) {
     if (surfHead[0].w <= 0.0) return col;
     float vs = U.camPos.w, level = U.seaIceLook.x - cameraWorldMeters().y; // m, relative to the camera
-    float top = level + 2.6 * surfHead[1].y + 1.0, t0 = 0.3, t1 = min(dist, 500.0);
+    float top = level + max(2.6 * surfHead[1].y + 1.0, surfHead[2].y), t0 = 0.3, t1 = min(dist, 500.0);
     if (abs(rd.y) > 1e-4) {
         float a = level / rd.y, b = top / rd.y;
         t0 = max(t0, min(a, b)), t1 = min(t1, max(a, b));
@@ -22,10 +36,20 @@ vec3 applySurfSpray(vec3 col, vec3 rd, float dist, float grain) {
         vec3 p = rd * t;
         float over = p.y - level;
         vec2 m = cam + p.xz;
+        float plume = 0.0;
+        if (surfHead[2].y > 0.0) {
+            vec2 at = m - wind * 0.03 * over;
+            SurfPoint b = surfAt(at);
+            if (b.burst > 0.04 && over < 1.9 * surfHead[2].x * b.high) plume = 2.5 * surfPlume(b, at + vec2(U.origin.xz) * vs, over) * dt * (1.0 - smoothstep(300.0, 500.0, t)), tau += plume, first += plume * t;
+        }
+        if (over > 2.6 * surfHead[1].y + 1.0) { // only thrown up water reaches so high
+            t += plume > 0.0 ? dt : max(dt, 4.0);
+            continue;
+        }
         // The wind bends the veil over: what hangs higher left its crest earlier.
         SurfPoint s = surfAt(m - wind * 0.12 * over);
         if (s.breaks < 0.03 || s.high < 0.15) {
-            t += max(dt, 4.0);
+            t += plume > 0.0 ? dt : max(dt, 4.0);
             continue;
         }
         vec2 w = m + vec2(U.origin.xz) * vs;

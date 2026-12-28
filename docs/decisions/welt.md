@@ -1250,6 +1250,17 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
   nichts, Straßen bleiben halb frei. Dazu Truhe in der Kirche, Ladung und manchmal eine Kogge an der Mole.
 - **Brandung an den Mauern** (Wunsch des Nutzers): `WorldGenerator::seaWalls` meldet, wo zwischen zwei Zellen der Brandungskarte (8 m) Mauerwerk aus dem Meer ragt; so hält auch eine 2,3 m dicke Mauer.
   `Surf` lässt dort keine Welle durch. Wer dagegen läuft, steigt um bis zu ein Drittel, zerplatzt zu weißem Wasser mit Gischt und lässt Schaum davor zurück (`weather.json` → `surf.walls`). Über eingestürzte
-  Strecken und durch die offenen Tore laufen die Wellen hinein, im Schutz der Mauer bleibt das Wasser ruhig. Kosten: 11–16 ms je Karte, im Job. Grenzen: keine zurücklaufenden Wellen, steile Naturküsten
-  brechen die Wellen weiterhin nicht so, die Karte ist 8 m grob (dicht hinter der Mauer bleibt ein Rest der Welle).
+  Strecken und durch die offenen Tore laufen die Wellen hinein, im Schutz der Mauer bleibt das Wasser ruhig. Kosten: 11–16 ms je Karte, im Job. Grenzen: keine zurücklaufenden Wellen,
+  die Karte ist 8 m grob (dicht hinter der Mauer bleibt ein Rest der Welle).
 - Bis 200 km um den Start liegen 10 Städte, die nächste 66 km entfernt. Suche: `find sunken_town` oder `docs/history/worldgen/tools/sunkentowns.cpp` (zeichnet auch Stadtpläne). Szene `scenes/sunken_towns.json`.
+
+## D-G57 – Brandung prallt an Klippen auf
+- **Anlass**: Die Wellen brachen seit D-G56 an den Mauern der versunkenen Städte, an steilen Naturküsten liefen sie weiter sanft aus. Der Nutzer wollte beides gleich.
+- **Steilheit statt Biom** (`Surf::run`): Zwischen einer Wasserzelle und der Landzelle daneben (8 m) zählt nur das Gefälle, Wassertiefe plus Höhe des Ufers. Ab 0,45 beginnt der Aufprall, ab 0,9 ist er so stark wie an
+  einer Mauer (`weather.json` → `surf.cliffs`). So gilt es für jede Klippe, Schäre und breite Felstürme von selbst (schmaler als 8 m fallen durchs Raster), und Strände laufen weiter aus.
+- **Bis an den Fels**: Die erste Landzelle übernimmt Kamm, Schaum und Ankunftszeit der Zelle davor, sonst verschwände die Welle schon vor der Wand. Über tiefem Wasser taucht die Dünung kurz vor der Klippe auf.
+- **Hochschießendes Wasser** (`surfPlume` in `surfspray.glsl`, `surf.splash` = 5 m je m Wellenhöhe): Der Schaum allein war an Klippen kaum zu sehen, weil die Wellen schon auf der flachen Stufe davor brechen. Beim Aufprall
+  steigt das Wasser jetzt wie geworfen in Fontänen auf, reißt zu einem Schleier auf und fällt zurück, auch an den Mauern. Wie hart es trifft, steht in den vier untersten Bits der Ankunftszeit; kein weiterer Puffer.
+- Geschützte Fjorde und Lagunen bleiben ruhig, dort kommt keine Dünung an. `waves.walls` (0 = aus) schaltet Mauern und Klippen zusammen, `waves.splash` (0 = aus) nur das hochschießende Wasser. Grenze wie bisher: keine zurücklaufenden Wellen.
+- Gemessen (lavapipe, 640 × 360, bildfüllend vor der Klippe bei 14 m/s Wind, 5 × 15 Bilder abwechselnd aus/an): 803 gegen 828 ms je Bild, etwa 3 % mehr. Echte GPU noch nicht gemessen. Szene `brandung_klippe` in
+  `scenes/surf.json`, Bookmark `klippenbrandung`.

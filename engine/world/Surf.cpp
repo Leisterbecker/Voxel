@@ -23,8 +23,9 @@ void Surf::Params::load(const nlohmann::json& j) {
     decay = j.value("decay", decay);
     foam = std::max(j.value("foam", foam), 1.0f);
     setup = j.value("setup", setup);
+    splash = std::max(j.value("splash", splash), 0.0f);
     walls = std::clamp(j.value("walls", walls), 0.0f, 1.0f);
-    pair("breaks", breaks), pair("from", from);
+    pair("breaks", breaks), pair("cliffs", cliffs), pair("from", from);
 }
 
 std::shared_ptr<const Surf::Floor> Surf::read(dvec2 observer, const DepthFn& depth, const WallFn& walls) {
@@ -189,25 +190,33 @@ std::shared_ptr<const Surf::Map> Surf::run(const Floor& f, float swell, const Pa
         H[k] = h;
         F[k] = std::max(B[k], foam * std::exp(-way / p.foam));
     }
-    // Waves that run against a wall pile up, burst into white water and leave foam in front of it.
-    if (p.walls > 0.0f && std::any_of(f.walls.begin(), f.walls.end(), [](u8 w) { return w != 0; })) {
-        std::vector<float> hit(count, 0.0f);
+    // How much the shore between the water k and the land q is a cliff: a beach lets the waves run out, a cliff throws them back.
+    const auto cliff = [&](size_t k, size_t q) {
+        return f.depth[q] > 0.05f || f.depth[k] <= 0.05f ? 0.0f : glm::smoothstep(p.cliffs.x, p.cliffs.y, (f.depth[k] - f.depth[q]) / CELL);
+    };
+    // Waves that run against a wall or a cliff pile up, burst into white water and leave foam in front of it.
+    std::vector<float> water = f.depth; // the rock takes over the water before it, so that the crests reach it
+    std::vector<float> hit(count, 0.0f), burst; // hit: with the backwash
+    if (p.walls > 0.0f) {
         std::vector<u32> enclosed; // stands on the masonry itself
         for (int j = 1; j < N - 1; ++j)
             for (int i = 1; i < N - 1; ++i) {
                 const size_t k = i + static_cast<size_t>(j) * N;
                 int blocked = 0;
                 for (const size_t q : {k - 1, k + 1, k - N, k + N}) {
-                    if (!wall(k, q)) continue;
-                    ++blocked;
+                    const bool masonry = wall(k, q);
+                    const float solid = masonry ? 1.0f : cliff(k, q);
+                    if (solid <= 0.0f) continue;
+                    blocked += masonry;
                     const float against = std::clamp((T[q] - T[k]) * speed(f.depth[k]) / CELL, 0.0f, 1.0f); // 1 = head on, 0 = along the wall
-                    hit[k] = std::max(hit[k], p.walls * glm::smoothstep(0.1f, 0.6f, against) * glm::smoothstep(0.15f, 0.8f, H[k]));
+                    hit[k] = std::max(hit[k], p.walls * solid * glm::smoothstep(0.1f, 0.6f, against) * glm::smoothstep(0.15f, 0.8f, H[k]));
                 }
                 if (blocked == 4) enclosed.push_back(static_cast<u32>(k));
             }
         for (size_t k = 0; k < count; ++k) H[k] *= 1.0f + 0.35f * hit[k], B[k] = std::max(B[k], hit[k]), F[k] = std::max(F[k], hit[k]);
         for (const u32 k : enclosed)
             for (std::vector<float>* v : {&H, &B, &F}) (*v)[k] = 0.25f * ((*v)[k - 1] + (*v)[k + 1] + (*v)[k - N] + (*v)[k + N]);
+        burst = hit;
         for (int pass = 0; pass < 3; ++pass) { // the backwash
             const std::vector<float> old = hit;
             for (int j = 1; j < N - 1; ++j)
@@ -219,6 +228,20 @@ std::shared_ptr<const Surf::Map> Surf::run(const Floor& f, float swell, const Pa
                     F[k] = std::max(F[k], hit[k]);
                 }
         }
+        for (int j = 1; j < N - 1; ++j)
+            for (int i = 1; i < N - 1; ++i) {
+                const size_t k = i + static_cast<size_t>(j) * N;
+                if (f.depth[k] > 0.05f) continue;
+                float most = 0.0f;
+                size_t before = k;
+                for (const size_t q : {k - 1, k + 1, k - N, k + N})
+                    if (const float c = cliff(q, k); c * H[q] > most) most = c * H[q], before = q;
+                if (before == k) continue;
+                const float c = cliff(before, k);
+                H[k] = c * H[before], B[k] = c * B[before], F[k] = c * F[before];
+                T[k] = std::min(T[k], T[before] + CELL / speed(f.depth[before]));
+                water[k] = c * f.depth[before], hit[k] = hit[before], burst[k] = burst[before];
+            }
     }
     auto m = std::make_shared<Map>();
     m->corner = f.corner;
@@ -242,15 +265,17 @@ std::shared_ptr<const Surf::Map> Surf::run(const Floor& f, float swell, const Pa
     for (int j = 0; j < N; ++j)
         for (int i = 0; i < N; ++i) {
             const size_t k = i + static_cast<size_t>(j) * N;
-            // Swell far from the shallows belongs to the waves of the wind (waves.glsl).
-            const float d = f.depth[k], shown = 1.0f - glm::smoothstep(p.deep, 2.5f * p.deep, d);
+            // Swell far from the shallows belongs to the waves of the wind (waves.glsl), unless it is about to hit a cliff.
+            const float d = f.depth[k], shown = std::max(1.0f - glm::smoothstep(p.deep, 2.5f * p.deep, d), std::min(1.4f * hit[k], 1.0f));
             const float edge = static_cast<float>(std::min(std::min(i, j), std::min(N - 1 - i, N - 1 - j)));
             const float fade = std::min(edge / 12.0f, 1.0f) * shown;
             const float h = smooth(H, i, j) * fade, b = smooth(B, i, j) * fade, fo = smooth(F, i, j) * fade;
             const auto byte = [](float v) { return static_cast<u32>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
-            m->words[2 * k] = std::bit_cast<u32>(std::min(T[k], 1e5f));
-            m->words[2 * k + 1] = byte(h / 5.0f) | (byte(b) << 8) | (byte(fo) << 16) | (byte(d / 12.75f) << 24);
-            if (d < 0.8f * p.deep) m->highest = std::max(m->highest, h);
+            const float hard = burst.empty() ? 0.0f : burst[k] * std::min(edge / 12.0f, 1.0f);
+            m->words[2 * k] = (std::bit_cast<u32>(std::min(T[k], 1e5f)) & ~15u) | static_cast<u32>(hard * 15.0f + 0.5f);
+            if (hard > 0.03f) m->burst = std::max(m->burst, h);
+            m->words[2 * k + 1] = byte(h / 5.0f) | (byte(b) << 8) | (byte(fo) << 16) | (byte(water[k] / 12.75f) << 24);
+            if (d < 0.8f * p.deep || hit[k] > 0.0f) m->highest = std::max(m->highest, h);
         }
     return m->highest > 0.05f ? m : nullptr;
 }

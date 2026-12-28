@@ -8,6 +8,7 @@
     {"name": "brandung_unten", "pos": [317000.0, -3.0, 591985.0], "look": [250, 22]},
     {"name": "brandung_sturm", "pos": [316850.0, 25.0, 592080.0], "look": [70, -18], "commands": ["set weather.windSpeed 18", "set weather.cloudCover 0.8", "waitframes 60"]},
     {"name": "brandung_atoll", "pos": [3780130.0, 30.0, -1027000.0], "look": [300, -18]},
+    {"name": "brandung_klippe", "pos": [25995.0, 6.0, -10036.0], "look": [240, 0], "commands": ["set weather.windSpeed 14", "set weather.windDir 60", "set renderer.windSway.time 2", "waitframes 40"]},
     {"name": "brandung_strand", "pos": [15150.0, 40.0, 8650.0], "look": [60, -20]}
   ]
 }

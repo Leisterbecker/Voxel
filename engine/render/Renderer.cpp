@@ -113,7 +113,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         std::memset(f.plumes.mapped, 0, sizeof(vec4) * 3);
         f.rivers = vk.createBuffer(sizeof(vec4) + sizeof(u32) * RiverFlow::SIZE * RiverFlow::SIZE, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.rivers");
         std::memset(f.rivers.mapped, 0, sizeof(vec4));
-        f.surf = vk.createBuffer(sizeof(vec4) * 2 + sizeof(u32) * Surf::WORDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.surf");
+        f.surf = vk.createBuffer(sizeof(vec4) * 3 + sizeof(u32) * Surf::WORDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.surf");
         std::memset(f.surf.mapped, 0, sizeof(vec4) * 2);
         f.trees = vk.createBuffer(sizeof(vec4) * TreeWind::MAP_VALUES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.trees");
         f.portal = vk.createBuffer(sizeof(u32) * 2 * (FarView::NEAR * FarView::NEAR + FarView::FAR * FarView::FAR),
@@ -1021,7 +1021,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     }
     // Surf (D-R33): likewise.
     {
-        vec4 head[2] = {};
+        vec4 head[3] = {};
         if (const auto map = surf ? surf->map() : nullptr; map && surf->params.strength > 0.0f) {
             if (f.surfShown != map) {
                 std::memcpy(static_cast<char*>(f.surf.mapped) + sizeof(head), map->words.data(), map->words.size() * sizeof(u32));
@@ -1031,6 +1031,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             const double phase = (map->start - static_cast<double>(u.swayTime.x)) / period;
             head[0] = vec4(vec2(map->corner - dvec2(u.origin.x, u.origin.z) * vs), static_cast<float>(phase - 1024.0 * std::floor(phase / 1024.0)), surf->params.strength);
             head[1] = vec4(static_cast<float>(period), 1.25f * map->highest * surf->params.strength, static_cast<float>(surfWater), 0.0f);
+            head[2] = vec4(surf->params.splash, surf->params.splash * 1.35f * map->burst * surf->params.strength, 0.0f, 0.0f);
         }
         std::memcpy(f.surf.mapped, head, sizeof(head));
     }

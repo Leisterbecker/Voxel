@@ -305,7 +305,7 @@ assets/          JSON-Daten (siehe README)
 * Büsche weichen Körpern aus (D-R32): Laub höchstens 2 m über Boden ist durchlässig (`World::isBrush`, bremst und raschelt; `blocks` statt `isSolid`
   für Kollision nehmen), `brushPush`/`brushGap` in trace.glsl öffnen eine Lücke um die Körper (`A.pushers`, `pusherVel.z` = Höhe, `.w` = am Boden). Szene `scenes/bushes.json`.
 * Brandung (D-R33, `engine/world/Surf.*`, `shaders/surf.glsl`, `surfspray.glsl`, `weather.json` → `surf`): Karte (Binding 38) mit Ankunftszeit, Höhe und Schaum der Kämme aus der
-  Meerestiefe (`seaDepths`); Kämme als Höhenfeld im Primärstrahl, Schaum in `waterFace`. Mauern im Meer (`seaWalls`, `surf.walls`, D-G56) halten sie auf; `waves.surf` (0 = aus), `waves.swell`, Befehl `waves`, Szene `scenes/surf.json`.
+  Meerestiefe (`seaDepths`); Kämme als Höhenfeld im Primärstrahl, Schaum in `waterFace`. Mauern im Meer (`seaWalls`, `surf.walls`, D-G56) halten sie auf, an Klippen prallen sie auf (`surf.cliffs`, `surf.splash`, D-G57), `waves.walls|splash` (0 = aus); `waves.surf` (0 = aus), `waves.swell`, Befehl `waves`, Szene `scenes/surf.json`.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
