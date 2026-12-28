@@ -1,0 +1,129 @@
+{
+ "//": "Wetter vorhersehen (D-W53): Wetterglas bei hohem und niedrigem Luftdruck, offene und vor Regen geschlossene Blumen, Wetterleuchten ueber Land und Meer.",
+ "defaults": {
+  "hour": 17
+ },
+ "shots": [
+  {
+   "name": "vorhersage_blumen_offen",
+   "pos": [
+    -636.0,
+    350.4,
+    -1362.0
+   ],
+   "look": [
+    200,
+    -18
+   ],
+   "hour": 11,
+   "commands": [
+    "weather clear",
+    "set weather.flowersShut 0",
+    "waitframes 5"
+   ]
+  },
+  {
+   "name": "vorhersage_blumen_zu",
+   "pos": [
+    -636.0,
+    350.4,
+    -1362.0
+   ],
+   "look": [
+    200,
+    -18
+   ],
+   "hour": 11,
+   "commands": [
+    "set weather.flowersShut 1",
+    "waitframes 5"
+   ]
+  },
+  {
+   "name": "vorhersage_wetterleuchten_land",
+   "pos": [
+    -120.0,
+    345.0,
+    -14.0
+   ],
+   "look": [
+    270,
+    5
+   ],
+   "hour": 23,
+   "commands": [
+    "set weather.flowersShut 1",
+    "set sky.moonPhase 0",
+    "set render.lanternAuto 0",
+    "forecast flash 45 270 hold",
+    "waitframes 6"
+   ]
+  },
+  {
+   "name": "vorhersage_wetterglas_hoch",
+   "pos": [
+    -636.0,
+    349.25,
+    -1360.0
+   ],
+   "look": [
+    20,
+    -19
+   ],
+   "hour": 15,
+   "commands": [
+    "set sky.sheetLightning 0",
+    "set render.lanternAuto 1",
+    "weather day 15",
+    "weather sim",
+    "waitframes 5",
+    "barometer build",
+    "hotbar 9",
+    "set renderer.fov 48",
+    "waitframes 160",
+    "forecast"
+   ]
+  },
+  {
+   "name": "vorhersage_wetterglas_tief",
+   "pos": [
+    -636.0,
+    349.25,
+    -1360.0
+   ],
+   "look": [
+    20,
+    -19
+   ],
+   "hour": 11,
+   "commands": [
+    "weather day 14",
+    "waitframes 5",
+    "forecast"
+   ]
+  },
+  {
+   "name": "vorhersage_wetterleuchten_meer",
+   "pos": [
+    14900,
+    5,
+    9000
+   ],
+   "look": [
+    90,
+    6
+   ],
+   "hour": 23,
+   "commands": [
+    "set renderer.fov 75",
+    "set sky.sheetLightning 1",
+    "weather clear",
+    "set weather.windSpeed 1.5",
+    "set sky.moonPhase 0",
+    "set render.lanternAuto 0",
+    "forecast flash 40 90 hold",
+    "waitframes 10"
+   ]
+  }
+ ]
+}

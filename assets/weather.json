@@ -14,7 +14,7 @@
   ],
   "presets": {
     "clear": {
-      "label": "Klar",
+      "label": "Klar", "pressure": 1029,
       "temperature": 16, "humidity": 0.55,
       "hazeDensity": 0.00033, "hazeFalloff": 0.012, "hazeTint": [1.0, 1.0, 1.0],
       "fogDensity": 0.0, "fogTop": 12, "fogFalloff": 0.15, "fogNoise": 0.5, "fogValley": 0.3, "fogTint": [1.0, 1.0, 1.0],
@@ -24,21 +24,21 @@
       "rain": 0, "snow": 0, "wetness": 0, "snowCover": 0, "storm": 0
     },
     "hazy": {
-      "label": "Dunstig",
+      "label": "Dunstig", "pressure": 1021,
       "temperature": 20, "humidity": 0.6,
       "hazeDensity": 0.00096, "hazeFalloff": 0.008, "hazeTint": [1.0, 0.97, 0.92],
       "fogDensity": 0.002, "fogTop": 25, "fogNoise": 0.3,
       "cloudCover": 0.2, "cloudCirrus": 0.8, "windSpeed": 2
     },
     "morningMist": {
-      "label": "Morgendunst",
+      "label": "Morgendunst", "pressure": 1024,
       "temperature": 9, "humidity": 0.95,
       "hazeDensity": 0.00066,
       "fogDensity": 0.012, "fogTop": 6, "fogFalloff": 0.2, "fogNoise": 0.6, "fogValley": 1.0,
       "cloudCover": 0.25, "windSpeed": 1.5
     },
     "fog": {
-      "label": "Nebel",
+      "label": "Nebel", "pressure": 1023,
       "temperature": 6, "humidity": 1.0,
       "hazeDensity": 0.0012, "hazeFalloff": 0.006,
       "fogDensity": 0.03, "fogTop": 18, "fogFalloff": 0.08, "fogNoise": 0.45, "fogTint": [0.97, 0.98, 1.0],
@@ -46,7 +46,7 @@
       "windSpeed": 1.0, "wetness": 0.4
     },
     "overcast": {
-      "label": "Bewoelkt",
+      "label": "Bewoelkt", "pressure": 1011,
       "temperature": 12, "humidity": 0.75,
       "hazeDensity": 0.00054,
       "cloudCover": 0.95, "cloudDensity": 0.92, "cloudBase": 1000, "cloudThickness": 1200,
@@ -54,7 +54,7 @@
       "windSpeed": 7, "windGust": 0.5
     },
     "rain": {
-      "label": "Regen",
+      "label": "Regen", "pressure": 998,
       "temperature": 10, "humidity": 0.95,
       "base": "overcast",
       "hazeDensity": 0.00135, "hazeFalloff": 0.006, "hazeTint": [0.92, 0.95, 1.0],
@@ -64,7 +64,7 @@
       "rain": 0.8, "wetness": 1.0
     },
     "showers": {
-      "label": "Schauer",
+      "label": "Schauer", "pressure": 1003,
       "temperature": 11, "humidity": 0.85,
       "base": "clear",
       "hazeDensity": 0.00045,
@@ -74,7 +74,7 @@
       "rain": 0.6, "wetness": 0.8
     },
     "monsoon": {
-      "label": "Monsunregen",
+      "label": "Monsunregen", "pressure": 1000,
       "temperature": 25, "humidity": 1.0,
       "base": "rain",
       "hazeDensity": 0.0016,
@@ -84,18 +84,18 @@
       "rain": 1.0, "wetness": 1.0
     },
     "storm": {
-      "label": "Gewitter",
+      "label": "Gewitter", "pressure": 1000,
       "base": "rain",
       "cloudDensity": 1.0, "cloudBase": 600, "cloudCumulus": 0.8,
       "windSpeed": 14, "windGust": 0.9, "rain": 1.0, "storm": 0.8
     },
     "hail": {
-      "label": "Hagel",
+      "label": "Hagel", "pressure": 1000,
       "base": "storm",
       "rain": 0.5, "hail": 0.9, "hailCover": 0.7
     },
     "snow": {
-      "label": "Schnee",
+      "label": "Schnee", "pressure": 1002,
       "temperature": -3, "humidity": 0.9,
       "base": "overcast",
       "hazeDensity": 0.0012, "hazeFalloff": 0.006, "hazeTint": [0.95, 0.97, 1.0],
@@ -105,7 +105,7 @@
       "snow": 0.7, "snowCover": 1.0, "snowDepth": 0.25, "treeSnow": 0.9, "driftX": 0.55, "driftZ": 0.3, "ice": 0.15, "frost": 0.3, "icicles": 0.6
     },
     "frost": {
-      "label": "Frost",
+      "label": "Frost", "pressure": 1032,
       "temperature": -8, "humidity": 0.8,
       "base": "clear",
       "cloudCover": 0.15, "windSpeed": 1.5, "windGust": 0.1,
@@ -150,6 +150,8 @@
       "litter": { "decayYears": 0.45, "depth": 0.05 },
       "bands": { "base": 0, "step": 150, "jitter": 60 }
     },
+    "//signs": "Vorzeichen (D-W53, engine/world/WeatherForecast.*): Der Luftdruck folgt den Wetterlagen (Feld pressure der Voreinstellungen) mit Vorlauf. lullHours: Stunden vor einer Kaltfront, ab denen der Wind nachlaesst, ganz ruhig ist (lull = Anteil); clearHours: klare Fernsicht vor Regen (clearAir = Anteil des Dunstes, der verschwindet); shutHours: Blumen schliessen sich vor Regen.",
+    "signs": { "lullHours": [1.4, 0.5], "lull": 0.65, "clearHours": [9, 2.5], "clearAir": 0.5, "shutHours": [3, 1] },
     "regimes": {
       "highPressure": { "label": "Hochdruck", "wet": -0.8, "preset": "clear", "seasons": [1.0, 1.0, 1.4, 0.9], "hours": [12, 40], "temperature": 2, "humidity": 0.5 },
       "summerHaze": { "label": "Sommerdunst", "wet": -0.5, "minSeasonTemperature": 12, "preset": "hazy", "seasons": [0.0, 0.3, 1.0, 0.2], "hours": [8, 24], "temperature": 4, "humidity": 0.6 },
