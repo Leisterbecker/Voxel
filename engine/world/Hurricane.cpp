@@ -217,7 +217,7 @@ void Hurricanes::apply(AtmosphereState& s, dvec2 world, double t) {
     blend(s.cloudStratus, 0.0f, o.eye);
     s.cloudCirrus = std::max(s.cloudCirrus, 0.95f * o.cirrus) * (1.0f - 0.7f * o.eye);
     blend(s.cloudBase, 650.0f, here);
-    blend(s.cloudThickness, 1900.0f, here);
+    blend(s.cloudThickness, 1900.0f + 2600.0f * std::max(o.wall, 0.4f * o.band) * (1.0f - o.eye), here);
     // Rain in the bands and around the eye.
     const float rain = std::max({0.85f * o.band, o.wall, 0.45f * smooth(8.0f, 3.5f, h.distance / h.radius)}) * (0.5f + 0.5f * smooth(0.1f, 0.5f, h.strength));
     const float keep = 1.0f - std::max(o.shield, o.eye);
@@ -225,10 +225,16 @@ void Hurricanes::apply(AtmosphereState& s, dvec2 world, double t) {
     s.snow *= keep;
     s.hail *= keep;
     s.storm = std::max(s.storm * keep, 0.45f * o.wall + 0.3f * o.band * o.shield) * (1.0f - o.eye);
-    s.fogDensity *= keep;
+    // The gale drives sheets of rain and spray before it: little is to be seen, and they drift by in veils.
+    const float driven = std::max(o.wall, 0.55f * o.band * smooth(0.95f, 0.5f, h.distance / params.reach)) * smooth(14.0f, 30.0f, o.wind) * (1.0f - o.eye);
+    s.fogDensity = s.fogDensity * keep + 0.011f * driven;
     s.fogValley *= keep;
+    blend(s.fogTop, 45.0f, driven);
+    blend(s.fogFalloff, 0.03f, driven);
+    blend(s.fogNoise, 1.0f, driven);
+    s.fogTint += (vec3(0.86f, 0.92f, 0.97f) - s.fogTint) * driven;
     blend(s.humidity, 0.96f, here);
-    blend(s.hazeDensity, 0.0013f, std::max(o.wall, 0.5f * o.band) * (1.0f - o.eye));
+    blend(s.hazeDensity, 0.0032f, std::max(o.wall, 0.4f * o.band) * (1.0f - o.eye));
     blend(s.hazeDensity, 0.0005f, o.eye);
     s.temperature += 2.0f * o.eye - 2.0f * deck;
     s.pressure = pressure(world, t, s.pressure);

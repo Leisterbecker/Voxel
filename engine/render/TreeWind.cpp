@@ -136,7 +136,8 @@ void TreeWind::update(float dt, float time, const std::function<vec3(dvec3)>& wi
         const float speed = glm::length(vec2(w.x, w.z));
         // Wind pressure grows with the square of the speed; the lean saturates (crowns streamline).
         const float push = 0.00035f * speed * speed;
-        const float lean = h * t.flex * push / (1.0f + push / 0.06f);
+        const float most = 0.06f + 0.09f * glm::smoothstep(20.0f, 38.0f, speed); // a hurricane bends them down (D-W54)
+        const float lean = h * t.flex * push / (1.0f + push / most);
         const vec2 dir = speed > 1e-3f ? vec2(w.x, w.z) / speed : vec2(1.0f, 0.0f);
         const float omega = 6.2831853f * std::clamp(1.8f / std::sqrt(std::max(h, 0.5f)), 0.15f, 2.0f);
         const float phase = static_cast<float>(t.id & 0xFFFF) * (6.2831853f / 65536.0f);
