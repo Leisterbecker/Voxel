@@ -606,8 +606,10 @@ Auf Wunsch des Nutzers (2026-12-28), auf der Technik von D-H34. Code `ChamberHer
   verlassen: Er sitzt noch im Sessel vor dem Fenster. Die Halle liegt 2,8 m unter dem Zimmer (`depth` je Art).
 - **Versteinerter Wald** (Hochwald oder Windwurf; roter Achat oder blauer Opal): Asche hat einen Wald begraben. Stämme bis zur Decke, gebrochene Stümpfe, liegende Stämme in Trommeln zerbrochen, an deren Enden man Ringe und Drusen
   sieht; Bernstein an der Rinde, Farnabdrücke im alten Boden, eine Fährte quer durch die Halle, ein Nest mit Eiern, ein Gerippe. In den Wänden liegen Boden, Kohleflöz und Ascheschichten übereinander.
+  Licht kommt aus dem Ort selbst (die Laterne reicht nur ein paar Meter): Bernsteinband in der Wand, Leuchtpilze an den Stämmen, Drusen in der Decke.
 - **Nichts zieht um**: Neue Arten stehen hinten in der Liste und nehmen nur Zellen, die bisher leer blieben. Dafür müssen die Gewichte je Biom zusammen höchstens 1 sein, und eine Zelle, die sich für sie entschieden hat, versucht keine
   andere Art mehr (`insist`). Verglichen: alle 248 Kammern in zwei Gebieten von 2 × 2 km stehen unverändert.
 - **Geprüft** mit `chambercheck.cpp` (`ONLY=Einsiedelei` wählt eine Art): 5 Einsiedeleien und 5 Wälder um den Start, alle vom Gang aus bis hinten begehbar, Schale dicht.
 - **Dichte** über alle Tiefen: 4–6 Einsiedeleien und rund 4 versteinerte Wälder je km².
+- **Beobachtet**: Steht die Kamera genau auf einer Voxelkante, zeigt der Renderer eine haarfeine Linie, durch die man durch alles hindurchsieht (auch ohne diese Kammern möglich, nicht untersucht). Testkameras stehen deshalb daneben.
 - **Offen**: kein eigener Klang, Bücher lassen sich nicht lesen.

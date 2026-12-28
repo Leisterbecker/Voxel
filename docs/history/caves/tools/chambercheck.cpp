@@ -135,7 +135,8 @@ int main(int argc, char** argv) {
                 const dvec3 from = c.world(v.from) * 0.1, d = c.world(v.at) * 0.1 - from;
                 if (const MaterialId m = at(voxel(v.from)); m != AIR) printf("  %s: camera inside %s\n", v.name, mats.get(m).name.c_str());
                 auto r = [](double f) { return std::round(f * 100.0) / 100.0; };
-                shots.push_back({{"name", all[i].label.substr(0, all[i].label.find(" (")) + std::to_string(i) + "_" + v.name}, {"pos", {r(from.x), r(from.y - 1.62), r(from.z)}}, {"look", {r(std::atan2(d.x, -d.z) * 57.29578), r(std::atan2(d.y, std::hypot(d.x, d.z)) * 57.29578)}}, {"hour", 12}, {"fly", true}});
+                // Off the edges of the voxels: from exactly there the renderer sees a hairline through everything.
+                shots.push_back({{"name", all[i].label.substr(0, all[i].label.find(" (")) + std::to_string(i) + "_" + v.name}, {"pos", {r(from.x + 0.03), r(from.y - 1.59), r(from.z + 0.04)}}, {"look", {r(std::atan2(d.x, -d.z) * 57.29578), r(std::atan2(d.y, std::hypot(d.x, d.z)) * 57.29578)}}, {"hour", 12}, {"fly", true}});
             }
             const dvec3 e = all[i].entry * 0.1;
             const double yaw = std::atan2(c.along.x, -c.along.y) * 57.29578;

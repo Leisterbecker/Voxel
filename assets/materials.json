@@ -826,6 +826,7 @@
     {"name": "mammoth_skin", "color": "#5a4a40", "variation": 0.12, "tint": 0.08, "acoustic": "mud"},
     {"name": "cloth_red", "color": "#8c2323", "variation": 0.1, "tint": 0.1, "acoustic": "foliage"},
     {"name": "silver_coin", "color": "#c9ced6", "variation": 0.1, "emissive": 0.08, "acoustic": "metal"},
-    {"name": "glass_clear", "//": "Fensterglas, durch das man sieht (D-H35)", "color": "#cfe0dc", "variation": 0.0, "type": "clear", "acoustic": "glass"}
+    {"name": "glass_clear", "//": "Fensterglas, durch das man sieht (D-H35)", "color": "#cfe0dc", "variation": 0.0, "type": "clear", "acoustic": "glass"},
+    {"name": "agate_red", "//": "Roter Achat der versteinerten Staemme (D-H35)", "color": "#a3301f", "variation": 0.12, "acoustic": "stone"}
   ]
 }

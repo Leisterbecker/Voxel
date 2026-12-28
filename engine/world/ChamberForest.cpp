@@ -124,6 +124,13 @@ MaterialId forestAt(const CaveChamber& c, const ForestLayout& l, vec3 q, const F
                 end = at > top - 7.0f;
             }
             if (const MaterialId v = trunkSection(rho0, r, angle, at, end, t.seed, m); v != KEEP) return v;
+            // Shelves of luminous fungus, one above the other on one side of every other trunk.
+            if ((t.seed >> 5) % 5 < 3 && at > 9.0f && at < 62.0f && at < far - 12.0f) {
+                const float n = std::floor(at / 8.0f), size = (0.3f + 0.5f * dice(i64(n), 5, 6, t.seed)) * std::min(t.r, 11.0f);
+                const float a = static_cast<float>(t.seed & 63) * 0.1f + 2.6f * dice(i64(n), 6, 6, t.seed), in = pmod(at + 3.0f * dice(i64(n), 8, 6, t.seed), 8.0f);
+                const vec2 p2(glm::dot(off, u) - std::cos(a) * r, glm::dot(off, w) - std::sin(a) * r);
+                if (dice(i64(n), 7, 6, t.seed) < 0.6f && in < 2.5f && len(p2.x, p2.y) < size - (in < 1.0f ? 1.5f : 0.0f)) return in < 1.0f ? m.fern : m.lichen;
+            }
             // Stubs of branches.
             for (int k = 0; k < 4; ++k) {
                 const float h = 34.0f + 19.0f * static_cast<float>(k) + 9.0f * dice(k, 0, 6, t.seed), a = 2.4f * static_cast<float>(k) + 6.0f * dice(k, 1, 6, t.seed);
@@ -176,9 +183,9 @@ MaterialId forestAt(const CaveChamber& c, const ForestLayout& l, vec3 q, const F
         if (k < 0.16f) {
             const float r = 1.5f + 14.0f * k;
             if (std::max(d, std::abs(q.x - at.x) + 0.6f * std::abs(q.z - at.y)) < r && y < 0.9f * r) return m.agate[static_cast<size_t>(pmod(std::floor(y + d), 5.0f))];
-        } else if (k > 0.93f) {
-            const float h = 4.0f + 60.0f * (k - 0.93f);
-            if (y < h && d < (y > h - 2.0f ? 0.55f * h : 0.8f)) return y > h - 2.0f ? (k > 0.965f ? m.lichen : m.leaf) : m.fern;
+        } else if (k > 0.91f) {
+            const float h = 4.0f + 55.0f * (k - 0.91f);
+            if (y < h && d < (y > h - 2.0f ? 0.55f * h : 0.8f)) return y > h - 2.0f ? (k > 0.94f ? m.lichen : m.leaf) : m.fern;
         }
     }
     return KEEP;
@@ -209,6 +216,9 @@ MaterialId forestGround(const CaveChamber& c, vec3 q, float air, float step, con
     const float y = q.y + 5.0f * flatNoise(q.x, q.z, 60.0f, s + 45) + 1.0f * noise(q, 8.0f, s + 46);
     if (y < 14.0f) return noise(q, 7.0f, s + 47) > 0.25f ? m.soilDark : m.soil;
     if (y < 18.0f) return m.coal;
+    if (y > 21.0f && y < 30.0f && std::abs(y - 25.5f) < 13.0f * noise(q * vec3(1.0f, 0.5f, 1.0f), 17.0f, s + 49) - 1.5f) return m.amber; // the resin of the whole wood ran together here
+    if (y > 44.0f) // hollows in the ash, full of crystals
+        if (const float n = noise(q, 13.0f, s + 50); n > 0.48f) return n > 0.58f && noise(q, 2.6f, s + 51) > -0.25f ? m.druse : m.quartz;
     const float n = std::floor(y / 6.0f), k = dice(i64(n), 0, 48, s);
     return pmod(y, 6.0f) < 1.0f ? m.tuffDark : k < 0.3f ? m.tuffPale : k < 0.45f ? m.tuffDark : m.tuff;
 }
