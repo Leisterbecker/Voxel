@@ -1037,3 +1037,17 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
   Vorhersage, Druck 961 hPa und Auge. Am Strand schiebt der Sturm den Spieler, bei `hurricane.push 0` bleibt er stehen, im Windschatten kaum. Bilderserie vom selben Strand, Auge über dem Riff; Validierung in Augenwand und Auge ohne Meldungen; das Dorf gleich wie zuvor bis auf 1,6 % der Pixel (Rauschen, dazwischen andere Änderungen aus `main`).
   Auf echter GPU offen.
 - **Offen**: Sturmflut (das Meer kennt nur eine Höhe), Schäden an Bäumen und Hütten, Sturmzeichen auf der Karte.
+
+## D-W55 – Sturmflut: das Meer steigt an die Küste
+- **Anlass**: Ein Hurrikan (D-W54) brachte Wind, Regen und Hochwasser der Flüsse, aber das Meer stand überall und immer gleich hoch.
+- **Ein Pegel für das Meer**, wie der Pegel der Flüsse (D-W51): `setSeaRise(m, Marke)` am Generator, 0 bis 4,5 m in Schritten von 10 cm. Bei 0 bleibt jeder Voxel, wie er war. Nur höheres Wasser; Ebbe müsste auch die
+  Flussmündungen neu rechnen.
+- **Wie weit kommt es?** Je Hydrologie-Kachel sucht `buildSurge` von der Küste aus den niedrigsten Weg ins Land und merkt je 8-m-Zelle, ab welchem Meeresstand das Wasser dort ankommt und wie viel Höhe es unterwegs verliert
+  (höchstens rund 650 m weit ins flache Land). So hält eine Dünenkette das Land dahinter trocken, bis sie überläuft. Am Fuß von Steilküsten, wo die Voxel feiner sind als die Zellen, gilt das Meer davor. Seegrotten,
+  Klippenhöhlen und Schmugglerhöhlen laufen mit voll, Luftglocken unter Wasser bleiben.
+- **Kosten**: zwei Bytes je Zelle, nur in Kacheln mit Meer. Neu gemacht werden nur Chunks, deren Wasser sich ändert (offenes Meer: nur die an der Oberfläche); ein Schritt an einem Strand rund 1000 kleine Chunks, unter einer Sekunde.
+- **Wann?** `Hurricanes::surge`: niedriger Luftdruck hebt das Meer, Wind auf die Küste zu staut es, ablandiger zieht es ab. Das gilt für jeden Sturm, gewöhnlicher Wind bleibt unter der Schwelle (`calm`). Im Hurrikan 1 bis 3 m,
+  am höchsten dort, wo der Wind auf die Küste drückt. Die Simulation lässt das Meer mit gut einer Stunde Verzug folgen; die Vorhersage (D-W53) meldet „Sturmflut an der Küste in der Nacht, bis 3 m“.
+- **Danach** liegt für etwa drei Tage angespülter Sand in Flecken auf dem Land (`weather.seaMark`).
+- Brandung, Eisschollen, Geräusche und Unterwasseransicht richten sich nach dem Spiegel von jetzt. Die Fernsicht jenseits der Voxel und die Karte zeigen den normalen.
+- **Offen**: Ebbe und Flut, Schäden an Bäumen und Hütten, Auf- und Ablaufen einzelner Wellen über das überspülte Land.
