@@ -15,7 +15,7 @@ void Bubbles::breathe(const Frame& f, float start) {
     for (const float side : {-1.0f, 1.0f}) {
         Column c;
         c.at = f.mouth + dvec3(f.forward * 0.34f + right * (side * 0.17f) - vec3(0, 0.2f, 0)) / static_cast<double>(voxel_);
-        c.height = static_cast<float>((f.surface - c.at.y) * voxel_);
+        c.height = std::min(static_cast<float>((f.surface - c.at.y) * voxel_), 40.0f); // farther up nobody sees them
         c.start = start + (side > 0 ? 0.15f : 0.0f);
         c.end = c.start + 0.9f;
         c.rate = 9.0f;
@@ -32,7 +32,7 @@ void Bubbles::plunge(const Frame& f, float start, float length) {
     ++seed_;
     Column c;
     c.at = f.mouth + dvec3(f.forward * 0.6f - vec3(0, 0.5f, 0)) / static_cast<double>(voxel_);
-    c.height = static_cast<float>((f.surface - c.at.y) * voxel_);
+    c.height = std::min(static_cast<float>((f.surface - c.at.y) * voxel_), 40.0f); // farther up nobody sees them
     c.start = start;
     c.end = start + length;
     c.rate = 70.0f;
@@ -95,7 +95,10 @@ void Bubbles::collect(const Frame& f) {
     for (const auto& v : vents) {
         const size_t before = fixed_.size();
         add(v.at.x, v.at.z, 0.25f * v.rate * density, 0.03f + 0.02f * v.rate, 0.006f, Column::Gas, v.seed);
-        if (fixed_.size() > before) fixed_.back().height = std::min(fixed_.back().height, 12.0f + 8.0f * v.rate);
+        if (fixed_.size() == before) continue;
+        Column& c = fixed_.back();
+        c.skin = 0.8f * glm::smoothstep(250.0f, 400.0f, c.height); // cold and pressure coat the gas in white hydrate
+        c.height = std::min(c.height, 12.0f + 8.0f * v.rate);
     }
     // White water: the fall drags air down into its pool.
     for (const auto& w : f.falls) {
@@ -180,7 +183,7 @@ void Bubbles::write(FrameUniforms& u, i64vec3 origin) const {
         if (c->height <= 0.0f) continue;
         u.bubbles[3 * n] = vec4(vec3(c->at - dvec3(origin)), c->height);
         u.bubbles[3 * n + 1] = vec4(c->start, c->end, c->rate, c->spread);
-        u.bubbles[3 * n + 2] = vec4(c->radius, c->rise, c->seed, static_cast<float>(c->kind));
+        u.bubbles[3 * n + 2] = vec4(c->radius, c->rise, c->seed, static_cast<float>(c->kind) + c->skin);
         ++n;
     }
     u.bubbleInfo.x = static_cast<float>(n);

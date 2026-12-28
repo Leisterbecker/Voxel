@@ -598,6 +598,8 @@ Bubbles::Frame Game::bubbleFrame(const dvec3& eye, float time) const {
     if (fromHead < 0.6) f.mouth = eye; // first person: the camera moves with the head
     f.forward = view_.forward;
     f.surface = waterView_.top;
+    // In the deep the surface lies above the loaded chunks, and `top` is only their upper edge.
+    if (const double level = waterView_.column.water; waterView_.light > 0.0f && level > f.surface + 2.0 / voxelSize_) f.surface = level;
     f.diving = waterView_.mode > 0.0f;
     f.breathing = f.diving && f.mouth.y < waterView_.top - 0.1 / voxelSize_ &&
                   (fromHead < 0.6 || materials_->isLiquid(world_->voxel(floorToVoxel(f.mouth))));

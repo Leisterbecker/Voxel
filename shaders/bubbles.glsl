@@ -41,7 +41,6 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
     float pixel = 2.0 * U.camForward.w / float(size.y);
     float a = dot(rd.xz, rd.xz), eyeDepth = (U.water.x - U.camPos.y) * vs;
     vec3 k = U.waterAbsorb.rgb + U.waterScatter.rgb;
-    float skin = 0.8 * smoothstep(250.0, 400.0, eyeDepth); // cold and pressure coat gas in white hydrate
     for (int e = 0; e < count; ++e) {
         vec4 A0 = U.bubbles[3 * e], A1 = U.bubbles[3 * e + 1], A2 = U.bubbles[3 * e + 2];
         vec3 o = (A0.xyz - U.camPos.xyz) * vs;
@@ -73,7 +72,8 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
             ldr = mix(ldr, max(aces(white * U.skyHorizon.w * E.exposure), ldr), 0.85 * cloud);
         }
         vec3 day = vec3(-1.0);
-        bool gas = A2.w == 3.0;
+        bool gas = A2.w >= 3.0;
+        float skin = gas ? A2.w - 3.0 : 0.0; // white hydrate around the gas
         for (int lane = 0; lane < 4; ++lane) {
             float v = A2.y * (0.82 + 0.13 * float(lane)), rate = A1.z, phase = 0.25 * float(lane) + 0.1;
             // Number of the bubble at height y now: it left at (n + phase) / rate. A little more on both sides for its size.

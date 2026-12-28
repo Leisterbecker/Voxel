@@ -41,6 +41,7 @@ private:
         float start = -1e9f, end = 1e9f; // s, first and last emission
         float rate = 5, spread = 0.1f, radius = 0.004f, rise = 0.32f;
         float seed = 0;
+        float skin = 0; // gas: share of the white hydrate skin (< 1)
         enum Kind { Steady, Chains, White, Gas } kind = Steady; // chains come with pauses, white water adds a cloud of fine
                                                                // air, gas swells and ebbs and dissolves on its way up
     };
