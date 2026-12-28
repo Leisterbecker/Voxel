@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
             struct View { const char* name; vec3 from, at; };
             std::vector<View> views;
             const float hx = c.half.x, mouth = -c.half.x - c.neck;
-            if (c.kind == CaveChamber::Kind::Treasury) views = {{"riss", {mouth + 1, 17, 24}, {mouth + c.wall + 2, 14, 0}}, {"halle", {-hx + 4, 17, 0}, {60, 20, 0}}, {"thron", {22, 26, -8}, {hx - 10, 20, 2}}, {"hort", {-52, 20, 4}, {-30, 14, -50}}};
+            if (c.kind == CaveChamber::Kind::Treasury) views = {{"riss", {mouth - 3, 16, 5}, {mouth + c.wall + 2, 13, 0}}, {"halle", {-hx + 4, 17, 0}, {60, 20, 0}}, {"thron", {22, 26, -8}, {hx - 10, 20, 2}}, {"hort", {-52, 20, 4}, {-30, 14, -50}}};
             else if (c.kind == CaveChamber::Kind::Garden) views = {{"eingang", {-hx + 6, 17, 2}, {40, 18, -6}}, {"haus", {-58, 18, -8}, {-88, 24, -60}}, {"stube", {-86, 16, -44}, {-86, 8, -76}}, {"gestelle", {-128, 18, 14}, {-60, 12, 48}}, {"beete", {-26, 30, 24}, {30, 8, 60}}, {"quelle", {70, 36, 4}, {135, 24, 0}}};
             else views = {{"eingang", {-hx + 4, 18, 2}, {0, 44, 0}}, {"seite", {-60, 20, 0.78f * c.half.z}, {0, 42, 0}}, {"hinten", {0.74f * hx, 26, 20}, {0, 42, 0}}, {"grabung", {-96, 22, -40}, {-40, 14, -18}}, {"graeber", {-66, 20, -36}, {-72, 6, -80}}};
             for (const View& v : views) {

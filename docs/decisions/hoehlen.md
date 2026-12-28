@@ -592,4 +592,9 @@ Auf Wunsch des Nutzers (2026-12-28), die ersten Orte mittlerer Größe (20–33 
   Gärtner überlebt hat. Der Gärtner selbst fehlt.
 - **Eisgrab** (Mammut, Lindwurm oder Riese; nur `frozen_caves` und `frost_basalt`): Halle mit einem Block aus klarem Eis, um den man herumgehen kann. Jemand hat angefangen zu graben und ist erfroren.
 - **Klares Eis**: Materialtyp `clear` (`MAT_CLEAR`): für Physik, Abbau und Klang fest, für Licht- und Schattenstrahlen durchlässig wie Wasser. Der Primärstrahl geht gerade hindurch und misst rückwärts, wie viel des Weges Eis war;
-  davon hängen Färbung und Trübung ab. Weder Wellen noch Spiegelung, die an Voxelstufen nur flimmern würden.
+  davon hängen Färbung und Trübung ab. Die Seiten spiegeln die Halle an einer geglätteten Normale (die der einzelnen Voxelstufen würde nur flimmern); Wellen gibt es keine.
+- **Abstand**: Eine Kammer mit ihrem Zugang liegt ganz in ihrer Zelle, sonst fällt sie weg; so berühren sich nie zwei. Vor dem Eingang räumt sie den Gang frei und legt eine Rampe, wo dessen Boden tiefer liegt.
+- **Geprüft** mit `docs/history/caves/tools/chambercheck.cpp` an 38 Kammern (Startgebiet, Wüste, kaltes Hochland): Halle vom Gang aus begehbar, Schale dicht, Schatzkammern verschlossen und durch den Riss einsehbar.
+  Ohne den Abschnitt `chambers` ist die Welt voxelgleich mit der davor (`chunkhash.cpp`). Rechenzeit: an gewöhnlichen Orten kein Unterschied, mitten in einem Pilzgarten knapp die Hälfte mehr je Chunk.
+- **Dichte** über alle Tiefen: 12–18 Schatzkammern und 8–10 Pilzgärten je km², im kalten Hochland 6–14 und 6–8, dazu 8–9 Eisgräber.
+- **Offen**: Beute hat noch keinen Nutzen; kein eigener Klang; Tiere und der Gärtner fehlen.
