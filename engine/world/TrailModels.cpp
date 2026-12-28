@@ -490,6 +490,28 @@ VoxelModel hoveringPiece(Ctx& c) {
     for (int i = 0; i < 5; ++i) b.set({rng.rangeInt(-6, 6), rng.rangeInt(3, 6), rng.rangeInt(-6, 6)}, rng.chance(0.3f) ? glow : stone);
     return b.build();
 }
+
+// Dwarven forge: a small anvil on a block, a hammer and bars somebody put down beside it. Some have tipped over.
+VoxelModel fieldAnvil(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId iron = c.mat("iron", "iron_dark"), rust = c.mats.id("iron_rust"), wood = c.mats.id("wood_sunken"), bar = c.mats.id(rng.chance(0.3f) ? "ore_mithril" : rng.chance(0.4f) ? "ore_gold" : "ore_iron_dark");
+    ModelBuilder b({-12, -3, -9}, {12, 14, 9}, c.scale);
+    const bool tipped = rng.chance(0.35f);
+    b.box({-3, -3, -3}, {3, 4, 3}, wood), b.box({-3, 2, -3}, {3, 2, 3}, rust);
+    auto anvil = [&](ivec3 at) {
+        b.box(at + ivec3(-3, 0, -2), at + ivec3(3, 0, 2), iron), b.box(at + ivec3(-1, 1, -1), at + ivec3(1, 2, 1), iron);
+        b.box(at + ivec3(-4, 3, -2), at + ivec3(3, 5, 2), iron), b.box(at + ivec3(4, 4, -1), at + ivec3(5, 5, 1), iron), b.box(at + ivec3(6, 5, 0), at + ivec3(7, 5, 0), iron);
+    };
+    anvil(tipped ? ivec3(1, 0, -6) : ivec3(0, 5, 0));
+    const int side = rng.chance(0.5f) ? 1 : -1; // hammer on the ground, leaning on the block
+    b.capsule(vec3(4 * side, 6, 4), vec3(8 * side, 1.5f, 5), 0.6f, 0.6f, wood);
+    b.box({8 * side - 1, 0, 3}, {8 * side + 1, 2, 7}, rust);
+    for (int i = rng.rangeInt(2, 5); i > 0; --i) { // bars
+        const int x = -7 * side + rng.rangeInt(-1, 1), z = -5 + i * 2;
+        b.box({x - 3, i > 3 ? 1 : 0, z}, {x + 3, i > 3 ? 1 : 0, z}, bar);
+    }
+    return b.build();
+}
 } // namespace
 
 GenFn trailGenerator(const std::string& name) {
@@ -498,7 +520,7 @@ GenFn trailGenerator(const std::string& name) {
         {"trail_petals", petals}, {"trail_bowl", mirrorBowl}, {"trail_sapling", moonSapling}, {"trail_finger", stoneFinger}, {"trail_print", fingerprint},
         {"trail_rails", lostRails}, {"trail_spoil", spoilHeap}, {"trail_prop", pitProp}, {"trail_candles", graveCandles}, {"trail_skulls", skullPile},
         {"trail_grave", graveSlab}, {"trail_hook", hoodedLamp}, {"trail_cairn", pointingCairn}, {"trail_cargo", lostCargo},
-        {"trail_rune", gateRune}, {"trail_arch", smallArch}, {"trail_hover", hoveringPiece},
+        {"trail_rune", gateRune}, {"trail_arch", smallArch}, {"trail_hover", hoveringPiece}, {"trail_smith", fieldAnvil},
     };
     const auto it = r.find(name);
     return it == r.end() ? nullptr : it->second;

@@ -566,3 +566,17 @@ Auf Wunsch des Nutzers (2026-12-27); schließt die Lücke aus D-P5 und D-G39. Da
   1605 km zum Partner gereist, Portalblick offen. Keine Schnitte an Chunkgrenzen; die Spuren zu Zwergenbrücke, Titanenhand und Bergwerk sind unverändert. Testszene `scenes/cave_shrines.json`.
 - **Rechenzeit** (`cavebench`): gewöhnliche Höhlenchunks unverändert, die Chunks der Halle rund 40 % teurer als die Höhle, die sonst dort wäre (`hall` gegen `hall,shrines`).
 - Offen: Klang, Karte; Schutz des Austritts gegen Umbauten des Spielers. Auf echter GPU nicht gemessen.
+
+## D-H33 – Zwergenschmiede am Lavasee
+Auf Wunsch des Nutzers (2026-12-28), fünftes Wunder. Daten `caves.json` → `wonders.forge`, Code `DwarfForge.cpp`, Halle `CaveForm::Type::ForgeHall`.
+- **Eine eigene Ebene im Wunderraster**: Die Schmiede liegt im Lavagürtel (D-H9), unabhängig vom Wunder der Zelle darüber (`forgeOf` neben `wonderOf`). So verdrängt sie nichts, und kein bestehendes Wunder
+  ist umgezogen. In gut einem Drittel der Zellen, im Umkreis von 6 km um den Start 23 Stück, 250–570 m tief.
+- **Die Halle** (rund 100 m weit, 40 m hoch): In die Rückwand ist ein 25 m hohes Zwergengesicht gehauen, aus dem Mund stürzt Lava in ein Becken. Von dort läuft sie in Rinnen unter sechs Essen hindurch und um den
+  großen Amboss herum in den Lavasee. Auf dem Amboss liegt ein halbfertiges Schwert für einen Riesen, die Spitze glüht noch; darüber hängt der Hammer an Ketten.
+- **Verlassen, nicht zerstört**: Je Schmiede sind einige Essen erkaltet, und meist fehlt einem der beiden Krane am Kai der Gießlöffel. Ambosse, Werkzeug, Barren, Gussformen, Schlackenhalden, vier Wächter der
+  Zwergenbrücke am Weg. Drei Baustile.
+- **Die Lava ist die eigene der Halle**: Natürliche Lavaseen reichen nie hinein, der Seegrund ist dicht. Über alle Rinnen führen Platten, man erreicht jeden Platz ohne einen Schritt in die Lava.
+- Mauerwerk, Runen, Wächter und Lampen teilen sich Brücke und Schmiede (`namespace dwarf`).
+- **Drumherum**: Spuren im Gangnetz (warme Schlacke, Feldambosse, Laternenpfosten), Portalstein auf dem Podest des Ambosses, `find dwarf_forge`, Name in `inspect`.
+- **Geprüft** (`forgecheck`): kein Leck am Lavasee, vom großen Amboss aus sind Essen, Krane, Gesicht und beide Gänge erreichbar, die Gänge führen weiter. Erzeugung in der Halle 25 % teurer als ohne sie, abseits davon
+  unverändert (`cavebench smith` / `deep`).
