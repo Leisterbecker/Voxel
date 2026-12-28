@@ -41,10 +41,12 @@ void Game::updateHurricane() {
 void Game::updateStormPush() {
     const auto& pc = registry_.get<PlayerControl>(player_);
     if (!hurricaneHere_ || !survivalMode() || pc.flying || pc.noclip || stormPush_ <= 0.0f) return;
-    const vec2 w = sky_.wind().localMean(registry_.get<CharacterBody>(player_).position * static_cast<double>(voxelSize_));
+    // With its gusts, so it comes in shoves.
+    const vec3 w3 = sky_.wind().at(registry_.get<CharacterBody>(player_).position * static_cast<double>(voxelSize_) + dvec3(0.0, 1.5, 0.0));
+    const vec2 w(w3.x, w3.z);
     const float speed = glm::length(w) * (0.1f + 0.9f * bodyShelter_.windward);
-    if (speed < 22.0f) return;
-    const float k = std::min((speed - 22.0f) / 16.0f, 1.0f) * 1.7f * stormPush_;
+    if (speed < 20.0f) return;
+    const float k = std::min((speed - 20.0f) / 22.0f, 1.0f) * 1.3f * stormPush_;
     registry_.get<Locomotion>(player_).current += dvec2(glm::normalize(w) * k);
 }
 

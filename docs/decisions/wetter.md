@@ -1033,5 +1033,7 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
   im Windschatten nicht (`hurricane.push`).
 - `hurricane [<km> [richtung] [staerke] [hold] | end | list]` (`list`: wann und wo die nächsten an Land gehen), `hurricane.strength` (0 = keine), `weather.json` → `hurricanes`. Szene `scenes/hurricane.json`, Werkzeug
   `docs/history/weather/tools/hurricanes.cpp` (Karte der Zugbahnen, Durchzug Stunde für Stunde).
-@@CHECKS@@
+- **Geprüft**: Zugbahnen über drei Jahre (Karte, 12–20 Stürme je Jahr, sterben über Land); ein Durchzug Stunde für Stunde ohne Bild; „Quirin“ (Tag 33, `hurricane list`) in der laufenden Simulation im Spiel mit
+  Vorhersage, Druck 961 hPa und Auge. Am Strand schiebt der Sturm den Spieler, bei `hurricane.push 0` bleibt er stehen, im Windschatten kaum. Bilderserie vom selben Strand, Auge über dem Riff; Validierung in Augenwand und Auge ohne Meldungen; das Dorf gleich wie zuvor bis auf 1,6 % der Pixel (Rauschen, dazwischen andere Änderungen aus `main`).
+  Auf echter GPU offen.
 - **Offen**: Sturmflut (das Meer kennt nur eine Höhe), Schäden an Bäumen und Hütten, Sturmzeichen auf der Karte.
