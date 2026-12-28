@@ -3974,7 +3974,7 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
         return;
     }
     double surf = 0, depth = 0;
-    const bool afloat = waterColumn(ctx, tr.position + dvec3(0, draft, 0), surf, depth) && depth >= minDepth * 0.5;
+    const bool afloat = waterColumn(ctx, tr.position + dvec3(0, draft + m.diveDepth * toV, 0), surf, depth) && depth >= minDepth * 0.5;
     if (m.strike > 0) { // tail slap, then under
         m.strike = std::max(0.0f, m.strike - dt);
         if (m.strike <= 0 && afloat) {
@@ -4054,6 +4054,20 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
         const bool upright = m.chew > 0 || (a.type == ActionType::Hunt && b.eatIn > 0); // eating: treading water up to the chest
         tr.position.y = surf - draft * (upright ? 2.1 : 1.0);
     } else m.mode = Motion::Mode::Ground;
+    // Under water after a school (D-C54): the seal is drawn below the surface, head down going down, head up coming up.
+    auto& an = reg.get<CreatureAnim>(e).state;
+    auto setDepth = [&](double wantM) {
+        const double before = m.diveDepth;
+        m.diveDepth = static_cast<float>(before + std::clamp(wantM - before, -1.6 * dt, 1.2 * dt));
+        if (afloat) tr.position.y = surf - draft - m.diveDepth * toV;
+        const double rate = (m.diveDepth - before) / std::max(dt, 1e-4f);
+        an.bodyPitch = static_cast<float>(std::clamp(-rate * 0.8, -0.9, 0.9));
+        m.diveTime = m.diveDepth > 0.3f ? m.diveTime + dt : 0.0f;
+    };
+    const bool schoolHunt = afloat && a.type == ActionType::Hunt && b.eatIn <= 0 && sp.diet.dive > 1.0f && per.prey != entt::null && reg.valid(per.prey) &&
+                            reg.all_of<School>(per.prey) && !reg.get<Creature>(per.prey).caught && b.rushTime <= sp.diet.rushTime;
+    if (!afloat) m.diveDepth = 0;
+    else if (m.diveDepth > 0 && !schoolHunt) setDepth(0.0); // up again (with the catch, or another action)
     if (b.pauseIn > 0) b.pauseIn -= dt;
     auto moveTo = [&](dvec3 goal, float swimSpeed, float walkSpeed) {
         if (afloat) return swimStep(ctx, sp, c, tr, surf, goal, swimSpeed) || waddleStep(ctx, sp, c, tr, m, goal, walkSpeed);
@@ -4157,8 +4171,29 @@ void CreatureSystem::actSwimmer(entt::registry& reg, const CreatureContext& ctx,
     if (a.type == ActionType::Hunt) {
         // Frogs, ducklings, mice: swims or runs them down; what dives or hides is lost.
         if (b.eatIn > 0) {
+            if (m.diveDepth > 0.05f) return; // swallowing comes after the way up
             b.eatIn -= dt;
             if (b.eatIn <= 0) b.actionTime = b.actionDuration;
+            return;
+        }
+        if (schoolHunt) {
+            const entt::entity prey = per.prey;
+            const dvec3 to = preyPoint(reg, prey, tr.position);
+            const double dist = flatLen(to - tr.position) * voxelSize_;
+            const double fishDepth = (surf - to.y) * voxelSize_;
+            const double floorDepth = std::max(0.0, depth - 0.6);
+            // Down towards the fish when close (not deeper than it dives or the water is), up for air after 40 s.
+            const bool breath = m.diveTime > 40.0f;
+            const double want = dist < 10.0 && !breath ? std::clamp(fishDepth, 0.0, std::min<double>(sp.diet.dive, floorDepth)) : 0.0;
+            const bool rush = dist < sp.diet.pounce;
+            if (rush) b.rushTime += dt;
+            if (!swimStep(ctx, sp, c, tr, surf, to, paddle * (rush ? 2.2f : 1.1f))) b.stuckTime += dt;
+            setDepth(want);
+            if (dist < sp.diet.catchDistance && std::abs(to.y - tr.position.y) * voxelSize_ < 1.0) {
+                catchPrey(reg, e, prey, &tr.position);
+                if (m.diveDepth > 0.3f) ++seaDives_;
+            }
+            if (b.stuckTime > 2.0f) b.rushTime = sp.diet.rushTime + 1.0f;
             return;
         }
         const entt::entity prey = per.prey;

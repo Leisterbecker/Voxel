@@ -520,3 +520,10 @@ Tümmler, Schweinswal, Riesenhai, Weißer Hai, Blauhai und Krake hatten keine `h
 den Tropen. Jetzt (Jahresmittel des Meeres, °C): Schweinswal −1–18, Großer Tümmler 10–32, Riesenhai 6–20, Weißer Hai 12–26, Blauhai 12–28,
 Gemeiner Krake 10–30. Weltweit bleiben Orca, Buckel-, Blau-, Finn- und Pottwal (wandern zwischen Polar- und Warmwasser) sowie Riesenkalmar und
 die Fabelwesen.
+
+## D-C54 – Robben tauchen sichtbar nach Fischen
+Robben fingen Fische eines Schwarms bisher an der Oberfläche, bis `diet.dive` m tief unter sich. Jetzt tauchen sie sichtbar: Ist der Schwarm
+höchstens 10 m entfernt, sinkt die Robbe auf die Tiefe des nächsten Fisches (höchstens `diet.dive`, 0,6 m über dem Grund; 1,2 m/s hinab, 1,6 m/s hinauf),
+Kopf beim Abtauchen nach unten, beim Auftauchen nach oben (`Motion::diveDepth`). Gefangen wird, wenn sie bis auf `catch` und 1 m Höhe am Fisch ist.
+Mit dem Fang steigt sie auf und frisst erst an der Oberfläche; nach 40 s unter Wasser holt sie Luft; jede andere Aktion bringt sie langsam nach oben.
+Sie bleibt dabei sichtbar (anders als das Abtauchen auf der Flucht, `Hidden`). Der Test zählt „Robbenjagd“.
