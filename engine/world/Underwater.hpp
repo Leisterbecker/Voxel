@@ -57,6 +57,8 @@ struct UnderwaterDef {
         // Polar sea (D-U12): furrows ploughed by grounded icebergs (long grooves, voxels deep, along a slowly turning
         // direction).
         float scour = 0.0f, scourScale = 300.0f, scourWidth = 0.1f;
+        // Lava fingers (D-U33): ridges running down the slope out to sea (direction from the planet map), voxels.
+        float finger = 0.0f, fingerSpacing = 400.0f, fingerWidth = 0.35f, fingerShare = 0.5f, fingerScale = 6000.0f;
         // Fringing reef (Saumriff): the bed shallower than `fringeEdge` is built up to a reef flat at `fringeCrest`
         // (a shallow moat behind the crest), dropping at `fringeWall` times the slope back to the old bed; grooves
         // (ridged noise) cut sand channels into the edge. Voxels.
