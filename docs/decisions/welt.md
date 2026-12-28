@@ -1237,3 +1237,15 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - **`salt` an Orten**: Der Zufall eines Ortstyps hing bisher an seinem Platz in der Liste. Neue Orte mitten in der Liste bringen jetzt eigenen Zufall mit, die übrigen bleiben, wo sie sind.
 - In der Wüste wachsen in Ruinen keine Eichen, Birken und Büsche mehr (`withers`).
 - Häufigkeit in einer Stichprobe von 80 Stellen am erhaltenen Wall: ein Kastell in jeder vierten Zelle von 4,6 km. Suche: `docs/history/worldgen/tools/borderwall.cpp` mit drittem Argument. Szene `scenes/forts.json`.
+
+## D-G56 – Versunkene Hafenstädte
+- **Idee**: Das Land ist gesunken und mit ihm eine ummauerte Stadt. Der Mauerring beginnt am Strand, läuft durch die Brandung und schließt sich auf dem Meeresgrund. Türme, Kirche und einzelne Giebel
+  ragen aus dem Wasser. Verlassen, ohne Bezug zu einem Volk.
+- **Plan statt Modell** (`engine/world/SunkenTown.cpp`, `worldgen.json` → `sunkenTowns`): Jede Spalte rechnet aus, was auf ihr steht (`townPlan`): Mauer mit Türmen und eingestürzten Strecken, Landtor und
+  Hafentor, Mole, Kirche am Markt, gewundene Gassen, Häuser vom Fundament bis zum Giebel. So folgt die Stadt ihrer Bucht in jeder Größe (190–300 m breit) und kostet keinen Speicher für Modelle.
+- **Verfall nach Lage**: In der Brandung steht am wenigsten, an Land wurden Steine geholt, im ruhigen tieferen Wasser blieb am meisten.
+- **Lage nach Regeln**: höchstens eine je 36-km-Zelle, in der flachsten Bucht ihrer Küste, mit 1,8 bis 9,5 m Wassertiefe in 130 m Abstand vom Ufer, nicht an großen Strömen und nicht im Eis. Die Suche fragt nur das Gelände vor der
+  Hydrologie (Millisekunden je Zelle) und wird abseits der Küsten nie gestellt.
+- **Bewuchs**: Moos an Land, Muscheln in Höhe der Gezeiten, Algen und Rotalgen darunter, im warmen Meer Korallen. Meeresgrund, Flora und Funde kommen unverändert von underwater; durch Mauern wächst
+  nichts, Straßen bleiben halb frei. Dazu Truhe in der Kirche, Ladung und manchmal eine Kogge an der Mole.
+- Bis 200 km um den Start liegen 10 Städte, die nächste 66 km entfernt. Suche: `find sunken_town` oder `docs/history/worldgen/tools/sunkentowns.cpp` (zeichnet auch Stadtpläne). Szene `scenes/sunken_towns.json`.

@@ -722,6 +722,14 @@ public:
     void seaCavesNear(dvec3 center, double radius, std::vector<SeaCaveInfo>& out) const;
     std::string seaCaveLabelAt(dvec3 p) const;
     std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind, then the smugglers
+    // Drowned harbour towns (SunkenTown.cpp, D-G56) whose land gate lies in the box (voxels).
+    struct TownInfo {
+        dvec3 position{0.0}; // voxels, on the beach before the land gate
+        std::string label;
+        dvec2 out{0.0};      // towards the sea
+    };
+    std::vector<TownInfo> sunkenTownsNear(double x0, double z0, double x1, double z1) const;
+    std::string sunkenTownLabel() const { return towns_.on ? towns_.label : std::string(); }
     // Ore deposits (Ores.cpp, D-H25) in a box around a position (voxels); label of the one at a position, empty outside.
     void oresNear(dvec3 center, dvec3 radius, std::vector<OreInfo>& out) const;
     std::string oreLabelAt(dvec3 p) const;
@@ -969,6 +977,7 @@ private:
         float ground = 0, height = 0, ditch = 0; // voxels; height 0 = nothing left
         u8 rock = 255;
     };
+    struct TownColumn;
     struct WallColumn {
         float top[CHUNK_SIZE * CHUNK_SIZE], along[CHUNK_SIZE * CHUNK_SIZE], across[CHUNK_SIZE * CHUNK_SIZE];
         u8 rock[CHUNK_SIZE * CHUNK_SIZE];
@@ -998,6 +1007,7 @@ private:
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
+        std::unique_ptr<TownColumn> town;        // drowned town (D-G56)
         bool dunes = false;                      // sand that wanders (D-G51) ...
         float sandShift = 0.0f;                  // ... as far (voxels) as when the column was built
         std::vector<float> still;                // with `dunes`: the ground where they began. The caves know only that
@@ -1109,6 +1119,56 @@ private:
     void laySpan(Poi& p, const PoiDef& d, dvec2 start, dvec2 towards, Rng& rng) const; // LargeRuins.cpp
     void loadBorderWall(const nlohmann::json& j); // BorderWall.cpp
     double wallField(dvec2 p) const;
+    // Drowned harbour towns (D-G56, SunkenTown.cpp). Lengths in m, local frame: u along the shore, v out to sea.
+    struct TownDef {
+        bool on = false;
+        std::string label = "Versunkene Stadt";
+        double cell = 360000.0; // voxels
+        float chance = 0.8f, wall = 7.5f, minTemperature = 2.0f;
+        vec2 halfWidth{95.0f, 150.0f}, reach{150.0f, 240.0f}, depth{1.8f, 9.5f};
+        MaterialId coat = AIR, mussel = AIR, red = AIR, moss = AIR, cobble = AIR, timber = AIR;
+        std::vector<MaterialId> corals;
+        int chest = -1, wreck = -1, cargo = -1;
+    } towns_;
+    enum class TownPart : u8 { None, Street, Floor, Rubble, Mole, Room, House, Wall, Gate, Tower, Church, Belfry };
+    struct SunkenTown {
+        static constexpr int BED = 40, BED0 = -60; // every 10 m, from 60 m inland
+        bool valid = false;
+        dvec2 origin{0.0}, out{0.0, 1.0}, along{1.0, 0.0}; // shoreline (voxels), unit vectors
+        float a = 0, b = 0, cv = 0;                        // half axes of the ring, its middle
+        float warm = 0;                                    // 0..1 warm sea: corals
+        u8 rock = 255;
+        u64 seed = 0;
+        float bed[BED] = {};       // m above the sea
+        std::vector<float> towers; // angles
+        float bedAt(float v) const;
+        float ring(vec2 p, float& angle) const;
+    };
+    struct TownCell {
+        TownPart part = TownPart::None;
+        float top = 0;               // m above its ground
+        float along = 0, across = 0; // m, for courses and openings
+        float turn = 0;              // angle in a tower
+        u32 id = 0;
+        float base = 0, above = 0;   // voxels, set per column
+    };
+    struct TownColumn {
+        const SunkenTown* town = nullptr;
+        float top = -1e30f;
+        TownCell cells[CHUNK_SIZE * CHUNK_SIZE];
+    };
+    void loadSunkenTowns(const nlohmann::json& def);
+    float townGround(dvec2 p) const; // m above the sea, before the fine hydrology
+    const SunkenTown& sunkenTown(i64 cx, i64 cz) const;
+    const SunkenTown* townNear(double x0, double z0, double x1, double z1) const;
+    TownCell townPlan(const SunkenTown& t, vec2 p, float grow) const;
+    std::unique_ptr<TownColumn> townColumn(int level, i64 x0, i64 z0, const float* height) const;
+    void drawTown(MaterialId* ws, const TownColumn& w, const Column& col, int level, i64vec3 origin) const;
+    void townFinds(std::vector<Placement>& out, i64 x0, i64 z0, i64 extent) const;
+    bool townBlocks(int role, dvec2 p) const;
+    void shelterTown(float* depths, i64 x0, i64 z0, int n, int step) const;
+    mutable std::mutex townMutex_;
+    mutable std::unordered_map<u64, std::unique_ptr<const SunkenTown>> townCells_;
     WallLine wallLine(dvec2 p, double reach) const;
     struct WallJoint { // where a tower, gate or fort takes over from the wall
         dvec2 center{0.0};

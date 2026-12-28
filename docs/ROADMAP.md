@@ -290,7 +290,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Große Ruinen: Kloster mit Kreuzgang, Aquädukte, zerbrochene Brücken (D-G40)
     - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
     - [x] Kastelle und Kleinkastelle am Grenzwall (D-G55)
-    - [ ] Versunkene Stadtmauer
+    - [x] Versunkene Hafenstädte mit Stadtmauer (D-G56)
     - [x] Inselberge: Granitkuppeln, Sandsteinmonolithe, Blockburgen, Walrücken in den Ebenen warmer Länder (D-G54)
     - [ ] Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste

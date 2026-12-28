@@ -217,6 +217,8 @@
     {"name": "zuckerhut", "pos": [405300.0, 269.6, 852900.0], "look": [48.0, 2.0], "hour": 10.0, "note": "Felskuppel im Regenwald am Meer (D-G54)"},
     {"name": "kastell", "pos": [943.0, 434.4, 1470.0], "look": [137.0, -24.0], "hour": 10.0, "note": "Kastell am Grenzwall unter dem Tafelberg, 1,8 km südöstlich (D-G55)"},
     {"name": "kleinkastell", "pos": [2690.0, 323.3, -440.0], "look": [128.0, -20.0], "hour": 10.0, "note": "Kleinkastell am Grenzwall, 2,7 km östlich (D-G55)"},
-    {"name": "wuestenkastell", "pos": [-126485.0, 538.9, 654160.0], "look": [135.0, -24.0], "hour": 9.0, "note": "Kastell am Grenzwall in der Wüste (D-G55)"}
+    {"name": "wuestenkastell", "pos": [-126485.0, 538.9, 654160.0], "look": [135.0, -24.0], "hour": 9.0, "note": "Kastell am Grenzwall in der Wüste (D-G55)"},
+    {"name": "versunkene_stadt", "pos": [49311.1, 62.0, -43464.0], "look": [140.0, -26.0], "hour": 10.0, "note": "Versunkene Hafenstadt mit Stadtmauer, 66 km nordöstlich an der Küste (D-G56)"},
+    {"name": "versunkene_gasse", "pos": [49441.3, -2.4, -43319.5], "look": [120.0, 2.0], "hour": 10.0, "note": "Straße der versunkenen Stadt, unter Wasser (D-G56)"}
   ]
 }
