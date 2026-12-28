@@ -20,7 +20,7 @@ void WorldGenerator::loadChambers(const nlohmann::json& j) {
     ChamberSettings s;
     const float v = 1.0f / voxelSize_;
     s.chance = j.at("chance").get<float>(), s.roof = j.at("roof").get<float>() * v, s.holes = j.at("holes").get<float>();
-    static const char* names[3] = {"treasury", "mushroom_garden", "ice_tomb"};
+    static const char* names[5] = {"treasury", "mushroom_garden", "ice_tomb", "cave_hermitage", "buried_forest"};
     for (const auto& t : j.at("types")) {
         ChamberType c;
         c.name = t.at("name").get<std::string>(), c.label = t.at("label").get<std::string>();
@@ -29,7 +29,7 @@ void WorldGenerator::loadChambers(const nlohmann::json& j) {
         c.kind = static_cast<Kind>(kind - std::begin(names));
         for (const auto& n : t.at("states")) c.states.push_back(n.get<std::string>());
         c.size = vec3(t.at("size")[0].get<float>(), t.at("size")[2].get<float>(), t.at("size")[1].get<float>()) * v;
-        c.vary = t.value("vary", 0.0f);
+        c.vary = t.value("vary", 0.0f), c.insist = t.value("insist", false);
         c.biomes.assign(underground_.size(), t.value("others", 0.0f));
         for (const auto& [name, w] : t.at("biomes").items()) {
             const auto it = std::find_if(underground_.begin(), underground_.end(), [&](const UndergroundBiome& u) { return u.name == name; });
@@ -55,6 +55,7 @@ CaveChamber WorldGenerator::buildChamber(i64vec3 cell) const {
     RockProbe probe;
     std::vector<dvec3> pts;
     std::vector<const CaveForm*> forms;
+    int only = -1; // the cell has settled on a type that insists
     for (int attempt = 0; attempt < 22; ++attempt) {
         const i64vec3 at = cell * chambers_.cell + i64vec3(static_cast<i64>(rng.uniform() * 0.999f * static_cast<float>(chambers_.cell.x)), static_cast<i64>(rng.uniform() * 0.999f * static_cast<float>(chambers_.cell.y)),
                                                            static_cast<i64>(rng.uniform() * 0.999f * static_cast<float>(chambers_.cell.z)));
@@ -78,10 +79,13 @@ CaveChamber WorldGenerator::buildChamber(i64vec3 cell) const {
                 type = static_cast<int>(i);
                 if ((roll -= w) < 0.0f) break;
             }
-            if (roll >= 0.0f) return none;
+            if (roll >= 0.0f && only < 0) return none;
+            if (only >= 0 && chambers_.types[static_cast<size_t>(only)].biomes[static_cast<size_t>(biome)] <= 0.0f) continue;
+            if (only >= 0) type = only;
             const ChamberType& t = chambers_.types[static_cast<size_t>(type)];
+            if (t.insist) only = type;
             CaveChamber c;
-            c.type = type, c.kind = t.kind, c.seed = r.next() >> 8;
+            c.type = type, c.kind = t.kind, c.depth = chamberDepth(t.kind), c.seed = r.next() >> 8;
             c.half = glm::floor(t.size * (1.0f + t.vary * r.uniform()));
             c.state = std::min(static_cast<int>(r.uniform() * static_cast<float>(t.states.size())), static_cast<int>(t.states.size()) - 1);
             float sum = 0.0f;
@@ -108,11 +112,11 @@ CaveChamber WorldGenerator::buildChamber(i64vec3 cell) const {
                 while (first < 20 && probe.what[static_cast<size_t>(first)] == 1) ++first;
                 if (first < 3 || first > 11) continue;
                 c.wall = 4.0f * static_cast<float>(first) - 2.0f;
-                c.neck = c.wall + (c.kind == Kind::Treasury ? SEAL + CORRIDOR : c.kind == Kind::Garden ? 26.0f : 40.0f);
+                c.neck = c.wall + (c.kind == Kind::Treasury ? SEAL + CORRIDOR : c.kind == Kind::IceTomb ? 40.0f : 26.0f);
                 c.origin = glm::floor(p + out * static_cast<double>(c.neck + c.half.x));
                 c.origin.y = std::floor(p.y + 0.5);
                 if (beltSide(c.origin) == 0 || beltSide(c.origin) != beltSide(p) || chasms_.near(c.origin.x, c.origin.z, 1200.0)) continue;
-                const vec3 q0(-c.half.x - c.neck + c.wall + 6.0f, -SHELL, -c.half.z - SHELL), q1(c.half.x + SHELL, c.half.y + SHELL, c.half.z + SHELL);
+                const vec3 q0(-c.half.x - c.neck + c.wall + 6.0f, -SHELL - c.depth, -c.half.z - SHELL), q1(c.half.x + SHELL, c.half.y + SHELL, c.half.z + SHELL);
                 const dvec3 a = c.world(q0), b = c.world(q1);
                 c.lo = glm::min(a, b), c.hi = glm::max(a, b);
                 const dvec3 door = c.world({-c.half.x - c.neck, 0.0f, -20.0f}), door1 = c.world({-c.half.x - c.neck, 40.0f, 20.0f}); // the mouth in the passage
@@ -136,7 +140,7 @@ CaveChamber WorldGenerator::buildChamber(i64vec3 cell) const {
                         for (int x = 0; x <= n.x && ok; ++x)
                             for (int y = 0; y <= n.y && ok; ++y) {
                                 const vec3 q = glm::mix(q0, q1, vec3(x, y, z) / vec3(n));
-                                if (q.x < -c.half.x - SHELL && std::abs(q.z) > 30.0f) continue; // beside the neck
+                                if (q.x < -c.half.x - SHELL && (std::abs(q.z) > 30.0f || q.y < -SHELL)) continue; // beside the neck
                                 pts.push_back(c.world(q));
                                 if (!forms.empty() && formField(forms.data(), forms.size(), pts.back()).x > -3.0f) ok = false;
                             }

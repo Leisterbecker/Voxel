@@ -58,7 +58,8 @@ int main(int argc, char** argv) {
     };
     for (int a = 3; a + 1 < argc; a += 2) {
         const double x = atof(argv[a]) * 10.0, z = atof(argv[a + 1]) * 10.0, t0 = now();
-        const auto all = look(x, z);
+        auto all = look(x, z);
+        if (const char* only = getenv("ONLY")) std::erase_if(all, [&](const auto& i) { return i.label.find(only) == std::string::npos; }); // part of a label
         std::map<int, int> per;
         for (const auto& i : all) ++per[i.chamber->type];
         printf("around %.0f,%.0f m (%.0f m high), %.1f s:", x * 0.1, z * 0.1, double(gen.surfaceAt(i64(x), i64(z)).height) * 0.1, now() - t0);
@@ -107,7 +108,7 @@ int main(int argc, char** argv) {
             // The shell: 3 to 9 voxels behind every wall there is rock.
             vec3 holeLo(1e9f), holeHi(-1e9f);
             size_t holes = 0, wet = 0, shell = 0;
-            for (float qz = -c.half.z - 12; qz <= c.half.z + 12; qz += 2) for (float qy = -11; qy < c.half.y + 14; qy += 2) for (float qx = -c.half.x + 2; qx <= c.half.x + 12; qx += 2) {
+            for (float qz = -c.half.z - 12; qz <= c.half.z + 12; qz += 2) for (float qy = -11 - c.depth; qy < c.half.y + 14; qy += 2) for (float qx = -c.half.x + 2; qx <= c.half.x + 12; qx += 2) {
                 const vec3 q(std::floor(qx) + 0.5f, qy + 0.5f, std::floor(qz) + 0.5f); // middle of a voxel
                 if (const float d = chamberAir(c, q); d < -3.0f && d > -9.0f) { const MaterialId v = at(voxel(q)); ++shell, holes += v == AIR, wet += mats.isLiquid(v); if (v == AIR) holeLo = glm::min(holeLo, q), holeHi = glm::max(holeHi, q); }
             }
@@ -119,7 +120,7 @@ int main(int argc, char** argv) {
                     for (float s = 0; s < 1.0f && free; s += 0.01f) free = !solid(voxel(glm::mix(vec3(-c.half.x - c.neck + c.wall - 4, 16, z), vec3(-c.half.x - 27.0f, y, z * 0.4f), s)));
                     through += free;
                 }
-            const bool ok = start && (c.kind == CaveChamber::Kind::Treasury ? !inside && through > 0 : inside > 3000) && !holes && (!wet || c.kind == CaveChamber::Kind::Garden);
+            const bool ok = start && (c.kind == CaveChamber::Kind::Treasury ? !inside && through > 0 : inside > 3000) && !holes && (!wet || c.kind == CaveChamber::Kind::Garden || c.kind == CaveChamber::Kind::Hermitage);
             bad += !ok;
             if (holes) printf("  holes in %.0f..%.0f, %.0f..%.0f, %.0f..%.0f of %.0f %.0f %.0f\n", holeLo.x, holeHi.x, holeLo.y, holeHi.y, holeLo.z, holeHi.z, c.half.x, c.half.y, c.half.z);
             struct View { const char* name; vec3 from, at; };
@@ -127,12 +128,15 @@ int main(int argc, char** argv) {
             const float hx = c.half.x, mouth = -c.half.x - c.neck;
             if (c.kind == CaveChamber::Kind::Treasury) views = {{"riss", {mouth - 3, 16, 5}, {mouth + c.wall + 2, 13, 0}}, {"halle", {-hx + 4, 17, 0}, {60, 20, 0}}, {"thron", {22, 26, -8}, {hx - 10, 20, 2}}, {"hort", {-52, 20, 4}, {-30, 14, -50}}};
             else if (c.kind == CaveChamber::Kind::Garden) views = {{"eingang", {-hx + 6, 17, 2}, {40, 18, -6}}, {"haus", {-58, 18, -8}, {-88, 24, -60}}, {"stube", {-86, 16, -44}, {-86, 8, -76}}, {"gestelle", {-128, 18, 14}, {-60, 12, 48}}, {"beete", {-26, 30, 24}, {30, 8, 60}}, {"quelle", {70, 36, 4}, {135, 24, 0}}};
+            else if (c.kind == CaveChamber::Kind::Hermitage) views = {{"eingang", {-hx + 5, 17, 0}, {-hx + 82, 14, 0}}, {"fenster", {-hx + 42, 19, -8}, {-hx + 80, 16, 2}}, {"buecher", {-hx + 46, 18, 14}, {-hx + 35, 11, -34}}, {"ofen", {-hx + 40, 18, -10}, {-hx + 46, 9, 34}}, {"balkon", {-hx + 96, 17, 10}, {60, 14, -20}}, {"halle", {60, -8, 40}, {-hx + 88, 12, 0}}};
+            else if (c.kind == CaveChamber::Kind::Forest) { const float t = c.seed & 1 ? 1.0f : -1.0f; views = {{"eingang", {-hx + 10, 18, 2}, {0, 32, 0}}, {"mitte", {-60, 24, 6}, {60, 24, -40}}, {"hinten", {0.75f * hx, 34, 10}, {0, 26, 0}}, {"nest", {0.32f * hx, 32, t * 0.2f * c.half.z}, {0.5f * hx, 8, t * 0.55f * c.half.z}}, {"gerippe", {-0.06f * hx, 28, t * -0.36f * c.half.z}, {0.15f * hx, 12, t * -0.68f * c.half.z}}}; }
             else views = {{"eingang", {-hx + 4, 18, 2}, {0, 44, 0}}, {"seite", {-60, 20, 0.78f * c.half.z}, {0, 42, 0}}, {"hinten", {0.74f * hx, 26, 20}, {0, 42, 0}}, {"grabung", {-96, 22, -40}, {-40, 14, -18}}, {"graeber", {-66, 20, -36}, {-72, 6, -80}}};
             for (const View& v : views) {
                 const dvec3 from = c.world(v.from) * 0.1, d = c.world(v.at) * 0.1 - from;
                 if (const MaterialId m = at(voxel(v.from)); m != AIR) printf("  %s: camera inside %s\n", v.name, mats.get(m).name.c_str());
                 auto r = [](double f) { return std::round(f * 100.0) / 100.0; };
-                shots.push_back({{"name", all[i].label.substr(0, all[i].label.find(' ')) + std::to_string(i) + "_" + v.name}, {"pos", {r(from.x), r(from.y - 1.62), r(from.z)}}, {"look", {r(std::atan2(d.x, -d.z) * 57.29578), r(std::atan2(d.y, std::hypot(d.x, d.z)) * 57.29578)}}, {"hour", 12}, {"fly", true}});
+                // Off the edges of the voxels: from exactly there the renderer sees a hairline through everything.
+                shots.push_back({{"name", all[i].label.substr(0, all[i].label.find(" (")) + std::to_string(i) + "_" + v.name}, {"pos", {r(from.x + 0.03), r(from.y - 1.59), r(from.z + 0.04)}}, {"look", {r(std::atan2(d.x, -d.z) * 57.29578), r(std::atan2(d.y, std::hypot(d.x, d.z)) * 57.29578)}}, {"hour", 12}, {"fly", true}});
             }
             const dvec3 e = all[i].entry * 0.1;
             const double yaw = std::atan2(c.along.x, -c.along.y) * 57.29578;

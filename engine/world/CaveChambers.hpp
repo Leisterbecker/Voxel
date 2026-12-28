@@ -2,8 +2,8 @@
 // Chambers (D-H34): places of middle size (10-40 m) beside the passages of the net, one at most per cell of a 3D grid. They
 // are laid out around everything else that is natural, in sound rock, and drawn into the finished chunk: nothing else moves
 // for them. A treasury behind a sealed wall that only a crack gives away, a mushroom garden somebody lived in, and a hall
-// with something large in a block of clear ice. Placement and queries CaveChambers.cpp, what stands in them
-// ChamberModels.cpp, data assets/caves.json "chambers".
+// with something large in a block of clear ice; a room with a window into a hall of crystals and a forest of stone (D-H35). Placement and queries CaveChambers.cpp, what stands in them
+// ChamberModels.cpp, ChamberHermitage.cpp and ChamberForest.cpp, data assets/caves.json "chambers".
 //
 // Frame of a chamber (voxels): origin = middle of its floor, x from the passage inwards (a multiple of 90 degrees), z across.
 #include "core/Types.hpp"
@@ -17,7 +17,7 @@
 namespace vox {
 
 struct CaveChamber {
-    enum class Kind : u8 { Treasury, Garden, IceTomb } kind = Kind::Treasury;
+    enum class Kind : u8 { Treasury, Garden, IceTomb, Hermitage, Forest } kind = Kind::Treasury;
     bool valid = false;
     int type = 0, style = 0; // in ChamberSettings
     int state = 0;           // treasury: whole/plundered corner; garden: 0 tended, 1 overgrown; tomb: what lies in the ice
@@ -25,6 +25,7 @@ struct CaveChamber {
     dvec3 origin{0.0};
     vec2 along{1.0f, 0.0f};
     vec3 half{0.0f};         // half length and width of the room, its height in y
+    float depth = 0.0f;      // parts of it lie this far below its floor
     float neck = 0.0f;       // from the room to the middle of the passage
     float wall = 0.0f;       // rock at the passage begins this far from the middle of it
     int rock = -1;           // province (WorldGenerator::rocks_), -1 = plain stone
@@ -53,10 +54,21 @@ struct TreasuryStyle {
     WonderStyle hall;
     MaterialId silver, gems[4], wood, cloth, bone, dust;
 };
+struct HermitStyle {
+    MaterialId wall, wallDark, floor, trim, stones, stonesDark, glass, lead;                 // the room and its window
+    MaterialId wood, woodDark, cloth, blanket, straw, paper, brass, iron, lamp, ember, ash, bone, web, pot, scratch, plant, books[4];
+    MaterialId rock, rockDark, crystal, crystalGlow, crystalPale, water;                     // the hall behind
+};
+struct ForestStyle {
+    MaterialId bark, barkDark, agate[5], quartz, druse, amber, lichen;                       // trunks, from the bark to the heart
+    MaterialId soil, soilDark, leaf, fern, coal, tuff, tuffDark, tuffPale, bone, egg, nest;  // the old ground and the ash above it
+};
 struct ChamberStyle { // of the kind it belongs to
     TreasuryStyle treasury;
     GardenStyle garden;
     TombStyle tomb;
+    HermitStyle hermit;
+    ForestStyle forest;
     float weight = 1.0f;
 };
 struct ChamberType {
@@ -67,6 +79,7 @@ struct ChamberType {
     std::vector<ChamberStyle> styles;
     vec3 size{0.0f};                   // half length, height, half width
     float vary = 0.0f;                 // share they grow at most
+    bool insist = false;               // once chosen for a cell, no other type is tried there
 };
 struct ChamberSettings { // caves.json "chambers", lengths in voxels
     i64vec3 cell{0};     // in cells of the net of passages, 0 = none
@@ -80,6 +93,7 @@ struct ChamberInfo { // for tools and the search
 };
 
 ChamberStyle loadChamberStyle(CaveChamber::Kind kind, const nlohmann::json& j, const MaterialRegistry& mats);
+float chamberDepth(CaveChamber::Kind kind);
 float chamberAir(const CaveChamber& c, vec3 q);                             // > 0 inside, voxels
 void drawChamber(MaterialId* ws, int level, i64vec3 origin, const CaveChamber& c, const ChamberStyle& m, const MaterialId rock[3], const MaterialRegistry& mats);
 
