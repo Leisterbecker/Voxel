@@ -1,0 +1,15 @@
+{
+  "//": "Kastelle am Grenzwall (D-G55). Weitere Orte: docs/history/worldgen/tools/borderwall.cpp mit drittem Argument.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "kastell", "pos": [943.0, 434.4, 1470.0], "look": [137, -24] },
+    { "name": "kastell_strasse", "pos": [960.0, 410.0, 1500.5], "look": [90, 0] },
+    { "name": "kleinkastell", "pos": [2690.0, 323.3, -440.0], "look": [128, -20] },
+    { "name": "kastell_wueste", "pos": [-126485.0, 538.9, 654160.0], "look": [135, -24], "hour": 9 },
+    { "name": "kastell_wueste_tor", "pos": [-126449.0, 520.5, 654174.0], "look": [180, 4], "hour": 9 },
+    { "name": "kastell_wald", "pos": [812510.0, 298.2, 91350.0], "look": [137, -25] },
+    { "name": "kastell_rot", "pos": [828619.0, 1003.8, -653860.0], "look": [0, -12] },
+    { "name": "kleinkastell_see", "pos": [185790.0, 241.9, -323.0], "look": [90, -12] }
+  ]
+}

@@ -608,6 +608,8 @@
     {"id": "trail_hover_crystal", "//": "schwebendes Bruchstueck ueber seinem Schutt (Spur zum Portalschrein, D-H32)", "generator": "trail_hover", "variants": 4, "sink": 0, "params": {"stone": "limestone", "dark": "limestone_dark", "light": "flowstone_white", "moss": "lichen"}},
     {"id": "trail_hover_root", "//": "schwebendes Bruchstueck ueber seinem Schutt (Spur zum Portalschrein, D-H32)", "generator": "trail_hover", "variants": 4, "sink": 0, "params": {"stone": "limestone_grey", "dark": "limestone_dark", "light": "sandstone_weathered", "moss": "cave_moss"}},
     {"id": "trail_hover_basalt", "//": "schwebendes Bruchstueck ueber seinem Schutt (Spur zum Portalschrein, D-H32)", "generator": "trail_hover", "variants": 4, "sink": 0, "params": {"stone": "basalt_grey", "dark": "basalt", "light": "granite_light", "moss": "ash_rock"}},
-    {"id": "trail_hover_ice", "//": "schwebendes Bruchstueck ueber seinem Schutt (Spur zum Portalschrein, D-H32)", "generator": "trail_hover", "variants": 4, "sink": 0, "params": {"stone": "gneiss_light", "dark": "gneiss_dark", "light": "ice", "moss": "hoarfrost"}}
+    {"id": "trail_hover_ice", "//": "schwebendes Bruchstueck ueber seinem Schutt (Spur zum Portalschrein, D-H32)", "generator": "trail_hover", "variants": 4, "sink": 0, "params": {"stone": "gneiss_light", "dark": "gneiss_dark", "light": "ice", "moss": "hoarfrost"}},
+    {"id": "wall_fort", "//": "Kastell am Grenzwall (D-G55)", "localRock": true, "localGround": true, "icicles": 0.4, "cover": {"material": "ivy", "alt": "ivy_light", "amount": 0.45, "height": 6.0}, "generator": "wall_fort", "variants": 4, "sink": 0, "replaceSolid": true},
+    {"id": "wall_fortlet", "//": "Kleinkastell am Grenzwall (D-G55)", "localRock": true, "localGround": true, "icicles": 0.4, "cover": {"material": "ivy", "alt": "ivy_light", "amount": 0.45, "height": 6.0}, "generator": "wall_fortlet", "variants": 5, "sink": 0, "replaceSolid": true}
   ]
 }

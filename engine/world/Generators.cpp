@@ -3221,6 +3221,10 @@ VoxelModel generate(const std::string& name, Rng& rng, const MaterialRegistry& m
             kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
             return fn(ctx);
         }
+        if (const kit::GenFn fn = kit::fortGenerator(name)) { // FortModels.cpp, D-G55
+            kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
+            return fn(ctx);
+        }
         if (const kit::GenFn fn = kit::rarePlantGenerator(name)) { // rare places (RarePlants.cpp, D-G53)
             kit::Ctx ctx{rng, mats, params, 0.1f / voxelSize};
             return fn(ctx);

@@ -144,6 +144,16 @@ const WorldGenerator::WallSegment& WorldGenerator::wallSegment(bool alongX, i64 
             reservedCircles(p.x, p.y, p.x, p.y, circles, wall_.firstPlace);
             for (const dvec3& o : circles) stands &= glm::length(dvec2(o.x, o.y) - p) > o.z + 3.0 / voxelSize_;
         }
+        const double m = 1.0 / voxelSize_;
+        for (int t = wall_.firstPlace; stands && t < static_cast<int>(poiDefs_.size()); ++t) { // no wall, ditch or rubble inside a fort (D-G55)
+            const PoiDef& d = poiDefs_[t];
+            if (d.seek != PoiDef::Seek::Wall || d.joint.x <= 0.0f) continue;
+            const double r = glm::length(d.joint);
+            for (i64 cz = static_cast<i64>(std::floor((p.y - r) / d.cellSize)); cz <= static_cast<i64>(std::floor((p.y + r) / d.cellSize)); ++cz)
+                for (i64 cx = static_cast<i64>(std::floor((p.x - r) / d.cellSize)); cx <= static_cast<i64>(std::floor((p.x + r) / d.cellSize)); ++cx)
+                    if (poiReaches(t, cx, cz, p.x - r, p.y - r, p.x + r, p.y + r))
+                        if (const Poi& o = poi(t, cx, cz); o.valid) stands &= !wallJoint(d, o).covers(p, -3.0 * m);
+        }
         if (stands) {
             const float wear = 0.5f * vnoise(p.x, p.y, 70.0f / voxelSize_, 0xB0D4) + 0.35f * vnoise(p.x, p.y, 17.0f / voxelSize_, 0xB0D5);
             const float left = stretch * smooth(-0.42f, 0.02f, wear + 0.45f * stretch - 0.42f);
@@ -183,6 +193,13 @@ float WorldGenerator::ditchDepth(dvec2 p, const WallLine& l) const {
     return wallSegmentAt(p, l).ditch * wall_.ditch * bowl * silted;
 }
 
+WorldGenerator::WallJoint WorldGenerator::wallJoint(const PoiDef& d, const Poi& p) const {
+    const Placement& a = p.members[0];
+    WallJoint j{dvec2(a.anchor.x, a.anchor.z), d.pad * 0.8, dvec2(d.joint)};
+    if (a.rotation & 1) std::swap(j.half.x, j.half.y);
+    return j;
+}
+
 // Marks the cells of a column that the wall fills. `x0`, `z0` = first cell, voxels.
 std::unique_ptr<WorldGenerator::WallColumn> WorldGenerator::wallColumn(int level, i64 x0, i64 z0, const float* height) const {
     constexpr int N = CHUNK_SIZE;
@@ -192,7 +209,7 @@ std::unique_ptr<WorldGenerator::WallColumn> WorldGenerator::wallColumn(int level
     const WallLine c = wallLine(mid, extent * 0.72 + wall_.half + 1.0 * m);
     if (!c.near) return nullptr;
     // Towers and gates: the wall ends at their outside.
-    std::vector<dvec3> towers;
+    std::vector<WallJoint> towers;
     if (wall_.firstPlace < static_cast<int>(poiDefs_.size()))
         for (int t = wall_.firstPlace; t < static_cast<int>(poiDefs_.size()); ++t) {
             const PoiDef& d = poiDefs_[t];
@@ -201,7 +218,7 @@ std::unique_ptr<WorldGenerator::WallColumn> WorldGenerator::wallColumn(int level
             for (i64 cz = static_cast<i64>(std::floor((z0 - r) / d.cellSize)); cz <= static_cast<i64>(std::floor((z0 + extent + r) / d.cellSize)); ++cz)
                 for (i64 cx = static_cast<i64>(std::floor((x0 - r) / d.cellSize)); cx <= static_cast<i64>(std::floor((x0 + extent + r) / d.cellSize)); ++cx) {
                     if (!poiReaches(t, cx, cz, x0 - r, z0 - r, x0 + extent + r, z0 + extent + r)) continue;
-                    if (const Poi& p = poi(t, cx, cz); p.valid) towers.push_back(dvec3(p.members[0].anchor.x, p.members[0].anchor.z, d.pad * 0.8));
+                    if (const Poi& p = poi(t, cx, cz); p.valid) towers.push_back(wallJoint(d, p));
                 }
         }
     auto w = std::make_unique<WallColumn>();
@@ -223,7 +240,7 @@ std::unique_ptr<WorldGenerator::WallColumn> WorldGenerator::wallColumn(int level
             const float d = static_cast<float>(l.value / glm::length(l.gradient));
             if (std::abs(d) > reach + coarse) continue;
             bool inTower = false;
-            for (const dvec3& o : towers) inTower |= glm::length(dvec2(o.x, o.y) - p) < o.z;
+            for (const WallJoint& o : towers) inTower |= o.covers(p, 0.0);
             if (inTower) continue;
             dvec2 foot;
             const WallSegment& s = wallSegmentAt(p, l, &foot);
@@ -259,6 +276,7 @@ void WorldGenerator::drawBorderWall(MaterialId* ws, const WallColumn& w, const C
             const MaterialId* stones = w.rock[ci] != 255 ? rocks_[w.rock[ci]].stones : plain;
             const bool face = std::abs(w.across[ci]) > wall_.half - 1.2f;
             const double wx = static_cast<double>(origin.x + x * step), wz = static_cast<double>(origin.z + z * step);
+            const bool arid = dunes_.enabled && sandDrift(col.biome[ci], 0, 0) > 0.0f; // nothing green on it in the desert (D-G55)
             const float damp = static_cast<float>(col.moisture[ci]) / 255.0f;
             const float strand = face && level <= 2 ? vnoise(wx + wz, wx - wz, 0.5f / voxelSize_, 0xB0D9) + 0.6f * vnoise(wx, wz, 11.0f / voxelSize_, 0xB0DA) : -1.0f;
             for (int y = 0; y < N; ++y) {
@@ -269,7 +287,8 @@ void WorldGenerator::drawBorderWall(MaterialId* ws, const WallColumn& w, const C
                 const i64 block = static_cast<i64>(std::floor((w.along[ci] + static_cast<float>(hash2(row, 7, 0xB0DB) % 6)) / static_cast<float>(5 + (row & 1))));
                 const float h = hashToFloat(hash3(row, block, static_cast<i64>(std::floor(w.across[ci] / 6.0f)), 0xB0DC));
                 MaterialId m = h < 0.16f ? stones[1] : h > 0.9f ? stones[2] : stones[0];
-                if (wallMoss_ != AIR && wy + step >= w.top[ci] && vnoise(wx, wz, 0.9f / voxelSize_, 0xB0DD) < 1.5f * damp - 0.75f) m = wallMoss_;
+                if (arid) {} // bare
+                else if (wallMoss_ != AIR && wy + step >= w.top[ci] && vnoise(wx, wz, 0.9f / voxelSize_, 0xB0DD) < 1.5f * damp - 0.75f) m = wallMoss_;
                 else if (wallIvy_ != AIR && wy > col.height[ci] && strand > 1.25f - 0.8f * damp + 0.2f * (wy - col.height[ci]) / wall_.height) m = wallIvy_;
                 ws[voxelIndex(x, y, z)] = m;
             }
@@ -335,6 +354,63 @@ bool WorldGenerator::seekWall(double& x, double& z, dvec2& towards, double radiu
     if (std::max(std::abs(towards.x), std::abs(towards.y)) < aligned) return false;
     x = p.x, z = p.y;
     return true;
+}
+
+// Forts need level ground where the wall runs along an axis (D-G55): along the line in both directions the levelest spot
+// wins. The ground before the hydrology is enough to compare; only the best few build the water around them.
+bool WorldGenerator::seekFort(const PoiDef& d, dvec2 lo, dvec2 hi, double& x, double& z, dvec2& towards) const {
+    const dvec2 start(x, z);
+    const double m = 1.0 / voxelSize_, stride = 50.0 * m;
+    const WallLine first = wallLine(start, d.seekRadius);
+    if (!first.near) return false;
+    const dvec2 rim = (hi - lo) * 0.08; // neighbours keep their distance
+    lo += rim, hi -= rim;
+    const auto onLine = [&](dvec2 p) {
+        for (int k = 0; k < 4; ++k)
+            if (const WallLine l = wallLine(p, d.seekRadius * 1.5); l.near) p -= l.gradient * (l.value / glm::dot(l.gradient, l.gradient));
+        return p;
+    };
+    const auto ground = [&](dvec2 p) {
+        const Raw r = sampleRaw(p.x, p.y, false);
+        float mm;
+        return landforms(p.x, p.y, mesaHeight(p.x, p.y, baseHeight(r, mm)), r);
+    };
+    struct Spot { float relief; dvec2 at, inner; };
+    std::vector<Spot> spots;
+    const dvec2 foot = onLine(start);
+    const float most = 0.4f * d.pad;
+    for (const double way : {1.0, -1.0}) {
+        dvec2 p = foot;
+        for (int k = 0; k < 160; ++k) {
+            if (glm::length(p - start) > d.seekRadius) break;
+            const WallLine l = wallLine(p, 40.0 * m);
+            if (!l.near) break;
+            const dvec2 n = glm::normalize(l.gradient);
+            if ((k > 0 || way > 0.0) && p.x > lo.x && p.y > lo.y && p.x < hi.x && p.y < hi.y && wallStretch(p) > 0.55f && std::max(std::abs(n.x), std::abs(n.y)) >= d.aligned) {
+                float low = 1e30f, high = -1e30f;
+                for (int j = -1; j <= 1; ++j)
+                    for (int i = -1; i <= 1; ++i) {
+                        const float h = ground(p + dvec2(i, j) * static_cast<double>(d.pad * 0.8f));
+                        low = std::min(low, h), high = std::max(high, h);
+                    }
+                if (high - low < most && low > seaLevel_ + 2.0f * m) spots.push_back({high - low, p, -n});
+            }
+            p = onLine(p + dvec2(-n.y, n.x) * (way * stride));
+        }
+    }
+    std::sort(spots.begin(), spots.end(), [](const Spot& a, const Spot& b) { return a.relief < b.relief; });
+    for (size_t i = 0; i < std::min<size_t>(spots.size(), 8); ++i) {
+        bool dry = true;
+        for (int k = 0; k < 9 && dry; ++k) {
+            const dvec2 q = spots[i].at + (k ? dvec2(std::cos(k * 0.785398), std::sin(k * 0.785398)) * static_cast<double>(d.pad) : dvec2(0.0));
+            const Composed c = compose(sampleRaw(q.x, q.y), q.x, q.y, false);
+            dry = c.river < 0.01f && c.rawHeight > std::max(seaLevel_, c.water) + 0.5f * m && (k || glm::length(c.gradient) <= d.slope.y);
+        }
+        if (!dry) continue;
+        x = spots[i].at.x, z = spots[i].at.y, towards = spots[i].inner;
+        return true;
+    }
+    return false;
 }
 
 } // namespace vox
