@@ -13,19 +13,28 @@ vec3 farStormLight(vec3 rd, vec3 camW) {
     float d = A.farStorm.z, seed = A.farFlash.x;
     float x = atan(u.x * to.y - u.y * to.x, along) * d;                 // m across
     float y = camW.y + rd.y / hl * d + d * d / 12.74e6;                 // m above the sea there
-    // Outline: a few towers of cauliflower heads and an anvil spreading at the top.
-    float n = valueNoise2(vec2(x / 3800.0, seed)), m = valueNoise2(vec2(x / 1300.0, seed + 31.0)), s = valueNoise2(vec2(x / 420.0, seed + 57.0));
-    float top = 2600.0 + 7400.0 * exp(-x * x / 5.5e7) * (0.55 + 0.6 * n) + 1500.0 * n + 900.0 * m + 320.0 * s;
-    float body = smoothstep(150.0, -350.0, y - top);
-    float ax = abs(x - 2500.0 * (n - 0.5));
-    float anvil = smoothstep(19000.0, 7000.0, ax) * smoothstep(8300.0 + 0.06 * ax, 9600.0 + 0.02 * ax, y) * (1.0 - smoothstep(10300.0, 11200.0 + 400.0 * m, y));
-    float cloud = max(body * smoothstep(24000.0, 14000.0, abs(x)), 0.8 * anvil);
-    // Lit from within: bright around the flash, folds of the cloud stand out as light and dark heads.
+    // Outline: a tower with lower ones beside it, heads like cauliflower, an anvil that the high wind draws to one side.
+    float n = valueNoise2(vec2(x / 5200.0, seed)), m = valueNoise2(vec2(x / 2100.0 + 7.0, y / 2600.0 + seed));
+    float bulge = 2600.0 * (m - 0.5) + 1100.0 * (valueNoise2(vec2(x / 800.0 + 3.0, y / 800.0 + seed * 1.3)) - 0.5) +
+                  420.0 * (valueNoise2(vec2(x, y) / 330.0 + vec2(0.0, seed * 2.1)) - 0.5);
+    float xc = x - 3500.0 * (valueNoise2(vec2(seed * 3.1, 0.5)) - 0.5);
+    float a0 = xc / (4300.0 + 3800.0 * m), a1 = (xc + 6800.0) / 3600.0, a2 = (xc - 8200.0) / 4200.0;
+    float top = 2300.0 + 7900.0 * exp(-a0 * a0) + 4200.0 * n * exp(-a1 * a1) + 2600.0 * (1.0 - n) * exp(-a2 * a2) + 900.0 * n;
+    float body = smoothstep(260.0, -260.0, y - top - bulge) * smoothstep(15500.0, 12000.0, abs(x) + bulge);
+    float ax = abs(xc - 3800.0) * (xc > 3800.0 ? 0.8 : 1.25);
+    float anvil = smoothstep(15500.0, 3000.0, ax + 1.2 * bulge) * smoothstep(7000.0 + 0.17 * ax, 9000.0 + 0.08 * ax, y + 0.6 * bulge) *
+                  (1.0 - smoothstep(10300.0, 11200.0, y + 0.25 * bulge));
+    float cloud = max(body, 0.8 * anvil) * smoothstep(900.0, 1500.0, y + 0.25 * bulge);
+    // Lit from within: the folds have a bright side towards the flash and a dark one away from it.
     vec2 q = vec2(x, y) - A.farFlash.yz;
     float near = length(q * vec2(0.8, 1.0));
-    float folds = valueNoise2(vec2(x, y * 1.25) / 1500.0 + seed) * 0.6 + valueNoise2(vec2(x, y * 1.2) / 560.0 + seed * 1.7) * 0.4;
-    float light = exp(-near / 2600.0) * (0.55 + 0.9 * folds) + 0.32 * exp(-near / 8500.0) * smoothstep(0.2, 0.75, folds);
-    float halo = 0.09 * exp(-near / 9000.0); // haze in between glows
+    vec2 g = q / (near + 3000.0) * 260.0, c = vec2(x, y);
+    float folds = 0.5 * valueNoise2(c / 1700.0 + seed) + 0.32 * valueNoise2(c / 700.0 + seed) + 0.18 * valueNoise2(c / 290.0 + seed);
+    float beyond = 0.5 * valueNoise2((c + 2.0 * g) / 1700.0 + seed) + 0.32 * valueNoise2((c + g) / 700.0 + seed) + 0.18 * valueNoise2((c + 0.5 * g) / 290.0 + seed);
+    float relief = clamp(0.62 + 2.6 * (folds - beyond) + 0.9 * (folds - 0.5), 0.05, 1.6);
+    float light = 0.75 * exp(-near * near / 7.0e6) * relief + 0.34 * exp(-near / 3600.0) * relief * relief + 0.03 * relief;
+    // Rain below the cloud and the haze in between glow faintly.
+    float halo = 0.07 * exp(-near / 9000.0) + 0.1 * exp(-near / 7000.0) * smoothstep(1600.0, 700.0, y) * smoothstep(9000.0, 5000.0, abs(x));
     // The long way through the air reddens and dims what stands low over the horizon.
     float low = exp(-max(y - camW.y - d * d / 12.74e6, 0.0) / d * 14.0);
     vec3 tint = mix(vec3(1.0), vec3(1.0, 0.74, 0.5), 0.75 * low);

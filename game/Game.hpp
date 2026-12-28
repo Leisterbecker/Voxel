@@ -1,4 +1,5 @@
 #pragma once
+#include "Barometer.hpp"
 #include "Bubbles.hpp"
 #include "AssetWatcher.hpp"
 #include "Console.hpp"
@@ -456,6 +457,8 @@ private:
     MaterialId emberMat_ = AIR, ashMat_ = AIR;
     double survivalClock_ = 0.0;
     u32 nextFireId_ = 1;
+    BarometerRules barometerRules_; // D-W53
+    u32 nextBarometerId_ = 1;
     void initSurvival();
     void applySurvivalEffects();   // after the skill bonuses: slower when freezing or overheated
     void updateSurvival(float dt); // after the physics step: harm, death, fires
@@ -466,6 +469,16 @@ private:
     void dieNow(player::Harm cause);
     void updateDying(float dt);
     void updateFires(float dt);
+    std::optional<dvec3> groundAhead(double meters) const; // where something is built: solid ground before the player (voxels)
+    void clearPlants(dvec3 base, double radius, double height); // m; grass and flowers there go
+    // Weather glass (D-W53), BarometerGame.cpp
+    void initBarometer();
+    bool canBuildBarometer() const;
+    std::string barometerCost(bool have) const;
+    bool buildBarometer();
+    void readBarometer(entt::entity self);
+    void drawBarometerCrafting();
+    void appendBarometers(std::vector<VoxelInstance>& out);
     bool buildCampfire();
     void useCampfire(entt::entity fire);
     void setFireEmbers(const player::Campfire& f, bool lit);
