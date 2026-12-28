@@ -325,6 +325,8 @@ assets/          JSON-Daten (siehe README)
   Funktion der Zeit; `U.bubbleInfo.z` = Tageslicht durch das Eis über der Kamera; Befehl `bubbles`, `renderer.waterFx.bubbles`, Szene `scenes/diving.json`.
   Blaue Löcher (D-R34, `Game::writeShaft`, `shaftDaylight`): Das Streulicht im Schacht sinkt mit dem Öffnungswinkel; wer `waterInscatter`/`waterFog` nicht ab der Kamera
   rechnet, setzt vorher `gWaterFrom`. `renderer.waterFx.shaftShade 0` = aus, Szene `scenes/blue_holes.json`.
+  Gasblasen und dunkle Tiefsee (D-R35): Blasenart `Gas` aus `seepVentsNear`, weiße Hydrathaut in kalter Tiefe. Ab 150 m Tiefe zählt für das Tageslicht der wahre Wasserspiegel
+  (`WaterView::top` ist sonst nur der obere Rand der geladenen Chunks), Laterne geht im Dunkeln an; `renderer.waterFx.trueDepth 0` = aus, Szene `scenes/seeps.json`.
 * Portalblick (D-R24, `engine/world/FarView.*`, `shaders/portal.glsl`, `game/PortalView.cpp`): Gelände am Ziel des nächsten Schreins als
   Höhenfeld (Binding 34), Fenster im Primärstrahl, Warp der Reise in `taa.comp` (`portalwarp.glsl`); Befehl `portal x y z [richtung]`,
   `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`. Ziel im Frost: Reif am Rahmen (`portalFrostAt`), Flocken und

@@ -238,6 +238,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         bubbles_.density = wf->value("bubbles", bubbles_.density);
         caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
         shaftShade_ = wf->value("shaftShade", shaftShade_);
+        trueDepth_ = wf->value("trueDepth", trueDepth_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
