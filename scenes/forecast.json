@@ -5,50 +5,6 @@
  },
  "shots": [
   {
-   "name": "vorhersage_wetterglas_hoch",
-   "pos": [
-    -636.0,
-    350.9,
-    -1360.0
-   ],
-   "look": [
-    20,
-    -5
-   ],
-   "hour": 15,
-   "commands": [
-    "set player.flying 0",
-    "weather day 15",
-    "weather sim",
-    "waitframes 5",
-    "barometer build",
-    "hotbar 9",
-    "waitframes 3",
-    "set player.flying 1",
-    "tp -635.83 348.62 -1360.6",
-    "waitframes 5",
-    "forecast"
-   ]
-  },
-  {
-   "name": "vorhersage_wetterglas_tief",
-   "pos": [
-    -635.83,
-    348.62,
-    -1360.6
-   ],
-   "look": [
-    20,
-    -5
-   ],
-   "hour": 11,
-   "commands": [
-    "weather day 14",
-    "waitframes 5",
-    "forecast"
-   ]
-  },
-  {
    "name": "vorhersage_blumen_offen",
    "pos": [
     -636.0,
@@ -86,9 +42,9 @@
   {
    "name": "vorhersage_wetterleuchten_land",
    "pos": [
-    650.0,
-    342.8,
-    -315.0
+    -120.0,
+    345.0,
+    -14.0
    ],
    "look": [
     270,
@@ -96,10 +52,55 @@
    ],
    "hour": 23,
    "commands": [
+    "set weather.flowersShut 1",
     "set sky.moonPhase 0",
     "set render.lanternAuto 0",
     "forecast flash 45 270 hold",
     "waitframes 6"
+   ]
+  },
+  {
+   "name": "vorhersage_wetterglas_hoch",
+   "pos": [
+    -636.0,
+    349.2,
+    -1360.0
+   ],
+   "look": [
+    20,
+    -5
+   ],
+   "hour": 15,
+   "commands": [
+    "set sky.sheetLightning 0",
+    "set render.lanternAuto 1",
+    "weather day 15",
+    "weather sim",
+    "waitframes 5",
+    "barometer build",
+    "hotbar 9",
+    "set player.flying 1",
+    "tp -635.86 347.95 -1360.45",
+    "waitframes 5",
+    "forecast"
+   ]
+  },
+  {
+   "name": "vorhersage_wetterglas_tief",
+   "pos": [
+    -635.86,
+    347.95,
+    -1360.45
+   ],
+   "look": [
+    20,
+    -5
+   ],
+   "hour": 11,
+   "commands": [
+    "weather day 14",
+    "waitframes 5",
+    "forecast"
    ]
   },
   {
@@ -115,6 +116,7 @@
    ],
    "hour": 23,
    "commands": [
+    "set sky.sheetLightning 1",
     "weather clear",
     "set weather.windSpeed 1.5",
     "set sky.moonPhase 0",

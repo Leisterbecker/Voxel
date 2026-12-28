@@ -723,6 +723,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     // Points of interest.
     if (wg.contains("shrines")) loadPortalShrines(wg["shrines"]);
     if (wg.contains("borderWall")) loadBorderWall(wg["borderWall"]);
+    u64 poiSalt = 0; // places without a seed of their own count up (D-G55)
     if (wg.contains("pointsOfInterest"))
         for (const auto& p : wg["pointsOfInterest"]) {
             PoiDef d;
@@ -794,6 +795,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             d.maxHeight = p.value("maxHeight", 1e6f) * toVox;
             d.reserve = p.value("reserve", 10.0f) * toVox;
             d.maxLevel = p.value("maxLevel", levels - 1);
+            d.salt = p.contains("salt") ? p["salt"].get<u64>() : poiSalt;
             d.planetOnly = p.value("planetOnly", false);
             if (p.contains("elevation")) d.elevation = vec2(p["elevation"][0].get<float>(), p["elevation"][1].get<float>()) * toVox;
             d.apart = p.value("apart", 0.0) * toVox;
@@ -804,6 +806,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
                        : what == "track" ? PoiDef::Seek::Track : what == "flat" ? PoiDef::Seek::Flat : what == "wall" ? PoiDef::Seek::Wall : PoiDef::Seek::None;
                 if (d.seek == PoiDef::Seek::Wall) wall_.firstPlace = std::min(wall_.firstPlace, static_cast<int>(poiDefs_.size()));
                 d.aligned = std::cos(glm::radians(sk.value("aligned", 90.0f)));
+                if (sk.contains("joint")) d.joint = vec2(sk["joint"][0].get<float>(), sk["joint"][1].get<float>()) * toVox;
                 if (d.seek == PoiDef::Seek::None) throw std::runtime_error("pointsOfInterest: unknown seek '" + what + "'");
                 d.seekRadius = sk.at("radius").get<double>() * toVox;
                 d.seekGap = sk.value("gap", 0.0f) * toVox;
@@ -841,6 +844,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             if (d.pad > 0 && !p.contains("lane") && (d.count.x != 1 || d.count.y != 1)) throw std::runtime_error("pointsOfInterest: a pad needs a single member");
             if (dunes_.enabled && d.pad <= 0) d.sandPad = p.value("sandPad", 0.0f) * toVox, d.reach += 2.5 * d.sandPad;
             if (d.pad > 0 || d.sandPad > 0) padPoiTypes_.push_back(static_cast<int>(poiDefs_.size()));
+            poiSalt += !p.contains("salt");
             poiDefs_.push_back(d);
         }
 
@@ -1942,7 +1946,7 @@ dvec2 WorldGenerator::poiStart(int type, i64 cellX, i64 cellZ, Rng& rng, float& 
         roll = shrineStart(poiDefs_[type], cellX, cellZ, at) ? 0.0f : 2.0f;
         return at;
     }
-    rng = Rng(hash2(cellX, cellZ, static_cast<u64>(seed_) ^ (0x9017ull + type * 7919ull)));
+    rng = Rng(hash2(cellX, cellZ, static_cast<u64>(seed_) ^ (0x9017ull + poiDefs_[type].salt * 7919ull)));
     roll = rng.uniform();
     const double x = (cellX + rng.range(0.2f, 0.8f)) * poiDefs_[type].cellSize;
     const double z = (cellZ + rng.range(0.2f, 0.8f)) * poiDefs_[type].cellSize;
@@ -1972,6 +1976,7 @@ bool WorldGenerator::seekPoi(const PoiDef& d, i64 cellX, i64 cellZ, double& x, d
     const auto allowed = [&](dvec2 p) {
         return p.x > lo.x && p.y > lo.y && p.x < hi.x && p.y < hi.y && glm::length(p - start) <= d.seekRadius;
     };
+    if (d.seek == PoiDef::Seek::Wall && d.joint.x > 0.0f) return seekFort(d, lo, hi, x, z, towards); // D-G55
     if (d.seek == PoiDef::Seek::Wall) return seekWall(x, z, towards, d.seekRadius, d.aligned) && allowed(dvec2(x, z));
     const double m = 1.0 / voxelSize_;
     if (d.seek == PoiDef::Seek::Summit) {
