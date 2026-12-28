@@ -838,6 +838,55 @@ VoxelModel seepTubeworms(Ctx& c) {
     return b.build();
 }
 
+// Pillow lava (D-U32): where lava ran into the sea it froze in rounded, sack-like lobes piled on each other, each with a
+// glassy black crust, grey where it has weathered, cracked across. Sizes in meters per "radius"; "count" = most lobes.
+VoxelModel pillowLava(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId crust = c.mat("material", "lava_black"), old = c.mat("materialAlt", "basalt_grey"), crack = c.mat("crack", "basalt");
+    const int n = rng.rangeInt(3, std::max(3, static_cast<int>(c.num("count", 9.0f))));
+    struct Lobe { vec3 c, axis; float r, len; };
+    Lobe lobes[16];
+    float ext = 0.0f, top = 0.0f;
+    for (int i = 0; i < n && i < 16; ++i) {
+        Lobe& l = lobes[i];
+        l.r = c.lenRange("radius", 2.5f, 5.0f);
+        l.len = l.r * rng.range(1.2f, 2.2f); // sacks are longer than wide
+        const float a = rng.range(0.0f, 6.2832f);
+        l.axis = glm::normalize(vec3(std::cos(a), rng.range(-0.35f, 0.1f), std::sin(a))); // they ran down and out
+        if (i == 0) l.c = vec3(0, l.r * 0.6f, 0);
+        else { // on or next to an earlier lobe: the pile grows
+            const Lobe& p = lobes[rng.rangeInt(0, i - 1)];
+            const float b = rng.range(0.0f, 6.2832f);
+            l.c = p.c + vec3(std::cos(b), 0, std::sin(b)) * (p.r * rng.range(0.9f, 1.7f));
+            l.c.y = std::max(l.r * 0.6f, p.c.y + p.r * rng.range(-0.6f, 0.7f));
+        }
+        ext = std::max(ext, std::max(std::abs(l.c.x), std::abs(l.c.z)) + l.len + l.r);
+        top = std::max(top, l.c.y + l.r * 1.2f);
+    }
+    const int e = static_cast<int>(std::ceil(ext)) + 1;
+    ModelBuilder b({-e, -1, -e}, {e + 1, static_cast<int>(std::ceil(top)) + 2, e + 1}, c.scale);
+    const u64 seed = rng.next();
+    b.field(vec3(-ext, 0, -ext), vec3(ext, top, ext), [&](vec3 q) -> MaterialId {
+        for (int i = 0; i < n && i < 16; ++i) {
+            const Lobe& l = lobes[i];
+            // Distance to a short segment along the axis = a rounded sack, a little flattened.
+            const vec3 d = q - l.c;
+            const float t = glm::clamp(glm::dot(d, l.axis), -0.5f * l.len, 0.5f * l.len);
+            vec3 off = d - l.axis * t;
+            off.y *= 1.25f;
+            const float lump = 1.0f + 0.12f * valueNoise3(q * (1.2f / l.r), seed + static_cast<u64>(i));
+            const float r = glm::length(off), rr = l.r * lump * (1.0f - 0.25f * std::abs(t) / l.len);
+            if (r > rr) continue;
+            // Cracks across the crust (rings around the axis) and a few along it.
+            const float ring = std::abs(std::fmod(t / l.r * 2.2f + 10.0f + 0.3f * valueNoise3(q * 0.8f, seed ^ 0xC4), 1.0f) - 0.5f);
+            if (r > rr - 0.9f && ring < 0.05f) return crack;
+            return valueNoise3(q * 0.3f, seed ^ 0x9E1) > 0.25f ? old : crust;
+        }
+        return AIR;
+    });
+    return b.build();
+}
+
 using GenFn = VoxelModel (*)(Ctx&);
 const std::unordered_map<std::string, GenFn>& registry() {
     static const std::unordered_map<std::string, GenFn> r = {
@@ -849,7 +898,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_seagrass", seagrass},     {"uw_kelp", kelp}, {"uw_kelp_forest", kelpForest},           {"uw_wrack", wrack},
         {"uw_red_algae", redAlgae},    {"uw_anemones", anemones},   {"uw_sponges", sponges},
         {"uw_urchins_stars", urchinsStars}, {"uw_mussel_bed", musselBed}, {"uw_scallops", scallops},
-        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster}, {"uw_maerl", maerl}, {"uw_ball_sponge", ballSponge}, {"uw_seep_tubeworms", seepTubeworms},
+        {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster}, {"uw_maerl", maerl}, {"uw_ball_sponge", ballSponge}, {"uw_seep_tubeworms", seepTubeworms}, {"uw_pillow_lava", pillowLava},
     };
     return r;
 }

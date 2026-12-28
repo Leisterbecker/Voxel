@@ -99,6 +99,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - D-U30: Methanquellen als vierte Auflage auf Hang und Tiefsee 400–3000 m (Charakter `methanquelle`, Röhrenwurm-Büsche
   `uw_seep_tubeworms`, Muschelbänke und -felder `uw_seep_mussels|clams`, Bakterienmatten, Karbonatkrusten). Testszene `scenes/seeps.json`.
 - D-U31: Gasaustritte der Methanquellen `seepVentsNear` (`UnderwaterSeeps.cpp`, `sea.seepVents`) für die Blasen von rendering.
+- D-U32: Vulkangrund als fünfte Auflage nur über Basalt (Overlay-Feld `rocks`): schwarzer Sand, Kissenlava `uw_pillow_lava`, Lavabrocken,
+  Säulenstümpfe; Korallen im warmen, Tang im kühlen Wasser. Testszene `scenes/volcanic_sea.json`.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 
