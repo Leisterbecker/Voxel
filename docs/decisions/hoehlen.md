@@ -610,7 +610,8 @@ Auf Wunsch des Nutzers (2026-12-28), auf der Technik von D-H34. Code `ChamberHer
 - **Suche**: `find cave_hermitage` und `find buried_forest`; `hermitage` und `petrified_forest` heißen schon die Einsiedlerklause und der versteinerte Wald an der Oberfläche.
 - **Nichts zieht um**: Neue Arten stehen hinten in der Liste und nehmen nur Zellen, die bisher leer blieben. Dafür müssen die Gewichte je Biom zusammen höchstens 1 sein, und eine Zelle, die sich für sie entschieden hat, versucht keine
   andere Art mehr (`insist`). Verglichen: alle 248 Kammern in zwei Gebieten von 2 × 2 km stehen unverändert.
-- **Geprüft** mit `chambercheck.cpp` (`ONLY=Einsiedelei` wählt eine Art): 5 Einsiedeleien und 5 Wälder um den Start, alle vom Gang aus bis hinten begehbar, Schale dicht.
+- **Geprüft** mit `chambercheck.cpp` (`ONLY=Einsiedelei` wählt eine Art): 9 Einsiedeleien und 9 Wälder (Startgebiet, Wüste, kaltes Hochland), alle vom Gang aus bis hinten begehbar, Schale dicht.
+  Die Voxel der älteren Kammern sind dieselben wie zuvor (11 Kammern samt Umgebung verglichen), ebenso die Welt ohne die beiden neuen Arten (`chunkhash.cpp`).
 - **Dichte** über alle Tiefen: 4–6 Einsiedeleien und rund 4 versteinerte Wälder je km².
 - **Beobachtet**: Steht die Kamera genau auf einer Voxelkante, zeigt der Renderer eine haarfeine Linie, durch die man durch alles hindurchsieht (auch ohne diese Kammern möglich, nicht untersucht). Testkameras stehen deshalb daneben.
 - **Offen**: kein eigener Klang, Bücher lassen sich nicht lesen.
