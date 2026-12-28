@@ -625,5 +625,7 @@ Auf Wunsch des Nutzers (2026-12-28). Es gilt der Grundsatz aus `docs/SOUND.md`: 
   Die Schatzkammer ist seit Ewigkeiten verschlossen und bleibt still.
 - **Selten statt dauernd**: Einzelklänge kommen je Stelle nur alle 20 s bis 3 min (`sounds.json` → `chambers`, `period`), damit die Stille der Höhlen bleibt.
 - Alle Klänge sind Platzhalter aus `Synth.cpp` (`fire_loop`, `kettle_loop`, `crystal_ring`, `stone_creak`, `ash_fall`); Aufnahmen ersetzen sie in `sounds.json`. Feuer und Kessel taugen auch für andere Feuerstellen.
-- **Geprüft**: Messung läuft noch.
+- **Geprüft** (`chambercheck`, Zeile „sounds:“): Bei allen 33 geprüften Kammern liegt jede Quelle in der Luft und ihr Voxel ist da. Im Spiel gemessen (`--audio-test`): Ofen −17 dB in 5 m Abstand, Kessel −32 dB, Kristalle −15 bis −38 dB in der Halle und ab −27 dB vom Zimmer aus,
+  Stämme −22 bis −40 dB, die Fälle −27 bis −32 dB, der Eisblock −17 bis −40 dB. Alle Verursacher zusammen kosten 0,09 ms je Bild, vorher 0,08.
+- **Angehört hat sie noch niemand**: Pegel, Abstände und Tonhöhen sind gemessen, der Klang selbst ist nach Rezept gebaut.
 - **Offen**: Zwergenschmiede und Lavaseen sind noch stumm (Lava steht in SOUND.md als eigener Punkt), ebenso Fackeln in Bergwerken und Katakomben.

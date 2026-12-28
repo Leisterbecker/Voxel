@@ -703,10 +703,11 @@ void chamberVoices(const CaveChamber& c, const ChamberStyle& m, std::vector<Cham
             for (int i = 0; i < 4; ++i) {
                 const float a = PI * (0.25f + 0.5f * static_cast<float>(i));
                 const vec3 in(std::cos(a), 0.0f, std::sin(a));
-                vec3 at = vec3(0.0f, 20.0f, 0.0f) - in * 150.0f;
-                while (glm::dot(at, in) < 0.0f && blockAt(l.block, at) <= 0.0f) at += in;
-                if (blockAt(l.block, at) <= 0.0f || chamberAir(c, at - in * 3.0f) < 1.0f) continue;
-                addVoice(c, out, V::Ice, at - in * 2.0f, at + in * 2.0f, 0, 0.3f + 0.6f * dice(i, 0, 64, c.seed));
+                vec3 cause = vec3(0.0f, 20.5f, 0.0f) - in * 150.0f;
+                while (glm::dot(cause, in) < 0.0f && blockAt(l.block, cause) > -2.0f) cause += in;
+                const vec3 at = cause - in * 5.0f;
+                if (blockAt(l.block, cause) > -2.0f || tombAt(c, l, cause, m.tomb) == KEEP || tombAt(c, l, at, m.tomb) != KEEP || chamberAir(c, at) < 1.0f) continue;
+                addVoice(c, out, V::Ice, at, cause, 0, 0.3f + 0.6f * dice(i, 0, 64, c.seed));
             }
             break;
         }
