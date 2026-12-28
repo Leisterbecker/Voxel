@@ -368,7 +368,7 @@ struct PlaceGrowth { // per underground biome: how it takes a place back
 // Trails to the wonders (D-H30), mines, catacombs and smugglers (D-H31), CaveTrails.cpp: signs along the ways that lead
 // there. Lengths in voxels.
 struct CaveTrails {
-    enum Goal : u8 { MINE = 4, CATACOMB, SMUGGLERS, GOALS }; // after the kinds of Wonder
+    enum Goal : u8 { MINE = 4, CATACOMB, SMUGGLERS, SHRINE, GOALS }; // after the first four kinds of Wonder
     struct Sign {
         std::vector<int> structures;  // one per style of the wonder
         float weight = 1.0f;
@@ -1380,6 +1380,12 @@ public:
     // floor (x right, z behind, seen along the front), the stone on its find spot from the foot of the model.
     static constexpr dvec3 SHRINE_SOCKETS[3] = {{2.9, 0.9, -2.6}, {-2.9, 0.9, -2.6}, {-3.9, 0.9, -1.7}};
     static constexpr dvec3 SHRINE_STONE = {0.0, 0.9, 0.4};
+    // The same in the caves (D-H32, CaveShrines.cpp): a shrine in a hall of its own per cell of the planet with land above
+    // it. Its name leads to its cell. Stones: in its hall (to a shrine on land), at the wonders and at places of offering.
+    void caveShrinesNear(dvec3 center, double radius, std::vector<PortalShrine>& out) const;
+    std::optional<PortalShrine> caveShrineByName(const std::string& name) const;
+    bool isCaveShrine(const std::string& name) const; // cheap: the name belongs to a cell with land
+    void caveStonesNear(dvec3 center, double radius, std::vector<PortalStone>& out) const;
 private:
     // Bed materials under water: top layer and the layer below, `fallback` = the biome's bed (sea).
     void bedMaterials(u8 waterKind, float depth, float slope, float water, double x, double z, int biome, MaterialId fallback,
@@ -1544,6 +1550,27 @@ private:
     std::unique_ptr<WonderSite> buildMirrorLake(i64 cellX, i64 cellZ) const;
     std::unique_ptr<WonderSite> buildTitanHand(i64 cellX, i64 cellZ) const;
     bool wonderGround(const Wonder& w, int& biome) const;
+    // Portal shrines in the caves (CaveShrines.cpp, D-H32).
+    struct CaveShrineCell {
+        std::unique_ptr<WonderSite> site; // null = none
+        i64vec2 at{0};                    // its cell of the wonders
+        PortalShrine shrine;
+        PortalStone stone;
+    };
+    void loadCaveShrines(const nlohmann::json& j);
+    dvec2 caveShrineSpot(i64 ci, i64 cj, int k) const;              // k-th place to try, level-0 voxels
+    struct CaveShrineSpots {
+        std::array<i64vec2, 3> at{};      // cells of the wonders
+        int n = 0;                        // 0 = the sea
+    };
+    CaveShrineSpots caveShrineSpots(i64 ci, i64 cj) const;
+    std::string caveShrineName(i64 ci, i64 cj) const;
+    const std::vector<std::pair<i64, i64>>& caveShrinePairs() const; // fixed partners (numbers of cells)
+    const CaveShrineCell& caveShrineCell(i64 ci, i64 cj) const;     // cached
+    std::unique_ptr<WonderSite> shrineHallOf(i64 cellX, i64 cellZ) const;
+    std::unique_ptr<WonderSite> buildShrineHall(i64 cellX, i64 cellZ, u64 seed) const;
+    std::string caveStoneTarget(dvec3 p, bool land) const;
+    std::string nearestLandShrine(dvec3 p, std::string* style = nullptr) const;
     void wondersNear(dvec3 lo, dvec3 hi, std::vector<const Wonder*>& out) const;
     void drawWonders(MaterialId* ws, int level, i64vec3 origin) const;
     // Mines (Mines.cpp, D-H15). They are laid out around the natural caves, so those never ask for them.
@@ -2318,6 +2345,12 @@ private:
     mutable std::mutex trailMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<Trail>> trailCache_; // by seed of the goal
     WonderSettings wonders_; // D-H17
+    CaveShrineSettings caveShrines_; // D-H32
+    mutable std::mutex caveShrineMutex_, caveStoneMutex_;
+    mutable std::unordered_map<u64, PortalStone> caveStones_; // by id, target empty = none
+    mutable std::unordered_map<u64, std::unique_ptr<CaveShrineCell>> caveShrineCells_;
+    mutable std::once_flag caveShrineOnce_;
+    mutable std::vector<std::pair<i64, i64>> caveShrinePairs_;
     mutable std::mutex wonderMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<WonderSite>> wonderCache_;
     int minePoi_ = -1; // type of the adits (D-H15)

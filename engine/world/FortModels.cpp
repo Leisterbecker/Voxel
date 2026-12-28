@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <unordered_map>
+#include <vector>
 
 namespace vox::generators::kit {
 
@@ -120,25 +121,36 @@ VoxelModel wallFort(Ctx& c) {
     };
     const u64 ws = rng.next();
     const float bankH = glm::mix(34.0f, 16.0f, wear);
-    b.field(vec3(-hx - 16, DEEP, -hz - 16), vec3(hx + 16, H + 14, hz + 16), [&](vec3 q) -> MaterialId {
-        const vec2 p(q.x, q.z);
+    // The plan is the same at every height: worked out once per column.
+    struct Plan { float d = 99.0f, along = 0.0f, top = 0.0f; bool known = false; };
+    const float sc = b.scale();
+    const int px = static_cast<int>(2 * (hx + 18) * sc) + 4, pz = static_cast<int>(2 * (hz + 18) * sc) + 4;
+    std::vector<Plan> plan(static_cast<size_t>(px) * pz);
+    const auto planAt = [&](vec2 p) -> const Plan& {
+        Plan& c = plan[static_cast<size_t>((p.x + hx + 18) * sc) + static_cast<size_t>((p.y + hz + 18) * sc) * px];
+        if (c.known) return c;
+        c.known = true;
         float along;
         const float d = border(p, along);
-        if (d > 13.0f || d < -62.0f) return AIR;
+        if (d > 13.0f || d < -62.0f) return c;
         for (const Gate& g : gates)
-            if (std::abs(glm::dot(p - g.at, vec2(-g.out.y, g.out.x))) < g.half + (d < -11.0f ? 10.0f : 0.0f) && std::abs(glm::dot(p - g.at, g.out)) < 70.0f) return AIR;
+            if (std::abs(glm::dot(p - g.at, vec2(-g.out.y, g.out.x))) < g.half + (d < -11.0f ? 10.0f : 0.0f) && std::abs(glm::dot(p - g.at, g.out)) < 70.0f) return c;
+        c.d = d, c.along = along, c.top = broken(along, low, H, 62.0f, ws);
         if (d > -11.0f) {
-            const float batter = 11.0f + std::max(0.0f, 9.0f - q.y) * 0.2f;
-            if (d > batter) return AIR;
-            float top = broken(along, low, H, 62.0f, ws);
-            if (top > H - 4.0f) top = H + (d > 6.0f ? (fdiv(static_cast<int>(along), 10) % 2 ? 4.0f : 11.0f) : 0.0f);
-            else top += 2.5f * valueNoise3(vec3(q.x * 0.3f, 0.5f, q.z * 0.3f), ws + 1);
-            return q.y > top ? AIR : ms.at(static_cast<int>(along), static_cast<int>(std::floor(q.y)) + 60, static_cast<int>(d + 11.0f));
+            if (c.top > H - 4.0f) c.top = H + (d > 6.0f ? (fdiv(static_cast<int>(along), 10) % 2 ? 4.0f : 11.0f) : 0.0f);
+            else c.top += 2.5f * valueNoise3(vec3(p.x * 0.3f, 0.5f, p.y * 0.3f), ws + 1);
+        } else {
+            const float left = std::min(bankH, c.top + 6.0f); // where the wall broke the bank slid out
+            c.top = left * (1.0f - smooth01((-d - 24.0f) / 34.0f)) + 2.5f * valueNoise3(vec3(p.x * 0.07f, 0.5f, p.y * 0.07f), ws + 2);
         }
-        const float left = std::min(bankH, broken(along, low, H, 62.0f, ws) + 6.0f); // where the wall broke the bank slid out
-        const float bank = left * (1.0f - smooth01((-d - 24.0f) / 34.0f)) + 2.5f * valueNoise3(vec3(q.x * 0.07f, 0.5f, q.z * 0.07f), ws + 2);
-        if (q.y > bank) return AIR;
-        return q.y > bank - 1.6f ? s.turf : s.earth;
+        return c;
+    };
+    b.field(vec3(-hx - 16, DEEP, -hz - 16), vec3(hx + 16, H + 14, hz + 16), [&](vec3 q) -> MaterialId {
+        const Plan& c = planAt(vec2(q.x, q.z));
+        if (c.d > 13.0f || q.y > c.top) return AIR;
+        if (c.d <= -11.0f) return q.y > c.top - 1.6f ? s.turf : s.earth;
+        if (c.d > 11.0f + std::max(0.0f, 9.0f - q.y) * 0.2f) return AIR;
+        return ms.at(static_cast<int>(c.along), static_cast<int>(std::floor(q.y)) + 60, static_cast<int>(c.d + 11.0f));
     });
     // --- Gates: a pair of towers each, the arch between them.
     for (const Gate& g : gates) {

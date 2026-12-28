@@ -960,7 +960,7 @@ Daten in `worldgen.json` → `shrines`):
 - **Nebenbei**: Hohlwege graben sich nicht mehr in eingeebnete Plätze (`padShare`), vorher lag vor manchen Stufen ein 1,2 m tiefes Loch.
 - Ohne Planetenkarte sind die Chunks bitgleich. Werkzeug `tools/shrines.cpp` (Plan, Prüfung aller Orte, Kameraplätze), Szene `scenes/shrines.json`,
   Konsole `shrine plan`, `find portal_shrine`, `find portal_stone_place`.
-- Offen: Schreine und Fundorte in Höhlen (caves), Leuchten und Summen der Steine, Schutz des Austritts gegen Umbauten des Spielers, Speichern.
+- Schreine und Fundorte in Höhlen: D-H32. Offen: Leuchten und Summen der Steine, Schutz des Austritts gegen Umbauten des Spielers, Speichern.
 
 ## D-G40 – Große Ruinen: Kloster, Aquädukte, zerbrochene Brücken
 - **Kloster** (`monastery`, 46 × 47 m, ein Modell): Kirche mit Seitenschiffen, Rosenfenster und drei Lanzettfenstern im Ostgiebel, Kreuzgang mit

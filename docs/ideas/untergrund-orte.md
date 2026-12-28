@@ -37,7 +37,7 @@ Spuren von Wesen, einmalige Orte, an die man sich erinnert, und stehendes Wasser
 4. **Schatzkammer**: versiegelt, nur ein Riss oder ein anderer Klang in der Wand verrät sie.
 5. **Pilzgarten**: angelegte Beete, Wasserrinnen, Trockengestelle; jemand hat hier lange gelebt.
 6. **Einsiedelei in der Tiefe**: eine Kammer mit Bett, Büchern und einem Fenster in eine Kristallhalle.
-7. **Vergessener Schrein**: Portalschreine und Steinfunde (Schnittstelle der player-Sitzung), Austritt immer frei.
+7. **Vergessener Schrein**: Portalschreine und Steinfunde (Schnittstelle der player-Sitzung), Austritt immer frei. **Gebaut (D-H32).**
 8. **Versteinerter Wald**: Stämme aus Quarz und Achat, wo früher Oberfläche war.
 9. **Eisgrab**: etwas Großes, eingefroren im klaren Eis, von allen Seiten zu sehen.
 

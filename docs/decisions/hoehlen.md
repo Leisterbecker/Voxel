@@ -549,3 +549,20 @@ Auf Wunsch des Nutzers (2026-12-27) die Spurenketten (D-H30) auch für diese Ort
   Lecks. Bergwerke bei 3001, 717 und 1861, 945 mit 25 und 15 Zeichen bis rund 200 m. Wunder-Spuren unverändert (48/49/44/57 Zeichen). Chunks doppelt erzeugt sind gleich, an den Chunkgrenzen kein Bruch.
   Höhlenchunks neben Bergwerk und Katakomben kosten rund 10 % mehr als ohne Spuren (`cavebench goals`), an Land kein messbarer Unterschied. Testszene `scenes/trails_places.json`.
 - Offen: Klänge, Beute; Schmugglerzeichen an Seen. Auf echter GPU nicht gemessen.
+
+## D-H32 – Portalschreine und Portalsteine in Höhlen
+Auf Wunsch des Nutzers (2026-12-27); schließt die Lücke aus D-P5 und D-G39. Daten `caves.json` → `shrines`, Code `CaveShrines.cpp`, Modell `deep` in `ShrineModels.cpp`.
+- **Ein Schrein ist ein Wunder** (`Wonder::Kind::Shrine`): Er belegt eine Wunderzelle und bekommt damit eine eigene Halle, zwei Anschlüsse ans Gangnetz, Spuren im Netz (Runensteine, kleine Torbögen,
+  schwebende Bruchstücke), `find cave_shrine` und den Namen in `inspect` geschenkt. Das natürliche Wunder dieser einen Zelle entfällt.
+- **Verteilung**: einer je Zelle von 250 km mit Land darüber, 352 auf dem Planeten, der erste 3,2–6,5 km vom Start. Bis zu drei Plätze je Zelle werden der Reihe nach versucht. Welche Zellen in Frage kommen,
+  sagt allein die Planetenkarte (`caveShrineSpots`); das Gelände dort wird erst angesehen, wenn der Spieler in die Nähe kommt oder jemand den Namen verlangt (Sekunden, deshalb im Job).
+- **Name und Partner** stehen damit ohne Geländeabfrage fest: „Schrein im …“ (an Land „am“, unter Wasser „der“), je zwei Zellen sind fest verbunden.
+- **Halle**: 40–50 m weit, 17–20 m hoch, Runenkreis im Boden, gepflasterte Wege zu beiden Gängen, fünf Steine, die sich zum Tor neigen, vier Lichtstelen, darüber ein zerbrochener schwebender Ring um
+  einen leuchtenden Kern. Der Austritt ist frei, nichts aus der Höhle wächst in die Halle. Fünf Bauweisen nach Untergrundbiom: Schiefer, Kristall, Wurzel, Basalt, Eis.
+- **Steine**: Auf dem Tisch jeder Halle liegt einer zum nächsten Schrein an Land. An den vier Wundern (D-H17 bis D-H20) und an jeder zweiten unberührten Opferstelle (D-H13) liegen Steine zum
+  Höhlenschrein der Gegend, an Opferstellen auch zu 40 % zu einem an Land. Opferstellen zählen erst, wenn ihre Höhle erzeugt ist: Danach zu fragen würde Hunderte Orte auf einmal anlegen.
+- **Geprüft** (`shrinecheck.cpp`): 60 von 352 Schreinen planetenweit gesucht, alle haben einen Platz. In je einer Halle der fünf Bauweisen
+  ist der Austritt frei, man kommt zu Fuß in beide Gänge und an den Tisch, alle Steine und Sockel liegen richtig, auch die an den vier Wundern und an einer Opferstelle. Im Spiel: Stein aufgehoben, durchs Tor
+  1605 km zum Partner gereist, Portalblick offen. Keine Schnitte an Chunkgrenzen; die Spuren zu Zwergenbrücke, Titanenhand und Bergwerk sind unverändert. Testszene `scenes/cave_shrines.json`.
+- **Rechenzeit** (`cavebench`): gewöhnliche Höhlenchunks unverändert, die Chunks der Halle rund 40 % teurer als die Höhle, die sonst dort wäre (`hall` gegen `hall,shrines`).
+- Offen: Klang, Karte; Schutz des Austritts gegen Umbauten des Spielers. Auf echter GPU nicht gemessen.

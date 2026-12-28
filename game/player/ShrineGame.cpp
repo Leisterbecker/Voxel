@@ -32,12 +32,12 @@ player::ShrineSite siteOf(const WorldGenerator::PortalShrine& w) {
 } // namespace
 
 std::optional<player::ShrineSite> Game::lookUpShrine(const std::string& name) {
-    if (!generator_ || !generator_->isPortalShrine(name)) return std::nullopt;
+    if (!generator_ || (!generator_->isPortalShrine(name) && !generator_->isCaveShrine(name))) return std::nullopt;
     if (const auto it = shrineLookups_.find(name); it != shrineLookups_.end())
         return it->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready ? it->second.get() : std::nullopt;
     auto task = std::make_shared<std::packaged_task<std::optional<player::ShrineSite>()>>([gen = generator_.get(), name]() -> std::optional<player::ShrineSite> {
         VOX_PROFILE_SCOPE("Portalschrein suchen");
-        if (const auto w = gen->portalShrineByName(name)) return siteOf(*w);
+        if (const auto w = gen->isCaveShrine(name) ? gen->caveShrineByName(name) : gen->portalShrineByName(name)) return siteOf(*w);
         return std::nullopt;
     });
     shrineLookups_.emplace(name, task->get_future().share());
@@ -65,6 +65,26 @@ void Game::initShrines() {
         for (const auto& s : found) out.push_back({s.id, s.pos, s.target});
     };
     shrines_.addSource("land", std::move(land));
+
+    // Shrines in the caves and the stones there (caves, D-H32).
+    player::ShrineSource caves;
+    caves.near = [this](dvec3 c, double r, std::vector<player::ShrineSite>& out) {
+        if (!generator_) return;
+        std::vector<WorldGenerator::PortalShrine> found;
+        generator_->caveShrinesNear(c, r, found);
+        for (const auto& w : found) {
+            out.push_back(siteOf(w));
+            if (!w.link.empty()) lookUpShrine(w.link);
+        }
+    };
+    caves.byName = [this](const std::string& name) { return lookUpShrine(name); };
+    caves.stones = [this](dvec3 c, double r, std::vector<player::StoneSite>& out) {
+        if (!generator_) return;
+        std::vector<WorldGenerator::PortalStone> found;
+        generator_->caveStonesNear(c, r, found);
+        for (const auto& s : found) out.push_back({s.id, s.pos, s.target});
+    };
+    shrines_.addSource("caves", std::move(caves));
 
     // Sunken shrines from the world (underwater, D-U9): shown, awakened only with a later diving skill.
     auto toSite = [this](const WorldGenerator::UnderwaterShrine& u) {
@@ -181,8 +201,8 @@ void Game::initShrines() {
                 if (!sh) log::error("Kein Schrein im Umkreis von 50 m");
                 else openShrineMenu(sh->site.name);
             } else if (cmd == "goto") {
-                if (generator_ && generator_->isPortalShrine(arg)) // do not wait for the job here
-                    if (const auto w = generator_->portalShrineByName(arg)) shrines_.add(siteOf(*w));
+                if (generator_) // do not wait for the job here
+                    if (const auto w = generator_->isCaveShrine(arg) ? generator_->caveShrineByName(arg) : generator_->portalShrineByName(arg)) shrines_.add(siteOf(*w));
                 const auto* s = shrines_.find(arg);
                 if (!s) {
                     log::error("Unbekannter Schrein {}", arg);

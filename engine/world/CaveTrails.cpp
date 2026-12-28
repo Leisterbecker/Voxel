@@ -25,7 +25,7 @@ Cell key(i64vec3 c) { return {c.x, c.y, c.z}; }
 } // namespace
 
 void WorldGenerator::loadCaveTrails(const nlohmann::json& j) {
-    static const char* names[CaveTrails::GOALS] = {"bridge", "rootHeart", "mirrorLake", "titanHand", "mine", "catacomb", "smugglers"};
+    static const char* names[CaveTrails::GOALS] = {"bridge", "rootHeart", "mirrorLake", "titanHand", "mine", "catacomb", "smugglers", "shrine"};
     const float v = 1.0f / voxelSize_;
     trails_.spacing = vec2(j.at("spacing")[0].get<float>(), j.at("spacing")[1].get<float>()) * v;
     for (const auto& [name, e] : j.at("signs").items()) {
@@ -454,7 +454,7 @@ void WorldGenerator::trailGoalsNear(dvec3 lo, dvec3 hi, bool below, bool above, 
         const dvec3 far(trails_.reach + 200.0);
         std::vector<const Wonder*> wonders;
         wondersNear(lo - far, hi + far, wonders);
-        for (const Wonder* w : wonders) out.push_back({static_cast<int>(w->kind), w->style, w->seed, w->origin, {w->form->port, w->form->to}, {}});
+        for (const Wonder* w : wonders) out.push_back({w->kind == Wonder::Kind::Shrine ? static_cast<int>(Goal::SHRINE) : static_cast<int>(w->kind), w->style, w->seed, w->origin, {w->form->port, w->form->to}, {}});
         if (const auto& look = trails_.looks[Goal::MINE]; look.reach > 0.0f && minePoi_ >= 0) {
             const dvec3 r(look.reach + 600.0); // and the walk to the net
             std::vector<const Mine*> mines;
