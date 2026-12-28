@@ -360,6 +360,7 @@ WorldGenerator::Probe WorldGenerator::probe(dvec3 pos) const {
     if (std::string grave = catacombLabelAt(pos); !grave.empty()) p.caveForm = std::move(grave);
     if (std::string sea = seaCaveLabelAt(pos); !sea.empty()) p.caveForm = std::move(sea);
     if (std::string wonder = wonderLabelAt(pos); !wonder.empty()) p.caveForm = std::move(wonder);
+    if (std::string chamber = chamberLabelAt(pos); !chamber.empty()) p.caveForm = std::move(chamber);
     p.ore = oreLabelAt(pos);
     if (const CaveRoom* r = caveRoomAt(pos)) p.caveRoom = r->label;
     if (const Chasms::Zone* z = chasms_.zoneAt(pos)) p.chasm = z->label;

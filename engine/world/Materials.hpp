@@ -23,6 +23,7 @@ enum MaterialFlags : u32 {
     MAT_FREEZES = 1u << 8, // still water: a sheet of ice in frost (D-W25)
     MAT_FLOWS = 1u << 9,   // flowing water: freezes later and thinner (D-W25)
     MAT_CLOSES = 1u << 14, // blossoms that close at night and before rain (rendering, D-W53)
+    MAT_CLEAR = 1u << 15,  // clear ice: solid, but the renderer looks through it like water (D-H34)
     MAT_ICICLE = 1u << 10, // place where an icicle hangs in frost, otherwise air (D-W26)
     MAT_FOLIAGE = 1u << 12, // leaves and needles of crowns: water drips through them (D-W39)
     MAT_BARK = 1u << 13, // trunks and branches: snow stays on them (D-W49)

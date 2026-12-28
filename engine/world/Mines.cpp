@@ -890,7 +890,7 @@ std::string WorldGenerator::mineLabelAt(dvec3 p) const {
 }
 
 // Point queries see the workings like any other cave.
-void WorldGenerator::sampleCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
+void WorldGenerator::sampleBuiltCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
                                  const BiomeId* surfaceBiome, CaveSample* out, const float* waterLevel) const {
     sampleRockCaves(count, x, y, z, surfaceHeight, surfaceBiome, out, waterLevel);
     sampleCatacombs(count, x, y, z, out);

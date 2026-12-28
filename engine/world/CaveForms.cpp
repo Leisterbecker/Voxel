@@ -91,6 +91,28 @@ Stream riverAt(const CaveForm& c, float at) {
     return {canyonMid(c, at) + 0.13f * c.w * std::sin(at * 0.03f + 6.0f * c.k[1]), -8.5f, std::max((0.27f + 0.13f * c.k[2]) * c.w * taper * (1.0f + 0.3f * valueNoise3(vec3(at * 0.02f, 0.4f, 0.1f), c.seed + 12)), 3.0f), 9.0f + 6.0f * c.k[0]};
 }
 
+// Course of a gallery at e = 0..1: distance to the side of the straight line, height of its floor, radius. The profile drifts
+// along the way between a tall slit, a round tube and a low wide crawl, swells into little rooms and opens like a funnel at
+// both ends.
+struct GalleryLine {
+    float side, level, r;
+};
+GalleryLine galleryLine(const CaveForm& c, float e, float l) {
+    const auto& k = c.k;
+    const float env = std::min({1.0f, 6.0f * e, 6.0f * (1.0f - e)}), at = e * l;
+    const float swell = std::max(std::sin(at * 0.031f + 6.0f * k[1]) * std::sin(at * 0.0117f + 6.0f * k[2]) - 0.45f, 0.0f);
+    const float funnel = 0.7f * std::exp(-std::min(at, l - at) / 22.0f);
+    return {env * (0.09f * l * std::sin(e * 7.0f + 6.0f * k[0]) + 0.035f * l * std::sin(e * 19.0f + 6.0f * k[1])),
+            static_cast<float>(c.to.y - c.origin.y) * e + env * std::min(9.0f, 0.009f * l) * std::sin(e * 11.0f + 6.0f * k[2]),
+            c.w * (1.0f + 0.25f * std::sin(at * 0.047f + 6.0f * k[0]) + 2.2f * swell + funnel)};
+}
+dvec3 galleryFloor(const CaveForm& c, float e) {
+    const dvec2 to(c.to.x - c.origin.x, c.to.z - c.origin.z);
+    const double l = glm::length(to);
+    const GalleryLine g = galleryLine(c, e, static_cast<float>(l));
+    return c.origin + dvec3(to.x * e - to.y / l * g.side, g.level, to.y * e + to.x / l * g.side);
+}
+
 // q = position relative to the form's origin (middle of its floor), turned into its own axes: x along, z across.
 static Field formAt(const CaveForm& c, dvec3 p) {
     Field f;
@@ -426,14 +448,9 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         const float l2 = to.x * to.x + to.z * to.z, l = std::sqrt(l2);
         const float t = (q.x * to.x + q.z * to.z) / l2;
         if (t < -0.02f || t > 1.02f) break;
-        const float e = std::clamp(t, 0.0f, 1.0f), env = std::min({1.0f, 6.0f * e, 6.0f * (1.0f - e)});
-        const float side = (-q.x * to.z + q.z * to.x) / l - env * (0.09f * l * std::sin(e * 7.0f + 6.0f * k[0]) + 0.035f * l * std::sin(e * 19.0f + 6.0f * k[1]));
-        const float level = to.y * e + env * std::min(9.0f, 0.009f * l) * std::sin(e * 11.0f + 6.0f * k[2]);
-        // The profile drifts along the way between a tall slit, a round tube and a low wide crawl, swells into little
-        // rooms and opens like a funnel at both ends.
-        const float at = e * l, swell = std::max(std::sin(at * 0.031f + 6.0f * k[1]) * std::sin(at * 0.0117f + 6.0f * k[2]) - 0.45f, 0.0f);
-        const float funnel = 0.7f * std::exp(-std::min(at, l - at) / 22.0f);
-        const float r = w * (1.0f + 0.25f * std::sin(at * 0.047f + 6.0f * k[0]) + 2.2f * swell + funnel), y = q.y - level;
+        const float e = std::clamp(t, 0.0f, 1.0f);
+        const GalleryLine line = galleryLine(c, e, l);
+        const float side = (-q.x * to.z + q.z * to.x) / l - line.side, at = e * l, r = line.r, y = q.y - line.level;
         if (y < -30.0f || y > 5.0f * r + 30.0f || std::abs(side) > 4.0f * r + 30.0f) break;
         const float flat = std::exp2(1.5f * (k[3] - 0.5f) + 0.9f * std::sin(at * 0.019f + 6.0f * k[2]) * std::sin(at * 0.0083f + 6.0f * k[0])); // > 1: wide and low
         const float sx = std::max(flat, 9.0f / r), sy = std::max(1.0f / std::sqrt(flat), 12.5f / r); // one can always walk upright

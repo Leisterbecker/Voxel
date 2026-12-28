@@ -19,6 +19,7 @@
 #include "world/Landscape.hpp"
 #include "world/Materials.hpp"
 #include "world/Catacombs.hpp"
+#include "world/CaveChambers.hpp"
 #include "world/SeaCaves.hpp"
 #include "world/Mines.hpp"
 #include "world/Ores.hpp"
@@ -299,6 +300,8 @@ struct MapSample {
 };
 
 // What a point below (or above) the surface is made of, without decorations and structures.
+dvec3 galleryFloor(const CaveForm& gallery, float e); // middle of the floor of a gallery at e = 0..1 of its length (CaveForms.cpp)
+
 struct CaveSample {
     enum State : u8 { ROCK, AIR, LIQUID, OPEN_AIR, OPEN_WATER }; // OPEN_*: above the terrain surface
     State state = ROCK;
@@ -724,6 +727,11 @@ public:
     void seaCavesNear(dvec3 center, double radius, std::vector<SeaCaveInfo>& out) const;
     std::string seaCaveLabelAt(dvec3 p) const;
     std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind, then the smugglers
+    // Chambers beside the passages (CaveChambers.cpp, D-H34): treasuries, mushroom gardens, tombs of ice.
+    void chambersNear(dvec3 center, dvec3 radius, std::vector<ChamberInfo>& out) const;
+    std::string chamberLabelAt(dvec3 p) const;
+    std::vector<std::pair<std::string, std::string>> chamberKinds() const; // name, label; the order is that of CaveChamber::type
+    dvec2 chamberCell() const { return dvec2(static_cast<double>(chambers_.cell.x) * netSize_.x, static_cast<double>(chambers_.cell.y) * netSize_.y); }
     // Drowned harbour towns (SunkenTown.cpp, D-G56) whose land gate lies in the box (voxels).
     struct TownInfo {
         dvec3 position{0.0}; // voxels, on the beach before the land gate
@@ -1681,6 +1689,15 @@ private:
     float seaCaveAir(const SeaCaveSite& s, vec3 p, const SeaCave::Part* const* parts, size_t n, const SeaCave::Part** at, float wall) const;
     void sampleSeaCaves(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
     void drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, const Column& col) const;
+    // Chambers (CaveChambers.cpp, D-H34), laid out around all other caves.
+    void loadChambers(const nlohmann::json& j);
+    CaveChamber buildChamber(i64vec3 cell) const;
+    const CaveChamber& chamberOf(i64vec3 cell) const;
+    void chambersNear(dvec3 lo, dvec3 hi, std::vector<const CaveChamber*>& out) const;
+    void sampleChambers(int count, const double* x, const double* y, const double* z, CaveSample* out) const;
+    void drawChambers(MaterialId* ws, int level, i64vec3 origin) const;
+    void sampleBuiltCaves(int count, const double* x, const double* y, const double* z, const float* surfaceHeight,
+                          const BiomeId* surfaceBiome, CaveSample* out, const float* waterLevel = nullptr) const; // sampleCaves without the chambers
     // Ore deposits (Ores.cpp, D-H25).
     void loadOres(const nlohmann::json& j);
     int pickOre(double x, double z, float depth, bool outcrop, float roll) const;
@@ -2435,6 +2452,8 @@ private:
     mutable std::unordered_map<u64, std::unique_ptr<Catacomb>> catacombCache_; // mineMutex_
     SeaCaveSettings seaCaves_; // D-H23
     mutable std::unordered_map<u64, std::unique_ptr<SeaCaveCell>> seaCaveCells_; // mineMutex_
+    ChamberSettings chambers_; // D-H34
+    mutable std::unordered_map<u64, std::unique_ptr<CaveChamber>> chamberCache_; // mineMutex_
     OreSettings ores_; // D-H25
     mutable std::mutex oreMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<OreCell>> oreCells_;

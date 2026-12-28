@@ -169,6 +169,7 @@ const uint MAT_ICICLE = 1024u; // place where an icicle hangs in frost, otherwis
 const uint MAT_FOLIAGE = 4096u; // leaves and needles of crowns: water drips through them (D-W39)
 const uint MAT_BARK = 8192u;    // trunks and branches: snow stays on them (D-W49)
 const uint MAT_CLOSES = 16384u; // blossoms that close at night and before rain (D-W53)
+const uint MAT_CLEAR = 32768u;  // clear ice: solid, but rays pass like through water (D-H34)
 const uint MAT_MOLTEN = 2048u; // lava: drifting crust over a glowing melt, with MAT_FALL a lava fall (lava.glsl, D-H10)
 
 const float GPOS_INSTANCE = -3.0;
