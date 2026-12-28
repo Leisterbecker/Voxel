@@ -1,0 +1,14 @@
+{
+  "//": "Versunkene Hafenstaedte (D-G56). Weitere Orte: docs/history/worldgen/tools/sunkentowns.cpp oder find sunken_town.",
+  "size": [960, 540],
+  "defaults": { "hour": 10, "debugView": 0 },
+  "shots": [
+    { "name": "versunkene_stadt", "pos": [49311.1, 62.0, -43464.0], "look": [140, -26] },
+    { "name": "stadtmauer_am_strand", "pos": [49417.8, 8.0, -43480.9], "look": [160, -8] },
+    { "name": "kirchturm_im_meer", "pos": [49361.3, 14.0, -43331.0], "look": [60, -20] },
+    { "name": "versunkene_gasse", "pos": [49441.3, -2.4, -43319.5], "look": [120, 2] },
+    { "name": "mole", "pos": [49524.2, 4.0, -43253.1], "look": [302, 2] },
+    { "name": "stadt_im_warmen_meer", "pos": [45048.5, 55.0, 545089.5], "look": [137, -26] },
+    { "name": "korallengasse", "pos": [45150.0, -2.0, 545208.6], "look": [113, -4] }
+  ]
+}

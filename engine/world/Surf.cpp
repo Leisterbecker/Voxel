@@ -23,10 +23,11 @@ void Surf::Params::load(const nlohmann::json& j) {
     decay = j.value("decay", decay);
     foam = std::max(j.value("foam", foam), 1.0f);
     setup = j.value("setup", setup);
+    walls = std::clamp(j.value("walls", walls), 0.0f, 1.0f);
     pair("breaks", breaks), pair("from", from);
 }
 
-std::shared_ptr<const Surf::Floor> Surf::read(dvec2 observer, const DepthFn& depth) {
+std::shared_ptr<const Surf::Floor> Surf::read(dvec2 observer, const DepthFn& depth, const WallFn& walls) {
     VOX_PROFILE_SCOPE("Brandung: Meeresgrund");
     auto f = std::make_shared<Floor>();
     const double cell = CELL;
@@ -39,6 +40,8 @@ std::shared_ptr<const Surf::Floor> Surf::read(dvec2 observer, const DepthFn& dep
     if (!f->sea) return f;
     f->depth.resize(static_cast<size_t>(SIZE) * SIZE);
     depth(f->depth.data(), f->corner, SIZE, CELL);
+    f->walls.assign(f->depth.size(), 0);
+    walls(f->walls.data(), f->corner, SIZE, CELL);
     f->open.assign(static_cast<size_t>(VIEW) * VIEW, -1.0f);
     constexpr int DIRS = 32;
     constexpr float RATIO = CELL / WIDE_CELL;
@@ -134,6 +137,11 @@ std::shared_ptr<const Surf::Map> Surf::run(const Floor& f, float swell, const Pa
                 T[k] = std::min(T[k], t);
             }
     }
+    // Masonry between two neighbours (D-G56): thinner than a cell, so it stands on the way from one to the other.
+    const auto wall = [&](size_t a, size_t b) {
+        const size_t lo = std::min(a, b);
+        return (f.walls[lo] & (std::max(a, b) - lo == 1 ? WALL_X : WALL_Z)) != 0;
+    };
     // The waves in the order of their arrival: what is left of them, where they break.
     std::vector<u32> order(count);
     std::iota(order.begin(), order.end(), 0u);
@@ -159,7 +167,8 @@ std::shared_ptr<const Surf::Map> Surf::run(const Floor& f, float swell, const Pa
         const auto from = [&](size_t q) {
             const float w = T[k] - T[q];
             if (w <= 0.0f) return;
-            sum += w, h += w * H[q], foam += w * F[q], broke += w * B[q], before += w * speed(f.depth[q]);
+            sum += w, before += w * speed(f.depth[q]);
+            if (!wall(k, q)) h += w * H[q], foam += w * F[q], broke += w * B[q]; // nothing comes through a wall
         };
         const size_t c = k;
         if (i > 0 && i < N - 1) from(T[c - 1] < T[c + 1] ? c - 1 : c + 1);
@@ -180,6 +189,37 @@ std::shared_ptr<const Surf::Map> Surf::run(const Floor& f, float swell, const Pa
         H[k] = h;
         F[k] = std::max(B[k], foam * std::exp(-way / p.foam));
     }
+    // Waves that run against a wall pile up, burst into white water and leave foam in front of it.
+    if (p.walls > 0.0f && std::any_of(f.walls.begin(), f.walls.end(), [](u8 w) { return w != 0; })) {
+        std::vector<float> hit(count, 0.0f);
+        std::vector<u32> enclosed; // stands on the masonry itself
+        for (int j = 1; j < N - 1; ++j)
+            for (int i = 1; i < N - 1; ++i) {
+                const size_t k = i + static_cast<size_t>(j) * N;
+                int blocked = 0;
+                for (const size_t q : {k - 1, k + 1, k - N, k + N}) {
+                    if (!wall(k, q)) continue;
+                    ++blocked;
+                    const float against = std::clamp((T[q] - T[k]) * speed(f.depth[k]) / CELL, 0.0f, 1.0f); // 1 = head on, 0 = along the wall
+                    hit[k] = std::max(hit[k], p.walls * glm::smoothstep(0.1f, 0.6f, against) * glm::smoothstep(0.15f, 0.8f, H[k]));
+                }
+                if (blocked == 4) enclosed.push_back(static_cast<u32>(k));
+            }
+        for (size_t k = 0; k < count; ++k) H[k] *= 1.0f + 0.35f * hit[k], B[k] = std::max(B[k], hit[k]), F[k] = std::max(F[k], hit[k]);
+        for (const u32 k : enclosed)
+            for (std::vector<float>* v : {&H, &B, &F}) (*v)[k] = 0.25f * ((*v)[k - 1] + (*v)[k + 1] + (*v)[k - N] + (*v)[k + N]);
+        for (int pass = 0; pass < 3; ++pass) { // the backwash
+            const std::vector<float> old = hit;
+            for (int j = 1; j < N - 1; ++j)
+                for (int i = 1; i < N - 1; ++i) {
+                    const size_t k = i + static_cast<size_t>(j) * N;
+                    if (f.depth[k] <= 0.05f) continue;
+                    for (const size_t q : {k - 1, k + 1, k - N, k + N})
+                        if (!wall(k, q)) hit[k] = std::max(hit[k], 0.65f * old[q]);
+                    F[k] = std::max(F[k], hit[k]);
+                }
+        }
+    }
     auto m = std::make_shared<Map>();
     m->corner = f.corner;
     // Whole periods more or less look the same: only the rest is kept.
@@ -192,6 +232,8 @@ std::shared_ptr<const Surf::Map> Surf::run(const Floor& f, float swell, const Pa
             for (int a = -1; a <= 1; ++a) {
                 const int x = i + a, z = j + b;
                 if (x < 0 || z < 0 || x >= N || z >= N) continue;
+                const size_t c = i + static_cast<size_t>(j) * N, across = x + static_cast<size_t>(j) * N, down = i + static_cast<size_t>(z) * N, to = x + static_cast<size_t>(z) * N;
+                if (a && b ? (wall(c, across) || wall(across, to)) && (wall(c, down) || wall(down, to)) : (a || b) && wall(c, to)) continue; // the other side of a wall
                 const float g = (a ? 1.0f : 2.0f) * (b ? 1.0f : 2.0f);
                 s += g * v[x + static_cast<size_t>(z) * N], w += g;
             }
@@ -213,7 +255,7 @@ std::shared_ptr<const Surf::Map> Surf::run(const Floor& f, float swell, const Pa
     return m->highest > 0.05f ? m : nullptr;
 }
 
-void Surf::update(dvec2 observer, float windSpeed, const DepthFn& depth, const SubmitFn& submit) {
+void Surf::update(dvec2 observer, float windSpeed, const DepthFn& depth, const WallFn& walls, const SubmitFn& submit) {
     if (pending_.valid() && pending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         Result r = pending_.get();
         floor_ = std::move(r.floor), map_ = std::move(r.map), swell_ = r.swell;
@@ -229,7 +271,7 @@ void Surf::update(dvec2 observer, float windSpeed, const DepthFn& depth, const S
     settled_ = false;
     auto task = std::make_shared<std::packaged_task<Result()>>([=, old = moved ? nullptr : floor_, p = params] {
         Result r;
-        r.floor = old ? old : read(observer, depth);
+        r.floor = old ? old : read(observer, depth, walls);
         r.map = run(*r.floor, swell, p);
         r.swell = swell;
         return r;

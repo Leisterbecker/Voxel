@@ -20,7 +20,7 @@ namespace game {
 using namespace vox;
 
 struct SearchTarget {
-    enum class Kind { Biome, MicroBiome, Poi, Wonder, SeaCave, Ore, Structure }; // Structure (D-T10): biome = structure index
+    enum class Kind { Biome, MicroBiome, Poi, Wonder, SeaCave, Town, Ore, Structure }; // Structure (D-T10): biome = structure index
     Kind kind = Kind::Biome;
     int biome = -1;      // Biome, MicroBiome: surface biome index; Wonder, SeaCave, Ore: its kind
     std::string name;    // biome name or POI kind (console)

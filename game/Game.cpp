@@ -1652,6 +1652,9 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
                  [gen, vs](float* out, dvec2 corner, int n, float spacing) {
                      gen->seaDepths(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
                  },
+                 [gen, vs](u8* out, dvec2 corner, int n, float spacing) {
+                     gen->seaWalls(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
+                 },
                  [this](std::function<void()> job) { jobs_->submit(0.0f, std::move(job), "Brandung"); });
 
     // Hot days (D-W38).

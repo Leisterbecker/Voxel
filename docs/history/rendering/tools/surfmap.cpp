@@ -19,8 +19,8 @@ int main(int argc, char** argv) {
     for (int a = 1; a + 2 < argc; a += 3) {
         Surf s; s.params.load(L("weather.json")["surf"]);
         auto t0 = std::chrono::steady_clock::now();
-        s.update(dvec2(atof(argv[a]), atof(argv[a + 1])), WIND, [&](float* o, dvec2 c, int n, float sp) { auto q = std::chrono::steady_clock::now(); gen.seaDepths(o, std::llround(c.x / vs), std::llround(c.y / vs), n, (int)std::lround(sp / vs)); fprintf(stderr, "depths n %d: %.0f ms\n", n, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - q).count()); }, [](auto f) { f(); });
-        s.update(dvec2(atof(argv[a]), atof(argv[a + 1])), WIND, {}, [](auto f) { f(); });
+        s.update(dvec2(atof(argv[a]), atof(argv[a + 1])), WIND, [&](float* o, dvec2 c, int n, float sp) { auto q = std::chrono::steady_clock::now(); gen.seaDepths(o, std::llround(c.x / vs), std::llround(c.y / vs), n, (int)std::lround(sp / vs)); fprintf(stderr, "depths n %d: %.0f ms\n", n, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - q).count()); }, [&](u8* o, dvec2 c, int n, float sp) { gen.seaWalls(o, std::llround(c.x / vs), std::llround(c.y / vs), n, (int)std::lround(sp / vs)); }, [](auto f) { f(); });
+        s.update(dvec2(atof(argv[a]), atof(argv[a + 1])), WIND, {}, {}, [](auto f) { f(); });
         printf("%.0f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         auto m = s.map();
         if (!m) { puts("no surf"); continue; }
