@@ -229,7 +229,7 @@ struct CaveForm {
     enum class Type : u8 {
         None, Canyon, LavaTube, Shaft, Cavern, Maze, Bedding, Terraces, Helix, Keyhole, Cathedral, Bubbles, Needles,
         Collapse, Fissures, Hidden, Gallery, Spiral, // the last two link other forms
-        RootHall, LakeHall // of a wonder (D-H18, D-H19)
+        RootHall, LakeHall, ForgeHall // of a wonder (D-H18, D-H19, D-H33)
     } type = Type::None;
     const std::string* label = nullptr;
     dvec3 origin{0.0};            // middle of the floor (links: one end)
@@ -368,7 +368,7 @@ struct PlaceGrowth { // per underground biome: how it takes a place back
 // Trails to the wonders (D-H30), mines, catacombs and smugglers (D-H31), CaveTrails.cpp: signs along the ways that lead
 // there. Lengths in voxels.
 struct CaveTrails {
-    enum Goal : u8 { MINE = 4, CATACOMB, SMUGGLERS, SHRINE, GOALS }; // after the first four kinds of Wonder
+    enum Goal : u8 { MINE = 4, CATACOMB, SMUGGLERS, SHRINE, FORGE, GOALS }; // after the first four kinds of Wonder
     struct Sign {
         std::vector<int> structures;  // one per style of the wonder
         float weight = 1.0f;
@@ -1536,6 +1536,8 @@ private:
     std::unique_ptr<WonderSite> buildRootHeart(i64 cellX, i64 cellZ) const;
     std::unique_ptr<WonderSite> buildMirrorLake(i64 cellX, i64 cellZ) const;
     std::unique_ptr<WonderSite> buildTitanHand(i64 cellX, i64 cellZ) const;
+    std::unique_ptr<WonderSite> buildForge(i64 cellX, i64 cellZ) const;
+    const Wonder* forgeOf(i64 cellX, i64 cellZ) const; // in the lava belt, below the wonder of the cell
     bool wonderGround(const Wonder& w, int& biome) const;
     // Portal shrines in the caves (CaveShrines.cpp, D-H32).
     struct CaveShrineCell {

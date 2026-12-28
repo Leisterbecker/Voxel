@@ -233,6 +233,21 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         f.rock(std::min({-low, q.y + SLAB, 50.0f - room}));
         break;
     }
+    case T::ForgeHall: { // the same with a level floor and a basin for lava on one side (D-H33)
+        const float d = len2(q.x, q.z), R = hallRadius(c, std::atan2(q.z, q.x)), e = std::sqrt(sq(sq(d / R)) + sq(std::max(q.y, 0.0f) / h));
+        float past = NONE;
+        const float floor = forgeFloor(c, q, past);
+        f.open(std::min(roughen((1.0f - e) * std::min(R, h), 1.3f, q, s), q.y - floor));
+        f.bank = std::min({floor - q.y, q.y + ForgePlan::DEEP + 14.0f - ForgePlan::LEVEL, R + 10.0f - d}), f.rock(f.bank);
+        const float start = 0.8f * a, end = len2(static_cast<float>(c.port.x - c.origin.x), static_cast<float>(c.port.z - c.origin.z));
+        const float bend = 9.0f * std::sin((std::abs(q.x) - a) * 0.03f) * glm::smoothstep(a, a + 40.0f, std::abs(q.x)) * glm::smoothstep(end, end - 40.0f, std::abs(q.x));
+        const float side = q.z - bend, low = q.y - glm::smoothstep(0.92f * a, 1.05f * a, d) * ground(q, 4.0f, s);
+        f.open(std::min(roughen(std::min(29.0f - len2(side, 0.95f * std::max(q.y - 14.0f, 0.0f)), std::min(std::abs(q.x) - start, end - std::abs(q.x))), 0.7f, q, s + 4), low));
+        f.rock(std::min({-low, q.y + SLAB, 42.0f - std::abs(side), std::abs(q.x) - start, end + 20.0f - std::abs(q.x)}));
+        f.open(std::min(roughen(38.0f - glm::length(vec3(std::abs(q.x) - end, 1.2f * std::max(q.y - 4.0f, 0.0f), q.z)), 0.6f, q, s + 5), low));
+        f.rock(std::min({-low, q.y + SLAB, 50.0f - len2(std::abs(q.x) - end, q.z)}));
+        break;
+    }
     case T::Maze: { // storeys of passages along the edges of irregular cells; storeys touch where their floors swing
         const float d = len2(q.x, q.z), rim = a - d + 14.0f * valueNoise3(vec3(q.x, 0.0f, q.z) * 0.03f, s);
         if (rim < -20.0f) break;

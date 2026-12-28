@@ -1,0 +1,19 @@
+{
+  "//": "Zwergenschmieden am Lavasee (D-H33) in drei Baustilen; mit scenes/headless_caves.json.",
+  "shots": [
+    {"fly": true, "hour": 12, "look": [170.2, 5.9], "name": "hammerschlund_eingang", "pos": [-2494.0, 4.5, -1058.0]},
+    {"fly": true, "hour": 12, "look": [81.7, 24.7], "name": "hammerschlund_gesicht", "pos": [-2479.6, 4.5, -1011.6]},
+    {"fly": true, "hour": 12, "look": [125.2, 27.5], "name": "hammerschlund_mund", "pos": [-2467.4, 5.3, -1021.2]},
+    {"fly": true, "hour": 12, "look": [117.8, 4.3], "name": "hammerschlund_esse", "pos": [-2481.6, 4.6, -1000.0]},
+    {"fly": true, "hour": 12, "look": [131.4, 17.8], "name": "hammerschlund_amboss", "pos": [-2502.0, 5.3, -1022.0]},
+    {"fly": true, "hour": 12, "look": [-153.2, 7.3], "name": "hammerschlund_kai", "pos": [-2502.0, 4.8, -1021.0]},
+    {"fly": true, "hour": 12, "look": [-150.1, 18.6], "name": "hammerschlund_waechter", "pos": [-2494.6, 4.2, -985.0]},
+    {"fly": true, "hour": 12, "look": [141.1, -30.3], "name": "hammerschlund_oben", "pos": [-2513.6, 29.8, -1048.0]},
+    {"fly": true, "hour": 12, "look": [170.2, 5.9], "name": "stahlschlund_eingang", "pos": [1891.2, -98.0, 2560.7]},
+    {"fly": true, "hour": 12, "look": [81.7, 24.7], "name": "stahlschlund_gesicht", "pos": [1905.6, -98.0, 2607.1]},
+    {"fly": true, "hour": 12, "look": [131.4, 17.8], "name": "stahlschlund_amboss", "pos": [1883.2, -97.1, 2596.7]},
+    {"fly": true, "hour": 12, "look": [170.2, 5.9], "name": "funkenhort_eingang", "pos": [-943.5, -154.4, -2501.0]},
+    {"fly": true, "hour": 12, "look": [81.7, 24.7], "name": "funkenhort_gesicht", "pos": [-929.1, -154.4, -2454.6]},
+    {"fly": true, "hour": 12, "look": [131.4, 17.8], "name": "funkenhort_amboss", "pos": [-951.5, -153.5, -2465.0]}
+  ]
+}
