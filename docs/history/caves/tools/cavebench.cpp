@@ -26,6 +26,7 @@ int main(int argc, char** argv) {
     if (without.find("forms") != std::string::npos) caves.erase("forms");
     if (without.find("trails") != std::string::npos) caves.erase("trails");
     if (without.find("shrines") != std::string::npos) caves.erase("shrines");
+    if (without.find("forge") != std::string::npos) caves["wonders"].erase("forge");
     if (without.find("wonders") != std::string::npos) caves.erase("wonders");
     if (without.find("states") != std::string::npos) { // every small place as it was left (D-H29)
         for (auto& [name, s] : caves["places"]["states"].items()) if (s.is_object() && s.contains("weight")) s["weight"] = name == "left" ? 1.0 : 0.0;
@@ -44,6 +45,8 @@ int main(int argc, char** argv) {
     if (land) places = {{29024, -13041}, {29034, -13071}};
     const bool hall = argc > 1 && std::string(argv[1]).find("hall") != std::string::npos; // the portal shrine near the start (D-H32); "hall,shrines" = the same place without it
     if (hall) places = {{2624, 2225}};
+    const bool smith = argc > 1 && std::string(argv[1]).find("smith") != std::string::npos; // a dwarven forge (D-H33); "smith,forge" = the same place without it
+    if (smith) places = {{-2494, -1015}};
     for (auto p : places) gen.surfaceAt(p.x / vs, p.y / vs);
     double best = 1e30;
     for (int run = 0; run < 5; ++run) {
@@ -54,10 +57,10 @@ int main(int argc, char** argv) {
             for (int lvl = 0; lvl < 2; ++lvl) {
                 const i64 cs = 32 << lvl, n = (lvl == 0 ? 8 : 4) / (deep ? 2 : 1);
                 const i64 cx = i64(p.x / vs) / cs, cz = i64(p.y / vs) / cs;
-                const i64 y0 = i64((s.height - (deep ? 3900 : hall ? 900 : land ? 40 : 400)) / cs), y1 = i64((s.height - (deep ? 2300 : hall ? 550 : land ? -40 : 50)) / cs);
+                const i64 y0 = i64((s.height - (deep ? 3900 : hall ? 900 : smith ? 4750 : land ? 40 : 400)) / cs), y1 = i64((s.height - (deep ? 2300 : hall ? 550 : smith ? 4250 : land ? -40 : 50)) / cs);
                 for (int z = 0; z < n; ++z) fs.push_back(std::async(std::launch::async, [&, z, lvl, n, cx, cz, y0, y1, run] {
                     for (int x = 0; x < n; ++x) for (i64 y = y0; y <= y1; ++y)
-                        gen.generate(lvl, i64vec3(cx - n / 2 + x + (hall ? 0 : run * 16), y, cz - n / 2 + z));
+                        gen.generate(lvl, i64vec3(cx - n / 2 + x + (hall || smith ? 0 : run * 16), y, cz - n / 2 + z));
                 }));
             }
         }

@@ -345,6 +345,12 @@ private:
         u32 flags = 0;          // of the water at the surface (MAT_FREEZES / MAT_FLOWS)
         float iceLight = 1.0f;  // share of the daylight coming through its ice and snow (D-R23)
     } waterView_;
+    struct {
+        dvec3 at{1e18};
+        std::vector<WorldGenerator::BlueHole> near;
+    } shaft_;
+    float shaftShade_ = 1.0f; // how much the walls of a blue hole darken the water in it (D-R34), 0 = off
+    void writeShaft(FrameUniforms& u, i64vec3 origin, const dvec3& eye);
     Bubbles bubbles_; // air bubbles under water (D-R23)
     Bubbles::Frame bubbleFrame(const dvec3& eye, float time) const;
     float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off

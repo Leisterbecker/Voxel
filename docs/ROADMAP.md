@@ -73,6 +73,7 @@
 - [x] Portalschreine: Live-Ansicht des Ziels als Voxel, auch in Höhlen (D-R26)
 - [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
+- [x] Licht im Schacht blauer Löcher nach dem Öffnungswinkel der Mündung (D-R34)
 - [x] Brandung an Riffen und Stränden: Dünung biegt sich zum Flachen, bricht, rollt als Walze weiter; Gischt, Sturm (D-R33)
 - [ ] Brandung: Klang (sound), Wellen heben und schieben Schwimmer (player)
 - [x] Büsche: durchlaufen, Blätter weichen aus und federn nach; Wind auch für Brombeere, Ginster, Palmen, Bambus … (D-R32)
@@ -290,7 +291,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Große Ruinen: Kloster mit Kreuzgang, Aquädukte, zerbrochene Brücken (D-G40)
     - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
     - [x] Kastelle und Kleinkastelle am Grenzwall (D-G55)
-    - [ ] Versunkene Stadtmauer
+    - [x] Versunkene Hafenstädte mit Stadtmauer (D-G56)
     - [x] Inselberge: Granitkuppeln, Sandsteinmonolithe, Blockburgen, Walrücken in den Ebenen warmer Länder (D-G54)
     - [ ] Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
@@ -440,6 +441,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
       Zielen und Steinen, lose Steine aufheben, Kompass im Inventar, Reise mit Blende und Nachladen; Platzhalter `shrine test`
 - [x] Portalschreine: echte Schreine und Steinfundorte an Land (D-G39) und unter Wasser (D-U9) über `ShrineSource`
 - [x] Portalschreine: Hallen mit Schrein im Gangnetz, Steinfundorte in Höhlen (D-H32)
+- [x] Zwergenschmiede am Lavasee: fünftes Wunder, im Lavagürtel (D-H33)
 - [ ] Portalschreine: Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
 - [ ] Leitern bauen, Kletteranimation
@@ -513,7 +515,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Seegraswiesen als eigener Charakter auf Sand- und Mischgrund, Zostera und Neptungras (D-U27)
 - [x] Maërl-Grund (Rotalgenkies) als zweite Auflage auf Sand- und Mischgrund (D-U28)
 - [x] Schwammgärten am Kontinentalhang (D-U29)
-- [x] Methanquellen mit Bakterienmatten, Röhrenwürmern und Muscheln (D-U30); Gasblasen darüber wären rendering
+- [x] Methanquellen mit Bakterienmatten, Röhrenwürmern und Muscheln (D-U30); Gasaustritte `seepVentsNear` für die Blasen (D-U31), Blasen selbst: rendering
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
-- [ ] Andere Bereiche: Höhlen unter den blauen Löchern (caves), Licht im Schacht (rendering), Sandinseln
+- [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

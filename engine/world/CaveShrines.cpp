@@ -317,6 +317,7 @@ void WorldGenerator::caveStonesNear(dvec3 center, double radius, std::vector<Por
         case Wonder::Kind::RootHeart: at = rootHeartSpot(*w, 0.93f); break;              // just before the door
         case Wonder::Kind::MirrorLake: at = mirrorLakeStone(*w); break;                  // between the roots of the tree
         case Wonder::Kind::TitanHand: at = titanHandSpot(*w, 1.0f); break;               // in the garden
+        case Wonder::Kind::Forge: at = forgeStone(*w); break;                            // beside the great anvil
         }
         known(hashCombine(w->seed, 0x570E) | 1, [&] { return PortalStone{0, at, caveStoneTarget(at, false)}; });
     }

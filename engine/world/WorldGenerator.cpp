@@ -723,6 +723,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     // Points of interest.
     if (wg.contains("shrines")) loadPortalShrines(wg["shrines"]);
     if (wg.contains("borderWall")) loadBorderWall(wg["borderWall"]);
+    if (wg.contains("sunkenTowns")) loadSunkenTowns(wg["sunkenTowns"]);
     u64 poiSalt = 0; // places without a seed of their own count up (D-G55)
     if (wg.contains("pointsOfInterest"))
         for (const auto& p : wg["pointsOfInterest"]) {
@@ -2766,6 +2767,11 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
         if (col->wall) col->maxWater = std::max(col->maxWater, *std::max_element(std::begin(col->wall->top), std::end(col->wall->top)));
         if (level <= 2) wallRubble(col->placements, x0, z0, static_cast<i64>(N) * step);
     }
+    if (towns_.on) { // D-G56
+        col->town = townColumn(level, x0, z0, col->height);
+        if (col->town) col->maxWater = std::max(col->maxWater, col->town->top);
+        if (level <= 3) townFinds(col->placements, x0, z0, static_cast<i64>(N) * step);
+    }
     collectPlacements(*col, level, x0, z0, static_cast<i64>(N) * step);
     return col;
 }
@@ -2783,6 +2789,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
         if (planet_) padsNear(ax, az, bx, bz, pads), poiPathsNear(ax, az, bx, bz, paths);
     }
     const bool wallNear = wallLine(dvec2(static_cast<double>(x0) + 0.5 * extent, static_cast<double>(z0) + 0.5 * extent), 0.72 * extent + 40.0 / voxelSize_).near; // D-G41
+    const double townRim = 40.0 / voxelSize_;
+    const bool town = townNear(static_cast<double>(x0) - townRim, static_cast<double>(z0) - townRim, static_cast<double>(x0 + extent) + townRim, static_cast<double>(z0 + extent) + townRim) != nullptr; // D-G56
     // Giants (D-G31) come first: the trees of the other canopy layers keep clear of their boles. They are collected in
     // a wider range than their own crowns need, so that every chunk makes the same decision.
     std::vector<int> layerOrder;
@@ -2981,6 +2989,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 if (blockedByPlace(reservedHere, layer.role, x, z)) continue;
                 if (!paths.empty() && poiPathDistance(paths, x, z) < (layer.role == 1 ? 2.2f : 1.2f) / voxelSize_) continue;
                 if (wallNear && wallBlocks(layer.role, dvec2(x, z))) continue;
+                if (town && townBlocks(layer.role, dvec2(x, z))) continue;
                 if (layer.keepClear > 0.0) boles.push_back({x, z, layer.keepClear});
                 else if (layer.role == 1 && insideCircles(boles, x, z)) continue;
                 Placement p;
@@ -3497,6 +3506,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     }
 
     if (col->wall) drawBorderWall(ws, *col->wall, *col, level, origin); // D-G41
+    if (col->town) drawTown(ws, *col->town, *col, level, origin);       // D-G56
 
     // Grass blades and flowers on top of the surface (levels 0 and 1).
     if (level <= 1) {

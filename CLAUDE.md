@@ -50,6 +50,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Testszene `scenes/root_heart.json`; Spiegelsee `MirrorLake.cpp`, `wonders.mirrorLake`, `find mirror_lake`, D-H19, Testszene `scenes/mirror_lake.json`; Titanenhand `TitanHand.cpp`,
                  `wonders.titanHand`, `find titan_hand`, D-H20, Testszene `scenes/titan_hand.json`; Spurenketten durch das Gangnetz zu jedem Wunder
                  `CaveTrails.cpp`, Modelle `TrailModels.cpp`, `trails`, D-H30, auch zu Bergwerken, Katakomben und an Land zu Schmugglern D-H31, Werkzeug `docs/history/caves/tools/trailcheck.cpp`, Testszenen `scenes/trails.json`, `scenes/trails_places.json`;
+                 Zwergenschmiede am Lavasee `DwarfForge.cpp`, `wonders.forge`, `find dwarf_forge`, Werkzeuge `docs/history/caves/tools/forgeview.cpp`, `forgecheck.cpp`, D-H33, Testszene `scenes/dwarf_forge.json` mit `scenes/headless_caves.json`;
                  Portalschreine in Höhlen `CaveShrines.cpp`, `caves.json` → `shrines`, `caveShrinesNear`, `find cave_shrine`, Werkzeug `docs/history/caves/tools/shrinecheck.cpp`, D-H32, Testszene `scenes/cave_shrines.json` mit `scenes/headless_mines.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
                  Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), SeaCaves (Höhlen des Meeres: hinter blauen Löchern, in Klippen, unter dem Meeresgrund, `seaCaves`,
                  `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), Ores (Erzvorkommen: Gänge und Flöze, an Höhlen- und Felswänden mit eigener 3D-Form je Sorte, `ores`, `oresNear`, `find ore_coal|ore_copper|ore_tin|ore_iron|ore_lead|ore_sulfur|ore_silver|ore_gold|ore_tungsten|ore_obsidian|ore_mithril`, Werkzeug `docs/history/caves/tools/orefind.cpp`,
@@ -210,6 +211,8 @@ assets/          JSON-Daten (siehe README)
   Grenzwall (D-G41, `BorderWall.cpp`, `worldgen.json` → `borderWall`): Nulllinie eines weiten Rauschens, im Spaltendurchlauf gezeichnet (`WallColumn`),
   Türme und Tore als POI mit `seek` `wall`. Verlauf: `tools/borderwall.cpp`, Szene `scenes/border_wall.json`.
   Kastelle (D-G55, `FortModels.cpp`, `seekFort`): `joint` = halbe Modellgröße, dort endet der Wall. Neue Orte mitten in `pointsOfInterest` brauchen `salt`, sonst würfeln alle dahinter neu. Szene `scenes/forts.json`.
+* **Versunkene Hafenstädte** (D-G56, `engine/world/SunkenTown.cpp`, `worldgen.json` → `sunkenTowns`): Plan je Spalte (`townPlan`, `TownColumn`), kein Modell; `sunkenTownsNear`, `find sunken_town`,
+  Werkzeug `docs/history/worldgen/tools/sunkentowns.cpp` (Liste, Stadtpläne), Szene `scenes/sunken_towns.json`.
 * **Naturmonumente und Märchenorte** (D-G37, `engine/world/MonumentModels.cpp`): heiße Quellen, versteinerter Wald, Blitzeiche, schlafender Riese,
   Riesenthron, Hexenhaus, Drachengerippe; `center` = Struktur in der Feldmitte. Szene `scenes/monuments.json`.
 * **Portalschreine an Land** (D-G39, `engine/world/PortalShrines.cpp`, `ShrineModels.cpp`, `worldgen.json` → `shrines`): Plan aus der Planetenkarte (Zellen 200 km,
@@ -299,7 +302,7 @@ assets/          JSON-Daten (siehe README)
 * Büsche weichen Körpern aus (D-R32): Laub höchstens 2 m über Boden ist durchlässig (`World::isBrush`, bremst und raschelt; `blocks` statt `isSolid`
   für Kollision nehmen), `brushPush`/`brushGap` in trace.glsl öffnen eine Lücke um die Körper (`A.pushers`, `pusherVel.z` = Höhe, `.w` = am Boden). Szene `scenes/bushes.json`.
 * Brandung (D-R33, `engine/world/Surf.*`, `shaders/surf.glsl`, `surfspray.glsl`, `weather.json` → `surf`): Karte (Binding 38) mit Ankunftszeit, Höhe und Schaum der Kämme aus der
-  Meerestiefe (`seaDepths`); Kämme als Höhenfeld im Primärstrahl, Schaum in `waterFace`. `waves.surf` (0 = aus), `waves.swell`, Befehl `waves`, Szene `scenes/surf.json`.
+  Meerestiefe (`seaDepths`); Kämme als Höhenfeld im Primärstrahl, Schaum in `waterFace`. Mauern im Meer (`seaWalls`, `surf.walls`, D-G56) halten sie auf; `waves.surf` (0 = aus), `waves.swell`, Befehl `waves`, Szene `scenes/surf.json`.
 * Schnee als Höhenfeld (D-R6, `shaders/snow.glsl`): Säulen je Ebene-0-Spalte über dem ersten festen Nicht-Pflanzen-
   Voxel, Höhe aus `snowDepthAt` (Spuren sind Rinnen); Bodenkarte, Oberfläche, Maxima in Bindings 28–30, nur bei
   Schnee aktiv (`snow_surface.comp`, `snow_max.comp` im Slot „sky“), Schnitt im Primärstrahl vor dem Voxeltreffer;
@@ -317,6 +320,8 @@ assets/          JSON-Daten (siehe README)
   Sonnenlicht im Wasser mit Schatten in `volumetric.comp` (`sunInWater`), `renderer.waterFx.shafts`.
   Blasen und Eis von unten (D-R23, `game/Bubbles.*`, `shaders/bubbles.glsl`, `iceFromBelow`): Säulen als Uniforms, jede Blase eine
   Funktion der Zeit; `U.bubbleInfo.z` = Tageslicht durch das Eis über der Kamera; Befehl `bubbles`, `renderer.waterFx.bubbles`, Szene `scenes/diving.json`.
+  Blaue Löcher (D-R34, `Game::writeShaft`, `shaftDaylight`): Das Streulicht im Schacht sinkt mit dem Öffnungswinkel; wer `waterInscatter`/`waterFog` nicht ab der Kamera
+  rechnet, setzt vorher `gWaterFrom`. `renderer.waterFx.shaftShade 0` = aus, Szene `scenes/blue_holes.json`.
 * Portalblick (D-R24, `engine/world/FarView.*`, `shaders/portal.glsl`, `game/PortalView.cpp`): Gelände am Ziel des nächsten Schreins als
   Höhenfeld (Binding 34), Fenster im Primärstrahl, Warp der Reise in `taa.comp` (`portalwarp.glsl`); Befehl `portal x y z [richtung]`,
   `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`. Ziel im Frost: Reif am Rahmen (`portalFrostAt`), Flocken und

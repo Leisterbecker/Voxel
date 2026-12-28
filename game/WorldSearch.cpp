@@ -17,6 +17,7 @@ constexpr double SAMPLE_M = 8.0;   // raster; micro-biome patches are 50-100 m w
 constexpr double DRY_MARGIN_M = 0.1;
 // Structures (D-T10): placements come from generator columns, which cost far more per area than map samples.
 constexpr double STRUCTURE_TILE_M = 64.0, SMALL_STRUCTURE_TILE_M = 32.0, STRUCTURE_MAX_RADIUS_M = 400.0;
+constexpr double TOWN_TILE_M = 12000.0, TOWN_RADIUS_M = 400000.0; // drowned towns (D-G56) are rare and cheap to ask for
 constexpr double ORE_TILE_M = 160.0, ORE_MAX_RADIUS_M = 2400.0;
 
 std::string lowerAscii(std::string s) {
@@ -43,6 +44,7 @@ std::vector<SearchTarget> searchTargets(const WorldGenerator& gen) {
     for (size_t i = 0; i < wonders.size(); ++i) out.push_back({SearchTarget::Kind::Wonder, static_cast<int>(i), wonders[i].first, wonders[i].second, {}});
     const auto seaCaves = gen.seaCaveKinds(); // D-H23
     for (size_t i = 0; i < seaCaves.size(); ++i) out.push_back({SearchTarget::Kind::SeaCave, static_cast<int>(i), seaCaves[i].first, seaCaves[i].second, {}});
+    if (const std::string town = gen.sunkenTownLabel(); !town.empty()) out.push_back({SearchTarget::Kind::Town, 0, "sunken_town", town, {}}); // D-G56
     const auto ores = gen.oreKinds(); // D-H25
     for (size_t i = 0; i < ores.size(); ++i) out.push_back({SearchTarget::Kind::Ore, static_cast<int>(i), ores[i].first, ores[i].second, {}});
     const StructureLibrary& lib = gen.structureLibrary();
@@ -91,6 +93,10 @@ void WorldSearch::start(const WorldGenerator& gen, const SearchTarget& target, d
         structureLevel_ = m.size().y * vs < 1.5 ? 0 : 1;
         tileVox_ = std::max<i64>(1, std::llround((structureLevel_ == 0 ? SMALL_STRUCTURE_TILE_M : STRUCTURE_TILE_M) / vs));
         maxRadiusM_ = std::min(maxRadiusM_, STRUCTURE_MAX_RADIUS_M);
+    }
+    if (target.kind == SearchTarget::Kind::Town) {
+        tileVox_ = std::max<i64>(1, std::llround(TOWN_TILE_M / vs));
+        maxRadiusM_ = std::max(maxRadiusM_, TOWN_RADIUS_M);
     }
     if (target.kind == SearchTarget::Kind::Ore) { // deposits (D-H25) are small, and there are many of them
         tileVox_ = std::max<i64>(1, std::llround(ORE_TILE_M / vs));
@@ -211,6 +217,25 @@ void WorldSearch::submitRing() {
                                 if ((hideout ? !w.cave->hideout : static_cast<int>(w.cave->kind) != kind) || w.cave->origin.x < x0 || w.cave->origin.x >= x0 + size || w.cave->origin.z < z0 || w.cave->origin.z >= z0 + size) continue;
                                 const dvec2 d(w.cave->origin.x - from.x, w.cave->origin.z - from.z);
                                 if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, hideout ? w.hideout : w.entry, hideout ? g->seaCaveKinds()[4].second : w.label};
+                            }
+                            std::lock_guard lock(sh->mutex);
+                            if (best.d2 < sh->dry.d2) sh->dry = best;
+                        }
+                        sh->pending--;
+                    },
+                    "Suche");
+                continue;
+            }
+            if (target_.kind == SearchTarget::Kind::Town) {
+                jobs_.submit(
+                    -1.0f,
+                    [sh = shared_, g = gen_, x0, z0, size = tileVox_, from = from_] {
+                        if (!sh->cancelled) {
+                            VOX_PROFILE_SCOPE("Suche: Staedte-Kachel");
+                            Best best;
+                            for (const auto& t : g->sunkenTownsNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + size), static_cast<double>(z0 + size))) {
+                                const dvec2 d(t.position.x - from.x, t.position.z - from.z);
+                                if (const double d2 = glm::dot(d, d); d2 < best.d2) best = {d2, dvec3(t.position.x, g->surfaceAt(t.position.x, t.position.z).height, t.position.z), t.label};
                             }
                             std::lock_guard lock(sh->mutex);
                             if (best.d2 < sh->dry.d2) sh->dry = best;

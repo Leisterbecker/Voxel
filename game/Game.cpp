@@ -237,6 +237,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
         caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
+        shaftShade_ = wf->value("shaftShade", shaftShade_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -565,6 +566,27 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     w.iceLight = moved > 100.0 || dt <= 0.0f ? through : glm::mix(w.iceLight, through, 1.0f - std::exp(-dt / 0.5f));
 }
 
+// The nearest blue hole (D-R34): the water in its shaft gets less light the deeper it lies below the rim. Fades in with the
+// distance, for whoever comes along above the sea.
+void Game::writeShaft(FrameUniforms& u, i64vec3 origin, const dvec3& eye) {
+    if (!generator_) return;
+    constexpr double REACH = 700.0;
+    if (glm::length(dvec2(eye.x - shaft_.at.x, eye.z - shaft_.at.z)) * voxelSize_ > 25.0) {
+        shaft_.at = eye;
+        shaft_.near.clear();
+        generator_->blueHolesNear(dvec2(eye.x, eye.z), REACH / voxelSize_, shaft_.near);
+    }
+    const WorldGenerator::BlueHole* best = nullptr;
+    double least = REACH;
+    for (const auto& h : shaft_.near) {
+        const double d = (glm::length(dvec2(eye.x - h.center.x, eye.z - h.center.z)) - h.radius) * voxelSize_;
+        if (d < least) best = &h, least = d;
+    }
+    if (!best) return;
+    u.shaft = vec4(vec3(best->center - dvec3(origin)), best->radius * voxelSize_);
+    u.shaftLook.x = shaftShade_ * (1.0f - glm::smoothstep(450.0f, 650.0f, static_cast<float>(least)));
+}
+
 // What the bubbles need to know of the player and the water (D-R23).
 Bubbles::Frame Game::bubbleFrame(const dvec3& eye, float time) const {
     Bubbles::Frame f;
@@ -698,6 +720,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         bubbles_.update(bubbleFrame(eye, time));
         bubbles_.write(u, origin);
     }
+    writeShaft(u, origin, eye); // D-R34
     writePortal(u, origin); // D-R24
     u.bubbleInfo.y = static_cast<float>(waterView_.flags);
     u.bubbleInfo.w = caveGlimmer_;
@@ -1655,6 +1678,9 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     surf_.update(p, std::max(glm::length(sky_.wind().mean()), hurricaneShape_.swell), // the swell runs ahead of a hurricane (D-W54)
                  [gen, vs](float* out, dvec2 corner, int n, float spacing) {
                      gen->seaDepths(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
+                 },
+                 [gen, vs](u8* out, dvec2 corner, int n, float spacing) {
+                     gen->seaWalls(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
                  },
                  [this](std::function<void()> job) { jobs_->submit(0.0f, std::move(job), "Brandung"); });
 

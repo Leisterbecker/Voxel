@@ -543,7 +543,7 @@
     ]
   },
   "wonders": {
-    "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben. rootHeart = Wurzelherz (D-H18): share = Anteil der Zellen ohne Bruecke, depth = Hallenboden m unter der Oberflaeche, radius = der Halle (m), styles = Rinde, Holz, Moos und Leuchtsaft. mirrorLake = Spiegelsee (D-H19): share = Anteil der Zellen ohne Bruecke und Wurzelherz, depth = Ufer m unter der Oberflaeche, radius und height = der Halle (m), styles = Wasser, Ufer, Grund, Insel, Trittsteine und Baum. titanHand = Titanenhand (D-H20): share = Anteil der Zellen ohne die anderen drei, depth = Hallenboden m unter der Oberflaeche, radius und height = der Halle (m), styles = Stein, Naegel, Ring, Treppe und Garten.",
+    "//": "Wunder (D-H17): hoechstens eines je Zelle cellSize m (chance). bridge = Zwergenbruecke: depth = Bruecke m unter der Oberflaeche, gap = Breite der Schlucht, length = ihre Laenge, below = Tiefe unter der Bruecke (m), damaged = Anteil mit ausgebrochenem Rand und kopflosem Waechter, sky = Anteil mit leuchtendem Himmel ueber der Schlucht (forms.skies). styles = Baumaterial, names = Vor- und Nachsilben. rootHeart = Wurzelherz (D-H18): share = Anteil der Zellen ohne Bruecke, depth = Hallenboden m unter der Oberflaeche, radius = der Halle (m), styles = Rinde, Holz, Moos und Leuchtsaft. mirrorLake = Spiegelsee (D-H19): share = Anteil der Zellen ohne Bruecke und Wurzelherz, depth = Ufer m unter der Oberflaeche, radius und height = der Halle (m), styles = Wasser, Ufer, Grund, Insel, Trittsteine und Baum. titanHand = Titanenhand (D-H20): share = Anteil der Zellen ohne die anderen drei, depth = Hallenboden m unter der Oberflaeche, radius und height = der Halle (m), styles = Stein, Naegel, Ring, Treppe und Garten. forge = Zwergenschmiede (D-H33): eigene Ebene im Lavaguertel, share = Anteil aller Zellen, roof = geringste Tiefe der Hallendecke (m), radius und height = der Halle (m), styles = Mauerwerk wie bei bridge, dazu Lava, Glut, Metall, Schlacke; bars = Barren.",
     "cellSize": 1500,
     "chance": 0.6,
     "bridge": {
@@ -592,6 +592,17 @@
         ["Still", "Silber", "Stern", "Mond", "Schweig", "Perl", "Glas", "Traum", "Nacht", "Licht", "Schleier", "Winter", "Weiß", "Tau", "Schwanen", "Himmels"],
         ["wasser", "grund", "auge", "schale", "ruh", "weiher", "glanz", "blick", "tiefe", "born", "schein", "rast", "hain", "flut"]
       ]
+    },
+    "forge": {
+      "label": "Zwergenschmiede",
+      "share": 0.35, "roof": 130, "radius": [48, 52], "height": [38, 43],
+      "styles": [
+        {"weight": 1.0, "wall": "stone_brick_dark", "wallDark": "basalt_grey", "trim": "granite_light", "paving": "slate", "statue": "statue_stone", "armour": "iron_dark", "metal": "bronze_green", "gold": "ore_gold", "lamp": "lantern_glow", "rune": "ember_crystal", "beard": "slate_dark", "lava": "lava", "fall": "lava_fall", "shore": "basalt", "magma": "magma_rock", "ember": "ember_crystal", "heat": "smoker_glow", "iron": "iron_dark", "steel": "ore_tungsten_edge", "edge": "ore_silver", "coal": "charcoal", "ash": "ash", "slag": "lava_black", "slagRed": "cinder_red", "wood": "wood_sunken", "leather": "willow_bark_dark", "water": "water_warm", "bars": ["ore_iron_dark", "ore_gold", "ore_mithril"]},
+        {"weight": 0.8, "wall": "basalt_grey", "wallDark": "basalt", "trim": "slate", "paving": "slate_dark", "statue": "granite_light", "armour": "iron_dark", "metal": "iron_rust", "gold": "ore_gold", "lamp": "lantern_glow", "rune": "portal_rune", "beard": "basalt", "lava": "lava", "fall": "lava_fall", "shore": "basalt", "magma": "magma_rock", "ember": "ember_crystal", "heat": "smoker_glow", "iron": "iron_dark", "steel": "ore_tungsten_edge", "edge": "ore_silver", "coal": "charcoal", "ash": "ash", "slag": "lava_black", "slagRed": "cinder_red", "wood": "wood_sunken", "leather": "willow_bark_dark", "water": "water_warm", "bars": ["ore_iron_dark", "ore_silver", "ore_mithril"]},
+        {"weight": 0.6, "wall": "granite_dark", "wallDark": "obsidian", "trim": "ash_rock", "paving": "basalt_grey", "statue": "ash_rock", "armour": "iron_dark", "metal": "ore_gold", "gold": "ore_gold", "lamp": "lantern_glow", "rune": "sky_crystal_gold", "beard": "obsidian_sheen", "lava": "lava", "fall": "lava_fall", "shore": "basalt", "magma": "magma_rock", "ember": "ember_crystal", "heat": "smoker_glow", "iron": "iron_dark", "steel": "ore_mithril_dark", "edge": "ore_mithril", "coal": "charcoal", "ash": "ash", "slag": "lava_black", "slagRed": "cinder_red", "wood": "wood_sunken", "leather": "willow_bark_dark", "water": "water_warm", "bars": ["ore_copper_dark", "ore_gold", "ore_tungsten"]}
+      ],
+      "names": [["Glut", "Hammer", "Erz", "Funken", "Eisen", "Amboss", "Stahl", "Feuer", "Esse", "Runen", "Schlacken", "Kohlen"],
+                ["heim", "grund", "hall", "schlund", "tiefe", "hort", "wacht", "born", "bart", "faust", "schlag", "ruh"]]
     },
     "titanHand": {
       "label": "Titanenhand",
@@ -667,7 +678,11 @@
       "shrine": { "label": "Spur zum Portalschrein", "styles": ["stone", "crystal", "root", "basalt", "ice"], "signs": [
         { "structure": "trail_rune_#", "weight": 1.0, "near": [1.2, 0.8], "side": 0.7 },
         { "structure": "trail_arch_#", "weight": 0.7, "side": 0.7 },
-        { "structure": "trail_hover_#", "weight": 0.8, "near": [0.3, 1.7], "side": 0.6 } ] }
+        { "structure": "trail_hover_#", "weight": 0.8, "near": [0.3, 1.7], "side": 0.6 } ] },
+      "forge": { "label": "Spur zur Zwergenschmiede", "styles": 3, "signs": [
+        { "structure": "trail_slag", "weight": 1.0, "near": [0.6, 1.4], "side": 0.7 },
+        { "structure": "trail_smith", "weight": 0.8, "side": 0.65 },
+        { "structure": "trail_lamp_#", "weight": 0.6, "near": [0.4, 1.6], "side": 0.75 } ] }
     }
   },
   "places": {

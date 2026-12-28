@@ -195,6 +195,7 @@ void WorldGenerator::seaDepths(float* out, i64 x0, i64 z0, int n, int step) cons
         out[k] = (seaLevel_ - h) * voxelSize_;
     }
     tlPlainSea = false;
+    shelterTown(out, x0, z0, n, step); // the walls of a drowned town break the waves (D-G56)
 }
 
 std::shared_ptr<const FarRing> FarRing::build(const WorldGenerator& gen, i64vec2 corner, int step) {

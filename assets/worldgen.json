@@ -24,6 +24,10 @@
     "smallCell": 300, "smallRadius": [7, 85], "smallShare": 0.6,
     "biomes": { "dome": "inselberg", "foot": "inselberg_foot" }
   },
+  "sunkenTowns": {
+    "//": "Versunkene Hafenstaedte (D-G56, SunkenTown.cpp): hoechstens eine je Zelle von cellKm, an der flachsten Bucht ihrer Kueste. halfWidth = halbe Breite am Ufer m, reach = wie weit sie ins Meer reicht m, depth = Wassertiefe m in 130 m Abstand vom Ufer (von, bis), wall = Hoehe der Stadtmauer m, minTemperature = Jahresmittel auf Meereshoehe, ab dem es sie gibt (Eis)",
+    "enabled": true, "label": "Versunkene Stadt", "cellKm": 36, "chance": 0.8, "halfWidth": [95, 150], "reach": [150, 240], "depth": [1.8, 9.5], "wall": 7.5, "minTemperature": 2
+  },
   "volcanic": {
     "//": "Vulkanland (D-G49, Volcanic.cpp) in den Basaltprovinzen: share = Anteil jungen Landes, provinceKm = Groesse zusammenhaengend junger oder alter Gegenden, thickness = Dicke eines Lavastroms m; great = grosse Vulkane auf dem ganzen Planeten (ein Kandidat je cellKm, slope = Hoehe / Radius, active = Anteil mit junger Lava). Biome: fresh Blocklava, smooth Fladenlava, old verwittert (Klimavarianten unter planet.biomes.zones), ash, cinder.",
     "enabled": true, "share": 0.42, "provinceKm": 60, "thickness": [2.5, 8],

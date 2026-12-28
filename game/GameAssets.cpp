@@ -239,6 +239,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     treeWind_.reset(); // like the orography: waits for its job
     const vec2 waterStage(generator_->waterStage(), generator_->waterMark());
     generator_ = std::move(a.generator);
+    shaft_ = {}; // its blue holes (D-R34)
     structures_ = std::move(a.structures);
     materials_ = std::move(a.materials);
     renderer_.snowMaterial = materials_->find("snow"); // snow height field (D-R6)

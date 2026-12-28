@@ -494,6 +494,7 @@ void main() {
             from = surf.xyz + vec3(0.0, window ? 0.01 : -0.01, 0.0);
         }
         target = traceRay(from, dir, 0.0, maxT, h.level, MAT_LIQUID);
+        gWaterFrom = surf.xyz;
         gViewBefore = h.t;
         bool solid = target.hit && target.mat != 0u;
         float dist = target.t * U.camPos.w;

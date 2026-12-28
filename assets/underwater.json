@@ -3132,6 +3132,7 @@
    "barrier": { "share": 0.6, "regionScale": 150000, "km": [2.5, 9], "scale": 30000, "wiggleKm": 0.6, "wiggleScale": 4000, "width": 250, "wallSlope": 1.2, "backSlope": 0.15, "maxBase": [35, 70], "passScale": 2500, "passShare": 0.18 },
    "atolls": { "share": 0.6, "scale": 60000, "rise": 800, "width": 350, "lagoonDepth": [25, 50], "wall": 1.0, "back": 0.4 }
   },
+  "seepVents": { "//": "Gasaustritte der Methanquellen (D-U31): ein Kandidat je Zelle (m), Anteil der Zellen, Mindestabstand ins Innere der Methanquelle, Blasen je Sekunde (selten stark). Rendering lässt dort Blasen steigen (seepVentsNear).", "character": "methanquelle", "cell": 6, "share": 0.35, "inside": 0.3, "rate": [1, 5] },
   "blueHoles": {
    "//": "Blaue Löcher (D-U18): runde Schächte im flachen Grund warmer Meere (Lagunen, Riffdächer, Bänke). Je Zelle von cell m höchstens eines (Anteil chance, tries Versuchspunkte); der Grund am Mittelpunkt muss bed m tief sein, ringsum (1,5 Radien) Meer bis ringMax m. radius m (radiusPow > 1: kleine häufiger), Boden depth m unter dem Spiegel, Schacht mindestens minShaft × Durchmesser tief. Rand: Wulst lip m hoch, lipWidth Anteil des Radius breit; Trichter funnel Anteil des Radius, funnelDrop m tief; dann senkrechte Wand. Umriss schwingt um lobes, Wand rau um rough m (roughScale m). Boden: floorRough m Unebenheit, Schutthügel mound Anteil der Schachttiefe auf moundRadius Anteil des Radius. character gilt im Schacht. Hohlräume unter der Kante (Glocke, Gänge, Tropfsteine) baut caves über blueHolesNear.",
    "character": "blaues_loch",
