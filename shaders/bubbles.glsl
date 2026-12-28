@@ -41,6 +41,7 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
     float pixel = 2.0 * U.camForward.w / float(size.y);
     float a = dot(rd.xz, rd.xz), eyeDepth = (U.water.x - U.camPos.y) * vs;
     vec3 k = U.waterAbsorb.rgb + U.waterScatter.rgb;
+    float skin = 0.8 * smoothstep(250.0, 400.0, eyeDepth); // cold and pressure coat gas in white hydrate
     for (int e = 0; e < count; ++e) {
         vec4 A0 = U.bubbles[3 * e], A1 = U.bubbles[3 * e + 1], A2 = U.bubbles[3 * e + 2];
         vec3 o = (A0.xyz - U.camPos.xyz) * vs;
@@ -53,7 +54,7 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
         if (s0 >= s1) continue;
         float y0 = clamp(s0 * rd.y - o.y, -0.05, A0.w + 0.05), y1 = clamp(s1 * rd.y - o.y, -0.05, A0.w + 0.05);
         if (y0 == y1) continue; // passes above or below it
-        if (A2.w > 1.5) {
+        if (A2.w == 2.0) {
             // White water: air too fine to see as bubbles, a billowing cloud that thins out downwards.
             float sum = 0.0;
             const int N = 5;
@@ -72,6 +73,7 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
             ldr = mix(ldr, max(aces(white * U.skyHorizon.w * E.exposure), ldr), 0.85 * cloud);
         }
         vec3 day = vec3(-1.0);
+        bool gas = A2.w == 3.0;
         for (int lane = 0; lane < 4; ++lane) {
             float v = A2.y * (0.82 + 0.13 * float(lane)), rate = A1.z, phase = 0.25 * float(lane) + 0.1;
             // Number of the bubble at height y now: it left at (n + phase) / rate. A little more on both sides for its size.
@@ -87,13 +89,14 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
                 float age = t - left, y = v * age;
                 if (age < 0.0 || y > A0.w) continue;
                 float u = float(h & 1023u) / 1023.0;
-                float r = A2.x * (0.45 + 1.5 * u * u) * (1.0 + 0.04 * y), wob = min(0.006 + 1.6 * r, 0.03);
+                float r = A2.x * (0.45 + 1.5 * u * u) * (gas ? sqrt(max(1.0 - y / A0.w, 0.0)) : 1.0 + 0.04 * y), wob = min(0.006 + 1.6 * r, 0.03);
                 vec2 away = (vec2((h >> 10) & 1023u, (h >> 20) & 1023u) / 511.5 - 1.0) * (0.75 * A1.w * (0.45 + 0.55 * smoothstep(0.0, 1.2, age)));
                 // Most bubbles are nowhere near this pixel: out before anything expensive.
                 vec3 p = o + vec3(away.x, y, away.y);
                 float s = dot(p, rd), reach = max(r, 0.75 * s * pixel) + wob * 1.42;
                 if (s < 0.1 || dot(p, p) - s * s > reach * reach) continue;
                 if (A2.w == 1.0 && sin(1.1 * left + A2.z) + 0.6 * sin(0.37 * left + 2.0 * A2.z) < 0.25) continue; // chains with pauses
+                if (gas && sin(0.7 * left + A2.z) + 0.5 * sin(0.23 * left + 3.0 * A2.z) < 2.6 * float(hash32(h ^ 0x9e37u) & 255u) / 255.0 - 1.9) continue; // swells and ebbs
                 float wt = 7.0 * age + float(hash32(h) & 1023u);
                 wob *= smoothstep(0.0, 0.4, age);
                 p.xz += wob * vec2(sin(wt), cos(0.9 * wt));
@@ -114,9 +117,13 @@ vec3 waterBubbles(vec3 ldr, ivec2 px, ivec2 size) {
                     lamp = U.lantern.rgb * atten * atten * 0.12;
                 }
                 vec4 look = bubbleLook(q, light, light * 0.12 + U.waterScatter.rgb * light * 0.3, lamp);
+                if (gas) {
+                    float ball = sqrt(max(1.0 - dot(q, q), 0.0));
+                    look = mix(look, vec4((light + 1.5 * lamp) * (0.35 + 0.65 * ball), 0.9 * smoothstep(0.0, 0.35, ball)), skin);
+                }
                 // Too small for its rim: a bright dot. Far away the water in between swallows it.
                 float tiny = smoothstep(2.5, 1.0, r / max(s * pixel, 1e-5));
-                look = mix(look, vec4(light * 1.5 + 0.4 * lamp, 0.7 * (1.0 - smoothstep(0.4, 1.0, length(q)))), tiny);
+                look = mix(look, vec4(light * 1.5 + (gas ? 0.4 + skin : 0.4) * lamp, 0.7 * (1.0 - smoothstep(0.4, 1.0, length(q)))), tiny);
                 look.a *= pow(min(r / rr, 1.0), 1.4) * smoothstep(0.12, 0.3, s) * exp(-k.g * s) * (1.0 - smoothstep(0.7 * RANGE, RANGE, s));
                 ldr = mix(ldr, aces(look.rgb * U.skyHorizon.w * E.exposure), look.a);
             }

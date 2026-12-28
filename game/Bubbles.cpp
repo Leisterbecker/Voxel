@@ -74,7 +74,8 @@ void Bubbles::collect(const Frame& f) {
     const i64 n = static_cast<i64>(std::ceil(range / cell));
     const auto here = f.generator->waterAt(f.eye.x, f.eye.z);
     const float murky = std::clamp((here.medium.absorb.b - 0.1f) / 0.6f, 0.0f, 1.0f);
-    const float share = density * glm::mix(0.05f, 0.3f, murky);
+    // Nothing rots like that in the deep sea.
+    const float share = (here.water - here.height) * voxel_ > 100.0f ? 0.0f : density * glm::mix(0.05f, 0.3f, murky);
     for (i64 dz = -n; dz <= n; ++dz)
         for (i64 dx = -n; dx <= n; ++dx) {
             const u64 h = hashCombine(hashCombine(0xb0bb1e5ull, static_cast<u64>(cx + dx)), static_cast<u64>(cz + dz));
@@ -88,6 +89,14 @@ void Bubbles::collect(const Frame& f) {
             const double a = 2.1 * i, r = 0.35 * s.radius;
             add(s.center.x + r * std::cos(a), s.center.z + r * std::sin(a), 6.0f, 0.12f, 0.0065f, Column::Steady, 17u * static_cast<u64>(i) + 5u);
         }
+    // Methane seeps (D-U31): the gas dissolves in the water and never reaches the surface from the deep.
+    std::vector<WorldGenerator::SeepVent> vents;
+    f.generator->seepVentsNear(dvec2(f.eye.x, f.eye.z), range, vents);
+    for (const auto& v : vents) {
+        const size_t before = fixed_.size();
+        add(v.at.x, v.at.z, 0.25f * v.rate * density, 0.03f + 0.02f * v.rate, 0.006f, Column::Gas, v.seed);
+        if (fixed_.size() > before) fixed_.back().height = std::min(fixed_.back().height, 12.0f + 8.0f * v.rate);
+    }
     // White water: the fall drags air down into its pool.
     for (const auto& w : f.falls) {
         if (glm::length(w.lip - f.eye) > 2.0 * range) continue;
@@ -150,7 +159,7 @@ std::string Bubbles::describe() const {
     std::string s = std::format("Blasen: {} Quellen, {} Schuebe{}", fixed_.size(), bursts_.size(), diving_ ? "" : " (Kamera nicht im Wasser)");
     for (const Column& c : fixed_)
         s += std::format("\n  {:.1f} {:.1f} {:.1f} m, {:.1f} m hoch, {:.0f}/s{}", c.at.x * voxel_, c.at.y * voxel_, c.at.z * voxel_, c.height,
-                         4.0f * c.rate, c.kind == Column::Chains ? ", Kette" : (c.kind == Column::White ? ", Weisswasser" : ""));
+                         4.0f * c.rate, c.kind == Column::Chains ? ", Kette" : (c.kind == Column::White ? ", Weisswasser" : (c.kind == Column::Gas ? ", Gas" : "")));
     return s;
 }
 

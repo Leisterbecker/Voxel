@@ -1,6 +1,6 @@
 #pragma once
 // Air bubbles under water (D-R23): where they rise. Breath of a diving player, the plunge into the water, chains from
-// springs and rotting mud, the churned pools below waterfalls. The shader (bubbles.glsl) draws the single bubbles.
+// springs, rotting mud and methane seeps, the churned pools below waterfalls. The shader (bubbles.glsl) draws the single bubbles.
 #include "render/Renderer.hpp"
 #include "world/WorldGenerator.hpp"
 
@@ -41,7 +41,8 @@ private:
         float start = -1e9f, end = 1e9f; // s, first and last emission
         float rate = 5, spread = 0.1f, radius = 0.004f, rise = 0.32f;
         float seed = 0;
-        enum Kind { Steady, Chains, White } kind = Steady; // chains come with pauses, white water adds a cloud of fine air
+        enum Kind { Steady, Chains, White, Gas } kind = Steady; // chains come with pauses, white water adds a cloud of fine
+                                                               // air, gas swells and ebbs and dissolves on its way up
     };
     void breathe(const Frame& f, float start);
     void plunge(const Frame& f, float start, float length);
