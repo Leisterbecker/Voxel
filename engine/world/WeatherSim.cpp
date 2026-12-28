@@ -1,5 +1,6 @@
 #include "world/WeatherSim.hpp"
 
+#include "world/Hurricane.hpp"
 #include "world/Orography.hpp"
 #include "world/Planet.hpp"
 #include "world/WaterStage.hpp"
@@ -444,6 +445,12 @@ AtmosphereState WeatherSim::air(double t, double shiftHours) {
     return s;
 }
 
+AtmosphereState WeatherSim::airHere(double t) {
+    AtmosphereState s = air(t, frontShiftHours(observer_));
+    if (hurricanes_) hurricanes_->apply(s, observer_, t);
+    return s;
+}
+
 AtmosphereState WeatherSim::atObserver(AtmosphereState s) const {
     if (oro_ && oro_->active()) Orography::apply(s, oro_->liftAt(observer_), oro_->params);
     return s;
@@ -527,7 +534,7 @@ void WeatherSim::updateSeaField(double t) {
 }
 
 void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
-    const AtmosphereState a = atObserver(air(t, frontShiftHours(observer_)));
+    const AtmosphereState a = atObserver(airHere(t));
     const float dt = static_cast<float>(dtHours);
     stepFrost(t, dt, a);
     sea_.step(seaParams_, a.temperature + lapse_ * climate_.elevation, a.windSpeed, seaDays(dtHours));
@@ -610,7 +617,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
         highSnow_ = 0.0f;
         drought_ = 0.0f;
         quick_ = slow_ = springs_ = 1.0f, mark_ = 0.0f;
-        tAvg_ = air(std::max(t - spin, 0.0), frontShiftHours(observer_)).temperature;
+        tAvg_ = airHere(std::max(t - spin, 0.0)).temperature;
         frost_.fill(0.0f, 0.0f, 0.0f);
         for (int i = 0; i < FrostProfile::SIZE; ++i)
             water_[i] = std::max(tAvg_ - lapse_ * (frost_.base + frost_.step * static_cast<float>(i)), 0.0f);
@@ -625,7 +632,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
     frost_.sea.open = sea_.open;
     time_ = t;
     groundAltitude_ = groundAltitude;
-    state_ = air(t, frontShiftHours(observer_));
+    state_ = airHere(t);
     state_.wetness = wet_;
     state_.snowCover = snow_;
     state_.hailCover = hailCover_;

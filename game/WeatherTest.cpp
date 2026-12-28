@@ -5,6 +5,7 @@
 #include "world/Avalanche.hpp"
 #include "world/Atmosphere.hpp"
 #include "world/DuneMotion.hpp"
+#include "world/Hurricane.hpp"
 #include "world/Materials.hpp"
 #include "world/Monsoon.hpp"
 #include "world/MountainClouds.hpp"
@@ -24,6 +25,7 @@
 #include <cmath>
 #include <format>
 #include <map>
+#include <memory>
 #include <string>
 
 namespace game {
@@ -45,8 +47,12 @@ int runWeatherTest(const LaunchOptions& options) {
     // Climate of the planet map at --pos x,_,z (world meters, like the game's climate at the player, D-W19); the
     // ground altitude then counts from the climate's datum (y <= 0: 10 m above it).
     const nlohmann::json wg = nlohmann::json::parse(paths::readText(paths::asset("worldgen.json")), nullptr, true, true);
+    std::unique_ptr<PlanetMap> planetMap; // outlives the simulation's look at the hurricanes
+    Hurricanes hurricanes;                // D-W54
+    dvec2 here(0.0);
     if (wg.contains("planet") && wg.at("planet").value("enabled", false)) {
-        const PlanetMap planet(wg.at("planet"), wg.value("seed", 1337));
+        planetMap = std::make_unique<PlanetMap>(wg.at("planet"), wg.value("seed", 1337));
+        const PlanetMap& planet = *planetMap;
         const ivec2 sc = planet.startCell();
         const double cm = planet.cellMeters();
         const double north = planet.latitudeOfRow(sc.y + 1.0) > planet.latitudeOfRow(sc.y) ? -1.0 : 1.0;
@@ -55,6 +61,12 @@ int runWeatherTest(const LaunchOptions& options) {
         const dvec2 pp((sc.x + 0.5) * cm + pos.x, (sc.y + 0.5) * cm + north * pos.z);
         const float monsoon = monsoonAt(planet, pp.x, pp.y);
         sim.setClimate({c.tempMean, c.tempAmp, c.precip, c.latitude, c.continentality, monsoon, c.elevation});
+        if (wj.contains("hurricanes")) hurricanes.params.load(wj.at("hurricanes"));
+        hurricanes.setPlanet(&planet, dvec2((sc.x + 0.5) * cm, (sc.y + 0.5) * cm), north, wg.value("seed", 1337));
+        hurricanes.setCalendar(static_cast<float>(sim.daysPerYear()));
+        sim.setHurricanes(&hurricanes);
+        here = dvec2(pos.x, pos.z);
+        sim.setObserver(here);
         ground = pos.y > 0.0 ? static_cast<float>(pos.y) - c.elevation : 10.0f;
         log::info("Klima am Ort ({:.0f}, {:.0f}): {:.1f} C (+-{:.1f} C), {:.0f} mm, {:.1f} Grad, Monsun {:.2f}, Bezugshoehe {:.0f} m, Klasse {}",
                   pos.x, pos.z, c.tempMean, c.tempAmp, c.precip, c.latitude, monsoon, c.elevation,
@@ -97,10 +109,10 @@ int runWeatherTest(const LaunchOptions& options) {
             dunes.advance(0.25f, s.windSpeed);
             ++windHours[static_cast<size_t>(std::clamp((s.windSpeed - 2.0f) * 0.5f, 0.0f, 5.0f))];
             for (int k = 0; k < 3; ++k) {
-                const AtmosphereState a = sim.airAt(t, sim.frontShiftHours(dvec2(0.0)) + (k - 1) * along);
+                const AtmosphereState a = sim.airAt(t, sim.frontShiftHours(here) + (k - 1) * along);
                 if (firstRain[k] < 0.0f && std::max(a.rain, a.snow) > 0.1f) firstRain[k] = q * 0.25f;
                 if (k == 0) {
-                    const AtmosphereState h = sim.airAt(t, sim.frontShiftHours(dvec2(0.0)));
+                    const AtmosphereState h = sim.airAt(t, sim.frontShiftHours(here));
                     if (std::abs(a.cloudCover - h.cloudCover) > frontGap) {
                         frontGap = std::abs(a.cloudCover - h.cloudCover);
                         frontHour = q * 0.25f;

@@ -21,6 +21,7 @@
 
 namespace vox {
 
+class Hurricanes;
 class Orography;
 
 class WeatherSim {
@@ -59,6 +60,9 @@ public:
     void setObserver(dvec2 xz) { observer_ = xz; }
     // Terrain effects (D-W23) on what reaches the ground at the observer: rain, snow, warmth; state() stays without.
     void setOrography(const Orography* o) { oro_ = o; }
+    // Hurricanes (D-W54), on top of the regimes; owned by the caller.
+    void setHurricanes(Hurricanes* h) { hurricanes_ = h; }
+    Hurricanes* hurricanes() const { return hurricanes_; }
     // Weather in the air (no ground state) at time t with the regime timeline shifted by `shiftHours`.
     AtmosphereState airAt(double t, double shiftHours) { return air(t, shiftHours); }
     float yearPhase(double t) const; // calendar: 0 = northern midwinter, 0.5 northern midsummer (game time in hours)
@@ -127,6 +131,7 @@ private:
     AtmosphereState air(double t, double shiftHours);
     void updateOutlook(double t);
     float flowersShut(double t) const; // 0 open .. 1 closed: at night and before rain
+    AtmosphereState airHere(double t); // at the observer, with a hurricane
     void stepGround(double t, double dtHours, float groundAltitude);
     void stepFrost(double t, float dt, const AtmosphereState& a);
     vec2 sunHours(double t) const; // sunrise and sunset (hour of the day) at the place and season
@@ -161,6 +166,7 @@ private:
     float coldHours_ = 0.8f, wallHours_ = 0.7f, warmLeadHours_ = 10.0f;
     dvec2 observer_{0.0};
     const Orography* oro_ = nullptr;
+    Hurricanes* hurricanes_ = nullptr;
     AtmosphereState atObserver(AtmosphereState s) const; // with the terrain's effects
     float snowDepthRate_ = 0.03f, settleHours_ = 120.0f, meltDepthRate_ = 0.004f; // m/h, h, m/(°C h)
     PhenologyParams pheno_;

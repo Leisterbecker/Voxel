@@ -281,6 +281,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (wj.contains("surf")) surf_.params.load(wj.at("surf"));
         renderer_.surf = &surf_;
         sky_.sandStorm = &sandStorm_;
+        if (wj.contains("hurricanes")) hurricanes_.params.load(wj.at("hurricanes")); // D-W54
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
@@ -1137,7 +1138,9 @@ int Game::run() {
                               [this](std::function<void()> job) { jobs_->submit(1000.0f, std::move(job), "Orographie"); });
             weather_.setOrography(&orography_);
             sky_.setOrography(weather_.orography(), weather_.base().humidity);
+            bindHurricanes(); // D-W54
             weather_.update(dt, hour_);
+            updateHurricane();
             sky_.setFrontProfile(weather_.frontProfile(hour_), dvec2(p.x, p.z));
             // Fog gathers in the valleys (D-W24), mist over wet ground (D-W32).
             updatePlaceMood(dvec2(p.x, p.z), dt);
@@ -1357,6 +1360,7 @@ int Game::run() {
             }
         }
         updateCurrent(); // rivers take the player along (D-W52)
+        updateStormPush(); // and the gale of a hurricane (D-W54)
         updateMovement(registry_, *world_, *materials_, voxelSize_, dt); // player and creatures
         if (automated && options_.move && !options_.walk && movedFrames >= 0) {
             // Fly-through streaming tests: fixed 1/30 s steps (deterministic) or the real frame time
@@ -1648,7 +1652,7 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     if (placeMood_.waterMap(wavesCorner_, wavesWater_)) waves_.setWater(wavesCorner_, PlaceMood::MIST_CELL, wavesWater_);
     waves_.update(sky_.wind().mean());
     renderer_.surfWater = materials_->id("water_flow"); // the sea
-    surf_.update(p, glm::length(sky_.wind().mean()),
+    surf_.update(p, std::max(glm::length(sky_.wind().mean()), hurricaneShape_.swell), // the swell runs ahead of a hurricane (D-W54)
                  [gen, vs](float* out, dvec2 corner, int n, float spacing) {
                      gen->seaDepths(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
                  },

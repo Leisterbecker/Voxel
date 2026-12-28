@@ -348,6 +348,17 @@ float Sky::snowTrackAt(dvec3 w) const {
 
 float Sky::snowDepthAt(dvec3 w) const { return std::max(snowDepth_ - snowTrackAt(w), 0.0f); }
 
+void Sky::setHurricane(const Hurricanes::Here& h, float reach) {
+    if (!h || h.distance > 2.2f * reach) {
+        hurricane_ = vec4(0.0f);
+        hurricaneLook_.w = 0.0f;
+        return;
+    }
+    const float t = std::clamp((h.strength - 0.3f) / 0.25f, 0.0f, 1.0f); // as Hurricanes::shape
+    hurricane_ = vec4(static_cast<float>(h.eye.x), static_cast<float>(h.eye.y), h.radius, h.strength);
+    hurricaneLook_ = vec4(h.spin, h.turn, reach, t * t * (3.0f - 2.0f * t));
+}
+
 // Flashes of the storms beyond the horizon (D-W53): one every few seconds, most flicker several times.
 void Sky::updateFarStorm(float dt, const AtmosphereState& w) {
     auto next = [&] {
@@ -804,6 +815,8 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.hail = vec4(h.hailDensity * std::sqrt(std::clamp(w.hail, 0.0f, 1.0f)), std::clamp(w.hailCover, 0.0f, 1.0f), h.hailRadius, h.hailSpeed);
     a.farStorm = vec4(farNow_.dir, std::max(farNow_.distance, 1000.0f), farLight_ * sheetLightning);
     a.farFlash = vec4(farSeed_, farPlace_, std::clamp(w.hazeDensity * 1500.0f, 0.0f, 1.0f));
+    a.hurricane = hurricane_;
+    a.hurricaneLook = hurricaneLook_;
     a.signs = vec4(std::clamp(w.flowersShut, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f);
     a.struck = vec4(strikeAge_, strike_.object ? 1.0f : 0.0f, h.hailCell, h.hailWind);
     return a;
