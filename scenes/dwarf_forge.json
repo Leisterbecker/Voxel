@@ -6,7 +6,7 @@
     {"fly": true, "hour": 12, "look": [125.2, 27.5], "name": "hammerschlund_mund", "pos": [-2467.4, 5.3, -1021.2]},
     {"fly": true, "hour": 12, "look": [117.8, 4.3], "name": "hammerschlund_esse", "pos": [-2481.6, 4.6, -1000.0]},
     {"fly": true, "hour": 12, "look": [131.4, 17.8], "name": "hammerschlund_amboss", "pos": [-2502.0, 5.3, -1022.0]},
-    {"fly": true, "hour": 12, "look": [-153.2, 7.3], "name": "hammerschlund_kai", "pos": [-2502.0, 4.8, -1021.0]},
+    {"fly": true, "hour": 12, "look": [-150.2, 8.3], "name": "hammerschlund_kai", "pos": [-2502.4, 4.8, -1017.8]},
     {"fly": true, "hour": 12, "look": [-150.1, 18.6], "name": "hammerschlund_waechter", "pos": [-2494.6, 4.2, -985.0]},
     {"fly": true, "hour": 12, "look": [141.1, -30.3], "name": "hammerschlund_oben", "pos": [-2513.6, 29.8, -1048.0]},
     {"fly": true, "hour": 12, "look": [170.2, 5.9], "name": "stahlschlund_eingang", "pos": [1891.2, -98.0, 2560.7]},

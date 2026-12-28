@@ -148,7 +148,7 @@ int main(int argc, char** argv) {
         shot("mund", world({-62, 26, -262}), world({0, 82, -350}));
         shot("esse", world({150, 18, -120}), world({200, 26, -215}));
         shot("amboss", world({-70, 26, 84}), world({4, 62, 0}));
-        shot("kai", world({-60, 20, 84}), world({150, 50, 190}));
+        shot("kai", world({-28, 20, 88}), world({150, 50, 190}));
         shot("waechter", world({300, 14, 10}), world({380, 45, 56}));
         shot("oben", world({-330, 270, 200}), world({30, 0, -90}));
     }
