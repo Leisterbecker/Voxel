@@ -1043,11 +1043,14 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Ein Pegel für das Meer**, wie der Pegel der Flüsse (D-W51): `setSeaRise(m, Marke)` am Generator, 0 bis 4,5 m in Schritten von 10 cm. Bei 0 bleibt jeder Voxel, wie er war. Nur höheres Wasser; Ebbe müsste auch die
   Flussmündungen neu rechnen.
 - **Wie weit kommt es?** Je Hydrologie-Kachel sucht `buildSurge` von der Küste aus den niedrigsten Weg ins Land und merkt je 8-m-Zelle, ab welchem Meeresstand das Wasser dort ankommt und wie viel Höhe es unterwegs verliert
-  (höchstens rund 650 m weit ins flache Land). So hält eine Dünenkette das Land dahinter trocken, bis sie überläuft. Am Fuß von Steilküsten, wo die Voxel feiner sind als die Zellen, gilt das Meer davor. Seegrotten,
+  (höchstens rund 650 m weit ins flache Land). So hält eine Dünenkette das Land dahinter trocken, bis sie überläuft. Wo die Voxel feiner sind als die Zellen (Mulden im Strand, Fuß von Steilküsten), gilt das Meer davor. Seegrotten,
   Klippenhöhlen und Schmugglerhöhlen laufen mit voll, Luftglocken unter Wasser bleiben.
 - **Kosten**: zwei Bytes je Zelle, nur in Kacheln mit Meer. Neu gemacht werden nur Chunks, deren Wasser sich ändert (offenes Meer: nur die an der Oberfläche); ein Schritt an einem Strand rund 1000 kleine Chunks, unter einer Sekunde.
 - **Wann?** `Hurricanes::surge`: niedriger Luftdruck hebt das Meer, Wind auf die Küste zu staut es, ablandiger zieht es ab. Das gilt für jeden Sturm, gewöhnlicher Wind bleibt unter der Schwelle (`calm`). Im Hurrikan 1 bis 3 m,
   am höchsten dort, wo der Wind auf die Küste drückt. Die Simulation lässt das Meer mit gut einer Stunde Verzug folgen; die Vorhersage (D-W53) meldet „Sturmflut an der Küste in der Nacht, bis 3 m“.
 - **Danach** liegt für etwa drei Tage angespülter Sand in Flecken auf dem Land (`weather.seaMark`).
 - Brandung, Eisschollen, Geräusche und Unterwasseransicht richten sich nach dem Spiegel von jetzt. Die Fernsicht jenseits der Voxel und die Karte zeigen den normalen.
+- **Geprüft** (`stagetest seacheck|seafollow`): keine Wände aus Wasser bei 0,5 bis 4,5 m an neun Küsten (Palmenstrand, Salzwiese, Steilküste, Flussmündung, Hafenstadt, Riff, zwei Schmugglerhöhlen); eine geladene Welt folgt
+  dem Meer hinauf und hinunter und gleicht der frisch erzeugten, eine Grube und ein Bau des Spielers überstehen es. Bei normalem Meer sind 97 000 Chunks an 16 Orten in vier Ebenen gleich wie in `main`. „Quirin“ (Tag 33) hebt das
+  Meer in der laufenden Simulation im Spiel um 2,8 m. Vulkan-Validierung ohne Meldungen (keine neuen Shader). Auf echter GPU offen.
 - **Offen**: Ebbe und Flut, Schäden an Bäumen und Hütten, Auf- und Ablaufen einzelner Wellen über das überspülte Land.

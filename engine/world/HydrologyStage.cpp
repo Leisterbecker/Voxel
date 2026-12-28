@@ -129,6 +129,24 @@ void Hydrology::buildSurge(Tile& t, const std::vector<float>& h, const std::vect
             open.push({need, q});
         }
     }
+    // The voxels have dips finer than these cells. Where a cell is held dry by nothing but its own ground, that ground may decide
+    // for itself: the way to its neighbour counts. Not on a crest: low land behind it depends on it.
+    {
+        const std::vector<float> from = sill;
+        for (int j = 1; j < n - 1; ++j)
+            for (int i = 1; i < n - 1; ++i) {
+                const size_t k = static_cast<size_t>(i) + static_cast<size_t>(j) * n;
+                if (from[k] <= 0.0f || from[k] > 1e8f) continue;
+                float lowest = from[k];
+                bool crest = false;
+                for (int e = 0; e < 8; ++e) {
+                    const size_t q = static_cast<size_t>(i + DX[e]) + static_cast<size_t>(j + DZ[e]) * n;
+                    lowest = std::min(lowest, from[q]);
+                    crest |= from[q] >= from[k] && h[q] < h[k];
+                }
+                if (!crest) sill[k] = lowest;
+            }
+    }
     // Cliffs: the voxels at their foot are finer than these cells and may lie low where the cell lies high. Up to three cells into
     // ground no surge reaches, the sea in front counts, unless low land lies right behind (then it is a dune or a dike).
     const auto high = [&](size_t k) { return sill[k] > WaterStage::SURGE && h[k] - sea_ > WaterStage::SURGE / voxelSize_; };
