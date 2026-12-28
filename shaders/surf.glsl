@@ -2,8 +2,9 @@
 // walls of foam. The map says when a crest arrives at a place and what is left of it there; everything else follows
 // from the time. Crests stand above the flat water as a height field for the primary ray, the foam is part of waterFace.
 layout(std430, set = 0, binding = 38) readonly buffer SurfBuffer {
-    vec4 surfHead[2];  // xy corner relative to the render origin (m), z crests since then (modulo 1024), w strength (0 = off)
+    vec4 surfHead[3];  // xy corner relative to the render origin (m), z crests since then (modulo 1024), w strength (0 = off)
                        // x s between two crests, y m of the highest, z material of the sea
+                       // x m of water thrown up at walls and cliffs per m of the wave, y m of the highest (0 = nowhere here)
     uint surfWords[];  // Surf::Map
 };
 const int SURF_SIZE = 256;
@@ -15,10 +16,11 @@ struct SurfPoint {
     float breaks; // 0..1
     float foam;   // 0..1, drifting behind the breakers
     float depth;  // m
+    float burst;  // 0..1, how hard a crest hits a wall or a cliff here
 };
 SurfPoint surfAt(vec2 relM) {
     vec2 c = (relM - surfHead[0].xy) / SURF_CELL;
-    SurfPoint s = SurfPoint(0.0, 0.0, 0.0, 0.0, 99.0);
+    SurfPoint s = SurfPoint(0.0, 0.0, 0.0, 0.0, 99.0, 0.0);
     if (any(lessThan(c, vec2(0.0))) || any(greaterThanEqual(c, vec2(float(SURF_SIZE - 1))))) return s;
     ivec2 i = ivec2(c);
     vec2 f = c - vec2(i);
@@ -27,14 +29,15 @@ SurfPoint surfAt(vec2 relM) {
         ivec2 o = ivec2(k & 1, k >> 1);
         int q = 2 * (i.x + o.x + (i.y + o.y) * SURF_SIZE);
         vec2 m = mix(1.0 - f, f, vec2(o));
-        s.time += uintBitsToFloat(surfWords[q]) * m.x * m.y;
+        s.time += uintBitsToFloat(surfWords[q] & ~15u) * m.x * m.y;
+        s.burst += float(surfWords[q] & 15u) / 15.0 * m.x * m.y;
         sum += unpackUnorm4x8(surfWords[q + 1]) * (m.x * m.y);
     }
     s.high = sum.x * 5.0 * surfHead[0].w, s.breaks = sum.y, s.foam = sum.z, s.depth = sum.w * 12.75;
     if (U.seaIceLook.y > 0.5) { // ice on the sea takes the swell away (D-W45)
         float ice = U.seaIce.x + dot(U.seaIce.yz, relM), open = clamp(U.seaIceOpen.x + dot(U.seaIceOpen.yz, relM), 0.0, 1.0);
         float free = mix(1.0, open * open, smoothstep(0.0, 0.05, ice));
-        s.high *= free, s.breaks *= free, s.foam *= free;
+        s.high *= free, s.breaks *= free, s.foam *= free, s.burst *= free;
     }
     return s;
 }
