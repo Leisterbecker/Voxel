@@ -31,7 +31,9 @@ public:
         float decay = 0.13f;         // how fast a breaking wave loses its height (per depth)
         float setup = 0.35f;         // a storm piles up the water on the reef: m per m of swell more than on a calm day
         float foam = 45.0f;          // m the foam lasts behind the breakers
-        float walls = 0.9f;          // 0..1: how hard waves burst on masonry in the sea (0 = they only end there)
+        float walls = 0.9f;          // 0..1: how hard waves burst on masonry and cliffs in the sea (0 = they only end there)
+        vec2 cliffs{0.45f, 0.9f};    // slope of the shore: from here on waves burst on it, from here on as on a wall
+        float splash = 5.0f;         // height of the water thrown up there, per m of the wave
         vec2 from{-0.8f, -0.6f};     // where the swell runs to (x, z)
         void load(const nlohmann::json& j);
     } params;
@@ -48,7 +50,8 @@ public:
         double start = 0.0;    // s: added to the arrival times
         float swell = 0.0f;    // m
         float highest = 0.0f;  // m: highest wave (0 = no surf here)
-        // Per cell: arrival time of a crest (float bits, s), then its height (8 bits, 0..5 m), how hard it breaks (8 bits),
+        float burst = 0.0f;    // m: highest wave that hits a wall or a cliff
+        // Per cell: arrival time of a crest (float bits, s; the lowest four: how hard it hits a wall or a cliff here), then its height (8 bits, 0..5 m), how hard it breaks (8 bits),
         // foam left behind by the breakers (8 bits), depth (8 bits, 0..12.75 m).
         std::vector<u32> words;
     };

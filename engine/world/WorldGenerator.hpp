@@ -738,6 +738,8 @@ public:
     std::vector<std::pair<std::string, std::string>> seaCaveKinds() const; // name, label; the order is that of SeaCave::Kind, then the smugglers
     // Chambers beside the passages (CaveChambers.cpp, D-H34): treasuries, mushroom gardens, tombs of ice.
     void chambersNear(dvec3 center, dvec3 radius, std::vector<ChamberInfo>& out) const;
+    // What can be heard in the chambers of a box (D-H36). Thread-safe; the first query of an area takes a while, ask in a job.
+    void chamberVoicesNear(dvec3 center, dvec3 radius, std::vector<ChamberVoice>& out) const;
     std::string chamberLabelAt(dvec3 p) const;
     std::vector<std::pair<std::string, std::string>> chamberKinds() const; // name, label; the order is that of CaveChamber::type
     dvec2 chamberCell() const { return dvec2(static_cast<double>(chambers_.cell.x) * netSize_.x, static_cast<double>(chambers_.cell.y) * netSize_.y); }

@@ -292,4 +292,28 @@ MaterialId hermitGround(const CaveChamber& c, vec3 q, float air, float step, con
     const float n = noise(q, 14.0f, s + 33) + 0.4f * noise(q, 5.0f, s + 34);
     return n > 0.62f ? m.crystalPale : n > -0.1f ? m.rock : m.rockDark;
 }
+
+// The stove burns and a kettle simmers while somebody lives here; in the hall drops fall on the beams and make them ring.
+void hermitVoices(const CaveChamber& c, const HermitStyle& m, std::vector<ChamberVoice>& out) {
+    using V = ChamberVoice::Kind;
+    const float shift = partition(c) - ROOM_X; // from the frame of the room to that of the chamber
+    if (c.state == 0) {
+        addVoice(c, out, V::Fire, {5.5f + shift, 5.5f, ROOM_Z - 12.0f}, {5.5f + shift, 1.5f, ROOM_Z - 5.0f}, m.ember, 0.4f);
+        addVoice(c, out, V::Kettle, {5.5f + shift, 10.0f, ROOM_Z - 12.0f}, {5.5f + shift, 8.5f, ROOM_Z - 6.5f}, m.iron, 0.3f);
+    }
+    const HermitLayout l = layHermitage(c);
+    int rings = 0;
+    for (int i = 0; i < l.n && rings < 9; ++i) {
+        const HermitLayout::Beam& b = l.beam[i];
+        const vec3 on = glm::floor(glm::mix(b.a, b.b, 0.35f + 0.3f * dice(i, 0, 61, c.seed))) + 0.5f;
+        vec3 at = on; // where a drop from the ceiling hits it: straight up out of the crystal
+        while (at.y < on.y + 30.0f && hermitAt(c, l, at, m) != KEEP) at.y += 1.0f;
+        if (hermitAir(c, on) < 1.0f || hermitAir(c, at + vec3(0, 1, 0)) < 1.0f || hermitAt(c, l, at + vec3(0, 1, 0), m) != KEEP) continue;
+        addVoice(c, out, V::Chime, at + vec3(0, 1, 0), at - vec3(0, 1, 0), 0, (b.r - 2.0f) / 8.0f);
+        ++rings;
+    }
+    const vec2 pool = poolAt(c);
+    const float D = 4.0f - c.depth;
+    addVoice(c, out, V::DripPool, {pool.x + 4.0f, D, pool.y - 3.0f}, {pool.x + 4.0f, D - 2.0f, pool.y - 3.0f}, m.water, 0.7f);
+}
 } // namespace vox::chamber

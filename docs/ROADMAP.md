@@ -291,7 +291,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Große Ruinen: Kloster mit Kreuzgang, Aquädukte, zerbrochene Brücken (D-G40)
     - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
     - [x] Kastelle und Kleinkastelle am Grenzwall (D-G55)
-    - [x] Versunkene Hafenstädte mit Stadtmauer (D-G56)
+    - [x] Versunkene Hafenstädte mit Stadtmauer (D-G56); Brandung prallt an Mauern und Klippen auf (D-G57)
     - [x] Inselberge: Granitkuppeln, Sandsteinmonolithe, Blockburgen, Walrücken in den Ebenen warmer Länder (D-G54)
     - [ ] Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
@@ -444,6 +444,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Zwergenschmiede am Lavasee: fünftes Wunder, im Lavagürtel (D-H33)
 - [x] Schatzkammer, Pilzgarten und Eisgrab: mittlere Orte neben den Gängen (D-H34)
 - [x] Einsiedelei mit Fenster in eine Kristallhalle, versteinerter Wald (D-H35)
+- [x] Eigene Klänge der Kammern: Ofen, klingende Kristalle, knarrende Steinstämme, Fälle, Eis (D-H36)
 - [ ] Portalschreine: Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
 - [ ] Leitern bauen, Kletteranimation

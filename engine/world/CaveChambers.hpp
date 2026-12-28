@@ -92,6 +92,17 @@ struct ChamberInfo { // for tools and the search
     std::string label;
 };
 
+// What can be heard in a chamber (D-H36): each voice belongs to a voxel that makes it, once that is gone it is silent.
+struct ChamberVoice {
+    enum class Kind : u8 { Fire, Kettle, Fall, Chime, DripPool, DripStone, Creak, Ash, Ice, COUNT } kind = Kind::Fire;
+    dvec3 at{0.0};         // in the air, level-0 voxels
+    dvec3 cause{0.0};      // the voxel behind it
+    MaterialId material = 0; // expected there or right beside it, 0 = anything solid
+    float size = 0.5f;     // 0..1, large things sound low
+    u64 seed = 0;
+};
+void chamberVoices(const CaveChamber& c, const ChamberStyle& m, std::vector<ChamberVoice>& out); // appends; pure
+
 ChamberStyle loadChamberStyle(CaveChamber::Kind kind, const nlohmann::json& j, const MaterialRegistry& mats);
 float chamberDepth(CaveChamber::Kind kind);
 float chamberAir(const CaveChamber& c, vec3 q);                             // > 0 inside, voxels

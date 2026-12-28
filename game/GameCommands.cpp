@@ -767,6 +767,8 @@ void Game::registerCommands() {
         c.bindFloat("sandstorm.strength", "Dichte der Sandstuerme (0 = keine, D-W42)", sandStorm_.params.strength, 0.0f, 5.0f);
         c.bindFloat("sandstorm.perDay", "Sandstuerme je Tag, wo es am trockensten ist (D-W42)", sandStorm_.params.perDay, 0.0f, 20.0f);
         c.bindFloat("waves.surf", "Brandung an Riffen und Straenden (0 = aus, D-R33)", surf_.params.strength, 0.0f, 3.0f);
+        c.bindFloat("waves.walls", "Aufprall der Brandung an Mauern und Klippen (0 = aus, gilt ab der naechsten Karte, D-G57)", surf_.params.walls, 0.0f, 1.0f);
+        c.bindFloat("waves.splash", "Hoehe der Gischt an Mauern und Klippen je m Welle (0 = aus, D-G57)", surf_.params.splash, 0.0f, 8.0f);
         c.bindFloat("waves.swell", "Hoehe der Duenung bei Windstille (m, D-R33)", surf_.params.swell, 0.0f, 5.0f);
         c.bindFloat("dunes.plumes", "Sandfahnen an den Kaemmen der Duenen (0 = aus, D-G52)", sandPlumes_.params.strength, 0.0f, 5.0f);
         c.bindFloat("dunes.perDay", "Weg der Wanderduenen je Tag bei gewoehnlichem Wind in m (0 = sie stehen, D-G51)", duneMotion_.perDay, 0.0f, 200.0f);

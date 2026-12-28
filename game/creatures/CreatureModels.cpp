@@ -1109,7 +1109,11 @@ void buildHare(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
     const auto& a = sp.appearance;
     const vec2 scaleRange = a.contains("scale") ? vec2(a["scale"][0].get<float>(), a["scale"][1].get<float>()) : vec2(1);
     const float s = rng.range(scaleRange.x, scaleRange.y) * sp.ageScale(age) * (male ? 0.98f : 1.03f);
-    const float earK = rng.range(0.92f, 1.08f) * (young ? 0.7f : juv ? 0.9f : 1.0f);
+    // Rabbit (D-C55) from the same body: `earLength`, `legLength`, `earTips` (black tips), `tailTop` (colour of the scut's upper side).
+    const float earK = rng.range(0.92f, 1.08f) * (young ? 0.7f : juv ? 0.9f : 1.0f) * a.value("earLength", 1.0f);
+    const float legK = a.value("legLength", 1.0f);
+    const bool earTips = a.value("earTips", true);
+    const bool rabbit = a.value("tailTop", std::string("black")) == "fur";
     Palette& pal = d.m.palette;
     const vec3 furC = pickColor(a, "furs", rng, 0.05f);
     const u16 fur = pal.add(furC, 0.12f);
@@ -1126,7 +1130,7 @@ void buildHare(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
         return n > 0.42f ? furDark : (n < -0.4f ? furLight : fur);
     };
     auto legCoat = [&](vec3 p) -> u16 { return valueNoise3(p * 90.0f, fs) > 0.42f ? furDark : fur; }; // legs: no belly white
-    const float bodyY = 0.21f;
+    const float bodyY = 0.21f - 0.19f * (1.0f - legK); // shorter legs: the body sits lower
     {
         Sculpt b(sp.modelVoxel, s, vec3(-0.2f), vec3(0.2f, 0.2f, 0.3f));
         b.ellipsoid(vec3(0, 0.0f, -0.07f), vec3(0.075f, 0.085f, 0.15f), coat, true, rotX(0.15f));
@@ -1152,29 +1156,29 @@ void buildHare(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
         for (int side = -1; side <= 1; side += 2) {
             const float x = static_cast<float>(side);
             e.ellipsoid(vec3(0.02f * x, L * 0.5f, 0.0f), vec3(0.016f, L * 0.5f, 0.008f),
-                        [&](vec3 p) { return p.y > L * 0.85f ? black : (std::abs(p.x) < 0.017f && p.z < -0.004f ? furLight : fur); }, true,
+                        [&](vec3 p) { return earTips && p.y > L * 0.85f ? black : (std::abs(p.x) < 0.017f && p.z < -0.004f ? furLight : fur); }, true,
                         rotZ(-0.12f * x));
         }
         d.add("ears", e.build(), head, vec3(0, 0.035f, -0.025f) * s * headUp);
     }
     {
         Sculpt t(sp.modelVoxel, s, vec3(-0.05f), vec3(0.05f));
-        t.ellipsoid(vec3(0, 0.0f, 0.01f), vec3(0.025f, 0.03f, 0.022f), [&](vec3 p) { return p.z < 0.0f || p.y > 0.012f ? black : belly; });
+        t.ellipsoid(vec3(0, 0.0f, 0.01f), vec3(0.025f, 0.03f, 0.022f), [&](vec3 p) { return p.z < 0.0f || p.y > 0.012f ? (rabbit ? furDark : black) : belly; });
         d.add("tail", t.build(), 0, vec3(0, 0.05f, 0.19f) * s);
     }
     for (int side = -1; side <= 1; side += 2) {
         const float x = static_cast<float>(side);
         Sculpt f(sp.modelVoxel, s, vec3(-0.04f, -0.22f, -0.05f), vec3(0.04f, 0.03f, 0.04f));
-        f.capsule(vec3(0), vec3(0, -0.17f, -0.01f), 0.02f, 0.013f, legCoat);
-        f.capsule(vec3(0, -0.17f, -0.01f), vec3(0, -0.19f, -0.035f), 0.013f, 0.011f, solid(furLight));
+        f.capsule(vec3(0), vec3(0, -0.17f * legK, -0.01f), 0.02f, 0.013f, legCoat);
+        f.capsule(vec3(0, -0.17f * legK, -0.01f), vec3(0, -0.19f * legK, -0.035f), 0.013f, 0.011f, solid(furLight));
         d.add(side < 0 ? "leg_fl" : "leg_fr", f.build(), 0, vec3(0.04f * x, -0.03f, -0.15f) * s);
         Sculpt h(sp.modelVoxel, s, vec3(-0.06f, -0.22f, -0.15f), vec3(0.06f, 0.06f, 0.1f));
         h.ellipsoid(vec3(0, -0.02f, 0.0f), vec3(0.038f, 0.07f, 0.06f), legCoat);                       // thigh
-        h.capsule(vec3(0, -0.06f, 0.03f), vec3(0, -0.18f, 0.06f), 0.022f, 0.016f, legCoat);           // shank
-        h.capsule(vec3(0, -0.195f, 0.065f), vec3(0, -0.2f, -0.06f), 0.016f, 0.013f, solid(furLight)); // long foot
+        h.capsule(vec3(0, -0.06f, 0.03f), vec3(0, -0.18f * legK, 0.06f), 0.022f, 0.016f, legCoat);           // shank
+        h.capsule(vec3(0, -0.195f * legK, 0.065f), vec3(0, -0.2f * legK, -0.06f * legK), 0.016f, 0.013f, solid(furLight)); // long foot
         d.add(side < 0 ? "leg_hl" : "leg_hr", h.build(), 0, vec3(0.055f * x, -0.0f, 0.09f) * s);
     }
-    d.m.label = (male ? "Rammler" : "Haesin");
+    d.m.label = male ? "Rammler" : "Haesin";
 }
 
 // ---------------------------------------------------------------------------------------------------------------

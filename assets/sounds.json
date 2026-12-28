@@ -57,6 +57,20 @@
     "maxPoints": 10,
     "raysPerUpdate": 2
   },
+  "chambers": {
+    "//": "Chambers in the caves (D-H36): what stands in them names its sounds. period [min,max] s between two of one place (none = continuous), pitch [small,large thing], radius in m.",
+    "radius": 45,
+    "rescanDistance": 8,
+    "fire": {"event": "chamber.fire"},
+    "kettle": {"event": "chamber.kettle"},
+    "fall": {"event": "chamber.fall", "pitch": [1.25, 1.0]},
+    "chime": {"event": "chamber.chime", "period": [18, 70], "pitch": [1.7, 0.8]},
+    "dripPool": {"event": "drip.pool", "period": [5, 16]},
+    "dripStone": {"event": "drip.rock", "period": [4, 18]},
+    "creak": {"event": "chamber.creak", "period": [45, 170], "pitch": [1.25, 0.8]},
+    "ash": {"event": "chamber.ash", "period": [30, 120]},
+    "ice": {"event": "chamber.ice", "period": [35, 140], "pitch": [1.2, 0.75]}
+  },
   "wind": {"//": "Wind (weather): speeds in m/s, radii in m. Roar where the listener is exposed, howling from strongFrom, leaves/needles rustle at foliage voxels found by rays, grass by plant voxels below.", "bed": "wind.bed", "strong": "wind.strong", "leaves": "wind.leaves", "needles": "wind.needles", "grass": "wind.grass", "minSpeed": 1.0, "fullSpeed": 16, "strongFrom": 9, "foliageRadius": 25, "foliageSamples": 48, "altitudeBoost": 150, "raysPerUpdate": 4},
   "rain": {"//": "Rain (weather): rays from dropHeight m above find where drops land within radius m; one loop per surface kind (acoustic category -> event, default for the rest).", "distant": "rain.distant", "default": "rain.soft", "surfaces": {"foliage": "rain.leaves", "leaves": "rain.leaves", "thatch": "rain.leaves", "water": "rain.water", "stone": "rain.hard", "metal": "rain.hard", "glass": "rain.hard", "ice": "rain.hard", "wood": "rain.wood"}, "radius": 18, "dropHeight": 40, "samples": 48, "raysPerUpdate": 4,
     "//snow": "With snowCover >= snowCoverMin drops landing open to the sky (not on crowns or water) hit snow (category snowCategory): onSnow: level factors there for the loops on snow and the distant hiss (hail also has its own snow surface, D-S8).", "snowCoverMin": 0.35, "snowCategory": "snow", "onSnow": [0.6, 0.8],
@@ -180,6 +194,13 @@
     "drip.pool": {"clips": "synth/drip_pool_*.wav", "bus": "ambience", "gain": 0.6, "gainJitter": 0.25, "pitch": [0.85, 1.15], "minDistance": 1.0, "maxDistance": 30, "rolloff": 1.0, "reverb": 1.6, "priority": 3},
     "drip.rock": {"clips": "synth/drip_rock_*.wav", "bus": "ambience", "gain": 0.5, "gainJitter": 0.25, "pitch": [0.85, 1.15], "minDistance": 1.0, "maxDistance": 25, "rolloff": 1.0, "reverb": 1.6, "priority": 3},
     "water.stream": {"clips": "synth/water_stream_loop.wav", "bus": "ambience", "gain": 0.55, "minDistance": 3.0, "maxDistance": 45, "rolloff": 1.0, "reverb": 0.5, "priority": 4},
-    "water.river": {"clips": "synth/water_river_loop.wav", "bus": "ambience", "gain": 0.7, "minDistance": 5.0, "maxDistance": 70, "rolloff": 0.8, "reverb": 0.5, "priority": 4}
+    "water.river": {"clips": "synth/water_river_loop.wav", "bus": "ambience", "gain": 0.7, "minDistance": 5.0, "maxDistance": 70, "rolloff": 0.8, "reverb": 0.5, "priority": 4},
+    "chamber.fire": {"clips": "synth:fire_loop", "bus": "ambience", "gain": 0.5, "minDistance": 1.5, "maxDistance": 30, "rolloff": 1.0, "reverb": 0.4, "priority": 5},
+    "chamber.kettle": {"clips": "synth:kettle_loop", "bus": "ambience", "gain": 0.16, "minDistance": 1.0, "maxDistance": 14, "rolloff": 1.2, "reverb": 0.3, "priority": 3},
+    "chamber.fall": {"clips": "synth/water_stream_loop.wav", "bus": "ambience", "gain": 0.35, "minDistance": 1.5, "maxDistance": 35, "rolloff": 1.0, "reverb": 0.6, "priority": 4},
+    "chamber.chime": {"clips": ["synth:crystal_ring_00", "synth:crystal_ring_01", "synth:crystal_ring_02", "synth:crystal_ring_03", "synth:crystal_ring_04", "synth:crystal_ring_05"], "bus": "ambience", "gain": 0.4, "gainJitter": 0.35, "pitch": [0.94, 1.06], "minDistance": 3, "maxDistance": 45, "rolloff": 0.8, "reverb": 1.6, "priority": 5},
+    "chamber.creak": {"clips": ["synth:stone_creak_00", "synth:stone_creak_01", "synth:stone_creak_02", "synth:stone_creak_03", "synth:stone_creak_04"], "bus": "ambience", "gain": 0.55, "gainJitter": 0.3, "pitch": [0.9, 1.1], "minDistance": 3, "maxDistance": 45, "rolloff": 0.8, "reverb": 1.4, "priority": 5},
+    "chamber.ash": {"clips": ["synth:ash_fall_00", "synth:ash_fall_01", "synth:ash_fall_02", "synth:ash_fall_03"], "bus": "ambience", "gain": 0.3, "gainJitter": 0.3, "pitch": [0.9, 1.1], "minDistance": 1.5, "maxDistance": 25, "rolloff": 1.0, "reverb": 0.8, "priority": 3},
+    "chamber.ice": {"clips": ["synth:ice_boom_00", "synth:ice_boom_01", "synth:ice_boom_02", "synth:ice_boom_03", "synth:ice_boom_04"], "bus": "ambience", "gain": 0.4, "gainJitter": 0.3, "pitch": [0.8, 1.1], "minDistance": 4, "maxDistance": 45, "rolloff": 0.8, "reverb": 1.4, "priority": 5}
   }
 }
