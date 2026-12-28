@@ -320,6 +320,8 @@ assets/          JSON-Daten (siehe README)
   Sonnenlicht im Wasser mit Schatten in `volumetric.comp` (`sunInWater`), `renderer.waterFx.shafts`.
   Blasen und Eis von unten (D-R23, `game/Bubbles.*`, `shaders/bubbles.glsl`, `iceFromBelow`): Säulen als Uniforms, jede Blase eine
   Funktion der Zeit; `U.bubbleInfo.z` = Tageslicht durch das Eis über der Kamera; Befehl `bubbles`, `renderer.waterFx.bubbles`, Szene `scenes/diving.json`.
+  Blaue Löcher (D-R34, `Game::writeShaft`, `shaftDaylight`): Das Streulicht im Schacht sinkt mit dem Öffnungswinkel; wer `waterInscatter`/`waterFog` nicht ab der Kamera
+  rechnet, setzt vorher `gWaterFrom`. `renderer.waterFx.shaftShade 0` = aus, Szene `scenes/blue_holes.json`.
 * Portalblick (D-R24, `engine/world/FarView.*`, `shaders/portal.glsl`, `game/PortalView.cpp`): Gelände am Ziel des nächsten Schreins als
   Höhenfeld (Binding 34), Fenster im Primärstrahl, Warp der Reise in `taa.comp` (`portalwarp.glsl`); Befehl `portal x y z [richtung]`,
   `renderer.portalView`/`portalWarp`, Szene `scenes/portal.json`. Ziel im Frost: Reif am Rahmen (`portalFrostAt`), Flocken und
