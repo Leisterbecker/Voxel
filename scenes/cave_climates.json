@@ -33,7 +33,7 @@
     {"name": "jungle_caves__night_garden", "pos": [3775.05, 180.2, 888170.05], "look": [-59.0, 0.0]},
     {"name": "jungle_caves__orchids", "pos": [3700.05, 202.7, 887750.05], "look": [35.0, 0.0]},
     {"name": "jungle_caves__root_curtain", "pos": [3970.05, 175.1, 888130.05], "look": [-96.0, 0.0]},
-    {"name": "kaltes_fenster", "pos": [1430.0, -175.1, 770.0], "look": [60, 35]},
+    {"name": "kaltes_fenster", "pos": [1430.0, -173.4, 770.0], "look": [60, 35]},
     {"name": "obsidian_fields__black_mirror", "pos": [-299.95, 71.2, 215.05], "look": [-134.0, 0.0]},
     {"name": "obsidian_fields__ember_heart", "pos": [-255.86, 23.1, 240.05], "look": [-90.0, -20.0]},
     {"name": "obsidian_fields__glass_spikes", "pos": [51.55, 73.9, 90.25], "look": [-0.0, 32.0]},

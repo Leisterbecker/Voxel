@@ -1,10 +1,10 @@
 {
   "//": "Kammern neben den Gaengen (D-H34): Eisgraeber, Schatzkammern, Pilzgaerten, Auswahl aus docs/history/caves/tools/chambercheck.cpp; mit scenes/headless_caves.json.",
   "shots": [
-    {"fly": true, "hour": 12, "look": [-0.8, 10.3], "name": "mammut_eingang", "pos": [-435124.1, 1057.18, -252361.4]},
-    {"fly": true, "hour": 12, "look": [-63.16, 9.4], "name": "mammut_seite", "pos": [-435112.44, 1057.38, -252369.7]},
-    {"fly": true, "hour": 12, "look": [-169.58, 8.23], "name": "mammut_hinten", "pos": [-435122.3, 1057.98, -252386.58]},
-    {"fly": true, "hour": 12, "look": [21.45, -7.57], "name": "mammut_grabung", "pos": [-435128.3, 1057.58, -252366.1]},
+    {"fly": true, "hour": 12, "look": [-0.8, 10.0], "name": "mammut_eingang", "pos": [-435703.17, 1062.41, -252752.46]},
+    {"fly": true, "hour": 12, "look": [-63.8, 9.2], "name": "mammut_seite", "pos": [-435691.2, 1062.61, -252761.16]},
+    {"fly": true, "hour": 12, "look": [-169.8, 8.0], "name": "mammut_hinten", "pos": [-435701.37, 1063.21, -252778.33]},
+    {"fly": true, "hour": 12, "look": [21.4, -7.6], "name": "mammut_grabung", "pos": [-435707.37, 1062.81, -252757.56]},
     {"fly": true, "hour": 12, "look": [-90.8, 10.0], "name": "lindwurm_eingang", "pos": [-435423.17, 1012.81, -252380.16]},
     {"fly": true, "hour": 12, "look": [-153.9, 9.2], "name": "lindwurm_seite", "pos": [-435431.87, 1013.01, -252392.21]},
     {"fly": true, "hour": 12, "look": [-90.8, 10.2], "name": "riese_eingang", "pos": [-435504.37, 1017.01, -252271.86]},
