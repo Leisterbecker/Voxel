@@ -288,12 +288,12 @@ void Surf::update(dvec2 observer, float windSpeed, const DepthFn& depth, const W
     if (pending_.valid()) return;
     const float swell = params.swell + params.wind * windSpeed;
     const dvec2 off = floor_ ? glm::abs(observer - floor_->corner - dvec2(0.5 * SIZE * CELL)) : dvec2(1e9);
-    const bool moved = std::max(off.x, off.y) > 0.15 * SIZE * CELL;
+    const bool moved = again_ || std::max(off.x, off.y) > 0.15 * SIZE * CELL;
     if (!moved && (!floor_->sea || std::abs(swell - swell_) < 0.15f)) {
         settled_ = true;
         return;
     }
-    settled_ = false;
+    settled_ = false, again_ = false;
     auto task = std::make_shared<std::packaged_task<Result()>>([=, old = moved ? nullptr : floor_, p = params] {
         Result r;
         r.floor = old ? old : read(observer, depth, walls);

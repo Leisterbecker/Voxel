@@ -817,6 +817,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.farFlash = vec4(farSeed_, farPlace_, std::clamp(w.hazeDensity * 1500.0f, 0.0f, 1.0f));
     a.hurricane = hurricane_;
     a.hurricaneLook = hurricaneLook_;
+    a.tide = tide_;
     a.signs = vec4(std::clamp(w.flowersShut, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f);
     a.struck = vec4(strikeAge_, strike_.object ? 1.0f : 0.0f, h.hailCell, h.hailWind);
     return a;

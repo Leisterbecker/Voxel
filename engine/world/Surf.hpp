@@ -57,6 +57,7 @@ public:
     };
 
     void update(dvec2 observer, float windSpeed, const DepthFn& depth, const WallFn& walls, const SubmitFn& submit);
+    void refresh() { again_ = true; } // the water stands at another height: read the depth again, meanwhile the old waves stay
     void reset(); // new terrain; waits for a running job
     bool settled() const { return settled_ && !pending_.valid(); }
     const std::shared_ptr<const Map>& map() const { return map_; } // null without surf around
@@ -81,6 +82,7 @@ private:
     std::future<Result> pending_;
     float swell_ = -1.0f;
     bool settled_ = false;
+    bool again_ = false;
 };
 
 } // namespace vox

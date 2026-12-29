@@ -5,7 +5,7 @@
 
 // Flowing water at sea level is the sea (SeaIceField::isSea).
 bool seaIceNear() { return U.seaIceLook.y > 0.5; }
-bool isSea(float altitudeM) { return altitudeM > U.seaIceLook.x - 0.35 && altitudeM < U.seaIceLook.x + 0.15; }
+bool isSea(float altitudeM) { return altitudeM > U.seaIceLook.x - 0.35 - U.seaIceLook.w && altitudeM < U.seaIceLook.x + 0.15 + U.seaIceLook.w; }
 
 // Thickness (m) at `relM`, m relative to the render origin.
 float seaIceAt(vec2 relM) {
