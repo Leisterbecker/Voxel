@@ -424,15 +424,18 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                 if (sp.sea) {
                     // The sea (D-C30): open water of the needed depth here, or (coast dwellers) the sea within reach.
                     const double depth = (cl.water - cl.height) * voxelSize_;
-                    bool sea = cl.waterKind == 0 && depth >= std::max(sp.school.minDepth, 0.3f);
+                    // Species bound to shore biomes (mangroves, D-C56) take the brackish water of the river mouth there too.
+                    const bool biomeWater = !sp.biomes.empty() && sp.biomes.contains(ctx.generator->biomeName(cl.surfaceBiome));
+                    bool sea = (cl.waterKind == 0 || biomeWater) && cl.water > cl.height && depth >= std::max(sp.school.minDepth, 0.3f);
                     for (int k = 0; k < 8 && !sea && sp.locomotor != Locomotor::Fish; ++k) {
                         const double a = k * PI / 4, r = sp.waterDistance * toV;
                         const auto c2 = ctx.generator->climateAt(p.x + std::cos(a) * r, p.z + std::sin(a) * r);
-                        sea = c2.waterKind == 0 && c2.water > c2.height + 0.5f / voxelSize_;
+                        sea = (c2.waterKind == 0 || biomeWater) && c2.water > c2.height + 0.5f / voxelSize_;
                     }
                     if (!sea) continue;
                     const float temp = ctx.generator->seaTemperature(p.x, p.z); // warm-water species (D-C33)
                     if (temp < sp.seaTemp.x || temp > sp.seaTemp.y) continue;
+                    if (!sp.biomes.empty() && !biomeWater) continue; // only in these biomes (mangroves, D-C56)
                     if (!sp.seaCharacters.empty()) { // kelp forest, reef ... (D-C45)
                         const int ch = ctx.generator->seaCharacter(p.x, p.z, 0.0f, static_cast<float>(cl.water - cl.height));
                         if (ch < 0 || ch >= ctx.generator->seaCharacterCount() ||
