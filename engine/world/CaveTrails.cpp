@@ -60,7 +60,7 @@ void WorldGenerator::loadCaveTrails(const nlohmann::json& j) {
     }
 }
 
-// Middle of the floor of a passage, e = 0 at `origin` .. 1 at `to` (the same curves as in formAt).
+// Middle of the floor of a passage, e = 0 at `origin` .. 1 at `to` (for a spiral the same curves as in formAt).
 dvec3 WorldGenerator::linkSpot(const CaveForm& c, float e) {
     const vec3 to(c.to - c.origin);
     if (c.type == CaveForm::Type::Spiral) {
@@ -69,10 +69,7 @@ dvec3 WorldGenerator::linkSpot(const CaveForm& c, float e) {
         const float a = a0 + TAU * c.h * e / pitch;
         return c.origin + dvec3(centre.x + std::cos(a) * c.a, c.h * e - 0.55f * c.w, centre.y + std::sin(a) * c.a);
     }
-    const float l = std::hypot(to.x, to.z), env = std::min({1.0f, 6.0f * e, 6.0f * (1.0f - e)});
-    const float side = env * (0.09f * l * std::sin(e * 7.0f + 6.0f * c.k[0]) + 0.035f * l * std::sin(e * 19.0f + 6.0f * c.k[1]));
-    const float level = to.y * e + env * std::min(9.0f, 0.009f * l) * std::sin(e * 11.0f + 6.0f * c.k[2]);
-    return c.origin + dvec3(to.x * e - to.z / l * side, level, to.z * e + to.x / l * side);
+    return galleryFloor(c, e);
 }
 
 // From a hole in the wall of some cave on foot to the nearest passage of the net: floor under each step, empty if there is

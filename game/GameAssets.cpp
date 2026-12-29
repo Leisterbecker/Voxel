@@ -237,6 +237,8 @@ bool Game::reloadAssets(bool forceRebuild) {
     surf_.reset();
     orography_.reset();               // waits for its job that reads the old generator
     treeWind_.reset(); // like the orography: waits for its job
+    if (stormPending_.valid()) stormPending_.wait(); // likewise
+    stormPending_ = {}, stormComing_ = nullptr;
     const WaterState water = generator_->waterState();
     generator_ = std::move(a.generator);
     shaft_ = {}; // its blue holes (D-R34)
@@ -259,6 +261,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     generator_->setSandShift(duneMotion_.shift()); // D-G51
     generator_->setWaterStage(water.stage, water.mark); // D-W51
     generator_->setSeaRise(water.sea, water.seaMark);  // D-W55
+    if (stormWatch_.state()) generator_->setStorm(stormWatch_.state()); // D-W58
     gpuWorld_.shutdown();
     initGpuWorld(a.json.settings);
     renderer_.rebindWorld();

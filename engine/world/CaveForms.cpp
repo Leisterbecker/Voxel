@@ -117,11 +117,22 @@ GalleryLine genesisLine(const CaveForm& c, float e, float l, float env, float sw
     g.r = c.w * (1.1f + 0.12f * std::sin(at * 0.03f + 6.0f * k[0]) + (c.genesis == K::Collapse ? 0.0f : 0.3f * swell) + funnel);
     return g;
 }
+// Rooms on the way (D-H38): by how much the radius grows.
+float roomAt(const CaveForm& c, float at) {
+    float r = 0.0f;
+    for (int i = 0; i < c.beatCount; ++i)
+        if (const CaveBeat& b = c.beats[static_cast<size_t>(i)]; b.size > 0.0f) r += b.size * std::exp(-sq((at - b.at) / b.half));
+    return r;
+}
 GalleryLine galleryLine(const CaveForm& c, float e, float l) {
     const auto& k = c.k;
     const float env = std::min({1.0f, 6.0f * e, 6.0f * (1.0f - e)}), at = e * l;
     const float swell = std::max(std::sin(at * 0.031f + 6.0f * k[1]) * std::sin(at * 0.0117f + 6.0f * k[2]) - 0.45f, 0.0f);
-    if (c.genesis != CaveGenesis::Kind::None) return genesisLine(c, e, l, env, 2.2f * swell);
+    if (c.genesis != CaveGenesis::Kind::None) {
+        GalleryLine g = genesisLine(c, e, l, env, 2.2f * swell);
+        g.r += roomAt(c, at);
+        return g;
+    }
     const float funnel = 0.7f * std::exp(-std::min(at, l - at) / 22.0f);
     return {env * (0.09f * l * std::sin(e * 7.0f + 6.0f * k[0]) + 0.035f * l * std::sin(e * 19.0f + 6.0f * k[1])),
             static_cast<float>(c.to.y - c.origin.y) * e + env * std::min(9.0f, 0.009f * l) * std::sin(e * 11.0f + 6.0f * k[2]),
@@ -464,6 +475,17 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         if (in < 14.0f) f.rock(std::min(in + 16.0f, std::max(-in, -(q.y - ground(q, 2.0f, s)))));
         break;
     }
+    case T::Lookout: { // short level way with a sill of rock at its end, open to the hall behind (D-H38)
+        const vec3 to(c.to - c.origin);
+        const float l = len2(to.x, to.z), at = (q.x * to.x + q.z * to.z) / l, side = (-q.x * to.z + q.z * to.x) / l;
+        if (at < -6.0f || at > l + 14.0f) break;
+        const float flare = w + 5.0f * glm::smoothstep(0.55f * l, l, at) + 1.2f * valueNoise3(vec3(at, q.y, side) * 0.09f, s);
+        const float sill = at > l - 9.0f ? 7.0f + 3.0f * valueNoise3(vec3(side * 0.13f, 0.0f, 0.0f), s + 1) : 0.0f; // one leans on it
+        const float arch = h + 0.5f * (flare - w) - 0.045f * side * side + 1.5f * valueNoise3(vec3(at, 0.0f, side) * 0.07f, s + 2);
+        f.open(std::min({flare - std::abs(side), q.y - sill - 0.6f * valueNoise3(q * 0.08f, s + 3), arch - q.y}));
+        if (at > 3.0f && at < l) f.rock(std::min({(at > l - 9.0f ? sill : 0.0f) - q.y - 1.0f, q.y + 12.0f, flare - std::abs(side)}));
+        break;
+    }
     case T::Gallery: { // walkable passage between two forms, winding on the way
         if (c.genesis != CaveGenesis::Kind::None) { // D-H37
             const GallerySpot at = gallerySpot(c, p);
@@ -562,7 +584,7 @@ vec2 WorldGenerator::formField(const CaveForm* const* forms, size_t n, dvec3 p) 
         const Field f = formAt(c, p);
         const float near = std::max(1.0f - std::abs(air - f.air) / 16.0f, 0.0f); // neighbours melt into each other
         air = std::max(air, f.air) + 4.0f * near * near, bank = std::max(bank, f.bank);
-        if (c.type == T::Gallery || c.type == T::Spiral) link = std::max(link, f.air), path = std::max(path, f.solid);
+        if (c.type == T::Gallery || c.type == T::Spiral || c.type == T::Lookout) link = std::max(link, f.air), path = std::max(path, f.solid);
         else solid = std::max(solid, f.solid);
         if (c.wonder) gorge = f.air;
         if (c.type == T::Shaft && c.to.y != 0.0 && f.air > 0.0f) window = f.solid;
@@ -925,7 +947,14 @@ const std::vector<CaveForm>& WorldGenerator::netLinks(i64vec3 cell) const {
             std::vector<const CaveForm*> forms;
             placedForms(glm::min(a, b) - 60.0, glm::max(a, b) + 60.0, forms);
             CaveForm link;
-            if (buildLink(a, b, i == 2, road ? vec2(17.0f, 23.0f) : netWidth_, vec2(30.0f, 52.0f), forms, rng.next(), link)) link.axis = i, out->push_back(link);
+            if (buildLink(a, b, i == 2, road ? vec2(17.0f, 23.0f) : netWidth_, vec2(30.0f, 52.0f), forms, rng.next(), link)) {
+                link.axis = i;
+                if (!road && link.type == T::Gallery) paceGallery(link, forms); // D-H38
+                CaveForm window;
+                const bool view = link.type == T::Gallery && buildLookout(link, window);
+                out->push_back(link);
+                if (view) out->push_back(window);
+            }
         }
     }
     std::lock_guard lock(formMutex_);

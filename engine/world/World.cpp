@@ -194,6 +194,7 @@ void World::update(dvec3 camera) {
         e.sandShift = c.result.sandShift * generator_.voxelSize();
         e.sandGap = c.result.sandGap;
         e.water = c.result.water, e.waterMoves = c.result.waterMoves, e.seaMoves = c.result.seaMoves; // D-W51
+        e.storm = c.result.storm;
         e.uniform = c.result.uniform;
         if (!unchanged) e.chunk = std::shared_ptr<Chunk>(std::move(c.result.chunk));
         if (c.level > 0) applyModifications(c.level, c.key, e);
@@ -242,6 +243,8 @@ void World::setTarget(int l, i64vec3 min, dvec3 camera) {
                         e.chunk = m->second.chunk;
                         e.sandShift = m->second.sandShift, e.sandGap = m->second.sandGap;
                         e.water = m->second.water, e.waterMoves = m->second.waterMoves, e.seaMoves = m->second.seaMoves;
+                        e.storm = m->second.storm; // storms may have passed while it was away
+                        if (const auto storm = generator_.storm(); m->second.known && storm && storm->version > e.storm) e.stormNeeded = storm->version, stormMoves_ = true;
                         ensureGpu(l, key, e);
                         continue;
                     }
@@ -265,7 +268,7 @@ bool World::behindSand(int l, const Entry& e) const {
 }
 
 bool World::sandSettled() const {
-    if (sandMoves_ || waterMoves_)
+    if (sandMoves_ || waterMoves_ || stormMoves_)
         for (const Level& level : levels_)
             if (std::any_of(level.queue.begin(), level.queue.end(), [](const Queued& q) { return q.priority >= STALE; })) return false;
     return true;
@@ -297,6 +300,18 @@ void World::waterMoved() {
     for (int l = 0; l < settings_.levels; ++l) queueStale(l, camera_);
 }
 
+void World::remake(int l, const std::vector<i64vec3>& keys, u32 storm) {
+    if (l >= settings_.levels) return;
+    stormMoves_ = true;
+    for (const i64vec3& key : keys)
+        if (const auto it = levels_[l].chunks.find(key); it != levels_[l].chunks.end()) {
+            // Work of the player from before the first storm: nobody knows the ground below it, and no tree falls there.
+            if (const auto m = modified_.find(key); l == 0 && m != modified_.end() && !m->second.known) continue;
+            it->second.stormNeeded = storm;
+        }
+    queueStale(l, camera_);
+}
+
 void World::sandMoved() {
     sandMoves_ = true;
     for (int l = 0; l < settings_.levels; ++l) queueStale(l, camera_);
@@ -306,7 +321,7 @@ void World::sandMoved() {
 void World::queueStale(int l, dvec3 camera) {
     Level& level = levels_[l];
     const double chunkVoxels = static_cast<double>(static_cast<i64>(CHUNK_SIZE) << l);
-    if (sandMoves_ || waterMoves_) {
+    if (sandMoves_ || waterMoves_ || stormMoves_) {
         level.queue.erase(std::remove_if(level.queue.begin(), level.queue.end(), [](const Queued& q) { return q.priority >= STALE; }), level.queue.end());
         for (auto& [key, e] : level.chunks) {
             if (!e.ready || e.submitted) continue; // a running job is looked at when it is done
@@ -342,6 +357,7 @@ void World::keepEdits(const i64vec3& key, Entry& e, std::shared_ptr<Chunk> fresh
     m.base = std::move(fresh), m.baseUniform = uniform;
     m.sandShift = e.sandShift, m.sandGap = e.sandGap;
     m.water = e.water, m.waterMoves = e.waterMoves, m.seaMoves = e.seaMoves;
+    m.storm = e.storm;
     e.chunk = std::move(merged);
 }
 
@@ -636,8 +652,8 @@ void World::editSphere(dvec3 center, float radius, MaterialId material) {
                 if (it == level0.chunks.end() || !it->second.ready) continue;
                 Entry& e = it->second;
                 Modified before; // the ground without the player's work, where dunes will move it (D-G51)
-                const bool keep = (e.sandGap >= 0.0f || e.waterMoves || e.seaMoves) && !modified_.count(key);
-                if (keep) before = {nullptr, e.chunk ? std::shared_ptr<const Chunk>(e.chunk->clone()) : nullptr, e.uniform, e.sandShift, e.sandGap, e.water, e.waterMoves, e.seaMoves};
+                const bool keep = (e.sandGap >= 0.0f || e.waterMoves || e.seaMoves || stormMoves_) && !modified_.count(key);
+                if (keep) before = {nullptr, e.chunk ? std::shared_ptr<const Chunk>(e.chunk->clone()) : nullptr, e.uniform, e.sandShift, e.sandGap, e.water, e.waterMoves, e.seaMoves, e.storm, true};
                 if (!e.chunk) {
                     e.chunk = std::make_shared<Chunk>();
                     if (e.uniform != AIR)
@@ -709,7 +725,7 @@ World::Stats World::stats() const {
     s.chunkJobs = static_cast<size_t>(std::max(inFlight_->load(), 0));
     s.pendingJobs = jobs_.pending() + s.queuedChunks;
     s.modifiedChunks = modified_.size();
-    if (sandMoves_ || waterMoves_)
+    if (sandMoves_ || waterMoves_ || stormMoves_)
         for (const Level& level : levels_)
             for (const auto& [key, e] : level.chunks) s.staleChunks += e.stale;
     return s;

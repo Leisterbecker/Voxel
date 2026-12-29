@@ -36,6 +36,7 @@ public:
     ~TreeWind() { reset(); }
     // Forgets all trees; waits for a running job (it reads the world generator).
     void reset();
+    void lookAgain() { center_ = dvec3(1e18); } // other trees stand here now (D-W58); the rest keep swinging
 
     struct Field {
         std::vector<TreeInfo> trees;

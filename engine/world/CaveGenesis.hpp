@@ -12,6 +12,21 @@ namespace vox {
 
 struct CaveForm;
 
+// Rhythm of a passage (D-H38): narrow places and rooms along it.
+struct CaveBeat {
+    float at = 0.0f, half = 0.0f; // voxels along the passage, half length
+    float size = 0.0f;            // > 0: a room, the radius grows by this much; < 0: narrows, half as wide as that
+};
+struct CavePace { // caves.json "rhythm"
+    bool enabled = false;
+    dvec3 area{0.0, 0.0, 0.0};   // as for the genesis
+    float narrows = 0.35f, gate = 0.85f; // chance of a narrow place at an end; where a hall lies behind it
+    float room = 0.4f, middle = 0.4f;    // chance of a room on the way; of narrows in the middle of a passage without one
+    vec2 size{16.0f, 38.0f};     // by how much a room is wider than the passage (voxels)
+    vec2 tight{7.2f, 8.8f};      // half width of narrows
+    float lookout = 0.8f, reach = 200.0f, drop = 60.0f; // window into a hall: chance, longest way there, at least so high above its floor
+};
+
 struct CaveGenesis {
     enum class Kind : u8 { None, Water, Fracture, Collapse, Fire, COUNT };
     static constexpr size_t KINDS = static_cast<size_t>(Kind::COUNT);

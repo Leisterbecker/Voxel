@@ -1,0 +1,106 @@
+// Storm damage in the game (D-W58): the gusts at the player feed the StormWatch, a job finds the chunks a blow changes, then the
+// generator and the world switch over. Console command. Which trees fall: engine/world/Windthrow.cpp.
+#include "Components.hpp"
+#include "Game.hpp"
+#include "core/Log.hpp"
+#include "core/Profiler.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <future>
+#include <map>
+
+namespace game {
+
+using namespace vox;
+
+static constexpr double STORM_MARGIN = 640.0; // voxels
+
+StormWatch::Now Game::stormNow() {
+    const Transform& tr = registry_.get<Transform>(player_);
+    const dvec3 p = tr.position * static_cast<double>(voxelSize_);
+    const AtmosphereState& a = weather_.state();
+    StormWatch::Now n;
+    n.hours = weather_.gameTime(hour_);
+    n.gust = a.windSpeed * (1.0f + a.windGust);
+    n.windDir = a.windDir, n.seaRise = a.seaRise;
+    n.at = dvec2(p.x, p.z), n.view = vec2(std::sin(tr.yaw), -std::cos(tr.yaw));
+    return n;
+}
+
+std::shared_ptr<const std::unordered_set<u64>> Game::stormGuards() const {
+    auto out = std::make_shared<std::unordered_set<u64>>();
+    static_assert(StormBlow::GUARD_CELL == CHUNK_SIZE);
+    for (const auto& [key, m] : world_->modifiedChunks()) out->insert(StormBlow::guardKey(key.x, key.z));
+    return out;
+}
+
+void Game::updateStormDamage(float dt) {
+    const auto guards = [this] { return stormGuards(); };
+    // Pictures and scripts have storms only by command, like all that takes its time.
+    if (timeRuns_ && animTime_ < 0.0f && !scripted_) {
+        StormWatch::Now now = stormNow();
+        if (WeatherSim* sim = weather_.simulation(); sim && weather_.source() == WeatherController::Source::Simulation)
+            for (double t = stormWatch_.skipped(now.hours); t < now.hours && now.hours - t < 72.0; t += 0.2) now.slept = std::max(now.slept, sim->gustAt(t));
+        if (stormWatch_.update(dt, now, voxelSize_, guards))
+            log::info("Sturm: {:.0f} m/s in den Boeen, {} Schlaege gemerkt", std::max(now.gust, now.slept), stormWatch_.state()->blows.size());
+    }
+    if (stormPending_.valid() && stormPending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        const auto lists = stormPending_.get();
+        const dvec3 now = registry_.get<Transform>(player_).position;
+        if (std::max(std::abs(now.x - stormAt_.x), std::abs(now.z - stormAt_.y)) > STORM_MARGIN) { // travelled since: look around there
+            stormComing_ = nullptr;
+            return;
+        }
+        generator_->setStorm(stormComing_);
+        for (int l = 0; l < WorldGenerator::STORM_LEVELS; ++l) world_->remake(l, lists[l], stormComing_->version);
+        stormComing_ = nullptr;
+        treeWind_.lookAgain(); // the fallen no longer sway
+    }
+    const std::shared_ptr<const StormDamage> want = stormWatch_.state(), have = generator_->storm();
+    if (stormPending_.valid() || !want || (have && have->version == want->version) || !world_->sandSettled()) return;
+    stormComing_ = want;
+    const dvec3 p = registry_.get<Transform>(player_).position;
+    std::array<double, WorldGenerator::STORM_LEVELS> reach;
+    stormAt_ = dvec2(p.x, p.z);
+    for (int l = 0; l < WorldGenerator::STORM_LEVELS; ++l) // more than the box, for the way until the job is done
+        reach[l] = static_cast<double>((std::max(worldSettings_.grid.x, worldSettings_.grid.z) / 2 + worldSettings_.hysteresis + 1) * (CHUNK_SIZE << l)) + STORM_MARGIN;
+    auto task = std::make_shared<std::packaged_task<std::array<std::vector<i64vec3>, WorldGenerator::STORM_LEVELS>()>>(
+        [gen = generator_.get(), have, want, p, reach] {
+            VOX_PROFILE_SCOPE("Sturmschaeden");
+            static const StormDamage NONE;
+            return gen->stormChanges(have ? *have : NONE, *want, dvec2(p.x, p.z), reach);
+        });
+    stormPending_ = task->get_future();
+    jobs_->submit(300.0f, [task] { (*task)(); }, "Sturmschaeden");
+}
+
+void Game::registerStormCommands() {
+    Console& c = *console_;
+    c.addCommand("stormdamage", "stormdamage [<staerke 0..1> [windrichtung] [alter 0..2] | clear]",
+                 "Sturmschaeden (D-W58): was hier liegt; mit Staerke sofort einen Sturm hinterlassen (0.1 = Gewittersturm, 1 = Hurrikan; Richtung in Grad, in die der Wind weht; Alter 1 = welk, 2 = kahl)",
+                 [this](const Console::Args& a) {
+                     const auto guards = [this] { return stormGuards(); };
+                     if (a.size() > 1 && a[1] == "clear") return stormWatch_.clear(), log::info("Sturmschaeden: weggeraeumt");
+                     if (a.size() > 1) {
+                         StormWatch::Now now = stormNow();
+                         if (a.size() > 2) now.windDir = std::stof(a[2]);
+                         stormWatch_.strike(std::stof(a[1]), now, a.size() > 3 ? std::stoi(a[3]) : 0, voxelSize_, guards);
+                         return log::info("Sturmschaeden: Sturm der Staerke {} hinterlassen, die Welt folgt", a[1]);
+                     }
+                     const dvec3 p = registry_.get<Transform>(player_).position;
+                     const double vs = voxelSize_;
+                     auto all = generator_->stormWrecksNear(p, 150.0 / vs);
+                     const auto s = generator_->storm();
+                     log::info("Sturmschaeden: {} Schlaege aus {} Stuermen gemerkt, Boeen hier {:.0f} m/s (ab {:.0f} fallen Baeume)", s ? s->blows.size() : 0, stormWatch_.storms(), stormNow().gust, stormWatch_.params.gust.x);
+                     std::map<std::string, int> kinds;
+                     for (const auto& w : all) kinds[w.kind]++;
+                     for (const auto& [k, n] : kinds) log::info("  {}: {} im Umkreis von 150 m", k, n);
+                     std::sort(all.begin(), all.end(), [&](const auto& u, const auto& v) { return glm::length(u.at - p) < glm::length(v.at - p); });
+                     for (size_t i = 0; i < std::min<size_t>(all.size(), 5); ++i)
+                         log::info("  {} {} ({:.0f} m) bei {:.0f} {:.0f} {:.0f}, {:.0f} m entfernt", structures_->get(all[i].structure).id, all[i].kind, all[i].length, all[i].at.x * vs, all[i].at.y * vs, all[i].at.z * vs, glm::length(all[i].at - p) * vs);
+                 });
+    c.bindFloat("stormdamage.strength", "Sturmschaeden: Staerke (0 = keine neuen, D-W58)", stormWatch_.params.strength, 0.0f, 2.0f);
+}
+
+} // namespace game

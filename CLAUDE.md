@@ -57,6 +57,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Klänge der Kammern: `chamberVoices` nennt Ort und verursachenden Voxel, `engine/audio/ChamberSounds.*` spielt sie, `sounds.json` → `chambers`, geprüft von `chambercheck` („sounds:“), D-H36;
                  Entstehung der Höhlen `CaveGenesis.*`, `caves.json` → `genesis`: Ursache je System (Wasser, Riss, Einsturz, Lava) bestimmt Gangform, Boden und Wände, Gänge laufen auf Etagen, unten der Bach; `area` (Radius > 0) begrenzt es auf ein Gebiet,
                  Gänge auswerten mit `gallerySpot`/`genesisProfile`, Werkzeug `docs/history/caves/tools/genesischeck.cpp`, D-H37, Testszene `scenes/cave_genesis.json` mit `scenes/headless_mines.json`;
+                 Rhythmus der Gänge `CaveRhythm.cpp`, `caves.json` → `rhythm`: Engstellen, Räume (`CaveForm::beats`), Ausblicke in Hallen (`Lookout`); Bewuchs meidet sie (`inNarrows`), Werkzeug `docs/history/caves/tools/rhythmcheck.cpp`, D-H38, Testszene `scenes/cave_rhythm.json`;
                  Portalschreine in Höhlen `CaveShrines.cpp`, `caves.json` → `shrines`, `caveShrinesNear`, `find cave_shrine`, Werkzeug `docs/history/caves/tools/shrinecheck.cpp`, D-H32, Testszene `scenes/cave_shrines.json` mit `scenes/headless_mines.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
                  Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), SeaCaves (Höhlen des Meeres: hinter blauen Löchern, in Klippen, unter dem Meeresgrund, `seaCaves`,
                  `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), Ores (Erzvorkommen: Gänge und Flöze, an Höhlen- und Felswänden mit eigener 3D-Form je Sorte, `ores`, `oresNear`, `find ore_coal|ore_copper|ore_tin|ore_iron|ore_lead|ore_sulfur|ore_silver|ore_gold|ore_tungsten|ore_obsidian|ore_mithril`, Werkzeug `docs/history/caves/tools/orefind.cpp`,
@@ -534,6 +535,9 @@ assets/          JSON-Daten (siehe README)
 * Finsternisse (D-W57, `NightSkyParams::moon|eclipseAt`, `Sky::eclipse`, `nightsky.glsl` → `corona`, `eclipseDusk`, `atmosphere.json` → `nightSky.eclipses`): fester Kalender, etwa eine totale Sonnen- und Mondfinsternis je Spieljahr. `A.sunIlluminance` ist
   dann schon abgedunkelt, `A.eclipse` trägt freien Anteil, Totalität, Erdschatten. Wer Tageslicht für Augen oder Tiere braucht, nimmt `SkyLight::day * seen`. `eclipse` listet die nächsten, `eclipse solar|lunar [stunden] [hold] | end` zeigt eine;
   im Kalender prüfen: `renderer.phenology 2`, `weather day 26`, `time 12.5`. Szene `scenes/eclipse.json`.
+* Sturmschäden (D-W58, `engine/world/Windthrow.*`, `StormWatch.*`, `game/StormGame.cpp`, `worldgen.json` → `windthrow`, `weather.json` → `stormDamage`): `WorldGenerator::setStorm` trägt die Schläge der letzten Stürme, daraus folgt je Baum, ob er
+  liegt, gebrochen ist oder einen Ast verlor (Ebenen 0–3); `World::remake` erzeugt die Chunks aus `stormChanges` neu. Wer Bäume je Spalte liest (`collectPlants`), bekommt sie ohne Sturm; `stormWrecksNear` listet die Schäden. In Skripten nur mit
+  `stormdamage [<staerke> [windrichtung] [alter] | clear]`. Prüfung `docs/history/weather/tools/stormview.cpp` (`check`: 0 MISSED), `stormdays.cpp`, Szene `scenes/storm_damage.json`.
 
 ### ECS
 
