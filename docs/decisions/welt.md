@@ -1292,4 +1292,6 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
   prüft `collectPlacements` danach wie bisher. `plantCell` merkt sich das Ergebnis in einer festen Tabelle (65 536 Plätze, je Gruppe eine Sperre): kein Wachsen, keine Verwaltung, bei gleichem Platz ersetzt die neue Zelle die alte.
 - **Wandernde Dünen** (D-G51): Zellen im Sandmeer (`sandy`) gelten nur für den Stand der Dünen, für den sie gerechnet wurden.
 - **Wer Pflanzenregeln ändert**: In `growPlant` darf nichts stehen, was vom Chunk, von der Ebene oder von der Zeit abhängt.
-- **Gemessen** (`quickbench`, ein Thread, Median je Spalte): Startgebiet 23,2 → 7,5 ms, Seggenried 38,9 → 11,2 ms, Weidengebüsch 45,5 → 11,5 ms.
+- **Gemessen** (`quickbench`, ein Thread, Median je Spalte): Startgebiet 23,2 → 7,5 ms, Seggenried 38,9 → 11,2 ms, Weidengebüsch 45,5 → 11,5 ms. Erstes Laden
+  aller sechs Ebenen (16 × 16 Spalten je Ebene, 3 Threads): 25,3 → 20,1 s am Start, 24,7 → 17,9 s im Seggenried; dort überwiegt, was je Gegend nur einmal anfällt (Hydrologie-Kacheln, Höhlenspuren).
+- **Geprüft**: Chunks auf allen Ebenen bitgleich an 13 Orten (Start, Moore, Wüste, Küsten, Hochgebirge), auch ohne Planetenkarte; `dunetest` im Dünenmeer ohne Abweichung.
