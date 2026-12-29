@@ -3067,7 +3067,7 @@
                { "depth": 99999, "top": "sand_black", "alt": "basalt_grey", "mix": 0.2, "sub": "basalt" } ],
     "patches": [ { "material": "lava_black", "depth": [0, 99999], "share": 0.18, "scale": 5 },
                  { "material": "basalt_grey", "depth": [0, 99999], "share": 0.1, "scale": 9 } ],
-    "fingers": { "//": "Lavafinger (D-U33): Rücken hangabwärts ins Meer, Höhe und Abstand in m, Breite = Anteil des Abstands, nur in Flecken (share, scale m).", "height": 2.5, "spacing": 35, "width": 0.3, "share": 0.5, "scale": 500 },
+    "fingers": { "//": "Lavafinger (D-U33): Rücken hangabwärts ins Meer, Höhe und Abstand in m, Breite = Anteil des Abstands, nur in Flecken (share, scale m); youth = nur vor junger Lava (Jugend des Vulkanlands ab diesem Wert, D-U35).", "height": 2.5, "spacing": 35, "width": 0.3, "share": 0.5, "scale": 500, "youth": 0.45 },
     "steep": 1.2,
     "steepMaterial": "basalt",
     "temperature": [-10, 40]

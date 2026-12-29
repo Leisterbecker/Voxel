@@ -143,6 +143,7 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             c.fingerWidth = fj.value("width", 0.35f);
             c.fingerShare = fj.value("share", 0.5f);
             c.fingerScale = fj.value("scale", 600.0f) * toVox;
+            c.fingerYouth = fj.value("youth", 0.0f);
         }
         if (j.contains("channels")) { // D-U34, lengths in m
             const auto& ch = j["channels"];
@@ -807,8 +808,15 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         // Lava fingers (D-U33): where lava ran into the sea it left ridges down the slope. The slope comes from the planet
         // map (2 km cells, sampled 1.5 km apart), so it turns slowly; across it a wobbling comb of crests, along it the
         // crests break into lobes; only in patches (`fingerShare`).
-        const float mask = smooth01(0.5f - c.fingerShare * 0.5f, 0.6f - c.fingerShare * 0.5f,
-                                    0.5f + 0.5f * vnoise(x, z, c.fingerScale, c.seed ^ 0xF16A));
+        float mask = smooth01(0.5f - c.fingerShare * 0.5f, 0.6f - c.fingerShare * 0.5f,
+                              0.5f + 0.5f * vnoise(x, z, c.fingerScale, c.seed ^ 0xF16A));
+        if (mask > 0.0f && c.fingerYouth > 0.0f && rockMap_) {
+            // Only off young lava (D-U35): the land's youth (D-G49) is a field of km-sized noise over the volcanic provinces, so its
+            // value here at sea is the one of the coast nearby; old, green volcanic land has no fresh flows running into the sea.
+            Raw r{};
+            r.rock = rockRelief(rockMix(x, z));
+            mask *= smooth01(0.6f * c.fingerYouth, c.fingerYouth, volcanicYouth(r, x, z));
+        }
         if (mask > 0.0f) {
             // The direction must not turn from column to column: times the large world coordinates even a tiny turn
             // would shift the crests by metres. Each corner of a 400-m grid keeps one direction and its own origin; the
