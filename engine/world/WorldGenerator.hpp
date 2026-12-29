@@ -1373,6 +1373,10 @@ private:
     void addUnderwaterShrines(std::vector<Placement>& out, int level, i64 x0, i64 z0, i64 extent) const;
     // Patch reef mask (D-U7): 0..1, 1 on a knoll's flat top.
     float patchReef(const UnderwaterDef::Character& c, double x, double z) const;
+    // Current channels (D-U34): relief in voxels at a column; `zone` (optional) = 1 channel floor, 2 shell bank, 0 sand.
+    float seaChannels(const UnderwaterDef::Character& c, double x, double z, int* zone = nullptr) const;
+    // Wave ripples of a sea character (D-U5): crests across a slowly turning direction, quantized so it never turns per column.
+    float seaRipple(const UnderwaterDef::Character& c, double x, double z, float depth) const;
 public:
     // Lake character at a position (D-U3): index into underwater.json lake.characters, its German label.
     int lakeCharacter(double x, double z, float water, int biome) const;
