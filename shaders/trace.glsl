@@ -1006,13 +1006,16 @@ vec3 leafFarSide(vec3 p, ivec3 v, float s, vec3 dir) { // where the light along 
     float t = cellExit(p / s, 1.0 / d, vec3(v), 1.0, axis);
     return p + dir * (max(t, 0.0) + 0.02) * s;
 }
-vec3 sunThroughLeaf(vec3 p, ivec3 v, vec3 n, int level, vec2 u) {
-    float s = float(1 << level), back = -dot(n, U.sunDir.xyz);
-    if (back <= 0.0) return vec3(0.0);
-    float vis = sunShadow(leafFarSide(p, v, s, U.sunDir.xyz), level, u);
-    return LEAF_GLOW_TONE * gLeafTint * (LEAF_GLOW * U.lights.w * back * vis);
-}
 bool leafGlows(uint m) { return gLeafLight && (materialFlags(m) & MAT_FOLIAGE) != 0u; }
+// Share of the sun a face takes (rgb) and where its shadow ray starts (`from`, comes in as the point off the face): one
+// call of sunShadow() serves both sides, every further call makes the shader much larger.
+vec3 sunOnFace(uint m, vec3 p, ivec3 v, vec3 n, int level, inout vec3 from) {
+    float ndl = dot(n, U.sunDir.xyz);
+    if (ndl > 0.0) return vec3(ndl);
+    if (ndl == 0.0 || !leafGlows(m)) return vec3(0.0);
+    from = leafFarSide(p, v, float(1 << level), U.sunDir.xyz);
+    return LEAF_GLOW_TONE * (LEAF_GLOW * U.lights.w * -ndl);
+}
 
 struct EmissiveLight {
     vec4 bmin; // xyz: box min relative to the render origin (level-0 voxels), w: material id
@@ -1169,12 +1172,12 @@ vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     uint flags = materialFlags(g.mat);
     albedo = weatherAlbedo(albedo, surfaceWeather(worldM, n, flags, U.camPos.w * s), flags);
     albedo = hailGround(albedo, worldM, n, flags, 1e3, 0.0);
-    float ndl = max(dot(n, U.sunDir.xyz), 0.0);
-    vec3 sun = vec3(0.0);
-    if (ndl > 0.0) {
-        sun = U.sunColor.rgb * (U.sunDir.w * ndl * sunShadow(p + n * (0.02 * s), g.level, sample2(3u)));
+    vec3 off = p + n * (0.02 * s);
+    vec3 sun = sunOnFace(g.mat, p, g.voxel, n, g.level, off);
+    if (sun.g > 0.0) {
+        sun *= U.sunColor.rgb * (U.sunDir.w * sunShadow(off, g.level, sample2(3u)));
         sun *= gLeafTint;
-    } else if (leafGlows(g.mat)) sun = U.sunColor.rgb * U.sunDir.w * sunThroughLeaf(p, g.voxel, n, g.level, sample2(3u));
+    }
     float emission = materials[g.mat].params.x;
     if (emission > 0.0 && emissionSampledDirectly(g, ro, n0)) emission = 0.0; // emissiveLight() covers it
     // Lamps lighting the bounce point (D-R9): sampled directly there as well, so lamp light reflected by the ground or a
