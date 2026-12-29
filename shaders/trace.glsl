@@ -7,6 +7,11 @@ ivec2 gPixel = ivec2(0);
 float gLodJitter = 0.0;
 bool gThinGrass = false; // light rays pass grass voxels at random (D-R17), set by the shading passes
 
+// Light through foliage (D-R36): shadow and indirect rays pass a leaf voxel at random (gaps and translucent leaves) and take
+// on its color. Set only while light is sampled that the light history averages. U.lights.w = strength (0 = off).
+bool gLeafLight = false;
+vec3 gLeafTint = vec3(1.0); // color the last ray took on its way through leaves
+
 struct Hit {
     bool hit;
     float t;      // level-0 units along the ray
@@ -384,6 +389,20 @@ bool grassLetsThrough(uint m, ivec3 v) {
     return float(r & 255u) < 255.0 * U.grass.y;
 }
 
+// Leaves (D-R36): share of rays a leaf voxel lets through, and the color it gives them.
+vec3 seasonColor(uint m, vec3 base, float p);
+const float LEAF_PASS = 0.4;
+bool leafLetsThrough(uint m, ivec3 v, int L) {
+    if (!gLeafLight || (materialFlags(m) & MAT_FOLIAGE) == 0u) return false;
+    uint r = hash32(hash32(uint(v.x) * 19349663u ^ uint(v.y) * 83492791u ^ uint(v.z) * 73856093u) ^
+                    (uint(gPixel.x) * 104729u + uint(gPixel.y) * 7919u + uint(U.origin.w) * 2654435761u));
+    if (float(r & 1023u) >= 1023.0 * LEAF_PASS * U.lights.w) return false;
+    float phase = (materialFlags(m) & MAT_DECIDUOUS) != 0u ? seasonPhaseAt((vec3(v << L) + vec3(U.origin.xyz)) * U.camPos.w) : U.season.x;
+    vec3 c = seasonColor(m, materials[m].color.rgb, phase);
+    gLeafTint *= mix(vec3(1.0), c / max(max(c.r, max(c.g, c.b)), 1e-3), 0.6); // part of it falls through gaps
+    return true;
+}
+
 // ---------------------------------------------------------------------------------------
 // Trees in the wind (D-R18)
 // ---------------------------------------------------------------------------------------
@@ -676,7 +695,7 @@ bool marchLevel(int L, vec3 ro, vec3 rd, vec3 invDir, float tStart, float tEnd, 
             int ax;
             if (icicleHit(v, m, ro, rd, invDir, t, cellExit(ro, invDir, vec3(v), 1.0, ax), normal, h)) return true;
         }
-        if (skipMaterial(m, skipMask) || leafBare(m, L, v) || (L == 0 && !gSway && grassLetsThrough(m, v)) || brushGap(m, v, L, (straight + rd * t) / unit) ||
+        if (skipMaterial(m, skipMask) || leafBare(m, L, v) || (L == 0 && !gSway && grassLetsThrough(m, v)) || leafLetsThrough(m, v, L) || brushGap(m, v, L, (straight + rd * t) / unit) ||
             (gTreeWarp && t < LEAF_NEAR * unit / U.camPos.w && (materialFlags(m) & MAT_FOLIAGE) != 0u)) { // bare deciduous leaves count as air (D-R12)
             float tExit = cellExit(ro, invDir, vec3(v), 1.0, axis);
             normal = ivec3(0); normal[axis] = -sgn[axis];
@@ -739,6 +758,7 @@ Hit traceRay(vec3 ro, vec3 rd, float tMin, float tMax, int startLevel, uint skip
     vec3 safeDir = rd;
     for (int a = 0; a < 3; ++a) if (abs(safeDir[a]) < 1e-7) safeDir[a] = 1e-7;
     vec3 invDir = 1.0 / safeDir;
+    gLeafTint = vec3(1.0);
     float t = tMin;
     int carryAxis = -1; // boundary axis of the finer level's box the ray left through
     for (int L = startLevel; L < U.grid.w; ++L) {
@@ -958,6 +978,7 @@ vec3 lightRay(vec2 u) {
     return d;
 }
 float sunShadow(vec3 pos, int level, vec2 u) {
+    gLeafTint = vec3(1.0); // color of the light if it comes through leaves (D-R36)
     float clouds = cloudShadow((pos + vec3(U.origin.xyz)) * U.camPos.w);
     if (withinChasm() && U.chasm.y > 500.0) clouds *= chasmSun((pos - U.camPos.xyz) * U.camPos.w); // the voxels end below its rim (D-H11)
     if ((U.flags.x & FEATURE_SHADOWS) == 0u || clouds <= 0.0) return clouds;
@@ -974,6 +995,24 @@ float sunShadow(vec3 pos, int level, vec2 u) {
 // works as a portal: boxes that also contain air or other voxels stay unbiased. Indirect rays from the same point skip
 // the emission of exactly the voxels whose light is sampled there, so nothing is counted twice or lost.
 // ---------------------------------------------------------------------------------------
+
+// Light of the sun that falls on the far side of a leaf voxel and shines through it (D-R36), relative to the leaf's own
+// color: p on the face of voxel v (level-relative) that is turned away from the light.
+const float LEAF_GLOW = 0.55;
+const vec3 LEAF_GLOW_TONE = vec3(1.15, 1.0, 0.5); // transmitted light is more yellow than reflected light
+vec3 leafFarSide(vec3 p, ivec3 v, float s, vec3 dir) { // where the light along `dir` enters the voxel
+    int axis;
+    vec3 d = mix(dir, vec3(1e-6), lessThan(abs(dir), vec3(1e-6)));
+    float t = cellExit(p / s, 1.0 / d, vec3(v), 1.0, axis);
+    return p + dir * (max(t, 0.0) + 0.02) * s;
+}
+vec3 sunThroughLeaf(vec3 p, ivec3 v, vec3 n, int level, vec2 u) {
+    float s = float(1 << level), back = -dot(n, U.sunDir.xyz);
+    if (back <= 0.0) return vec3(0.0);
+    float vis = sunShadow(leafFarSide(p, v, s, U.sunDir.xyz), level, u);
+    return LEAF_GLOW_TONE * gLeafTint * (LEAF_GLOW * U.lights.w * back * vis);
+}
+bool leafGlows(uint m) { return gLeafLight && (materialFlags(m) & MAT_FOLIAGE) != 0u; }
 
 struct EmissiveLight {
     vec4 bmin; // xyz: box min relative to the render origin (level-0 voxels), w: material id
@@ -1087,7 +1126,7 @@ vec3 emissiveLight(vec3 x, vec3 n, int level, uint salt) {
     vec3 le = materialAlbedo(mat, absVoxel, (p + vec3(U.origin.xyz)) * U.camPos.w) * materials[mat].params.x;
     float pdfArea = (fw[k] / fs) / area[k];      // per unit area on the chosen face
     float pdfLight = wi / wsum;
-    return le * (cosX * cosL / (3.14159265 * d2 * pdfArea * pdfLight));
+    return le * gLeafTint * (cosX * cosL / (3.14159265 * d2 * pdfArea * pdfLight));
 }
 
 // Light of the latest lightning bolt at a surface point (D-W6): from a point halfway up the channel, with a voxel
@@ -1117,7 +1156,8 @@ vec3 lightningLight(vec3 pos, vec3 n, int level) {
 vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     const float maxT = 1200.0; // 120 m at 10 cm voxels; beyond that the ray counts as open sky
     Hit g = traceRay(ro, dir, 0.0, maxT, level, MAT_LIQUID);
-    if (!g.hit) return skyColor(dir, 0.0) + starlight();
+    vec3 way = gLeafTint;
+    if (!g.hit) return (skyColor(dir, 0.0) + starlight()) * way;
     if (g.mat == 0u) return vec3(0.0); // unknown content (no GPU memory): treat as dark occluder
     float s = float(1 << g.level);
     vec3 p = ro + dir * g.t;
@@ -1131,13 +1171,16 @@ vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     albedo = hailGround(albedo, worldM, n, flags, 1e3, 0.0);
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);
     vec3 sun = vec3(0.0);
-    if (ndl > 0.0) sun = U.sunColor.rgb * U.sunDir.w * ndl * sunShadow(p + n * (0.02 * s), g.level, sample2(3u));
+    if (ndl > 0.0) {
+        sun = U.sunColor.rgb * (U.sunDir.w * ndl * sunShadow(p + n * (0.02 * s), g.level, sample2(3u)));
+        sun *= gLeafTint;
+    } else if (leafGlows(g.mat)) sun = U.sunColor.rgb * U.sunDir.w * sunThroughLeaf(p, g.voxel, n, g.level, sample2(3u));
     float emission = materials[g.mat].params.x;
     if (emission > 0.0 && emissionSampledDirectly(g, ro, n0)) emission = 0.0; // emissiveLight() covers it
     // Lamps lighting the bounce point (D-R9): sampled directly there as well, so lamp light reflected by the ground or a
     // wall reaches the first point (before, the bounce point only saw the sun). Same units as the sun term here, like
     // emissiveLight() next to the sun at the first point.
     vec3 lamps = U.lights.z > 0.5 && materials[g.mat].params.x <= 0.0 ? emissiveLight(p + n * (0.02 * s), n, g.level, 8u) : vec3(0.0);
-    return albedo * (sun + lamps + emission);
+    return albedo * (sun + lamps + emission) * way;
 }
 

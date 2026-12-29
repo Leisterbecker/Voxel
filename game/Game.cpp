@@ -205,6 +205,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     lodRegions_ = rs.value("lodRegions", lodRegions_);
     renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);
     renderer_.lightBounce = rs.value("lightBounce", renderer_.lightBounce);
+    renderer_.leafLight = std::clamp(rs.value("leafLight", renderer_.leafLight), 0.0f, 2.0f);
     renderer_.leafFall = rs.value("leafFall", renderer_.leafFall);
     if (const auto ll = rs.find("leafLitter"); ll != rs.end() && ll->is_object()) {
         renderer_.leafLitter = ll->value("strength", renderer_.leafLitter);

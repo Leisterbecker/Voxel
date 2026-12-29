@@ -24,14 +24,28 @@ void main() {
         if (pos.w < 0.0 || imageLoad(gLight, px).a < 0.0) continue; // sky, debug view or complete light
         gPixel = px;
         gThinGrass = true;
+        gLeafLight = U.lights.w > 0.0;
         vec3 n = normalFromCode(pos.w);
         int level = int(pos.w) / 6;
         float s = float(1 << level);
         vec3 ro = pos.xyz;
         brushAround(ro);
         if (!isGrassSurface(pos)) ro = treeRestPos(ro, treeBend(ro), n, s); // light rays meet trees at rest (D-R18)
+        // Leaves (D-R36): a third of the rays starts on the far side of the voxel, for the light that shines through it.
+        vec3 dir = cosineDir(n, sample2(2u)), weight = vec3(1.0), from = ro + n * (0.02 * s);
+        if (gLeafLight) {
+            ivec3 v = ivec3(floor((ro - n * (0.05 * s)) / s));
+            if (leafGlows(voxelAt(level, v))) {
+                const float FAR = 0.33;
+                if (sample2(12u).x < FAR) {
+                    dir = -dir;
+                    from = leafFarSide(ro - n * (0.05 * s), v, s, dir);
+                    weight = LEAF_GLOW_TONE * (LEAF_GLOW * U.lights.w / FAR);
+                } else weight = vec3(1.0 / (1.0 - FAR));
+            }
+        }
         ro += n * (0.02 * s);
-        vec3 radiance = bounceRadiance(ro, n, cosineDir(n, sample2(2u)), level);
+        vec3 radiance = bounceRadiance(from, n, dir, level) * weight;
         if (divingAt(px, size)) radiance *= waterSkyLight((U.water.x - pos.y) * U.camPos.w); // under water (D-R19)
         radiance += emissiveLight(ro, n, level, 4u); // lamps, crystals, lava nearby (D-R2)
         imageStore(gIndirect, blk, vec4(min(radiance, vec3(60000.0)), float(idx)));
