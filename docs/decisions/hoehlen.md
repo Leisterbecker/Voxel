@@ -667,5 +667,8 @@ eine Entstehung haben.
 * `area` begrenzt den Rhythmus wie bei `genesis` auf ein Gebiet; Radius 0 = überall. Der freie Kern gilt immer.
 
 **Prüfung:** `docs/history/caves/tools/rhythmcheck.cpp` geht mit einem Körper von 0,6 × 1,8 m durch die fertigen Voxel und misst die Sicht der
-Fenster. Im Probegebiet (500 × 500 m): 644 Engstellen, 188 Räume, 33 Ausblicke; von je 24 geprüften 0, 2 und 2 mit Hindernis (ohne Bewuchs
-in der Vorprüfung keine Engstelle und kein Raum). `cavenet`: größtes zusammenhängendes Stück zu Fuß 73,5 % statt 67,5 %, `cavebench` unverändert.
+Fenster (bis 24 Stellen je Art). Am Start (440 × 440 m: 521 Engstellen, 149 Räume, 12 Ausblicke): 0 Engstellen, 1 Raum und 1 Ausblick mit
+Hindernis; Frost 0/0/1, Wüste 2/0/0 (dort keine Ausblicke), Tropen (170/47/4, geprüft 16/16/4) 1/4/1.
+In den Räumen ist es immer Bewuchs, ohne ihn (`bare`) sind alle frei.
+`cavenet` am Start (Probegebiet): größtes Stück zu Fuß 73,5 statt 67,5 %; `cavebench` unverändert. Von 613 Kameraplätzen der Szenen und Bookmarks
+lagen 8 danach im Fels (Einsiedelei, Windwurf, Eisenbergwerk werden neu geplant, wenn sich die Gänge ändern) und sind ersetzt.

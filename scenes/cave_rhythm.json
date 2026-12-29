@@ -1,0 +1,14 @@
+{
+  "//": "Rhythmus der Hoehlengaenge (D-H38): Ausblicke, Engstellen, Raeume am Start, Auswahl aus docs/history/caves/tools/rhythmcheck.cpp; mit scenes/headless_mines.json.",
+  "shots": [
+    {"name": "ausblick_schichthalle", "fly": true, "hour": 12, "pos": [-74.54, 275.9, -79.5], "look": [39.3, -14.0]},
+    {"name": "ausblick_saeulenhalle", "fly": true, "hour": 12, "pos": [-165.19, 275.9, -84.18], "look": [-81.9, -14.0]},
+    {"name": "ausblick_glut", "fly": true, "hour": 12, "pos": [95.6, 60.5, -193.04], "look": [-79.1, -14.0]},
+    {"name": "ausblick_kristallhalle", "fly": true, "hour": 12, "pos": [223.52, 188.3, 35.13], "look": [142.6, -14.0]},
+    {"name": "ausblick_flusshalle", "fly": true, "hour": 12, "pos": [-59.89, 278.2, 201.8], "look": [131.6, -14.0]},
+    {"name": "engstelle_spalte", "fly": true, "hour": 12, "pos": [-152.44, 46.65, 163.76], "look": [-12.1, -4.0]},
+    {"name": "engstelle_bachgang", "fly": true, "hour": 12, "pos": [-149.77, 175.2, 133.75], "look": [55.1, -4.0]},
+    {"name": "raum_spalte", "fly": true, "hour": 12, "pos": [-151.86, 51.6, 195.27], "look": [146.2, 6.0]},
+    {"name": "raum_einsturz", "fly": true, "hour": 12, "pos": [-63.85, 123.5, -21.55], "look": [21.5, 6.0]}
+  ]
+}
