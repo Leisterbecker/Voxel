@@ -357,13 +357,14 @@ void WorldGenerator::collectSpotPieces(Column& col, int level, i64 x0, i64 z0, i
 }
 
 // Ground a structure stands on: on a slope the lowest point under its foot.
-float WorldGenerator::settledGround(float ground, const Structure& s, double x, double z) const {
+float WorldGenerator::settledGround(float ground, const Structure& s, double x, double z, bool* sandy) const {
     if (s.settle > 0.0f)
         for (int k = 0; k < 8; ++k) {
             const double px = x + std::cos(k * 0.7854) * s.settle / voxelSize_, pz = z + std::sin(k * 0.7854) * s.settle / voxelSize_;
             Composed c = compose(sampleRaw(px, pz, false), px, pz, false);
             applySpots(c, px, pz, 0);
             ground = std::min(ground, c.rawHeight);
+            if (sandy) *sandy |= c.dunes;
         }
     return ground;
 }

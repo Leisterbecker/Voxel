@@ -1281,6 +1281,15 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - **Blänken**: Kein Biom darf entscheiden, wo Wasser endet, sonst schneidet seine Grenze den Tümpel auf (D-G3); die Ufer bekommen Schilf oder Seggen.
 - **Gemessen** (600 × 600 km um den Start): 19 große Moore mit 459 km² und 475 mittlere mit 540 km², zusammen rund 1 % des dafür geeigneten Landes. Ohne Planetenkarte bitgleich; mit Karte ändern sich nur Chunks, die ein neues
   Moor berühren (näher als 6 km am Start nichts, `startFree`).
-- **Kosten**: Chunks im Moor entstehen langsamer als in Wald und Wiese (ein Thread, `quickbench`: Schilfmeer 38, Seggenried 87, Weidengebüsch 96, Startgebiet 25 ms je Spalte). Beim Gehen durchs Schilfmeer
+- **Kosten**: Chunks im Moor entstehen langsamer als in Wald und Wiese (ein Thread, `quickbench`, Median: Seggenried 39, Weidengebüsch 45, Startgebiet 23 ms je Spalte; mit D-G59 11, 12 und 8 ms. Früher hier genannte 87 und 96 ms enthielten den einmaligen Aufbau der Höhlenspuren der Gegend). Beim Gehen durchs Schilfmeer
   (`--stream-test`) keine Lücken nahe am Spieler, höchstens 508 MB Bricks. Echte GPU noch nicht gemessen.
 - Werkzeuge: `docs/history/worldgen/tools/fensites.cpp` (Größen), `fenmap.cpp` (Karte, Anteile, breiteste Stelle je Biom), `watertight.cpp` (Wasser neben tieferem trockenem Boden), `quickbench.cpp`. Szene `scenes/fens.json`.
+
+## D-G59 – Pflanzenzellen merken
+- **Anlass**: Beim Nachmessen der Moore (D-G58) zeigte ein Stichprobenprofil, dass überall die Platzierung der Pflanzen am meisten kostet (`collectPlacements`, 71 % der Zeit im Startgebiet), nicht das Gelände. Jede Zelle einer
+  Pflanzenebene wurde für jeden Chunk neu gerechnet, den ihre Pflanze erreichen könnte, und das auf jeder Detailebene.
+- **Entscheidung**: `growPlant(ebene, zelle)` rechnet, was in einer Zelle wächst, als reine Funktion der Zelle. Was von der Umgebung des Chunks abhängt (Orte, Wege, Höhleneingänge, Grenzwall, Baumriesen, eingeebneter Boden),
+  prüft `collectPlacements` danach wie bisher. `plantCell` merkt sich das Ergebnis in einer festen Tabelle (65 536 Plätze, je Gruppe eine Sperre): kein Wachsen, keine Verwaltung, bei gleichem Platz ersetzt die neue Zelle die alte.
+- **Wandernde Dünen** (D-G51): Zellen im Sandmeer (`sandy`) gelten nur für den Stand der Dünen, für den sie gerechnet wurden.
+- **Wer Pflanzenregeln ändert**: In `growPlant` darf nichts stehen, was vom Chunk, von der Ebene oder von der Zeit abhängt.
+- **Gemessen** (`quickbench`, ein Thread, Median je Spalte): Startgebiet 23,2 → 7,5 ms, Seggenried 38,9 → 11,2 ms, Weidengebüsch 45,5 → 11,5 ms.

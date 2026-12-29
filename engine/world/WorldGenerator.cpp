@@ -2799,6 +2799,210 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
     return col;
 }
 
+// What grows in a cell of a vegetation layer, before anything built nearby has a say (collectPlacements). A function of the cell
+// alone (and of the dunes where `sandy`), so every chunk and level around it can share the answer.
+WorldGenerator::PlantCell WorldGenerator::growPlant(int li, i64 cx, i64 cz) const {
+    const VegLayer& layer = layers_[li];
+    PlantCell cell;
+    Rng rng(hash3(cx, static_cast<i64>(li), cz, static_cast<u64>(seed_) ^ 0x7EEull));
+    const double x = (cx + rng.uniform()) * layer.cellSize;
+    const double z = (cz + rng.uniform()) * layer.cellSize;
+    const float roll = rng.uniform();
+    if (layer.keepClear > 0.0 || layer.standsOnly) // cheap test before the terrain
+        if ((layer.standsOnly || roll >= layer.maxDensity) && !standsMayUse(li, x, z) && !(layer.standsOnly && spotsUse(li, x, z))) return cell;
+    const Raw raw = sampleRaw(x, z);
+    Composed c = compose(raw, x, z, false);
+    cell.sandy = c.dunes;
+    const float land = c.rawHeight; // without the small spots (D-G44)
+    const SpotHit spotHit = applySpots(c, x, z, 0);
+    const SpotKind* spot = spotHit.kind >= 0 ? &spotKinds_[spotHit.kind] : nullptr;
+    if (spot && spotHit.distance < spotClear(spotHit)) return cell;
+    const float waterTop = std::max(seaLevel_, c.water);
+    const bool wet = c.rawHeight < waterTop + 0.3f / voxelSize_ || c.river > 0.3f;
+    // Few trees find a hold on rock towers (D-G33).
+    if (c.crag > 2.0f / voxelSize_ && layer.role != 0 && hashToFloat(hash2(static_cast<i64>(x), static_cast<i64>(z), 0xC1A8)) < 0.75f) return cell;
+    if (c.face && hashToFloat(hash2(static_cast<i64>(x), static_cast<i64>(z), 0x15CA)) > (layer.role == 0 ? 0.05f : 0.025f)) return cell; // bare rock (D-G54)
+    const SurfaceBiome& biome = surface_[c.biome];
+    float acc = 0.0f;
+    int chosen = -1;
+    float standAge = 0.5f;
+    const StandType* stand = standAt(x, z, c.biome, &standAge); // forest stand (D-G31)
+    if (layer.standsOnly && (!stand || !(stand->layers >> li & 1)) && !(spot && spot->layers >> li & 1)) return cell;
+    // Clearings (D-G4): canopy trees thin out, the understory thickens along the edge.
+    float forest = 1.0f, edge = 0.0f;
+    if (biome.clearingScale > 0.0f && layer.role != 0) {
+        const float n = vnoise(x, z, biome.clearingScale, 0xC1EA);
+        forest = 1.0f - smoothstep(biome.clearingThreshold - 0.15f, biome.clearingThreshold, n);
+        if (stand) forest = glm::mix(1.0f, forest, stand->clearings);
+        edge = 4.0f * forest * (1.0f - forest);
+    }
+    // Site conditions (D-G5), computed once per candidate if any species here cares.
+    SiteInfo si;
+    bool haveSite = false;
+    bool haveEdge = false;
+    auto ruleFactor = [&](const SiteRule& rule) {
+        if (!rule.active) return 1.0f;
+        if (!haveSite) {
+            si = site(raw, c, x, z), haveSite = true;
+            if (stand) si.age = standAge; // one age per stand
+        }
+        if (rule.usesEdge && !haveEdge) si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight - c.lift), haveEdge = true;
+        return rule.factor(si);
+    };
+    // Only entries that can grow here take part in the roll (D-G8): water plants at a matching depth, land
+    // plants on dry ground. Otherwise e.g. a dense reed belt would use up most rolls on land.
+    const float depthHere = (waterTop - c.rawHeight) * voxelSize_;
+    // Weight of an entry here, < 0 if it cannot grow here at all.
+    auto entryWeight = [&](const SurfaceBiome::Vegetation& v) {
+        if (v.layer != li || (stand && v.standTree)) return -1.0f;
+        const Structure& vs = structures_.get(v.structure);
+        if (vs.inWater || vs.onWater ? (depthHere < vs.waterDepth.x || depthHere > vs.waterDepth.y) : wet) return -1.0f;
+        return v.density * vegetationFactor(v, x, z) * ruleFactor(structures_.get(v.structure).site) * ruleFactor(v.site) *
+               (!v.clearing ? 1.0f : layer.role == 1 ? forest : (layer.role == 2 ? 1.0f + biome.clearingEdgeBoost * edge : 1.0f));
+    };
+    bool landVeg = false; // landscape type (D-G23) changes the species mix here
+    for (int t = 0; t < raw.land.n; ++t) landVeg |= landFx_[raw.land.type[t]].changesVegetation;
+    if (!landVeg && !stand && !spot) {
+        for (const auto& v : biome.vegetation) {
+            const float w = entryWeight(v);
+            if (w < 0.0f) continue;
+            acc += w;
+            if (roll < acc) {
+                chosen = v.structure;
+                break;
+            }
+        }
+    } else {
+        // The type shifts the mix of the biome's species at the same total cover (times its "cover"), and
+        // adds its own species on top.
+        thread_local std::vector<std::pair<float, int>> cand;
+        cand.clear();
+        float ownOrig = 0.0f, ownNew = 0.0f;
+        for (const auto& v : biome.vegetation) {
+            const float w = entryWeight(v);
+            if (w < 0.0f) continue;
+            const float m = landVeg ? landBlend(raw.land, [&](const LandFx& f) { return f.vegetation[v.structure]; }) : 1.0f;
+            ownOrig += w, ownNew += w * m;
+            cand.emplace_back(w * m, v.structure);
+        }
+        float total = ownOrig * (landVeg ? landBlend(raw.land, [&](const LandFx& f) { return f.cover[li]; }) : 1.0f);
+        if (stand) total *= stand->cover[li];
+        const float k = ownNew > 0.0f ? total / ownNew : 0.0f;
+        for (auto& e : cand) e.first *= k;
+        for (int t = 0; t < raw.land.n; ++t)
+            for (const auto& v : landFx_[raw.land.type[t]].add[c.biome]) {
+                const float w = entryWeight(v) * raw.land.w[t];
+                if (w <= 0.0f) continue;
+                cand.emplace_back(w, v.structure);
+                total += w;
+            }
+        if (stand)
+            for (const auto& v : stand->trees) {
+                if (v.layer != li || wet) continue;
+                const float w = v.density * vegetationFactor(v, x, z) * ruleFactor(v.site) * (v.clearing ? forest : 1.0f);
+                if (w <= 0.0f) continue;
+                cand.emplace_back(w, v.structure);
+                total += w;
+            }
+        if (spot) { // small spot: its own plants, and only a share of the usual ones
+            const float keep = spot->keep[layer.role];
+            for (auto& e : cand) e.first *= keep;
+            total *= keep;
+            for (const SpotKind::Plant& v : spot->plants) {
+                if (v.layer != li || spotHit.t < v.range.x || spotHit.t > v.range.y) continue;
+                const Structure& vs = structures_.get(v.structure);
+                if (vs.inWater || vs.onWater ? (depthHere < vs.waterDepth.x || depthHere > vs.waterDepth.y) : wet) continue;
+                cand.emplace_back(v.density, v.structure);
+                total += v.density;
+            }
+        }
+        const float limit = std::max(1.0f, ownOrig);
+        const float scale = total > limit ? limit / total : 1.0f;
+        for (const auto& [w, st] : cand) {
+            acc += w * scale;
+            if (roll < acc) {
+                chosen = st;
+                break;
+            }
+        }
+    }
+    // Water: candidates the biome's own species (reeds) leave free go to the aquatic flora (D-U4).
+    // Heights 1.2 m away: steepness of the finished ground for the slope test below and, in the sea, for the
+    // choice of the aquatic flora (D-U25: canyon walls and other steep bed the coarse c.gradient does not see).
+    const double probe = 1.2 / voxelSize_;
+    float hx = 0.0f, hz = 0.0f;
+    bool probed = false;
+    auto probeSlope = [&] {
+        if (!probed) {
+            const Composed px = compose(sampleRaw(x + probe, z, false), x + probe, z, false); // height only
+            const Composed pz = compose(sampleRaw(x, z + probe, false), x, z + probe, false);
+            hx = px.rawHeight, hz = pz.rawHeight;
+            cell.sandy |= px.dunes || pz.dunes;
+            probed = true;
+        }
+    };
+    if (chosen < 0 && depthHere > 0.05f && !(spot && !spot->flora)) {
+        float bedSlope = -1.0f;
+        if (c.waterKind == 0 && uw_.bedSlopeFlora) {
+            probeSlope();
+            bedSlope = std::sqrt((hx - land) * (hx - land) + (hz - land) * (hz - land)) / static_cast<float>(probe);
+        }
+        chosen = chooseAquatic(static_cast<int>(li), c, x, z, depthHere / voxelSize_, rng.uniform(), bedSlope);
+    }
+    if (chosen < 0) return cell;
+    // Avoid steep slopes (per structure: fallen logs need almost flat ground).
+    const Structure& s = structures_.get(chosen);
+    // Water plants: only at matching depth and kind of water; everything else only on dry ground.
+    const bool aquatic = s.inWater || s.onWater;
+    if (aquatic) {
+        const float depth = (waterTop - c.rawHeight) * voxelSize_;
+        if (depth < s.waterDepth.x || depth > s.waterDepth.y) return cell;
+        const bool sea = c.water <= seaLevel_;
+        if (s.waterBody == 1 && (sea || c.waterKind != 2)) return cell; // still water: lakes, ponds, bog pools
+        if (s.waterBody == 2 && !sea) return cell;                         // sea only
+        if (s.waterBody == 3 && (sea || c.waterKind != 1)) return cell;   // rivers only
+    } else if (wet) {
+        return cell;
+    }
+    if (onGroundFeature(x, z, c.biome, glm::length(c.gradient))) return cell;
+    // Next to water: rivers, streams, lakes (D-G5: water distance) or low ground by the sea.
+    if (s.nearWater && c.river < 0.04f && c.rawHeight > std::max(seaLevel_, c.water) + 2.5f / voxelSize_ &&
+        !(c.waterDist * voxelSize_ < 14.0f && glm::length(c.gradient) < 0.6f))
+        return cell;
+    probeSlope();
+    if (std::max(std::abs(hx - land), std::abs(hz - land)) > s.maxSlope * 1.2f / voxelSize_) return cell;
+    cell.x = x, cell.z = z, cell.structure = chosen;
+    cell.variant = static_cast<int>(rng.next() % s.variants.size());
+    cell.rotation = rng.rangeInt(0, 3);
+    if (aquatic) cell.rotation = aquaticRotation(chosen, x, z, cell.rotation); // streamers along the flow (D-U4)
+    cell.ground = settledGround(c.rawHeight, s, x, z, &cell.sandy);
+    cell.waterTop = waterTop;
+    if (s.onWater) cell.stage = c.stage, cell.afloat = (waterTop - c.rawHeight) * voxelSize_; // rises and falls with it (D-W51)
+    cell.dry = s.localRock && dunes_.enabled && sandDrift(c.biome, 0, 0) > 0.0f; // bare rock in the desert
+    if ((mossOn_ != AIR || !s.companions.empty()) && !haveSite) si = site(raw, c, x, z);
+    cell.site = si;
+    if (mossOn_ != AIR) cell.moss = mossStrength(si), cell.hang = hangStrength(si, x, z, cell.ground, s);
+    return cell;
+}
+
+// Remembers the cells (D-G59): each is asked for by all chunks its plants could reach, on every level. A fixed table without
+// any order: a cell that finds its place taken replaces the other one, which is worked out again when needed.
+WorldGenerator::PlantCell WorldGenerator::plantCell(int li, i64 cx, i64 cz) const {
+    const u64 h = hash3(cx, static_cast<i64>(li), cz, 0x9CE11);
+    const size_t at = h % PLANT_CELLS;
+    std::mutex& mutex = plantMutex_[at % plantMutex_.size()];
+    const float shift = scopeShift();
+    {
+        std::lock_guard lock(mutex);
+        const PlantSlot& slot = plantCells_[at];
+        if (slot.layer == li && slot.cx == cx && slot.cz == cz && (!slot.cell.sandy || slot.shift == shift)) return slot.cell;
+    }
+    const PlantCell cell = growPlant(li, cx, cz);
+    std::lock_guard lock(mutex);
+    plantCells_[at] = {cx, cz, li, shift, cell};
+    return cell;
+}
+
 void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const {
     std::vector<Reserve> reservedHere; // villages and places around this column
     std::vector<Pad> pads;             // plants stand on the ground of the place, not on the terrain it replaced (D-G36)
@@ -2837,164 +3041,10 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
         const i64 cz1 = static_cast<i64>(std::floor((z0 + extent + r) / layer.cellSize));
         for (i64 cz = cz0; cz <= cz1; ++cz)
             for (i64 cx = cx0; cx <= cx1; ++cx) {
-                Rng rng(hash3(cx, static_cast<i64>(li), cz, static_cast<u64>(seed_) ^ 0x7EEull));
-                const double x = (cx + rng.uniform()) * layer.cellSize;
-                const double z = (cz + rng.uniform()) * layer.cellSize;
-                const float roll = rng.uniform();
-                if (layer.keepClear > 0.0 || layer.standsOnly) // cheap test before the terrain
-                    if ((layer.standsOnly || roll >= layer.maxDensity) && !standsMayUse(li, x, z) && !(layer.standsOnly && spotsUse(li, x, z))) continue;
-                const Raw raw = sampleRaw(x, z);
-                Composed c = compose(raw, x, z, false);
-                const float land = c.rawHeight; // without the small spots (D-G44)
-                const SpotHit spotHit = applySpots(c, x, z, 0);
-                const SpotKind* spot = spotHit.kind >= 0 ? &spotKinds_[spotHit.kind] : nullptr;
-                if (spot && spotHit.distance < spotClear(spotHit)) continue;
-                const float waterTop = std::max(seaLevel_, c.water);
-                const bool wet = c.rawHeight < waterTop + 0.3f / voxelSize_ || c.river > 0.3f;
-                // Few trees find a hold on rock towers (D-G33).
-                if (c.crag > 2.0f / voxelSize_ && layer.role != 0 && hashToFloat(hash2(static_cast<i64>(x), static_cast<i64>(z), 0xC1A8)) < 0.75f) continue;
-                if (c.face && hashToFloat(hash2(static_cast<i64>(x), static_cast<i64>(z), 0x15CA)) > (layer.role == 0 ? 0.05f : 0.025f)) continue; // bare rock (D-G54)
-                const SurfaceBiome& biome = surface_[c.biome];
-                float acc = 0.0f;
-                int chosen = -1;
-                float standAge = 0.5f;
-                const StandType* stand = standAt(x, z, c.biome, &standAge); // forest stand (D-G31)
-                if (layer.standsOnly && (!stand || !(stand->layers >> li & 1)) && !(spot && spot->layers >> li & 1)) continue;
-                // Clearings (D-G4): canopy trees thin out, the understory thickens along the edge.
-                float forest = 1.0f, edge = 0.0f;
-                if (biome.clearingScale > 0.0f && layer.role != 0) {
-                    const float n = vnoise(x, z, biome.clearingScale, 0xC1EA);
-                    forest = 1.0f - smoothstep(biome.clearingThreshold - 0.15f, biome.clearingThreshold, n);
-                    if (stand) forest = glm::mix(1.0f, forest, stand->clearings);
-                    edge = 4.0f * forest * (1.0f - forest);
-                }
-                // Site conditions (D-G5), computed once per candidate if any species here cares.
-                SiteInfo si;
-                bool haveSite = false;
-                bool haveEdge = false;
-                auto ruleFactor = [&](const SiteRule& rule) {
-                    if (!rule.active) return 1.0f;
-                    if (!haveSite) {
-                        si = site(raw, c, x, z), haveSite = true;
-                        if (stand) si.age = standAge; // one age per stand
-                    }
-                    if (rule.usesEdge && !haveEdge) si.edge = edgeAt(raw, c.biome, x, z, c.rawHeight - c.lift), haveEdge = true;
-                    return rule.factor(si);
-                };
-                // Only entries that can grow here take part in the roll (D-G8): water plants at a matching depth, land
-                // plants on dry ground. Otherwise e.g. a dense reed belt would use up most rolls on land.
-                const float depthHere = (waterTop - c.rawHeight) * voxelSize_;
-                // Weight of an entry here, < 0 if it cannot grow here at all.
-                auto entryWeight = [&](const SurfaceBiome::Vegetation& v) {
-                    if (v.layer != li || (stand && v.standTree)) return -1.0f;
-                    const Structure& vs = structures_.get(v.structure);
-                    if (vs.inWater || vs.onWater ? (depthHere < vs.waterDepth.x || depthHere > vs.waterDepth.y) : wet) return -1.0f;
-                    return v.density * vegetationFactor(v, x, z) * ruleFactor(structures_.get(v.structure).site) * ruleFactor(v.site) *
-                           (!v.clearing ? 1.0f : layer.role == 1 ? forest : (layer.role == 2 ? 1.0f + biome.clearingEdgeBoost * edge : 1.0f));
-                };
-                bool landVeg = false; // landscape type (D-G23) changes the species mix here
-                for (int t = 0; t < raw.land.n; ++t) landVeg |= landFx_[raw.land.type[t]].changesVegetation;
-                if (!landVeg && !stand && !spot) {
-                    for (const auto& v : biome.vegetation) {
-                        const float w = entryWeight(v);
-                        if (w < 0.0f) continue;
-                        acc += w;
-                        if (roll < acc) {
-                            chosen = v.structure;
-                            break;
-                        }
-                    }
-                } else {
-                    // The type shifts the mix of the biome's species at the same total cover (times its "cover"), and
-                    // adds its own species on top.
-                    thread_local std::vector<std::pair<float, int>> cand;
-                    cand.clear();
-                    float ownOrig = 0.0f, ownNew = 0.0f;
-                    for (const auto& v : biome.vegetation) {
-                        const float w = entryWeight(v);
-                        if (w < 0.0f) continue;
-                        const float m = landVeg ? landBlend(raw.land, [&](const LandFx& f) { return f.vegetation[v.structure]; }) : 1.0f;
-                        ownOrig += w, ownNew += w * m;
-                        cand.emplace_back(w * m, v.structure);
-                    }
-                    float total = ownOrig * (landVeg ? landBlend(raw.land, [&](const LandFx& f) { return f.cover[li]; }) : 1.0f);
-                    if (stand) total *= stand->cover[li];
-                    const float k = ownNew > 0.0f ? total / ownNew : 0.0f;
-                    for (auto& e : cand) e.first *= k;
-                    for (int t = 0; t < raw.land.n; ++t)
-                        for (const auto& v : landFx_[raw.land.type[t]].add[c.biome]) {
-                            const float w = entryWeight(v) * raw.land.w[t];
-                            if (w <= 0.0f) continue;
-                            cand.emplace_back(w, v.structure);
-                            total += w;
-                        }
-                    if (stand)
-                        for (const auto& v : stand->trees) {
-                            if (v.layer != li || wet) continue;
-                            const float w = v.density * vegetationFactor(v, x, z) * ruleFactor(v.site) * (v.clearing ? forest : 1.0f);
-                            if (w <= 0.0f) continue;
-                            cand.emplace_back(w, v.structure);
-                            total += w;
-                        }
-                    if (spot) { // small spot: its own plants, and only a share of the usual ones
-                        const float keep = spot->keep[layer.role];
-                        for (auto& e : cand) e.first *= keep;
-                        total *= keep;
-                        for (const SpotKind::Plant& v : spot->plants) {
-                            if (v.layer != li || spotHit.t < v.range.x || spotHit.t > v.range.y) continue;
-                            const Structure& vs = structures_.get(v.structure);
-                            if (vs.inWater || vs.onWater ? (depthHere < vs.waterDepth.x || depthHere > vs.waterDepth.y) : wet) continue;
-                            cand.emplace_back(v.density, v.structure);
-                            total += v.density;
-                        }
-                    }
-                    const float limit = std::max(1.0f, ownOrig);
-                    const float scale = total > limit ? limit / total : 1.0f;
-                    for (const auto& [w, st] : cand) {
-                        acc += w * scale;
-                        if (roll < acc) {
-                            chosen = st;
-                            break;
-                        }
-                    }
-                }
-                // Water: candidates the biome's own species (reeds) leave free go to the aquatic flora (D-U4).
-                // Heights 1.2 m away: steepness of the finished ground for the slope test below and, in the sea, for the
-                // choice of the aquatic flora (D-U25: canyon walls and other steep bed the coarse c.gradient does not see).
-                const double probe = 1.2 / voxelSize_;
-                float hx = 0.0f, hz = 0.0f;
-                bool probed = false;
-                auto probeSlope = [&] {
-                    if (!probed) {
-                        hx = compose(sampleRaw(x + probe, z, false), x + probe, z, false).rawHeight; // height only
-                        hz = compose(sampleRaw(x, z + probe, false), x, z + probe, false).rawHeight;
-                        probed = true;
-                    }
-                };
-                if (chosen < 0 && depthHere > 0.05f && !(spot && !spot->flora)) {
-                    float bedSlope = -1.0f;
-                    if (c.waterKind == 0 && uw_.bedSlopeFlora) {
-                        probeSlope();
-                        bedSlope = std::sqrt((hx - land) * (hx - land) + (hz - land) * (hz - land)) / static_cast<float>(probe);
-                    }
-                    chosen = chooseAquatic(static_cast<int>(li), c, x, z, depthHere / voxelSize_, rng.uniform(), bedSlope);
-                }
-                if (chosen < 0) continue;
-                // Avoid steep slopes (per structure: fallen logs need almost flat ground).
-                const Structure& s = structures_.get(chosen);
-                // Water plants: only at matching depth and kind of water; everything else only on dry ground.
-                const bool aquatic = s.inWater || s.onWater;
-                if (aquatic) {
-                    const float depth = (waterTop - c.rawHeight) * voxelSize_;
-                    if (depth < s.waterDepth.x || depth > s.waterDepth.y) continue;
-                    const bool sea = c.water <= seaLevel_;
-                    if (s.waterBody == 1 && (sea || c.waterKind != 2)) continue; // still water: lakes, ponds, bog pools
-                    if (s.waterBody == 2 && !sea) continue;                         // sea only
-                    if (s.waterBody == 3 && (sea || c.waterKind != 1)) continue;   // rivers only
-                } else if (wet) {
-                    continue;
-                }
-                if (onGroundFeature(x, z, c.biome, glm::length(c.gradient))) continue;
+                const PlantCell cell = plantCell(li, cx, cz);
+                if (cell.structure < 0) continue;
+                const double x = cell.x, z = cell.z;
+                const Structure& s = structures_.get(cell.structure);
                 bool blocked = false;
                 for (const CaveEntrance* e : col.entrances)
                     for (size_t ni = 0; ni < std::min<size_t>(2, e->nodes.size()) && !blocked; ++ni) {
@@ -3003,12 +3053,6 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                         if (std::sqrt(dx * dx + dz * dz) < n.w + 2.0 / voxelSize_ + s.radiusMeters / voxelSize_ * 0.3) blocked = true;
                     }
                 if (blocked) continue;
-                // Next to water: rivers, streams, lakes (D-G5: water distance) or low ground by the sea.
-                if (s.nearWater && c.river < 0.04f && c.rawHeight > std::max(seaLevel_, c.water) + 2.5f / voxelSize_ &&
-                    !(c.waterDist * voxelSize_ < 14.0f && glm::length(c.gradient) < 0.6f))
-                    continue;
-                probeSlope();
-                if (std::max(std::abs(hx - land), std::abs(hz - land)) > s.maxSlope * 1.2f / voxelSize_) continue;
                 if (blockedByPlace(reservedHere, layer.role, x, z)) continue;
                 if (!paths.empty() && poiPathDistance(paths, x, z) < (layer.role == 1 ? 2.2f : 1.2f) / voxelSize_) continue;
                 if (wallNear && wallBlocks(layer.role, dvec2(x, z))) continue;
@@ -3016,28 +3060,16 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 if (layer.keepClear > 0.0) boles.push_back({x, z, layer.keepClear});
                 else if (layer.role == 1 && insideCircles(boles, x, z)) continue;
                 Placement p;
-                p.structure = chosen;
-                p.variant = static_cast<int>(rng.next() % s.variants.size());
-                p.rotation = rng.rangeInt(0, 3);
-                if (aquatic) p.rotation = aquaticRotation(chosen, x, z, p.rotation); // streamers along the flow (D-U4)
-                float ground = settledGround(c.rawHeight, s, x, z);
+                p.structure = cell.structure, p.variant = cell.variant, p.rotation = cell.rotation;
+                float ground = cell.ground;
                 if (!pads.empty() && !s.onWater) ground = applyPads(ground, x, z, pads);
                 if (wallNear && !s.onWater) ground -= wallDitch(dvec2(x, z));
-                const i64 ay = s.onWater ? static_cast<i64>(std::ceil(waterTop - 0.5f))
-                                         : static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink;
+                const i64 ay = s.onWater ? static_cast<i64>(std::ceil(cell.waterTop - 0.5f)) : static_cast<i64>(std::ceil(ground - 0.5f)) - s.sink;
                 p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
-                if (s.onWater) p.stage = c.stage, p.afloat = (waterTop - c.rawHeight) * voxelSize_; // rises and falls with it (D-W51)
-                p.dry = s.localRock && dunes_.enabled && sandDrift(c.biome, 0, 0) > 0.0f; // bare rock in the desert
-                if (mossOn_ != AIR) {
-                    if (!haveSite) si = site(raw, c, x, z), haveSite = true;
-                    p.moss = mossStrength(si);
-                    p.hang = hangStrength(si, x, z, ground, s);
-                }
+                p.stage = cell.stage, p.afloat = cell.afloat, p.dry = cell.dry, p.moss = cell.moss;
+                p.hang = mossOn_ == AIR || ground == cell.ground ? cell.hang : hangStrength(cell.site, x, z, ground, s);
                 col.placements.push_back(p);
-                if (!s.companions.empty()) {
-                    if (!haveSite) si = site(raw, c, x, z), haveSite = true;
-                    addCompanions(col, p, level, si);
-                }
+                if (!s.companions.empty()) addCompanions(col, p, level, cell.site);
             }
     }
 
