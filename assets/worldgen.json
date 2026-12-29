@@ -640,6 +640,12 @@
         "names": ["Moos", "Eichen", "Nebel", "Hirsch", "Eulen", "Farn", "Ahnen", "Silber", "Linden", "Birken", "Otter", "Fuchs", "Dachs", "Buchen", "Runen", "Schlehen", "Holunder", "Kranich", "Krähen", "Efeu", "Amsel", "Hasel", "Erlen", "Weiden", "Feen", "Riesen", "Hexen", "Drachen", "Moor", "Heide"] }
     ]
   },
+  "//windthrow": "Sturmschaeden (D-W58, engine/world/Windthrow.cpp): share = Anteil der Baeume, die der staerkste Sturm an einem mittleren Standort umwirft, torn = so viele mehr verlieren einen Ast, snapped = Anteil der Umgeworfenen, deren Stamm bricht. rootPlate in Stammradien. species: Anfaelligkeit je Baumart (ohne Eintrag 1, starre 0). driftwood: Treibholz am Strand, cell in m, kinds mit Gewicht. Wann es stuermt: weather.json -> stormDamage",
+  "windthrow": { "enabled": true, "share": 0.26, "torn": 1.0, "snapped": 0.42, "rootPlate": 5.0,
+    "withered": "leaves_withered", "soil": "dirt", "root": "root", "wood": "wood_cut",
+    "species": { "spruce": 1.6, "spruce_small": 1.3, "fir_snowy": 1.2, "spruce_pole": 1.3, "spruce_veteran": 1.3, "larch": 0.7, "oak": 0.7, "oak_old": 0.7, "oak_ancient": 0.5, "beech": 1.1, "poplar_black": 1.4,
+                 "willow": 1.2, "palm_coconut": 0.45, "redwood": 0.35, "mangrove": 0.6 },
+    "driftwood": { "share": 0.4, "cell": 1.8, "kinds": { "driftwood": 0.72, "log_bleached": 0.18, "driftwood_giant": 0.1 } } },
   "villages": {
     "//": "single: nur das Dorf, das diesem Punkt (m) am naechsten liegt; singleName = sein fester Name (sonst nach Seed)",
     "single": [-209, -1839], "singleName": "Mühlbach",

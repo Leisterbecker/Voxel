@@ -34,6 +34,7 @@
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
 #include "world/Hurricane.hpp"
+#include "world/StormWatch.hpp"
 #include "world/Tide.hpp"
 #include "world/BodyClimate.hpp"
 #include "world/AfterRain.hpp"
@@ -280,6 +281,15 @@ private:
     float tideAt(double hoursAhead) const; // m, where the player is
     void updateTide(float hours);
     void registerTideCommands();
+    // Storm damage (D-W58), StormGame.cpp
+    StormWatch stormWatch_;
+    std::shared_ptr<const StormDamage> stormComing_; // the generator takes it over once the job has found the chunks
+    std::future<std::array<std::vector<i64vec3>, WorldGenerator::STORM_LEVELS>> stormPending_;
+    dvec2 stormAt_{0.0}; // the player when that job started (voxels)
+    StormWatch::Now stormNow();
+    std::shared_ptr<const std::unordered_set<u64>> stormGuards() const;
+    void updateStormDamage(float dt);
+    void registerStormCommands();
     void updateHurricane();
     void updateStormPush();
     void registerHurricaneCommands();
