@@ -2,6 +2,7 @@
 //   storm x z force direction age wrack   a storm over x/z (m; force 0..1, direction = degrees the wind blows to, as windDir, age 0..2, wrack m above the sea); force 0 = none
 //   near x z radius                       what it left there: number per kind, the nearest ones with a place to look at them from
 //   check x z radius                      are all chunks that change on World::remake's list? time it takes, share that changes
+//   m x y z yaw pitch length               materials along a line
 //   V name x y z yaw pitch / v name x z up yaw pitch / s x z   as outview (docs/history/worldgen/tools)
 // VARIANTS=2 bakes only that many variants of each structure (fast start, other trees than in the game).
 #include "core/Paths.hpp"
@@ -52,6 +53,15 @@ int main(int argc, char** argv) {
             auto d = std::make_shared<StormDamage>(); static u32 version = 0; d->version = ++version;
             if (force > 0) { StormBlow b; b.storm = 1; b.center = dvec2(x, z) * 10.0; b.reach = 1e6f; b.force = force; const float r = dir * 0.0174533f; b.angle = std::atan2(-std::cos(r), std::sin(r)); b.age = age; b.wrack = wrack; d->blows.push_back(b); }
             gen.setStorm(d); continue;
+        }
+        if (cmd == "m") { // materials along a line of 0.1 m steps
+            double yaw, pitch, len; in >> x >> y >> z >> yaw >> pitch >> len; const double a = yaw * 0.0174533, b = pitch * 0.0174533; std::string last;
+            for (double k = 0; k < len * 10; k += 0.5) {
+                const i64vec3 v(glm::floor(dvec3(x * 10 + std::sin(a) * std::cos(b) * k, y * 10 + std::sin(b) * k, z * 10 - std::cos(a) * std::cos(b) * k))); const i64vec3 c(v.x >> 5, v.y >> 5, v.z >> 5);
+                const auto r = gen.generate(0, c); const std::string now = mats.get(r.chunk ? r.chunk->get(int(v.x & 31), int(v.y & 31), int(v.z & 31)) : r.uniform).name;
+                if (now != last) printf("  %.1f m %s\n", k / 10, now.c_str()); last = now;
+            }
+            fflush(stdout); continue;
         }
         if (cmd == "near") {
             double r; in >> x >> z >> r; const auto all = gen.stormWrecksNear(dvec3(x, 0, z) * 10.0, r * 10); std::map<std::string, int> kinds;
