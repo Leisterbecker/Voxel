@@ -1,0 +1,12 @@
+{
+ "//": "Ein Baum stuerzt im Sturm um (D-W59): eine 19 m hohe Fichte steht, neigt sich, faellt, schlaegt auf; danach zeigt ihn die Welt liegend. Befehle stormdamage topple [hold <s>] und stormdamage fall.",
+ "shots": [
+  { "name": "sturz_0_anfang", "pos": [-188, 321.5, -275], "look": [95, -6], "hour": 16, "commands": ["weather clear", "set player.mode survival", "waitload", "stormdamage topple hold 0.05"] },
+  { "name": "sturz_1_steht", "pos": [-139, 319.8, -243], "look": [2, 12], "hour": 16, "commands": ["waitframes 5"] },
+  { "name": "sturz_2_neigt_sich", "pos": [-139, 319.8, -243], "look": [2, 12], "hour": 16.01, "commands": ["stormdamage topple hold 5", "waitframes 60"] },
+  { "name": "sturz_3_faellt", "pos": [-139, 319.8, -243], "look": [2, 12], "hour": 16.02, "commands": ["stormdamage topple hold 6.3", "waitframes 20"] },
+  { "name": "sturz_4_schlaegt_auf", "pos": [-139, 319.8, -243], "look": [2, 12], "hour": 16.03, "commands": ["stormdamage topple hold 7.2", "waitframes 15"] },
+  { "name": "sturz_5_liegt", "pos": [-139, 319.8, -243], "look": [2, 12], "hour": 16.04, "commands": ["stormdamage topple hold 20", "waitframes 100"] },
+  { "name": "sturz_6_welt", "pos": [-139, 319.8, -243], "look": [2, 12], "hour": 16.04, "commands": ["stormdamage fall", "waitframes 60"] }
+ ]
+}
