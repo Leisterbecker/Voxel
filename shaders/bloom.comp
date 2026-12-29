@@ -1,0 +1,85 @@
+#version 460
+// Glow around very bright spots (D-R37): what lens and eye scatter. Works on the finished image (after the TAA, so nothing
+// flickers): the tone curve is undone, the light above a soft threshold goes through a chain of ever smaller images and
+// comes back as the sum of all of them, narrow and bright near the source, wide and faint further out.
+//
+// Steps, one dispatch each: 0: image -> level 0, k: level k-1 -> level k, BLOOM_UP + k: level k+1 onto level k,
+// BLOOM_MERGE: level 0 onto the image. All levels share one image (bloomOrigin).
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0, rgba16f) uniform image2D outImage;
+
+#include "common.glsl"
+
+layout(set = 0, binding = 40, rgba16f) uniform image2D bloomLevels;
+layout(push_constant) uniform Push { int phase; int levels; } P;
+
+const int BLOOM_UP = 16, BLOOM_MERGE = 32; // as in Renderer.cpp
+
+// Level 0 (half resolution) on the left, the others stacked to its right.
+ivec2 bloomSize(int k) { return max((ivec2(U.flags.zw) + (2 << k) - 1) >> (k + 1), ivec2(1)); }
+ivec2 bloomOrigin(int k) {
+    if (k == 0) return ivec2(0);
+    ivec2 o = ivec2(bloomSize(0).x, 0);
+    for (int i = 1; i < k; ++i) o.y += bloomSize(i).y;
+    return o;
+}
+
+// Inverse of aces() per channel: 0 .. 7.2.
+vec3 unAces(vec3 y) {
+    y = clamp(y, 0.0, 1.0);
+    vec3 a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y;
+    return (sqrt(b * b + 0.56 * a * y) - b) / (2.0 * a);
+}
+
+// The light of a pixel that glows: nothing below U.shaftLook.z, all of the excess above, a soft knee between.
+vec3 brightPart(vec3 c) {
+    c = unAces(c);
+    float peak = max(c.r, max(c.g, c.b)), t = U.shaftLook.z, knee = 0.5 * t;
+    float soft = clamp(peak - t + knee, 0.0, 2.0 * knee);
+    return c * (max(peak - t, soft * soft / (4.0 * knee + 1e-4)) / max(peak, 1e-4));
+}
+
+vec3 levelAt(ivec2 origin, ivec2 size, ivec2 p) { return imageLoad(bloomLevels, origin + clamp(p, ivec2(0), size - 1)).rgb; }
+
+// Level k at a texel of the next finer image, bilinear.
+vec3 upsample(int k, ivec2 p) {
+    ivec2 origin = bloomOrigin(k), size = bloomSize(k), b = (p - 1) >> 1, f = (p - 1) & 1; // centers at 1/4 and 3/4
+    vec2 w = 0.25 + 0.5 * vec2(f);
+    return mix(mix(levelAt(origin, size, b), levelAt(origin, size, b + ivec2(1, 0)), w.x),
+               mix(levelAt(origin, size, b + ivec2(0, 1)), levelAt(origin, size, b + ivec2(1, 1)), w.x), w.y);
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy), full = ivec2(U.flags.zw);
+    if (P.phase < BLOOM_UP) { // down: 4 x 4 texels with weights 1 3 3 1
+        int k = P.phase;
+        if (any(greaterThanEqual(p, bloomSize(k)))) return;
+        ivec2 from = k > 0 ? bloomOrigin(k - 1) : ivec2(0), size = k > 0 ? bloomSize(k - 1) : full;
+        vec3 sum = vec3(0.0);
+        for (int y = 0; y < 4; ++y)
+            for (int x = 0; x < 4; ++x) {
+                ivec2 q = p * 2 + ivec2(x, y) - 1;
+                float w = (x == 0 || x == 3 ? 0.125 : 0.375) * (y == 0 || y == 3 ? 0.125 : 0.375);
+                sum += w * (k > 0 ? levelAt(from, size, q) : brightPart(imageLoad(outImage, clamp(q, ivec2(0), size - 1)).rgb));
+            }
+        imageStore(bloomLevels, bloomOrigin(k) + p, vec4(sum, 1.0));
+    } else if (P.phase < BLOOM_MERGE) { // up: every level adds the wider ones, a little weaker each
+        int k = P.phase - BLOOM_UP;
+        if (any(greaterThanEqual(p, bloomSize(k)))) return;
+        ivec2 at = bloomOrigin(k) + p;
+        imageStore(bloomLevels, at, vec4(imageLoad(bloomLevels, at).rgb + U.shaftLook.w * upsample(k + 1, p), 1.0));
+    } else {
+        if (any(greaterThanEqual(p, full))) return;
+        // Weights of the levels: 1, s, s^2 ... -> normalized, so the strength does not depend on the resolution.
+        float s = U.shaftLook.w, norm = abs(1.0 - s) < 1e-3 ? 1.0 / float(P.levels) : (1.0 - s) / (1.0 - pow(s, float(P.levels)));
+        vec3 glow = upsample(0, p) * (norm * U.shaftLook.y);
+        if (max(glow.r, max(glow.g, glow.b)) < 2e-4) return;
+        vec4 c = imageLoad(outImage, p);
+        vec3 lit = aces(unAces(c.rgb) + glow);
+        // The faint outer glow would show steps of 8 bits: dither it.
+        float d = float(hash32(uint(p.x) * 1973u ^ hash32(uint(p.y) * 9277u)) & 0xFFFFu) / 65536.0 - 0.5;
+        imageStore(outImage, p, vec4(max(c.rgb, lit + d * (1.0 / 255.0) * (0.25 + sqrt(lit)) * step(1e-5, lit - c.rgb)), c.a));
+    }
+}

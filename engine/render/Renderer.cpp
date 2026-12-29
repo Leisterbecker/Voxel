@@ -55,7 +55,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 40;
+constexpr uint32_t BINDING_COUNT = 41;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -183,7 +183,7 @@ void Renderer::shutdown() {
         vkDestroyCommandPool(vk_->device, f.pool, nullptr);
     }
     for (VkPipeline p :
-         {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_,
+         {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_, bloomPipeline_,
           skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_, precipMapPipeline_,
           interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowDriftPipeline_, snowSurfacePipeline_, snowMaxPipeline_, canopyMapPipeline_, farPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
@@ -309,6 +309,8 @@ void Renderer::createTarget() {
     gColor_ = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "color.ldr");
     gIndirect_ = vk_->createImage2D({(extent.width + 1) / 2, (extent.height + 1) / 2}, VK_FORMAT_R16G16B16A16_SFLOAT, storage,
                                     "light.indirect");
+    bloomLevels_ = vk_->createImage2D({(extent.width + 1) / 2 + (extent.width + 3) / 4, (extent.height + 1) / 2 + 16}, VK_FORMAT_R16G16B16A16_SFLOAT,
+                                      storage, "bloom.levels");
     for (Image& img : colorHistory_) img = vk_->createImage2D(extent, VK_FORMAT_R16G16B16A16_SFLOAT, storage, "color.history");
     for (Image& img : volume_)
         img = vk_->createImage2D({(extent.width + 1) / 2, (extent.height + 1) / 2}, VK_FORMAT_R16G16B16A16_SFLOAT, storage,
@@ -316,7 +318,7 @@ void Renderer::createTarget() {
     vk_->immediateSubmit([&](VkCommandBuffer cmd) {
         for (VkImage img : {target_.image, gPos_[0].image, gPos_[1].image, history_[0].image, history_[1].image,
                             gAlbedo_.image, gDirect_.image, gLight_.image, gColor_.image, colorHistory_[0].image,
-                            colorHistory_[1].image, gIndirect_.image, volume_[0].image, volume_[1].image})
+                            colorHistory_[1].image, gIndirect_.image, volume_[0].image, volume_[1].image, bloomLevels_.image})
             imageBarrier(cmd, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0,
                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     });
@@ -372,6 +374,7 @@ void Renderer::destroyTargets() {
     vk_->destroyImage(gLight_);
     vk_->destroyImage(gColor_);
     vk_->destroyImage(gIndirect_);
+    vk_->destroyImage(bloomLevels_);
     for (Image& img : colorHistory_) vk_->destroyImage(img);
     for (Image& img : volume_) vk_->destroyImage(img);
 }
@@ -418,12 +421,13 @@ void Renderer::createPipelines() {
     bindings[37] = {37, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // sand on the crests of dunes (D-G52)
     bindings[38] = {38, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // surf (D-R33)
     bindings[39] = {39, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // current of the rivers (D-W52)
+    bindings[40] = {40, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // glow around bright spots (D-R37)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
     VK_CHECK(vkCreateDescriptorSetLayout(vk_->device, &lci, nullptr, &setLayout_));
 
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 27 * FRAMES},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 28 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (17 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -442,6 +446,9 @@ void Renderer::createPipelines() {
     VkPipelineLayoutCreateInfo plci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     plci.setLayoutCount = 1;
     plci.pSetLayouts = &setLayout_;
+    const VkPushConstantRange push{VK_SHADER_STAGE_COMPUTE_BIT, 0, 2 * sizeof(int32_t)}; // step of bloom.comp
+    plci.pushConstantRangeCount = 1;
+    plci.pPushConstantRanges = &push;
     VK_CHECK(vkCreatePipelineLayout(vk_->device, &plci, nullptr, &pipelineLayout_));
 
     auto create = [&](const char* file) {
@@ -468,6 +475,7 @@ void Renderer::createPipelines() {
     exposurePipeline_ = create("exposure.comp.spv");
     compositePipeline_ = create("composite.comp.spv");
     taaPipeline_ = create("taa.comp.spv");
+    bloomPipeline_ = create("bloom.comp.spv");
     indirectPipeline_ = create("indirect.comp.spv");
     skyTransmittancePipeline_ = create("sky_transmittance.comp.spv");
     skyViewPipeline_ = create("sky_view.comp.spv");
@@ -489,7 +497,8 @@ void Renderer::createPipelines() {
 // subset is consistent; caves full of small crystals below a village do not push its lamps out of the list.
 void Renderer::selectLights(FrameUniforms& u, Frame& f) {
     lightCount_ = 0;
-    u.lights = vec4(0.0f);
+    u.lights = vec4(0.0f, 0.0f, 0.0f, leafLight);
+    u.shaftLook = vec4(u.shaftLook.x, bloom, bloomThreshold, bloomSpread);
     const std::vector<GpuWorld::LightBox> all = world_->lights();
     if (!lightSampling || all.empty()) return;
     // Render-relative coordinates from the low 32 bits (the origin in the uniforms is truncated the same way).
@@ -778,6 +787,8 @@ void Renderer::writeDescriptors() {
         VkDescriptorBufferInfo riverBuf{f.rivers.buffer, 0, VK_WHOLE_SIZE};
         writes[39].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[39].pBufferInfo = &riverBuf;
+        const VkDescriptorImageInfo bloomInfo = info(bloomLevels_);
+        writes[40].pImageInfo = &bloomInfo;
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -1096,7 +1107,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout_, 0, 1, &f.set, 0, nullptr);
     // Passes, each followed by a timestamp (GPU time per pass in the debug UI and logs).
     const VkPipeline passes[PASS_COUNT] = {skyViewPipeline_,   cloudsPipeline_,   raymarchPipeline_, farPipeline_, indirectPipeline_,  temporalPipeline_,
-                                           volumetricPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_};
+                                           volumetricPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_, bloomPipeline_};
     const uint32_t hx = ((target_.extent.width + 1) / 2 + 7) / 8, hy = ((target_.extent.height + 1) / 2 + 7) / 8;
     for (int i = 0; i < PASS_COUNT; ++i) {
         if (i > 0) computeBarrier(cmd);
@@ -1142,7 +1153,24 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             computeBarrier(cmd);
         }
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, passes[i]);
-        if (passes[i] == exposurePipeline_) vkCmdDispatch(cmd, 1, 1, 1);
+        if (passes[i] == bloomPipeline_) { // D-R37; steps as in bloom.comp
+            constexpr int UP = 16, MERGE = 32;
+            // The widest level is about 8 to 16 texels high, so the glow covers the same part of the picture at any resolution.
+            int levels = 1;
+            while (levels < 9 && (target_.extent.height >> (levels + 1)) >= 8) ++levels;
+            auto step = [&](int phase, int level) {
+                const int32_t push[2] = {phase, levels};
+                const uint32_t w = ((target_.extent.width - 1) >> (level + 1)) + 1, h = ((target_.extent.height - 1) >> (level + 1)) + 1;
+                vkCmdPushConstants(cmd, pipelineLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), push);
+                vkCmdDispatch(cmd, (w + 7) / 8, (h + 7) / 8, 1);
+                computeBarrier(cmd);
+            };
+            if (bloom > 0.0f) {
+                for (int k = 0; k < levels; ++k) step(k, k);
+                for (int k = levels - 2; k >= 0; --k) step(UP + k, k);
+                step(MERGE, -1);
+            }
+        } else if (passes[i] == exposurePipeline_) vkCmdDispatch(cmd, 1, 1, 1);
         else if (passes[i] == indirectPipeline_ || passes[i] == volumetricPipeline_) vkCmdDispatch(cmd, hx, hy, 1);
         else if (passes[i] == skyViewPipeline_)
             vkCmdDispatch(cmd, (SKY_VIEW_LUT_SIZE.width + 7) / 8, (SKY_VIEW_LUT_SIZE.height + 7) / 8, 1);
