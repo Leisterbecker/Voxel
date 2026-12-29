@@ -759,3 +759,4 @@ Laub war für Licht undurchlässig: Kronen gegen die Sonne waren fast schwarz.
 * `renderer.leafLight` (0 = aus). Szene `scenes/leaflight.json`.
 * Verworfen: Himmelslicht auch am Abprallpunkt. Es hellte den Waldboden kaum auf (18 → 20 von 255), hätte aber überall gewirkt. Der Nutzer will den Waldboden nicht heller.
 * Gemessen (lavapipe, 960 × 540, Schluchtwald, abwechselnd aus/an, je 4 × 12 Bilder): GPU 1087–1132 gegen 1085–1119 ms, also keine messbaren Mehrkosten. Echte GPU noch nicht gemessen.
+* Geprüft: Schluchtwald, Buchenwald, Nadelbäume gegen die Sonne und Herbstlaub (Laub golden im Gegenlicht); nachts unverändert dunkel; Vulkan-Validierung im Wald ohne Meldung.
