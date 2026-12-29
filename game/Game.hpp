@@ -285,6 +285,7 @@ private:
     StormWatch stormWatch_;
     std::shared_ptr<const StormDamage> stormComing_; // the generator takes it over once the job has found the chunks
     std::future<std::array<std::vector<i64vec3>, WorldGenerator::STORM_LEVELS>> stormPending_;
+    dvec2 stormAt_{0.0}; // the player when that job started (voxels)
     StormWatch::Now stormNow();
     std::shared_ptr<const std::unordered_set<u64>> stormGuards() const;
     void updateStormDamage(float dt);

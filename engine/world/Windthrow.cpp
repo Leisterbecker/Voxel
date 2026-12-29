@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <glm/gtc/quaternion.hpp>
+#include <glm/gtx/quaternion.hpp>
 #include <nlohmann/json.hpp>
 #include <numbers>
 #include <unordered_map>
@@ -80,6 +81,12 @@ void WorldGenerator::loadWindthrow(const nlohmann::json& j) {
             int wide = 0;
             for (const ivec2 dir : {ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1)})
                 for (int k = 0; k < 40 && m.get(a.x + dir.x * k, chest, a.z + dir.y * k) != AIR && !(mats_.flags(m.get(a.x + dir.x * k, chest, a.z + dir.y * k)) & MAT_FOLIAGE); ++k) ++wide;
+            for (int k = 0; k < 40; ++k) { // the outermost wood
+                const MaterialId mat = m.get(a.x + k, chest, a.z);
+                if (mat == AIR || (mats_.flags(mat) & MAT_FOLIAGE)) break;
+                t.bark = mat;
+            }
+            if (t.bark == AIR) t.bark = d.root;
             t.trunk = std::max(1.0f, static_cast<float>(wide) * 0.25f);
             t.weak = t.height * voxelSize_ < 3.0f || t.crown <= 0.0f ? 0.0f : weak;
             if (t.weak > 0.0f) d.reach = std::max(d.reach, static_cast<double>(t.height + t.crown) + 8.0);
@@ -114,14 +121,16 @@ void WorldGenerator::layDown(Windfall& f) const {
     } else if (f.kind == Windfall::Torn) {
         const Timber& t = windthrow_.timber[p.structure][p.variant];
         const float az = std::atan2(f.along.z, f.along.x), r = f.limb.w;
-        const vec3 axis = glm::normalize(vec3(-std::sin(az), 0.35f * (rnd(2) - 0.5f), std::cos(az)));
-        tilt = glm::mat3_cast(glm::angleAxis(-(1.6f + 0.9f * rnd(3)), axis));
+        // It lies on its leaves, the break a little lower, turned any way.
+        const float yaw = 2.0f * PI * rnd(2);
+        const vec3 lies = glm::normalize(vec3(std::cos(yaw), 0.12f, std::sin(yaw)));
+        tilt = glm::mat3_cast(glm::angleAxis(2.0f * PI * rnd(3), lies) * glm::rotation(turnMatrix(p.rotation) * f.out, lies));
         f.pivot = vec3(f.limb);
         const dvec2 q = foot + dvec2(std::cos(az), std::sin(az)) * static_cast<double>(t.trunk + r + (0.2f + 0.5f * rnd(4)) * t.crown);
         const float h0 = ground(q), step = static_cast<float>(glm::length(q - foot));
         if (std::abs(h0 - bottom) > 0.9f * step) return; // a cliff: it would lie up there or be gone
-        f.at = dvec3(q.x, h0 + 0.28f * r, q.y);
-        b0 = vec3(f.limb) - r, b1 = vec3(f.limb) + r, f.length = 2.0f * r;
+        f.at = dvec3(q.x, h0 + 0.22f * r, q.y);
+        b0 = vec3(f.limb) - 1.4f * r, b1 = vec3(f.limb) + 1.4f * r, f.length = 2.0f * r;
     } else {
         const Timber& t = windthrow_.timber[p.structure][p.variant];
         const bool snapped = f.kind == Windfall::Snapped;
@@ -229,7 +238,7 @@ bool WorldGenerator::fell(const StormDamage& s, const StormPlant& plant, Windfal
             const float y = glm::mix(t.crownBase + r, 0.85f * t.height, rnd(6)) + st.sink;
             const float out2 = std::max(0.62f * t.crown * (1.0f - 0.5f * rnd(6)), 0.8f * r);
             const vec3 side = glm::transpose(turnMatrix(p.rotation)) * vec3(std::cos(az), 0.0f, std::sin(az));
-            f.limb = vec4(vec3(0.5f, y, 0.5f) + side * out2, r);
+            f.limb = vec4(vec3(0.5f, y, 0.5f) + side * out2, r), f.out = glm::normalize(side + vec3(0.0f, 0.1f + 0.5f * rnd(7), 0.0f)), f.bark = t.bark;
             f.along = vec3(std::cos(az), 0.0f, std::sin(az));
             layDown(f);
             if (f.length <= 0.0f || !free()) continue;
@@ -414,17 +423,19 @@ void WorldGenerator::stampWindfall(MaterialId* ws, int level, i64vec3 originL, c
                         else if (spoke > 0.5f && deep < 0.22f / vs) mat = windthrow_.root;
                     }
                 }
+                if (f.kind == Windfall::Torn)
+                    if (const int wood = f.bough(q, s)) mat = wood == 2 && f.age < 2 ? windthrow_.wood : f.bark;
                 if (mat == AIR) {
                     if (f.kind == Windfall::Uprooted && q.y < f.base - 1.0f) continue;
                     if (f.kind == Windfall::Snapped && q.y <= f.tear + Windfall::splinter(q.x, q.z)) continue;
-                    if (f.kind == Windfall::Torn && glm::length(q - vec3(f.limb)) > f.limb.w) continue;
+                    if (f.kind == Windfall::Torn && !f.ofLimb(q)) continue;
                     const ivec3 g = ivec3(glm::floor(q / s)) + a;
                     mat = m.get(g.x, g.y, g.z);
                     if (mat == AIR) continue;
                     if (mats_.flags(mat) & MAT_FOLIAGE) {
                         // Some of it is torn off at once; it withers within days and falls.
                         const float u = hashToFloat(hash3(g.x, g.y, g.z, 0x57D4));
-                        if (u < (f.age == 0 ? 0.15f : f.age == 1 ? 0.6f : 0.97f)) continue;
+                        if (u < (f.age == 0 ? (f.kind == Windfall::Torn ? 0.35f : 0.15f) : f.age == 1 ? 0.6f : 0.97f)) continue;
                         if (f.age > 0) mat = windthrow_.withered;
                     } else if (f.kind == Windfall::Snapped && f.age < 2 && q.y < f.tear + Windfall::splinter(q.x, q.z) + 2.5f) mat = windthrow_.wood;
                 }

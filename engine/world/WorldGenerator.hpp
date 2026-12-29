@@ -1926,6 +1926,7 @@ private:
     struct Timber { // measures of a tree model, voxels
         float weak = 0.0f;   // how easily it falls (0 = never)
         float height = 0.0f, trunk = 0.0f, crown = 0.0f, crownBase = 0.0f;
+        MaterialId bark = AIR;
     };
     struct WindthrowDef {
         bool on = false;

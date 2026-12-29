@@ -14,6 +14,8 @@ namespace game {
 
 using namespace vox;
 
+static constexpr double STORM_MARGIN = 640.0; // voxels
+
 StormWatch::Now Game::stormNow() {
     const Transform& tr = registry_.get<Transform>(player_);
     const dvec3 p = tr.position * static_cast<double>(voxelSize_);
@@ -45,18 +47,24 @@ void Game::updateStormDamage(float dt) {
     }
     if (stormPending_.valid() && stormPending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const auto lists = stormPending_.get();
+        const dvec3 now = registry_.get<Transform>(player_).position;
+        if (std::max(std::abs(now.x - stormAt_.x), std::abs(now.z - stormAt_.y)) > STORM_MARGIN) { // travelled since: look around there
+            stormComing_ = nullptr;
+            return;
+        }
         generator_->setStorm(stormComing_);
         for (int l = 0; l < WorldGenerator::STORM_LEVELS; ++l) world_->remake(l, lists[l], stormComing_->version);
         stormComing_ = nullptr;
-        treeWind_.reset(); // the fallen no longer sway
+        treeWind_.lookAgain(); // the fallen no longer sway
     }
     const std::shared_ptr<const StormDamage> want = stormWatch_.state(), have = generator_->storm();
     if (stormPending_.valid() || !want || (have && have->version == want->version) || !world_->sandSettled()) return;
     stormComing_ = want;
     const dvec3 p = registry_.get<Transform>(player_).position;
     std::array<double, WorldGenerator::STORM_LEVELS> reach;
-    for (int l = 0; l < WorldGenerator::STORM_LEVELS; ++l) // two chunks more than the box, for the way until the job is done
-        reach[l] = static_cast<double>((std::max(worldSettings_.grid.x, worldSettings_.grid.z) / 2 + worldSettings_.hysteresis + 2) * (CHUNK_SIZE << l));
+    stormAt_ = dvec2(p.x, p.z);
+    for (int l = 0; l < WorldGenerator::STORM_LEVELS; ++l) // more than the box, for the way until the job is done
+        reach[l] = static_cast<double>((std::max(worldSettings_.grid.x, worldSettings_.grid.z) / 2 + worldSettings_.hysteresis + 1) * (CHUNK_SIZE << l)) + STORM_MARGIN;
     auto task = std::make_shared<std::packaged_task<std::array<std::vector<i64vec3>, WorldGenerator::STORM_LEVELS>()>>(
         [gen = generator_.get(), have, want, p, reach] {
             VOX_PROFILE_SCOPE("Sturmschaeden");
