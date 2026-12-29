@@ -1067,5 +1067,7 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Nass**: Der freigelegte Grund glänzt dunkel mit Pfützen und trocknet von oben her fleckig ab (`A.tide`, `surfaceWeather`), solange das Wasser wegbleibt.
 - **Kosten**: Das Meer bewegt sich in Schritten von 10 cm, an der Küste im Mittel alle 20 Sekunden einer; neu gemacht werden nur Chunks an der Wasseroberfläche (rund 1 bis 3 ms je Chunk im Hintergrund). Auf der GPU zwei Vergleiche je Treffer.
 - `tide [<m> | auto | off]` nennt Stand und nächstes Hoch- und Niedrigwasser; `tide.strength 0` schaltet ab, `weather.json` → `tides`. In Skripten und Bildern steht das Meer normal, außer mit `tide`. Szene `scenes/tides.json`.
-- **Geprüft**: PRUEFUNG
+- **Geprüft**: keine Wände aus Wasser an acht Küsten bei −0,5, −1,2 und −1,8 m (Palmenstrand, zwei Meereshöhlen, Flussmündung, Mangroven, Salzwiese, Hafenstadt, Riff); eine geladene Welt folgt dem Meer hinunter und zurück und gleicht der
+  frisch erzeugten. Bei normalem Stand sind 97 000 Chunks an 16 Orten in vier Ebenen gleich wie vor D-W55. Gezeitentafel über neun Tage, 29 000 Küstenstellen. Im Spiel folgt das Meer der Uhr (15 bis 20 Uhr: +0,3 auf −1,1 m) in kleinen Schritten.
+  Bilder in voller Weltgröße, Vulkan-Validierung ohne Meldungen. Auf echter GPU offen.
 - **Offen**: Gezeitenströmung in Buchten und Mündungen, Tiere am Watt (Vögel, Krabben), Karte und Fernsicht jenseits der Voxel (normaler Stand).
