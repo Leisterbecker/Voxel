@@ -472,9 +472,9 @@ public:
     }
     float waterStage() const { return waterStage_.load(); }
     float waterMark() const { return waterMark_.load(); }
-    // Storm surge (D-W55): m the sea stands above its level, and how high the last one reached; refreshed by World::waterMoved().
+    // Storm surge (D-W55) and tide (D-W56): m the sea stands above its level (< 0: low tide), and how high the last one reached; refreshed by World::waterMoved().
     void setSeaRise(float meters, float mark = 0.0f) {
-        seaRise_ = std::clamp(meters, 0.0f, WaterStage::SURGE), seaMark_ = std::clamp(mark, 0.0f, WaterStage::SURGE);
+        seaRise_ = std::clamp(meters, WaterStage::EBB, WaterStage::SURGE), seaMark_ = std::clamp(mark, 0.0f, WaterStage::SURGE);
     }
     float seaRise() const { return seaRise_.load(); }
     float seaMark() const { return seaMark_.load(); }
@@ -2371,6 +2371,12 @@ private:
     MaterialId floodSilt_ = AIR, mudDry_ = AIR, mudDryLight_ = AIR; // D-W51
     MaterialId surgeSand_ = AIR; // D-W55 // D-W51
     std::vector<u8> muddy_; // per material: a bed that cracks when it dries
+    // Surface of the water in a column now (D-W51, D-W55, D-W56); c.water is the normal one.
+    float waterNow(const Column& c, int ci) const {
+        const WaterState now = waterState();
+        return c.openSea ? c.water[ci] + now.sea / voxelSize_
+               : c.stage ? (*c.stage)[ci].surface(c.water[ci], c.height[ci], now, seaLevel_, voxelSize_) : WaterStage::ebb(c.water[ci], seaLevel_, now.sea, voxelSize_);
+    }
     MaterialId waterOf(const Column& c, int ci) const {
         return c.spring[ci] > 90 ? waterWarm_ : c.waterKind[ci] == 2 ? water_ : waterFlow_;
     }
