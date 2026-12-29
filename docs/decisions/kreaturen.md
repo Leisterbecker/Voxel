@@ -534,3 +534,12 @@ Das Wildkaninchen nutzt den Körper `hare` mit neuen `appearance`-Werten: `earLe
 Es lebt in Kolonien von 3–7 Tieren um einen Bau (`home.type: "sett"`, bevorzugt sandig und trocken), äst in der Dämmerung höchstens 25 m vom Bau,
 sonnt sich tags und flieht nicht weit wie der Hase, sondern in den Bau (`flee` mit `home`), wo es eine Weile bleibt. Beute von Rotfuchs (0,8),
 Luchs (0,6), Mäusebussard (0,3) und Wolf (0,2). Klänge (Klopfen mit den Hinterläufen) fehlen noch – Wunsch an sound.
+
+## D-C56 – Tiere der Mangroven
+Wunsch von underwater, vom Nutzer gewählt: Mangroven-Jungfische (Schwarm, Fischform `herring` mit 7 cm), Schlammspringer (neuer Körper `mudskipper`
+mit den Teilnamen des Froschs, damit er wie ein Frosch hüpft: Brustflossen = `leg_fl/fr`, Bauchflossen = `leg_hl/hr`; Fortbewegung `hopper`, flieht ins Wasser),
+Winkerkrabbe (Körper `crab` mit `kind: "fiddler"`: Stielaugen, Männchen mit einer riesigen Schere in `appearance.claw`, die bei `call` auf und ab winkt;
+Fortbewegung `hopper` mit Loch als Heim) und Seegurke (neuer Körper `seacucumber`, Bodenschwarm, kaum Bewegung).
+Ansiedlung: Meerestiere mit `habitat.biomes` siedeln nur dort, wo das Biom am Ort in der Liste steht; dafür nehmen sie auch Flusswasser (die Mangroven liegen an
+Mündungen der großen Ströme, ihr Wasser gilt als Fluss). Alle vier mit `seaTemp` ab 18–20 °C. Bemerkt dabei: in der Testmangrove leben Bachforelle und Rotauge
+(Süßwasserfische ohne Temperaturgrenze) – bei Gelegenheit begrenzen.
