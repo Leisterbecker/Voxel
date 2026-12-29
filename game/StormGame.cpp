@@ -39,7 +39,7 @@ void Game::updateStormDamage(float dt) {
     if (timeRuns_ && animTime_ < 0.0f && !scripted_) {
         StormWatch::Now now = stormNow();
         if (WeatherSim* sim = weather_.simulation(); sim && weather_.source() == WeatherController::Source::Simulation)
-            for (double t = stormWatch_.skipped(now.hours); t < now.hours && now.hours - t < 72.0; t += 1.0) now.slept = std::max(now.slept, sim->gustAt(t));
+            for (double t = stormWatch_.skipped(now.hours); t < now.hours && now.hours - t < 72.0; t += 0.2) now.slept = std::max(now.slept, sim->gustAt(t));
         if (stormWatch_.update(dt, now, voxelSize_, guards))
             log::info("Sturm: {:.0f} m/s in den Boeen, {} Schlaege gemerkt", std::max(now.gust, now.slept), stormWatch_.state()->blows.size());
     }

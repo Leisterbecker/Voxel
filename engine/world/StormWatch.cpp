@@ -50,11 +50,11 @@ bool StormWatch::update(float dt, const Now& now, float vs, const Guards& guards
     bool changed = false;
     float force = params.force(now.gust);
     const float missed = slept ? params.force(now.slept) : 0.0f;
-    if (std::max(force, missed) > 0.01f) {
+    if (std::max(force, missed) > 0.03f) {
         if (now.hours - gale_ > params.pauseHours) ++storm_, peak_ = 0.0f, since_ = 1e9f;
         gale_ = now.hours;
         if (missed > peak_ + 0.5f * params.step) blow(missed, now, vs, guards, false), changed = true; // nobody was looking
-        else if ((force > peak_ + params.step || (peak_ == 0.0f && force > 0.02f)) && since_ > params.everySeconds) blow(force, now, vs, guards, true), changed = true;
+        else if ((force > peak_ + params.step || peak_ == 0.0f) && since_ > params.everySeconds) blow(force, now, vs, guards, true), changed = true;
         else if (since_ > params.again && force > 0.8f * peak_ && peak_ > 0.0f && !blows_.empty()) {
             // Trees that stood in view or too near get their turn once the player has moved on.
             const StormBlow& b = blows_.back();
@@ -63,7 +63,9 @@ bool StormWatch::update(float dt, const Now& now, float vs, const Guards& guards
             else since_ = params.again - 5.0f;
         }
     }
-    if (!fixed_)
+    // Leaves turn brown and drop overnight, not before the eyes.
+    const double clock = std::fmod(now.hours, 24.0);
+    if (!fixed_ && (jump || clock < 4.5 || clock > 22.5))
         for (size_t i = 0; i < blows_.size(); ++i) {
             const double days = (now.hours - struck_[i]) / 24.0;
             const int age = days >= params.wither.y ? 2 : days >= params.wither.x ? 1 : 0;
@@ -88,7 +90,7 @@ void StormWatch::strike(float force, const Now& now, int age, float vs, const Gu
 }
 
 void StormWatch::clear() {
-    blows_.clear(), struck_.clear(), peak_ = 0.0f, fixed_ = false;
+    blows_.clear(), struck_.clear(), peak_ = 0.0f, fixed_ = false, storm_ = 0; // the same command throws the same trees again
     publish();
 }
 

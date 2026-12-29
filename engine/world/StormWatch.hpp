@@ -10,7 +10,7 @@ namespace vox {
 
 struct StormWatchParams {
     float strength = 1.0f;          // 0 = storms leave no trace
-    vec2 gust{21.0f, 58.0f};        // m/s in the gusts: the first tree falls .. full force
+    vec2 gust{26.0f, 56.0f};        // m/s in the gusts: the first tree falls .. full force
     float pauseHours = 14.0f;       // so long calm: the next one is another storm
     float step = 0.05f;             // a storm that grows by this strikes again
     float everySeconds = 15.0f, again = 50.0f; // real time between two blows; again at the same force: what was spared before

@@ -118,7 +118,9 @@ void WorldGenerator::layDown(Windfall& f) const {
         tilt = glm::mat3_cast(glm::angleAxis(-(1.6f + 0.9f * rnd(3)), axis));
         f.pivot = vec3(f.limb);
         const dvec2 q = foot + dvec2(std::cos(az), std::sin(az)) * static_cast<double>(t.trunk + r + (0.2f + 0.5f * rnd(4)) * t.crown);
-        f.at = dvec3(q.x, ground(q) + 0.28f * r, q.y);
+        const float h0 = ground(q), step = static_cast<float>(glm::length(q - foot));
+        if (std::abs(h0 - bottom) > 0.9f * step) return; // a cliff: it would lie up there or be gone
+        f.at = dvec3(q.x, h0 + 0.28f * r, q.y);
         b0 = vec3(f.limb) - r, b1 = vec3(f.limb) + r, f.length = 2.0f * r;
     } else {
         const Timber& t = windthrow_.timber[p.structure][p.variant];
@@ -230,7 +232,7 @@ bool WorldGenerator::fell(const StormDamage& s, const StormPlant& plant, Windfal
             f.limb = vec4(vec3(0.5f, y, 0.5f) + side * out2, r);
             f.along = vec3(std::cos(az), 0.0f, std::sin(az));
             layDown(f);
-            if (!free()) continue;
+            if (f.length <= 0.0f || !free()) continue;
         }
         f.lo = glm::min(f.stand0, f.lie0), f.hi = glm::max(f.stand1, f.lie1);
         out = f, found = true;

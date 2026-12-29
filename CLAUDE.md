@@ -532,6 +532,9 @@ assets/          JSON-Daten (siehe README)
 * Finsternisse (D-W57, `NightSkyParams::moon|eclipseAt`, `Sky::eclipse`, `nightsky.glsl` → `corona`, `eclipseDusk`, `atmosphere.json` → `nightSky.eclipses`): fester Kalender, etwa eine totale Sonnen- und Mondfinsternis je Spieljahr. `A.sunIlluminance` ist
   dann schon abgedunkelt, `A.eclipse` trägt freien Anteil, Totalität, Erdschatten. Wer Tageslicht für Augen oder Tiere braucht, nimmt `SkyLight::day * seen`. `eclipse` listet die nächsten, `eclipse solar|lunar [stunden] [hold] | end` zeigt eine;
   im Kalender prüfen: `renderer.phenology 2`, `weather day 26`, `time 12.5`. Szene `scenes/eclipse.json`.
+* Sturmschäden (D-W58, `engine/world/Windthrow.*`, `StormWatch.*`, `game/StormGame.cpp`, `worldgen.json` → `windthrow`, `weather.json` → `stormDamage`): `WorldGenerator::setStorm` trägt die Schläge der letzten Stürme, daraus folgt je Baum, ob er
+  liegt, gebrochen ist oder einen Ast verlor (Ebenen 0–3); `World::remake` erzeugt die Chunks aus `stormChanges` neu. Wer Bäume je Spalte liest (`collectPlants`), bekommt sie ohne Sturm; `stormWrecksNear` listet die Schäden. In Skripten nur mit
+  `stormdamage [<staerke> [windrichtung] [alter] | clear]`. Prüfung `docs/history/weather/tools/stormview.cpp` (`check`: 0 MISSED), `stormdays.cpp`, Szene `scenes/storm_damage.json`.
 
 ### ECS
 
