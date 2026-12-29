@@ -1034,6 +1034,13 @@
   { "structure": "uw_mussels", "in": ["stroemungsrinne"], "depth": [8, 40], "density": 0.03, "cluster": 10 },
   { "structure": "uw_boulder", "in": ["stroemungsrinne"], "depth": [8, 50], "density": 0.01, "layer": "small" },
   {
+   "//": "Schillstreu (D-U37): bunte Schalen, wo der Strom sie zusammenträgt – dicht auf den Schillbänken, locker im Rinnenboden, selten auf dem Sand dazwischen und im Mischgrund. zones: sand, floor, bank (nur Strömungsrinnen).",
+   "structure": "uw_shell_drift", "in": ["stroemungsrinne"], "zones": ["bank"], "depth": [3, 50], "density": 0.35, "layer": "small", "cluster": 10, "clump": 0.4
+  },
+  { "structure": "uw_shell_drift", "in": ["stroemungsrinne"], "zones": ["floor"], "depth": [3, 50], "density": 0.12, "layer": "small", "cluster": 10 },
+  { "structure": "uw_shell_drift", "in": ["stroemungsrinne"], "zones": ["sand"], "depth": [3, 50], "density": 0.015, "layer": "small" },
+  { "structure": "uw_shell_drift", "in": ["misch"], "depth": [3, 40], "density": 0.02, "layer": "small", "cluster": 14 },
+  {
    "//": "Schwammgarten (D-U29): Kugelschwämme dicht in Feldern, große einzeln dazwischen, Glasschwämme, Seefedern, Asselspinnen, Dreifußfische.",
    "structure": "uw_ball_sponge", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.55, "cluster": 10, "clump": 0.55
   },
