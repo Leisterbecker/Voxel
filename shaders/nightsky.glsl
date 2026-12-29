@@ -111,8 +111,49 @@ vec3 moonDisc(vec3 rd) {
     float lit = smoothstep(-0.05, 0.15, dot(n, A.sunDir.xyz));
     float maria = 0.62 + 0.38 * smoothstep(0.35, 0.65, fbm2(q * 2.2 + 3.7, 3));
     vec3 earthshine = vec3(0.7, 0.85, 1.0) * 0.32 * (1.0 - A.moonDir.w); // the planet lights the thin crescent's dark side
+    earthshine *= (1.0 - A.eclipse.z) * (1.0 - 0.85 * A.eclipse.y);
     vec3 radiance = A.moonIlluminance.rgb * maria * (lit * 22.0 + 0.05 + earthshine);
+    if (A.eclipse.z > 0.0) {
+        // Total or partial eclipse of the moon (D-W57): the round shadow of the planet, dusky at its rim; inside only the red
+        // light of all sunsets around the planet arrives, brighter near the rim, where a little blue mixes in.
+        float d = length(rd + A.sunDir.xyz) / rad;
+        float umbra = smoothstep(2.78, 2.56, d), half_ = smoothstep(4.3, 2.7, d);
+        vec3 copper = mix(vec3(0.075, 0.012, 0.004), vec3(0.20, 0.052, 0.018), smoothstep(0.6, 2.4, d)) + vec3(0.02, 0.04, 0.06) * smoothstep(2.3, 2.7, d);
+        radiance *= mix(vec3(1.0 - 0.6 * half_), copper, umbra);
+    }
     return radiance * edge;
+}
+
+// Around the covered sun (D-W57): the corona, white streamers longer along the sun's equator, a thin red rim with flames, and
+// the last bead of sunlight like the stone on a ring.
+vec3 corona(vec3 rd) {
+    vec3 m = A.moonDir.xyz, t, b;
+    if (dot(rd, m) < 0.94) return vec3(0.0);
+    float rad = A.moonIlluminance.w;
+    atmoBasis(A.sunDir.xyz, t, b);
+    vec2 q = vec2(dot(rd, t), dot(rd, b)) / A.sunDir.w;
+    float r = length(q), behind = smoothstep(rad * 0.985, rad * 1.01, length(rd - m));
+    if (behind <= 0.0) return vec3(0.0);
+    vec2 u = q / max(r, 1e-3);
+    float rays = 0.5 + 0.5 * valueNoise3(vec3(u * 3.1, 7.0)), fine = 0.5 + 0.5 * valueNoise3(vec3(u * 11.0, 3.0 + 0.25 * r));
+    float belt = abs(u.x * 0.92 + u.y * 0.39); // the equator lies aslant
+    float reach = mix(0.45, 1.5, rays * rays) * mix(0.55, 1.6, belt * belt) * mix(0.75, 1.2, fine);
+    float out_ = max(r - 1.0, 0.0);
+    float light = 1.1 * exp(-out_ * 3.4) + 0.26 * exp(-out_ / max(reach, 0.1)) * (0.6 + 0.6 * fine) + 0.05 * exp(-out_ * 0.35);
+    vec3 col = mix(vec3(1.0, 0.98, 0.95), vec3(0.78, 0.88, 1.0), clamp(out_ * 0.5, 0.0, 1.0)) * light;
+    float flame = smoothstep(0.62, 0.8, 0.5 + 0.5 * valueNoise3(vec3(u * 5.0, 21.0)));
+    col += vec3(1.6, 0.22, 0.35) * smoothstep(1.42 + 0.13 * flame, 1.32, r) * (0.25 + flame);
+    vec3 off = A.sunDir.xyz - m;
+    if (A.eclipse.x > 0.0 && dot(off, off) > 1e-12) {
+        float far = length(rd - normalize(A.sunDir.xyz + normalize(off) * A.sunDir.w)) / A.sunDir.w;
+        col += vec3(1.0, 0.97, 0.9) * (5.0 * exp(-far * 6.0) + 0.7 * exp(-far * 1.6)) * smoothstep(0.0, 0.004, A.eclipse.x) * smoothstep(0.05, 0.01, A.eclipse.x);
+    }
+    return col * (A.eclipse.y * behind * 0.55);
+}
+// Dusk all around: beyond the shadow of the moon the sun shines, its light comes in over the horizon from every side.
+vec3 eclipseDusk(vec3 rd) {
+    float low = exp(-max(rd.y, 0.0) * 11.0), wide = exp(-max(rd.y, 0.0) * 2.5);
+    return A.eclipse.y * (vec3(1.0, 0.47, 0.18) * 0.20 * low + vec3(0.34, 0.38, 0.62) * 0.018 * wide);
 }
 
 // The shooting star of the moment: a bright head on a great circle with a tail behind it.

@@ -252,6 +252,29 @@ void Game::registerCommands() {
                      const NightSkyParams::Stream* s = n.stream(sky_.yearPhase(), &rate);
                      log::info("  Sternschnuppen: {:.1f} je Minute, Strom: {}", n.meteors * (n.sporadic + rate), s ? std::format("{} ({:.1f} je Minute)", s->name, rate) : std::string("keiner"));
                  });
+    c.addCommand("eclipse", "eclipse [solar | lunar] [stunden von der mitte] [hold] | end",
+                 "Finsternisse (D-W57): die naechsten; solar/lunar zeigt jetzt eine (-3 .. 3 Stunden von ihrer Mitte), hold haelt sie an",
+                 [this](const Args& a) {
+                     const double t = weather_.gameTime(hour_);
+                     const NightSkyParams& n = sky_.nightSky;
+                     if (a.size() > 1) {
+                         const int kind = a[1] == "solar" ? 1 : a[1] == "lunar" ? 2 : 0;
+                         if (!kind && a[1] != "end") return log::warn("eclipse: solar, lunar oder end");
+                         sky_.testEclipse(kind, a.size() > 2 && a[2] != "hold" ? std::stof(a[2]) : 0.0f, a.back() == "hold");
+                         sky_.setMoonTime(t, animTime_ < 0.0f || phenologyMode_ >= 2.0f);
+                     }
+                     const Sky::EclipseLight e = sky_.eclipse(hour_);
+                     log::info("Finsternis: Sonne {:.1f} % frei, Mond zu {:.0f} % im Erdschatten", 100.0f * e.sun, 100.0f * e.moon);
+                     const int from = n.halfMoon(sky_.moonStart(), t);
+                     for (int k = from, found = 0; k < from + 120 && found < 6; ++k) {
+                         const NightSkyParams::Eclipse kind = n.eclipseAt(k);
+                         const double at = n.eclipseTime(sky_.moonStart(), k);
+                         if (kind == NightSkyParams::Eclipse::None || at < t - 3.0) continue;
+                         ++found;
+                         log::info("  {} {}finsternis: Tag {}, {:02}:{:02} Uhr (in {:.1f} Tagen)", kind == NightSkyParams::Eclipse::Total ? "totale" : "teilweise", k & 1 ? "Mond" : "Sonnen",
+                                   static_cast<int>(at / 24.0), static_cast<int>(std::fmod(at, 24.0)), static_cast<int>(at * 60.0) % 60, (at - t) / 24.0);
+                     }
+                 });
     c.addCommand("afterrain", "afterrain [wasser 0..1] [feuchter waldboden 0..1]", "Nach dem Regen (D-W39): Tropfen aus Kronen und Traufen, Trocknen, Dampf; Zahlen setzen den Zustand",
                  [this](const Args& a) {
                      if (a.size() > 1) afterRain_.set(std::stof(a[1]), a.size() > 2 ? std::stof(a[2]) : 1.0f);

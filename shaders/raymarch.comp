@@ -92,7 +92,7 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
     }
     float shadow = ndl > 0.0 ? sunShadow(offsetPos, h.level, sample2(1u)) : 0.0;
     // The snow relief shades too (D-R7): same jittered direction as the voxel shadow ray.
-    if (shadow > 0.0) shadow *= snowShadow(offsetPos + vec3(0.0, step1, 0.0), coneDir(U.sunDir.xyz, sample2(1u), U.lighting.x));
+    if (shadow > 0.0) shadow *= snowShadow(offsetPos + vec3(0.0, step1, 0.0), lightRay(sample2(1u)));
     float under = waterDepth(pos); // m below the water surface (D-R19)
     vec3 sun = U.sunColor.rgb * U.sunDir.w * ndl * shadow * waterSunLight(under);
 

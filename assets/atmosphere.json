@@ -25,8 +25,10 @@
   "moonIlluminance": 0.16,
   "moonColor": [0.72, 0.8, 1.0],
   "moonPhase": 0.42,
-  "//nightSky": "Nachthimmel (D-W41, engine/world/NightSky.*): moonDays Tage von Neumond zu Neumond (0 = feste Phase), am Tag moonStartDay hat der Mond die Phase moonPhase; milkyWay Helligkeit der Milchstrasse (0 = aus); starlight Sternenlicht am Boden in mondlosen Naechten (hoeher = hellere Naechte); meteors Faktor auf alle Sternschnuppen (0 = aus), sporadic Sternschnuppen je echter Minute in jeder Nacht; streams Sternschnuppenstroeme: phase Jahreszeit (0 Mittwinter, 0.5 Mittsommer), width so weit entfernt noch halb so viele, rate je Minute in der besten Nacht, declination/ascension Herkunft am Sternhimmel in Grad.",
-  "nightSky": { "moonDays": 8, "moonStartDay": 12, "milkyWay": 1.0, "starlight": 0.04, "meteors": 1.0, "sporadic": 0.8, "streams": [
+  "//nightSky": "Nachthimmel (D-W41, engine/world/NightSky.*): moonDays Tage von Neumond zu Neumond (0 = feste Phase), am Tag moonStartDay hat der Mond die Phase moonPhase; milkyWay Helligkeit der Milchstrasse (0 = aus); starlight Sternenlicht am Boden in mondlosen Naechten (hoeher = hellere Naechte); meteors Faktor auf alle Sternschnuppen (0 = aus), sporadic Sternschnuppen je echter Minute in jeder Nacht; streams Sternschnuppenstroeme: phase Jahreszeit (0 Mittwinter, 0.5 Mittsommer), width so weit entfernt noch halb so viele, rate je Minute in der besten Nacht, declination/ascension Herkunft am Sternhimmel in Grad. eclipses (D-W57): solar/lunar Anteil der Neu- und Vollmonde mit totaler, teilweiser Finsternis; mit 9 Tagen liegt Neumond mittags und Vollmond nachts, shiftHours verschiebt die Mitte um bis zu so viele Stunden; tilt Grad, um die der Mond sonst an Sonne und Erdschatten vorbeizieht.",
+  "nightSky": { "moonDays": 9, "moonStartDay": 12.32,
+    "eclipses": { "on": true, "solar": [0.21, 0.22], "lunar": [0.24, 0.16], "shiftHours": 2.5, "tilt": 8 },
+    "milkyWay": 1.0, "starlight": 0.04, "meteors": 1.0, "sporadic": 0.8, "streams": [
       { "name": "Sommerstrom", "phase": 0.62, "width": 0.025, "rate": 14, "declination": 58, "ascension": 48 },
       { "name": "Winterstrom", "phase": 0.95, "width": 0.025, "rate": 18, "declination": 33, "ascension": 112 },
       { "name": "Fruehlingsstrom", "phase": 0.32, "width": 0.02, "rate": 7, "declination": 34, "ascension": 272 } ] },

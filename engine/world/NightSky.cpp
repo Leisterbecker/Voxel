@@ -22,6 +22,14 @@ void NightSkyParams::load(const nlohmann::json& j) {
     starlight = std::clamp(j.value("starlight", starlight), 0.0f, 1.0f);
     meteors = std::clamp(j.value("meteors", meteors), 0.0f, 20.0f);
     sporadic = std::max(j.value("sporadic", sporadic), 0.0f);
+    if (j.contains("eclipses")) {
+        const auto& e = j.at("eclipses");
+        eclipses.on = e.value("on", eclipses.on);
+        for (auto [key, v] : {std::pair{"solar", &eclipses.solar}, std::pair{"lunar", &eclipses.lunar}})
+            if (e.contains(key)) *v = vec2(e.at(key).at(0).get<float>(), e.at(key).at(1).get<float>());
+        eclipses.shiftHours = e.value("shiftHours", eclipses.shiftHours);
+        eclipses.tilt = std::max(e.value("tilt", eclipses.tilt), 7.0f);
+    }
     if (j.contains("streams")) {
         streams.clear();
         for (const auto& s : j.at("streams")) {
@@ -37,10 +45,46 @@ void NightSkyParams::load(const nlohmann::json& j) {
     }
 }
 
-float NightSkyParams::moonPhase(float start, double hours) const {
-    if (moonDays <= 0.0f) return start;
-    const double p = start + (hours / 24.0 - moonStartDay) / moonDays;
-    return static_cast<float>(p - std::floor(p));
+int NightSkyParams::halfMoon(float start, double hours) const {
+    return moonDays <= 0.0f ? 0 : static_cast<int>(std::floor(2.0 * (start + (hours / 24.0 - moonStartDay) / moonDays) + 0.5));
+}
+
+// Every fifth or so, evenly spread: the fractions of multiples of the golden ratio.
+NightSkyParams::Eclipse NightSkyParams::eclipseAt(int half) const {
+    if (!eclipses.on || moonDays <= 0.0f) return Eclipse::None;
+    const bool full = half & 1;
+    const double v = std::floor(half * 0.5) * 0.3819660113 + (full ? 0.72 : 0.33);
+    const float f = static_cast<float>(v - std::floor(v));
+    const vec2 share = full ? eclipses.lunar : eclipses.solar;
+    return f < share.x ? Eclipse::Total : f < share.x + share.y ? Eclipse::Partial : Eclipse::None;
+}
+
+double NightSkyParams::eclipseTime(float start, int half) const {
+    return ((0.5 * half - start) * moonDays + moonStartDay) * 24.0 + eclipses.shiftHours * std::sin(2.4 * half);
+}
+
+NightSkyParams::Moon NightSkyParams::moon(float start, double hours) const {
+    if (moonDays <= 0.0f) return aside(start);
+    double p = start + (hours / 24.0 - moonStartDay) / moonDays;
+    const int near = halfMoon(start, hours);
+    if (eclipseAt(near) != Eclipse::None) {
+        const float x = static_cast<float>(hours - eclipseTime(start, near)), t = std::clamp((std::abs(x) - 3.5f) / 5.5f, 0.0f, 1.0f);
+        const double own = 0.5 * near + eclipseWay(std::clamp(x, -9.0f, 9.0f)) / 360.0;
+        p = own + (p - own) * (t * t * (3.0f - 2.0f * t));
+    }
+    const auto away = [&](int half) {
+        const Eclipse e = eclipseAt(half);
+        const float side = (half * 7) % 3 ? 1.0f : -1.0f;
+        return e == Eclipse::Total ? 0.0f : side * (e == Eclipse::Partial ? (half & 1 ? 4.0f : 1.3f) : eclipses.tilt);
+    };
+    const int below = static_cast<int>(std::floor(2.0 * p));
+    const float t = std::clamp((static_cast<float>(2.0 * p - below) - 0.25f) * 2.0f, 0.0f, 1.0f), a = away(below), b = away(below + 1);
+    return {static_cast<float>(p - std::floor(p)), a + (b - a) * t * t * (3.0f - 2.0f * t)};
+}
+
+NightSkyParams::Moon NightSkyParams::aside(float phase) const {
+    const float d = std::abs(2.0f * phase - std::round(2.0f * phase)) * 0.5f, t = std::clamp((0.07f - d) / 0.05f, 0.0f, 1.0f);
+    return {phase, eclipses.tilt * t * t * (3.0f - 2.0f * t)};
 }
 
 const char* NightSkyParams::moonName(float p) {

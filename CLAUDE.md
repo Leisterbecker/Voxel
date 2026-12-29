@@ -425,7 +425,7 @@ assets/          JSON-Daten (siehe README)
   + `waterMirror`/`waterFresnel`. `waves [x z]`, `waves.strength|foam` (0 = aus). Test: `--pos 14900,5,9000 --look 90,-8 --hour 8.5 --fly`,
   `weather.windDir 60`, `weather.windSpeed 3|10|19`.
 * Nachthimmel (D-W41, `engine/world/NightSky.*`, `shaders/nightsky.glsl`, `atmosphere.json` → `nightSky`): Sterne, Milchstraße, Mondphase nach dem
-  Kalender (8 Tage; in Skripten fest), Sternschnuppen und Ströme, Sternenlicht am Boden. `night [meteor [hold]]`, `sky.moonPhase` (−1 = Kalender),
+  Kalender (9 Tage; in Skripten fest), Sternschnuppen und Ströme, Sternenlicht am Boden. `night [meteor [hold]]`, `sky.moonPhase` (−1 = Kalender),
   `sky.milkyWay|starlight|meteors`. Test: `--pos 14900,5,9000 --look 180,14 --hour 23.5 --fly`, `sky.moonPhase 0`, `weather.windSpeed 0.1`,
   `render.lanternAuto 0`.
 * Sandstürme (D-W42, `engine/world/SandStorm.*`, `shaders/sandstorm.glsl` = Medium, `sandwall.glsl` = Bild, `weather.json` → `sandstorm`): nur in
@@ -525,6 +525,9 @@ assets/          JSON-Daten (siehe README)
 * Ebbe und Flut (D-W56, `engine/world/Tide.*`, `game/TideGame.cpp`, `WaterStage::ebb`, `weather.json` → `tides`): `Tides::at(ort, stunde, mond)` in m, zweimal je Mondtag, Springflut bei Voll- und Neumond; addiert sich zur Sturmflut in
   `seaRise()` (−1,8 … 4,5 m). Gewässer knapp über dem Meer sinken nach ihrer Höhe mit. Wer den Wasserspiegel einer Spalte braucht, nimmt `waterNow(col, ci)`. Freigelegter Grund ist nass (`A.tide`, `surfaceWeather`). In Skripten aus:
   `tide [<m> | auto | off]`, `tide.strength 0` = keine. Prüfung `stagetest seacheck … -0.5 -1.8`, Gezeitentafel `docs/history/weather/tools/tides.cpp`, Szene `scenes/tides.json`.
+* Finsternisse (D-W57, `NightSkyParams::moon|eclipseAt`, `Sky::eclipse`, `nightsky.glsl` → `corona`, `eclipseDusk`, `atmosphere.json` → `nightSky.eclipses`): fester Kalender, etwa eine totale Sonnen- und Mondfinsternis je Spieljahr. `A.sunIlluminance` ist
+  dann schon abgedunkelt, `A.eclipse` trägt freien Anteil, Totalität, Erdschatten. Wer Tageslicht für Augen oder Tiere braucht, nimmt `SkyLight::day * seen`. `eclipse` listet die nächsten, `eclipse solar|lunar [stunden] [hold] | end` zeigt eine;
+  im Kalender prüfen: `renderer.phenology 2`, `weather day 26`, `time 12.5`. Szene `scenes/eclipse.json`.
 
 ### ECS
 

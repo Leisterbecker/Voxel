@@ -177,6 +177,7 @@ struct AtmosphereUniforms {
     vec4 hurricane;     // xy: its middle (world xz, m), z: m from there to the strongest wind, w: strength (0 = none)
     vec4 hurricaneLook; // x: 1 counterclockwise, -1 clockwise, y: turn of the rain bands (rad), z: reach of the clouds (m), w: how clear the eye is
     vec4 tide;          // x: sea level now, y: so high the ebb has left it wet (m), z: 0..1 how wet (D-W56), w: unused
+    vec4 eclipse;       // x: share of the sun left free, y: 0..1 total (dusk, corona), z: share of the moon in the shadow (D-W57), w: disc of the sun over its dimmed light
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -242,6 +243,7 @@ struct SkyLight {
     vec3 lightColor{1.0f};  // its color times intensity at the camera (after the atmosphere, before clouds)
     float day = 1.0f;       // 0 night .. 1 day (lantern, exposure limits)
     bool moonIsLight = false;
+    float seen = 1.0f; // how bright an eclipse leaves the day (D-W57)
 };
 
 // Look of precipitation and weathered surfaces (assets/atmosphere.json, "precipitation").
@@ -399,8 +401,27 @@ public:
     // Ground the ebb has left (D-W56): sea level and the line up to which it is still wet (m).
     void setTide(float level, float line) { tide_ = vec4(level, line, line > level + 0.02f ? 1.0f : 0.0f, 0.0f); }
     void setMoonTime(double hours, bool calendar) {
-        moonPhase = moonOverride >= 0.0f ? moonOverride : calendar ? nightSky.moonPhase(moonStart_, hours) : moonStart_;
+        const NightSkyParams::Moon m = eclipseTest_ ? NightSkyParams::Moon{eclipseTest_ == 1 ? 0.0f : 0.5f, 0.0f}
+                                       : moonOverride >= 0.0f || !calendar ? nightSky.aside(moonOverride >= 0.0f ? moonOverride : moonStart_) : nightSky.moon(moonStart_, hours);
+        moonPhase = m.phase, moonLatitude_ = glm::radians(m.latitude);
+        if (eclipseTest_) { // around the middle, as if it were at the hour asked for
+            if (!eclipseHold_) eclipseHours_ += static_cast<float>(std::clamp(hours - moonTime_, 0.0, 1.0));
+            moonPhase += NightSkyParams::eclipseWay(eclipseHours_) / 360.0f;
+            moonPhase -= std::floor(moonPhase);
+            if (eclipseHours_ > 4.0f) eclipseTest_ = 0;
+        }
+        moonTime_ = hours;
     }
+    float moonStart() const { return moonStart_; }
+    // Eclipse now (D-W57): share of the sun the moon leaves free, 0..1 total (dusk, corona), share of the moon in the planet's shadow.
+    struct EclipseLight {
+        float sun = 1.0f, total = 0.0f, moon = 0.0f;
+        // Daylight as eyes and animals take it.
+        float day() const { return sun >= 1.0f ? 1.0f : std::min(0.45f + 1.4f * sun, 1.0f); }
+    };
+    EclipseLight eclipse(float hour) const;
+    // Tests: 1 = of the sun, 2 = of the moon, 0 = none; `hours` from its middle.
+    void testEclipse(int kind, float hours, bool hold) { eclipseTest_ = kind, eclipseHours_ = hours, eclipseHold_ = hold; }
     Meteors& meteors() { return meteors_; }
     float nightDarkness(float hour) const; // 0..1
     float meadow = 0.0f; // 0..1 open grassland around the observer
@@ -513,6 +534,11 @@ private:
     vec2 fogDrift_{0.0f};
     vec4 hurricane_{0.0f}, hurricaneLook_{1.0f, 0.0f, 400000.0f, 0.0f};
     vec4 tide_{0.0f};
+    float moonLatitude_ = 0.0f; // rad above the path of the sun (D-W57)
+    int eclipseTest_ = 0;
+    float eclipseHours_ = 0.0f;
+    bool eclipseHold_ = false;
+    double moonTime_ = 0.0;
     FarStorm farStorms_[2], farForced_, farNow_;
     bool farHold_ = false;
     float farLight_ = 0.0f, farTimer_ = 0.0f, farSeed_ = 0.0f;

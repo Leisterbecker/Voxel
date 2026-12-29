@@ -717,7 +717,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     // Underground the limit follows the light in view (D-R16): caves lit by lava, glowing fungi or crystals let the
     // eye adapt like by day, unlit ones stay dark apart from the lantern (D19). Measured by the exposure pass, one
     // frame late.
-    const float lit = underground ? glm::smoothstep(litShareRange_.x, litShareRange_.y, renderer_.litShare()) : day;
+    const float lit = underground ? glm::smoothstep(litShareRange_.x, litShareRange_.y, renderer_.litShare()) : day * light.seen;
     u.exposureParams.w = glm::mix(std::min(darkExposureMax_, exposureParams_.w), exposureParams_.w, lit);
     {
         // LOD regions: the largest ellipsoid around the camera that stays inside every level's box, given that a
