@@ -72,8 +72,9 @@ void main() {
         imageStore(bloomLevels, at, vec4(imageLoad(bloomLevels, at).rgb + U.shaftLook.w * upsample(k + 1, p), 1.0));
     } else {
         if (any(greaterThanEqual(p, full))) return;
-        // Weights of the levels: 1, s, s^2 ... -> normalized, so the strength does not depend on the resolution.
-        float s = U.shaftLook.w, norm = abs(1.0 - s) < 1e-3 ? 1.0 / float(P.levels) : (1.0 - s) / (1.0 - pow(s, float(P.levels)));
+        // Weights of the levels: 1, s, s^2 ... from narrow to wide. Normalized for a picture 540 lines high (6 levels);
+        // finer pictures have more narrow levels, there the wide rings keep their weight.
+        float s = U.shaftLook.w, norm = (abs(1.0 - s) < 1e-3 ? 1.0 / 6.0 : (1.0 - s) / (1.0 - pow(s, 6.0))) * pow(s, float(6 - P.levels));
         vec3 glow = upsample(0, p) * (norm * U.shaftLook.y);
         if (max(glow.r, max(glow.g, glow.b)) < 2e-4) return;
         vec4 c = imageLoad(outImage, p);
