@@ -1447,6 +1447,9 @@ private:
     float patchReef(const UnderwaterDef::Character& c, double x, double z) const;
     // Current channels (D-U34): relief in voxels at a column; `zone` (optional) = 1 channel floor, 2 shell bank, 0 sand.
     float seaChannels(const UnderwaterDef::Character& c, double x, double z, int* zone = nullptr) const;
+    // Tidal current in front of river mouths for the channels of `c` (D-U36): 0..1, `dir` (optional) = the rivers' flow out to
+    // sea there, weighted by strength (length < 1 where it fades).
+    float mouthCurrent(const UnderwaterDef::Character& c, double x, double z, vec2* dir = nullptr) const;
     // Wave ripples of a sea character (D-U5): crests across a slowly turning direction, quantized so it never turns per column.
     float seaRipple(const UnderwaterDef::Character& c, double x, double z, float depth) const;
 public:

@@ -3087,7 +3087,9 @@
      "ripples": { "height": 0.12, "length": 0.9 },
      "banks": { "height": 0.8, "share": 0.5, "length": 50 },
      "floor": { "top": "shell_gravel", "alt": "gravel", "mix": 0.35 },
-     "bank": { "top": "shell_gravel", "alt": "shell_white", "mix": 0.3 }
+     "bank": { "top": "shell_gravel", "alt": "shell_white", "mix": 0.3 },
+     "//mouths": "Vor Mündungen größerer Flüsse (D-U36, ab minRiver m breit, voll ab fullRiver m): Gezeitenstrom reicht reach × die Brackwasserfahne (höchstens maxReach m, nie weiter als die Fahnen suchen); dort bis share mehr Rinnenfeld, ab minDepth m, Rinnen depth bzw. width mal tiefer/breiter, zur Fließrichtung des Flusses gedreht (turn).",
+     "mouths": { "minRiver": 10, "fullRiver": 14, "reach": 2.5, "maxReach": 2200, "share": 0.55, "minDepth": 5, "depth": 0.8, "width": 0.5, "turn": 0.7 }
     },
     "steep": 1.2,
     "steepMaterial": "sea_rock",

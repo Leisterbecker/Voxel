@@ -68,6 +68,13 @@ struct UnderwaterDef {
         float bankHeight = 0.0f, bankShare = 0.5f, bankLen = 600.0f;  // shell banks along the rims
         MaterialId chanTop = AIR, chanAlt = AIR, bankTop = AIR, bankAlt = AIR;
         float chanMix = 0.0f, bankMix = 0.0f;
+        // Stronger in front of river mouths (D-U36): the tidal current of a mouth reaches `mouthReach` times its brackish plume
+        // (at most `mouthMax`, voxels); there the channel field takes up to `mouthShare` more of the bed, from `mouthMinDepth`
+        // (voxels) on, its channels are deeper and wider by the factors and turn towards the river's flow (`mouthTurn`). Only
+        // the larger rivers: strength rises from `mouthRiverMin` to `mouthRiverFull` half width.
+        float mouthReach = 0.0f, mouthMax = 60000.0f, mouthShare = 0.0f, mouthMinDepth = 0.0f;
+        float mouthDepth = 0.0f, mouthWidth = 0.0f, mouthTurn = 0.0f;
+        float mouthRiverMin = 0.0f, mouthRiverFull = 1.0f; // river half widths (voxels): no current below, full strength above
         // Fringing reef (Saumriff): the bed shallower than `fringeEdge` is built up to a reef flat at `fringeCrest`
         // (a shallow moat behind the crest), dropping at `fringeWall` times the slope back to the old bed; grooves
         // (ridged noise) cut sand channels into the edge. Voxels.
