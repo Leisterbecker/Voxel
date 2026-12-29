@@ -1,0 +1,111 @@
+{
+ "//": "Finsternisse (D-W57): Sonne teilweise, Diamantring, total nah und ueber dem Land; Mond teilweise und total. eclipse solar|lunar <stunden von der mitte> hold.",
+ "shots": [
+  {
+   "name": "finsternis_1_teilweise",
+   "pos": [
+    650,
+    362,
+    -315
+   ],
+   "look": [
+    -87.5,
+    25
+   ],
+   "hour": 16.8,
+   "commands": [
+    "weather clear",
+    "set render.lanternAuto 0",
+    "set renderer.fov 30",
+    "eclipse solar -1.6 hold",
+    "waitframes 30"
+   ]
+  },
+  {
+   "name": "finsternis_2_diamantring",
+   "pos": [
+    650,
+    362,
+    -315
+   ],
+   "look": [
+    -87.5,
+    25
+   ],
+   "hour": 16.8,
+   "commands": [
+    "eclipse solar -0.61 hold",
+    "waitframes 30"
+   ]
+  },
+  {
+   "name": "finsternis_3_total",
+   "pos": [
+    650,
+    362,
+    -315
+   ],
+   "look": [
+    -87.5,
+    25
+   ],
+   "hour": 16.8,
+   "commands": [
+    "eclipse solar 0 hold",
+    "waitframes 60"
+   ]
+  },
+  {
+   "name": "finsternis_4_total_landschaft",
+   "pos": [
+    650,
+    362,
+    -315
+   ],
+   "look": [
+    -87.5,
+    14
+   ],
+   "hour": 16.8,
+   "commands": [
+    "set renderer.fov 75",
+    "waitframes 60"
+   ]
+  },
+  {
+   "name": "finsternis_5_mond_teilweise",
+   "pos": [
+    650,
+    362,
+    -315
+   ],
+   "look": [
+    -172.8,
+    14
+   ],
+   "hour": 0.6,
+   "commands": [
+    "set renderer.fov 30",
+    "eclipse lunar -2.9 hold",
+    "waitframes 40"
+   ]
+  },
+  {
+   "name": "finsternis_6_mond_total",
+   "pos": [
+    650,
+    362,
+    -315
+   ],
+   "look": [
+    -172.8,
+    14
+   ],
+   "hour": 0.6,
+   "commands": [
+    "eclipse lunar 0 hold",
+    "waitframes 40"
+   ]
+  }
+ ]
+}

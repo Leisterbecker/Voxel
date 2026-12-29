@@ -511,8 +511,8 @@ namespace {
 // Direction of a body with declination `dec` at hour angle `ha` (0 = due south, rising in the east) seen from
 // latitude `lat`: x east, y up, -z north.
 constexpr float EARTH_SHADOW = 2.7f;    // radius of the planet's shadow at the moon, in radii of the moon (D-W57; nightsky.glsl)
-constexpr float CORONA_LIGHT = 0.004f;  // of the sun, on the ground in a total eclipse
-constexpr float SKY_IN_ECLIPSE = 0.012f; // light left in the sky then
+constexpr float CORONA_LIGHT = 0.03f;  // of the sun, on the ground in a total eclipse
+constexpr float SKY_IN_ECLIPSE = 0.018f; // light left in the sky then
 vec3 celestialDir(float lat, float dec, float ha) {
     const float east = -std::cos(dec) * std::sin(ha);
     const float north = std::cos(lat) * std::sin(dec) - std::sin(lat) * std::cos(dec) * std::cos(ha);
@@ -646,7 +646,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     // Moonless nights: the eye gets used to the dark, the stars light the ground a little; clouds take most of it.
     const float moonHere = moonLit * smoothstep(-0.03f, 0.25f, l.moonDir.y);
     a.nightLook = vec4(nightSky.milkyWay * (1.0f - ecl.total), nightSky.starlight * night * (1.0f - 0.7f * moonHere) * (1.0f - 0.6f * std::clamp(w.cloudCover * w.cloudDensity, 0.0f, 1.0f)),
-                       1.0f - 0.8f * moonHere, 0.0f);
+                       (1.0f - 0.8f * moonHere) * (1.0f - 0.97f * ecl.total), 0.0f);
     const Meteors::Trail& m = meteors_.trail();
     a.meteorFrom = vec4(m.from, m.progress);
     a.meteorTo = vec4(m.to, underground ? 0.0f : m.brightness);

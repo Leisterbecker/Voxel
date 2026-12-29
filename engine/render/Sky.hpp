@@ -417,7 +417,7 @@ public:
     struct EclipseLight {
         float sun = 1.0f, total = 0.0f, moon = 0.0f;
         // Daylight as eyes and animals take it.
-        float day() const { return sun >= 1.0f ? 1.0f : std::min(0.25f + 1.6f * sun, 1.0f); }
+        float day() const { return sun >= 1.0f ? 1.0f : std::min(0.45f + 1.4f * sun, 1.0f); }
     };
     EclipseLight eclipse(float hour) const;
     // Tests: 1 = of the sun, 2 = of the moon, 0 = none; `hours` from its middle.

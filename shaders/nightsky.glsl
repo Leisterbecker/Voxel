@@ -139,7 +139,7 @@ vec3 corona(vec3 rd) {
     float belt = abs(u.x * 0.92 + u.y * 0.39); // the equator lies aslant
     float reach = mix(0.45, 1.5, rays * rays) * mix(0.55, 1.6, belt * belt) * mix(0.75, 1.2, fine);
     float out_ = max(r - 1.0, 0.0);
-    float light = 0.75 * exp(-out_ * 4.5) + 0.32 * exp(-out_ / max(reach, 0.1)) * (0.6 + 0.6 * fine) + 0.05 * exp(-out_ * 0.35);
+    float light = 1.1 * exp(-out_ * 3.4) + 0.26 * exp(-out_ / max(reach, 0.1)) * (0.6 + 0.6 * fine) + 0.05 * exp(-out_ * 0.35);
     vec3 col = mix(vec3(1.0, 0.98, 0.95), vec3(0.78, 0.88, 1.0), clamp(out_ * 0.5, 0.0, 1.0)) * light;
     float flame = smoothstep(0.62, 0.8, 0.5 + 0.5 * valueNoise3(vec3(u * 5.0, 21.0)));
     col += vec3(1.6, 0.22, 0.35) * smoothstep(1.42 + 0.13 * flame, 1.32, r) * (0.25 + flame);
@@ -153,7 +153,7 @@ vec3 corona(vec3 rd) {
 // Dusk all around: beyond the shadow of the moon the sun shines, its light comes in over the horizon from every side.
 vec3 eclipseDusk(vec3 rd) {
     float low = exp(-max(rd.y, 0.0) * 9.0), wide = exp(-max(rd.y, 0.0) * 2.5);
-    return A.eclipse.y * (vec3(1.0, 0.46, 0.17) * 0.05 * low + vec3(0.32, 0.36, 0.62) * 0.012 * wide);
+    return A.eclipse.y * (vec3(1.0, 0.47, 0.18) * 0.20 * low + vec3(0.34, 0.38, 0.62) * 0.035 * wide);
 }
 
 // The shooting star of the moment: a bright head on a great circle with a tail behind it.
