@@ -370,6 +370,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         setCamera(b->camera);
         if (b->hour && !options.hour) hour_ = *b->hour;
     }
+    world_->prepareGround(tr.position);
     if (options.showMap) map_->setFullscreen(true, tr.position);
     initAudio();
     log::info("Spawn at ({:.1f}, {:.1f}, {:.1f}) m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
@@ -419,6 +420,7 @@ void Game::teleport(dvec3 voxelPos, double liftMeters) {
     auto& body = registry_.get<CharacterBody>(player_);
     auto& pc = registry_.get<PlayerControl>(player_);
     tr.position = voxelPos + dvec3(0, liftMeters / voxelSize_, 0);
+    world_->prepareGround(tr.position); // before anything asks for the ground there
     log::info("Teleport to {:.1f}, {:.1f}, {:.1f} m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
               tr.position.z * voxelSize_);
     body.position = tr.position;

@@ -287,6 +287,29 @@ std::shared_ptr<const Hydrology::Tile> Hydrology::tile(i64 tx, i64 tz) const {
     return fut.get();
 }
 
+// From a place to a tile along x or z, the larger one.
+static double tileGap(i64 tx, i64 tz, double size, double x, double z) {
+    auto gap = [&](i64 t, double v) { return std::max({0.0, static_cast<double>(t) * size - v, v - static_cast<double>(t + 1) * size}); };
+    return std::max(gap(tx, x), gap(tz, z));
+}
+
+bool Hydrology::touches(const TileRef& t, double x, double z, double radius) const { return tileGap(t.x, t.z, static_cast<double>(coreCells_) * cellVox_, x, z) <= radius; }
+
+std::vector<Hydrology::TileRef> Hydrology::unbuiltTiles(double x, double z, double radius) const {
+    std::vector<TileRef> out;
+    if (!enabled_) return out;
+    const double size = static_cast<double>(coreCells_) * cellVox_;
+    auto index = [&](double v) { return static_cast<i64>(std::floor(v / size)); };
+    {
+        std::lock_guard lock(mutex_);
+        for (i64 tz = index(z - radius); tz <= index(z + radius); ++tz)
+            for (i64 tx = index(x - radius); tx <= index(x + radius); ++tx)
+                if (!tiles_.contains(tileKey(tx, tz))) out.push_back({tx, tz, tileGap(tx, tz, size, x, z)});
+    }
+    std::sort(out.begin(), out.end(), [](const TileRef& a, const TileRef& b) { return a.distance < b.distance; });
+    return out;
+}
+
 std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
     auto t = std::make_shared<Tile>();
     const i64 tileVox = static_cast<i64>(coreCells_) * cellVox_;

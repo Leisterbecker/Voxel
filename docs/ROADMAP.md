@@ -215,6 +215,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] Schatten/indirektes Licht wechseln an den springenden Boxgrenzen auf grobe Daten (evtl. sichtbar in 35–50 m)
 - [ ] Generator beschleunigen (Erstladen ~16 s mit 3 Threads)
    - [x] Pflanzenzellen merken: feinste Ebene etwa dreimal so schnell (D-G59)
+   - [x] Hydrologie-Kacheln parallel und voraus bauen: kein Stocken in neuen Gegenden (D-G60)
 - [ ] Brick-Kompression (Palette 4/8 bit) – Bedarf mit Standardeinstellungen ≈ 1,2 GB
 - [x] GPU-Zeiten pro Pass (F1, Log), `--features-off` zum Aufschlüsseln
 - [x] Traversierung beschleunigt, indirektes Licht in halber Auflösung (D-R1)

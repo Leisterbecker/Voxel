@@ -116,6 +116,16 @@ public:
     // Trail polylines (voxel coords, x/z) touching a box, for other systems (fauna paths, maps).
     void gameTrailsNear(double x0, double z0, double x1, double z1, std::vector<std::vector<vec2>>& out) const;
 
+    // A tile takes about a second to build, and whoever asks for one waits for it. Tiles that touch a square (half size
+    // `radius`, voxels) and nobody has asked for yet, nearest first; `prepare` builds one of them (D-G60).
+    struct TileRef {
+        i64 x, z;
+        double distance; // from the middle of the square along x or z (the larger one), voxels; 0 inside the tile
+    };
+    std::vector<TileRef> unbuiltTiles(double x, double z, double radius) const;
+    void prepare(const TileRef& t) const { tile(t.x, t.z); }
+    bool touches(const TileRef& t, double x, double z, double radius) const; // that square
+
     // Debug/statistics for the map tool.
     struct Stats {
         int tiles = 0;

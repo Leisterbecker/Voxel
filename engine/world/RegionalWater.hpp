@@ -108,6 +108,7 @@ private:
         std::vector<float> fill;  // silted-up floors of drained basins (voxels, >= 0), empty with carve
     };
     std::shared_ptr<const Tile> tile(i64 tx, i64 tz) const;
+    bool begun(i64 tx, i64 tz) const; // someone has built it or is about to
     std::shared_ptr<Tile> buildTile(i64 tx, i64 tz) const;
     // Tiles whose grid covers the box (at most 4 for a box smaller than the core minus twice the margin).
     std::vector<std::shared_ptr<const Tile>> tilesFor(double x0, double z0, double x1, double z1) const;
