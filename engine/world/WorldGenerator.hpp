@@ -1250,6 +1250,27 @@ private:
     std::shared_ptr<const Column> column(int level, i64 cx, i64 cz) const;
     std::shared_ptr<Column> buildColumn(int level, i64 cx, i64 cz) const;
     void collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const;
+    // Plant of one cell of a vegetation layer (D-G59), structure < 0 = none.
+    struct PlantCell {
+        double x = 0.0, z = 0.0;
+        int structure = -1, variant = 0, rotation = 0;
+        float ground = 0.0f, waterTop = 0.0f; // voxels
+        SiteInfo site;
+        WaterStage stage;
+        float afloat = 0.0f;
+        bool dry = false, sandy = false; // sandy: stands in a sand sea, moves with the dunes (D-G51)
+        u8 moss = 0;
+        std::array<u8, 3> hang{};
+    };
+    struct PlantSlot {
+        i64 cx = 0, cz = 0;
+        int layer = -1;
+        float shift = 0.0f; // dunes when it was worked out
+        PlantCell cell;
+    };
+    static constexpr size_t PLANT_CELLS = 1 << 16;
+    PlantCell growPlant(int layer, i64 cx, i64 cz) const;
+    PlantCell plantCell(int layer, i64 cx, i64 cz) const;
 
     // ---- Small spots (D-G44, Spots.cpp, biomes.json "spots")
     static constexpr MaterialId SPOT_ROCK = 0xFFFF; // ground "@rock": bare rock of the province
@@ -1325,7 +1346,7 @@ private:
     float spotClear(const SpotHit& hit) const;
     bool spotsUse(int layer, double x, double z) const; // may a spot here fill this vegetation layer?
     void collectSpotPieces(Column& col, int level, i64 x0, i64 z0, i64 extent) const;
-    float settledGround(float ground, const Structure& s, double x, double z) const;
+    float settledGround(float ground, const Structure& s, double x, double z, bool* sandy = nullptr) const; // sandy: set in a sand sea
     std::vector<SpotKind> spotKinds_;
     std::array<SpotGrid, 3> spotCells_;
     u64 spotGeneration_ = 0;
@@ -2488,6 +2509,8 @@ private:
     mutable std::mutex columnMutex_;
     mutable std::unordered_map<u64, std::pair<std::shared_ptr<const Column>, std::list<u64>::iterator>> columns_;
     mutable std::list<u64> columnLru_;
+    mutable std::vector<PlantSlot> plantCells_ = std::vector<PlantSlot>(PLANT_CELLS); // D-G59
+    mutable std::array<std::mutex, 256> plantMutex_;
     mutable std::mutex settlementMutex_;
     mutable std::unordered_map<u64, std::unique_ptr<Village>> villages_;
     mutable std::unordered_map<u64, std::unique_ptr<Poi>> pois_;
