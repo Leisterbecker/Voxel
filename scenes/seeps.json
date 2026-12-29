@@ -3,6 +3,8 @@
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
-    { "name": "methanquelle", "pos": [-973745.0, -527.5, -368952.0], "look": [180, -35] }
+    { "name": "methanquelle", "pos": [-973745.0, -527.5, -368952.0], "look": [180, -35] },
+    { "name": "gasblasen", "pos": [-973749.5, -528.6, -368947.0], "look": [180, 8], "commands": ["waitframes 40", "waitload"] },
+    { "name": "gasblasen_stark", "pos": [-973754.6, -528.7, -368944.0], "look": [293, 8], "commands": ["waitframes 40", "waitload"] }
   ]
 }
