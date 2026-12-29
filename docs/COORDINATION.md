@@ -74,7 +74,7 @@ Bereichscode. Der Nutzer kann ihn fragen: „Was ist offen, in welcher Reihenfol
 | Bereich | Sitzung (Titel / ID) | Branch | Eigene Pfade (Schwerpunkt) |
 |---|---|---|---|
 | Rendering | Voxel: rendering / `session_013DcUwKXoG9UcqkPu8XCahF` | `rendering` | `shaders/`, `engine/render/` |
-| Wetter & Atmosphäre | Voxel: weather / `session_013DcUwNbMApTPoQJiPEsGva` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
+| Wetter & Atmosphäre | Voxel: weather / `session_013DcUwLt5gs5k4Xtw4vDZfL` | `weather` | Wetterzustand, Himmel, Wolken, Nebel (Shader-Teile in Absprache mit Rendering) |
 | Welt, Biome, Strukturen | Voxel: worldgen / `session_013DcUwJHQo6b3zeMMjpVH7q` | `worldgen` | `engine/world/` (außer `World.*`), `assets/biomes.json`, `assets/worldgen.json`, `assets/structures.json`, `assets/models/` |
 | Tools & Debugging | Voxel: tools / `session_013DcUwKCsEKQ83gbpiA9GLL` | `tools` | `game/MapTool.*`, Konsole, Profiler, `scenes/`, Debug-UI |
 | Sound | Voxel: sound / `session_013DcUwNWu1zwJ2myVb9gnP8` | `sound` | `engine/audio/`, `assets/sounds/`, `assets/audio*.json`, `docs/SOUND.md` |
