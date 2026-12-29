@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -28,6 +29,15 @@ struct StormBlow {
     // Where the player built or dug (cells of GUARD_CELL voxels): no tree falls on it.
     static constexpr i64 GUARD_CELL = 32;
     std::shared_ptr<const std::unordered_set<u64>> guards;
+    // Trees spared by `eye` that fell all the same, before the eyes of the player (D-W59): on their way down, or lying.
+    enum Phase : u8 { Spared, Falling, Fallen };
+    std::shared_ptr<const std::unordered_map<u64, Phase>> loose;
+    static u64 looseKey(const i64vec3& tree) { return guardKey(tree.x, tree.z); }
+    Phase looseAt(const i64vec3& tree) const {
+        if (!loose) return Spared;
+        const auto it = loose->find(looseKey(tree));
+        return it == loose->end() ? Spared : it->second;
+    }
     static u64 guardKey(i64 cx, i64 cz) { return static_cast<u64>(static_cast<u32>(cx)) << 32 | static_cast<u32>(cz); }
 
     float forceAt(dvec2 p) const {

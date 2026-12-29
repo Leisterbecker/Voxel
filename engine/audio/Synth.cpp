@@ -647,6 +647,68 @@ Buffer avalancheCrack(Rng& rng) {
     return b;
 }
 
+// ---- A tree that falls (D-W59)
+// Wood groaning under its load: fibres slip in quick little jerks, faster and higher the more it gives way.
+Buffer treeCreak(Rng& rng) {
+    Buffer b(samplesFor(3.4f), 0.0f);
+    const float base = rng.range(170.0f, 260.0f);
+    for (int groan = 0; groan < 4; ++groan) {
+        const float t0 = groan * 0.72f + rng.range(0.0f, 0.2f), len = rng.range(0.5f, 0.85f), loud = 0.35f + 0.2f * static_cast<float>(groan);
+        float t = 0.0f;
+        while (t < len) {
+            const float u = t / len, rate = glm::mix(26.0f, 80.0f + 25.0f * static_cast<float>(groan), u);
+            const float amp = loud * std::sin(3.14159f * std::min(u * 1.15f, 1.0f)) * rng.range(0.6f, 1.0f), f = base * (1.0f + 0.35f * u + 0.08f * static_cast<float>(groan));
+            tone(b, t0 + t, f * rng.range(0.98f, 1.02f), 0.007f, amp * 0.7f);
+            tone(b, t0 + t, f * 2.7f, 0.004f, amp * 0.35f);
+            noiseBurst(b, rng, t0 + t, 0.0004f, 0.003f, amp * 0.4f, Biquad::bandpass(f * 5.0f, 1.5f));
+            t += rng.range(0.8f, 1.2f) / rate;
+        }
+    }
+    return b;
+}
+// The trunk breaks: one hard report, then fibres tearing.
+Buffer treeCrack(Rng& rng, bool limb) {
+    Buffer b(samplesFor(limb ? 0.9f : 1.9f), 0.0f);
+    const float deep = limb ? 2.0f : 1.0f;
+    noiseBurst(b, rng, 0.0f, 0.0003f, 0.012f, 1.6f, Biquad::bandpass(1500.0f * deep, 0.6f));
+    noiseBurst(b, rng, 0.0f, 0.002f, 0.09f / deep, 1.6f, Biquad::lowpass(300.0f * deep, 0.9f));
+    tone(b, 0.0f, 140.0f * deep, 0.03f, 0.6f, 1.5f);
+    for (float t = 0.03f; t < (limb ? 0.35f : 1.2f); t += rng.range(0.008f, limb ? 0.05f : 0.07f))
+        noiseBurst(b, rng, t, 0.0003f, rng.range(0.003f, 0.014f), rng.range(0.15f, 0.8f) * (1.0f - t / (limb ? 0.4f : 1.4f)), Biquad::bandpass(rng.range(500.0f, 2800.0f), 1.2f));
+    return b;
+}
+// Roots let go one after the other, earth crumbles.
+Buffer treeRoots(Rng& rng) {
+    Buffer b(samplesFor(2.2f), 0.0f);
+    for (int k = 0; k < 9; ++k) {
+        const float t = 0.17f * static_cast<float>(k) * rng.range(0.8f, 1.2f);
+        noiseBurst(b, rng, t, 0.001f, rng.range(0.03f, 0.08f), rng.range(0.5f, 1.1f), Biquad::lowpass(rng.range(140.0f, 420.0f), 0.9f));
+        noiseBurst(b, rng, t, 0.0004f, 0.006f, rng.range(0.1f, 0.4f), Biquad::bandpass(rng.range(600.0f, 1600.0f), 1.0f));
+    }
+    for (float t = 0.2f; t < 1.7f; t += rng.range(0.01f, 0.04f)) noiseBurst(b, rng, t, 0.002f, 0.015f, 0.12f, Biquad::bandpass(rng.range(700.0f, 2500.0f), 0.8f));
+    return b;
+}
+// Leaves and twigs rushing down.
+Buffer treeRustle(Rng& rng, float seconds, float amp) {
+    Buffer b(samplesFor(seconds), 0.0f);
+    for (float t = 0.0f; t < seconds * 0.75f; t += rng.range(0.002f, 0.012f)) {
+        const float u = t / seconds;
+        noiseBurst(b, rng, t, 0.001f, rng.range(0.004f, 0.02f), amp * rng.range(0.2f, 1.0f) * std::min(1.0f, u * 12.0f) * (1.0f - u), Biquad::bandpass(rng.range(1800.0f, 6500.0f), 0.8f));
+    }
+    return b;
+}
+// The trunk strikes the ground: a deep blow that shakes, limbs breaking, the crown rushing.
+Buffer treeCrash(Rng& rng) {
+    Buffer b = treeRustle(rng, 3.4f, 0.5f);
+    noiseBurst(b, rng, 0.05f, 0.004f, 0.22f, 3.0f, Biquad::lowpass(75.0f, 0.9f));
+    noiseBurst(b, rng, 0.05f, 0.002f, 0.07f, 1.6f, Biquad::lowpass(420.0f, 0.7f));
+    tone(b, 0.05f, 48.0f, 0.16f, 0.9f, 0.6f);
+    noiseBurst(b, rng, 0.42f, 0.004f, 0.12f, 1.1f, Biquad::lowpass(110.0f, 0.9f)); // it bounces once
+    for (float t = 0.0f; t < 0.9f; t += rng.range(0.02f, 0.09f))
+        noiseBurst(b, rng, t, 0.0003f, rng.range(0.004f, 0.02f), rng.range(0.3f, 1.0f) * (1.0f - t), Biquad::bandpass(rng.range(500.0f, 2200.0f), 1.1f));
+    return b;
+}
+
 Buffer thunder(Rng& rng, bool near) {
     Buffer b(samplesFor(near ? 7.0f : 9.0f), 0.0f);
     Biquad lp = Biquad::lowpass(near ? 400.0f : 180.0f), lp2 = Biquad::lowpass(60.0f);
@@ -1060,6 +1122,12 @@ bool generate(const std::string& name, u32 sampleRate, std::vector<float>& out) 
     else if (name == "shore_surf") b = shore(rng, true);
     else if (name == "avalanche_loop") b = avalancheRoar(rng);
     else if (name.starts_with("avalanche_crack")) b = avalancheCrack(rng);
+    else if (name.starts_with("tree_creak")) b = treeCreak(rng);
+    else if (name.starts_with("tree_crack")) b = treeCrack(rng, false);
+    else if (name.starts_with("tree_limb")) b = treeCrack(rng, true);
+    else if (name.starts_with("tree_roots")) b = treeRoots(rng);
+    else if (name.starts_with("tree_rustle")) b = treeRustle(rng, 1.4f, 0.7f);
+    else if (name.starts_with("tree_crash")) b = treeCrash(rng);
     else if (name.starts_with("thunder_near")) b = thunder(rng, true);
     else if (name.starts_with("thunder_far")) b = thunder(rng, false);
     else if (name.starts_with("wet_step")) { // foot on wet ground: a short splat and a little suction

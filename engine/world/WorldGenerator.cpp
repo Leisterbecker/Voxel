@@ -3789,7 +3789,8 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     for (const Windfall* f : windfalls) digRootPit(ws, level, origin, *col, *f); // D-W58
     for (const Placement* p : placements) stamp(ws, level, originL, *p);
     for (const auto& [p, f] : broken) stamp(ws, level, originL, *p, f);
-    for (const Windfall* f : windfalls) stampWindfall(ws, level, originL, *f);
+    for (const Windfall* f : windfalls)
+        if (!f->falling) stampWindfall(ws, level, originL, *f);
     if (entranceHere) carveEntrances(ws, *col, level, origin);
     if (minePoi_ >= 0 && level <= caveMaxLevel_) drawMines(ws, level, origin, *col);
     if (catacombPoi_ >= 0 && level <= caveMaxLevel_) drawCatacombs(ws, level, origin);

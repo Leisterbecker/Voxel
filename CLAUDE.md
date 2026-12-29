@@ -537,6 +537,8 @@ assets/          JSON-Daten (siehe README)
 * Sturmschäden (D-W58, `engine/world/Windthrow.*`, `StormWatch.*`, `game/StormGame.cpp`, `worldgen.json` → `windthrow`, `weather.json` → `stormDamage`): `WorldGenerator::setStorm` trägt die Schläge der letzten Stürme, daraus folgt je Baum, ob er
   liegt, gebrochen ist oder einen Ast verlor (Ebenen 0–3); `World::remake` erzeugt die Chunks aus `stormChanges` neu. Wer Bäume je Spalte liest (`collectPlants`), bekommt sie ohne Sturm; `stormWrecksNear` listet die Schäden. In Skripten nur mit
   `stormdamage [<staerke> [windrichtung] [alter] | clear]`. Prüfung `docs/history/weather/tools/stormview.cpp` (`check`: 0 MISSED), `stormdays.cpp`, Szene `scenes/storm_damage.json`.
+* Bäume stürzen sichtbar um (D-W59, `engine/world/TreeFall.*`, `WorldGenerator::nextTreeFall`, `game/TreeFalls.hpp`, `TreeFallGame.cpp`, `weather.json` → `stormDamage.topple`): im schweren Sturm fällt ab und zu ein verschonter Baum in der Nähe als Voxel-Instanz,
+  `StormBlow::loose` merkt „im Fallen“ und „gefallen“. Wechselnde Modelle: `Renderer::setReservedModels`. `stormdamage topple [hold <s>]`, `stormdamage fall`, `stormdamage.topple` (0 = nie). Prüfung `docs/history/weather/tools/treefall.cpp`, Szene `scenes/tree_fall.json`.
 
 ### ECS
 

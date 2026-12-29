@@ -186,7 +186,9 @@ bool WorldGenerator::fell(const StormDamage& s, const StormPlant& plant, Windfal
         const u64 h = hash3(p.anchor.x, p.anchor.z, b.storm, 0x57D0);
         const float u = hashToFloat(h), open = 1.8f;
         float chance = windthrow_.share * force * plant.exposure;
-        if (u >= open * chance * (1.0f + windthrow_.torn) || b.spares(foot)) continue;
+        if (u >= open * chance * (1.0f + windthrow_.torn)) continue;
+        const StormBlow::Phase loose = b.looseAt(p.anchor);
+        if (loose == StormBlow::Spared && b.spares(foot)) continue;
         // The first rows behind open land take the full wind.
         const dvec2 wind(std::cos(b.angle), std::sin(b.angle)), up = foot - wind * (22.0 / voxelSize_);
         if (!surface_[surfaceAt(up.x, up.y, false).biome].canopy) chance *= open;
@@ -196,7 +198,7 @@ bool WorldGenerator::fell(const StormDamage& s, const StormPlant& plant, Windfal
 
         const auto rnd = [&](u64 k) { return hashToFloat(hashCombine(h, k)); };
         Windfall f;
-        f.tree = p, f.age = b.age, f.storm = b.storm;
+        f.tree = p, f.age = b.age, f.storm = b.storm, f.falling = loose == StormBlow::Falling;
         const VoxelModel& m = st.variants[p.variant].mips[0];
         const ivec3 a = m.anchor(), size = m.size();
         const ivec2 c0 = turn(-a.x, -a.z, p.rotation), c1 = turn(size.x - 1 - a.x, size.z - 1 - a.z, p.rotation);
@@ -370,7 +372,10 @@ std::array<std::vector<i64vec3>, WorldGenerator::STORM_LEVELS> WorldGenerator::s
                 if (it != old.end()) {
                     const Windfall& o = *it->second;
                     old.erase(it);
-                    if (o.storm == f.storm && o.kind == f.kind && o.age == f.age && o.lie0 == f.lie0 && o.lie1 == f.lie1) continue;
+                    if (o.storm == f.storm && o.kind == f.kind && o.age == f.age && o.lie0 == f.lie0 && o.lie1 == f.lie1) {
+                        if (o.falling != f.falling) mark(f.lie0, f.lie1);
+                        continue;
+                    }
                     mark(o.lie0, o.lie1);
                 }
                 mark(f.stand0, f.stand1), mark(f.lie0, f.lie1);
@@ -395,54 +400,170 @@ std::vector<WorldGenerator::StormWreck> WorldGenerator::stormWrecksNear(dvec3 c,
     return out;
 }
 
+// Material of the piece at a model point. `whole`: with all its leaves, before it struck the ground.
+MaterialId WorldGenerator::windfallVoxel(const Windfall& f, const VoxelModel& m, vec3 q, float s, bool whole) const {
+    const float vs = voxelSize_;
+    if (f.kind == Windfall::Uprooted && q.y < f.base + 0.5f && q.y > f.base - 0.55f / vs) {
+        // Root plate: earth held by the roots, ragged at the rim, with roots sticking out.
+        const vec2 d(q.x - 0.5f, q.z - 0.5f);
+        const float r = glm::length(d), az = std::atan2(d.y, d.x), deep = f.base - q.y;
+        if (r < 1.3f * f.plate) {
+            const u64 seed = static_cast<u64>(f.tree.anchor.x) * 31 + static_cast<u64>(f.tree.anchor.z);
+            const float rim = f.plate * (0.72f + 0.25f * valueNoise3(vec3(1.7f * std::cos(az), 1.7f * std::sin(az), 0.02f * deep), seed));
+            const float spoke = valueNoise3(vec3(5.0f * std::cos(az), 5.0f * std::sin(az), 1.2f * r / f.plate), seed + 1);
+            if (r < rim && deep < (0.5f - 0.3f * r / f.plate) / vs) return spoke > 0.42f ? windthrow_.root : windthrow_.soil;
+            if (spoke > 0.5f && deep < 0.22f / vs) return windthrow_.root;
+        }
+    }
+    if (f.kind == Windfall::Torn)
+        if (const int wood = f.bough(q, s)) return wood == 2 && f.age < 2 ? windthrow_.wood : f.bark;
+    if (f.kind == Windfall::Uprooted && q.y < f.base - 1.0f) return AIR;
+    if (f.kind == Windfall::Snapped && q.y <= f.tear + Windfall::splinter(q.x, q.z)) return AIR;
+    if (f.kind == Windfall::Torn && !f.ofLimb(q)) return AIR;
+    const ivec3 g = ivec3(glm::floor(q / s)) + m.anchor();
+    const MaterialId mat = m.get(g.x, g.y, g.z);
+    if (mat == AIR) return AIR;
+    if (mats_.flags(mat) & MAT_FOLIAGE) {
+        if (whole) return mat;
+        // Some of it is torn off at once; it withers within days and falls.
+        const float u = hashToFloat(hash3(g.x, g.y, g.z, 0x57D4));
+        if (u < (f.age == 0 ? (f.kind == Windfall::Torn ? 0.35f : 0.15f) : f.age == 1 ? 0.6f : 0.97f)) return AIR;
+        return f.age > 0 ? windthrow_.withered : mat;
+    }
+    return f.kind == Windfall::Snapped && f.age < 2 && q.y < f.tear + Windfall::splinter(q.x, q.z) + 2.5f ? windthrow_.wood : mat;
+}
+
 void WorldGenerator::stampWindfall(MaterialId* ws, int level, i64vec3 originL, const Windfall& f) const {
-    const Placement& p = f.tree;
-    const auto& mips = structures_.get(p.structure).variants[p.variant].mips;
+    const auto& mips = structures_.get(f.tree.structure).variants[f.tree.variant].mips;
     const VoxelModel& m = mips[std::min<size_t>(level, mips.size() - 1)];
     const int step = 1 << level;
     const float s = static_cast<float>(step);
-    const ivec3 a = m.anchor();
     const ivec3 lo(glm::max(floorDiv(f.lie0, static_cast<i64>(step)) - originL, i64vec3(0))), hi(glm::min(floorDiv(f.lie1, static_cast<i64>(step)) - originL, i64vec3(CHUNK_SIZE - 1)));
     const vec3 corner = vec3((dvec3(originL) + 0.5) * static_cast<double>(step) - f.at);
-    const bool rooted = f.kind == Windfall::Uprooted;
-    const float vs = voxelSize_;
     for (int z = lo.z; z <= hi.z; ++z)
         for (int y = lo.y; y <= hi.y; ++y) {
             vec3 q = f.toModel * (corner + vec3(static_cast<float>(lo.x), static_cast<float>(y), static_cast<float>(z)) * s) + f.pivot;
             for (int x = lo.x; x <= hi.x; ++x, q += f.toModel[0] * s) {
-                MaterialId mat = AIR;
-                if (rooted && q.y < f.base + 0.5f && q.y > f.base - 0.55f / vs) {
-                    // Root plate: earth held by the roots, ragged at the rim, with roots sticking out.
-                    const vec2 d(q.x - 0.5f, q.z - 0.5f);
-                    const float r = glm::length(d), az = std::atan2(d.y, d.x), deep = f.base - q.y;
-                    if (r < 1.3f * f.plate) {
-                        const u64 seed = static_cast<u64>(p.anchor.x) * 31 + static_cast<u64>(p.anchor.z);
-                        const float rim = f.plate * (0.72f + 0.25f * valueNoise3(vec3(1.7f * std::cos(az), 1.7f * std::sin(az), 0.02f * deep), seed));
-                        const float spoke = valueNoise3(vec3(5.0f * std::cos(az), 5.0f * std::sin(az), 1.2f * r / f.plate), seed + 1);
-                        if (r < rim && deep < (0.5f - 0.3f * r / f.plate) / vs) mat = spoke > 0.42f ? windthrow_.root : windthrow_.soil;
-                        else if (spoke > 0.5f && deep < 0.22f / vs) mat = windthrow_.root;
-                    }
-                }
-                if (f.kind == Windfall::Torn)
-                    if (const int wood = f.bough(q, s)) mat = wood == 2 && f.age < 2 ? windthrow_.wood : f.bark;
-                if (mat == AIR) {
-                    if (f.kind == Windfall::Uprooted && q.y < f.base - 1.0f) continue;
-                    if (f.kind == Windfall::Snapped && q.y <= f.tear + Windfall::splinter(q.x, q.z)) continue;
-                    if (f.kind == Windfall::Torn && !f.ofLimb(q)) continue;
-                    const ivec3 g = ivec3(glm::floor(q / s)) + a;
-                    mat = m.get(g.x, g.y, g.z);
-                    if (mat == AIR) continue;
-                    if (mats_.flags(mat) & MAT_FOLIAGE) {
-                        // Some of it is torn off at once; it withers within days and falls.
-                        const float u = hashToFloat(hash3(g.x, g.y, g.z, 0x57D4));
-                        if (u < (f.age == 0 ? (f.kind == Windfall::Torn ? 0.35f : 0.15f) : f.age == 1 ? 0.6f : 0.97f)) continue;
-                        if (f.age > 0) mat = windthrow_.withered;
-                    } else if (f.kind == Windfall::Snapped && f.age < 2 && q.y < f.tear + Windfall::splinter(q.x, q.z) + 2.5f) mat = windthrow_.wood;
-                }
+                const MaterialId mat = windfallVoxel(f, m, q, s, false);
+                if (mat == AIR) continue;
                 MaterialId& dst = ws[voxelIndex(x, y, z)];
                 if (dst == AIR || mats_.isPlant(dst) || mats_.isLiquid(dst)) dst = mat;
             }
         }
+}
+
+// The next tree to fall before the eyes of the player (D-W59).
+std::shared_ptr<TreeFall> WorldGenerator::nextTreeFall(const StormDamage& s, const TreeFallAsk& ask) const {
+    if (!windthrow_.on || s.blows.empty()) return nullptr;
+    const SandScope still(0.0f);
+    StormDamage open = s;
+    StormBlow& last = open.blows.back();
+    last.spare = last.viewReach = 0.0f, last.loose = nullptr;
+    const dvec2 me(ask.player.x, ask.player.z);
+    const auto guarded = [&](const Windfall& f) { // what the player has built since the blow
+        if (!ask.guards || ask.guards->empty()) return false;
+        const auto cell = [](i64 v) { return floorDiv(v, StormBlow::GUARD_CELL); };
+        for (i64 z = cell(f.lie0.z) - 1; z <= cell(f.lie1.z) + 1; ++z)
+            for (i64 x = cell(f.lie0.x) - 1; x <= cell(f.lie1.x) + 1; ++x)
+                if (ask.guards->contains(StormBlow::guardKey(x, z))) return true;
+        return false;
+    };
+    Windfall best, f;
+    float bestScore = -1.0f;
+    const auto tileOf = [](double v) { return static_cast<i64>(std::floor(v / STORM_TILE)); };
+    for (i64 tz = tileOf(me.y - ask.far); tz <= tileOf(me.y + ask.far); ++tz)
+        for (i64 tx = tileOf(me.x - ask.far); tx <= tileOf(me.x + ask.far); ++tx)
+            for (const StormPlant& t : *stormTrees(tx, tz)) {
+                const dvec2 foot(static_cast<double>(t.at.anchor.x) + 0.5, static_cast<double>(t.at.anchor.z) + 0.5), way = foot - me;
+                const double r = glm::length(way);
+                if (r > ask.far || std::abs(static_cast<double>(t.at.anchor.y) - ask.player.y) > ask.far) continue;
+                if (!s.blows.back().spares(foot) || s.blows.back().looseAt(t.at.anchor) != StormBlow::Spared) continue;
+                if (fell(s, t, f) || !fell(open, t, f) || f.storm != last.storm) continue;
+                // It must not strike the player: the whole line it falls along keeps away.
+                const dvec2 lies = dvec2(f.at.x, f.at.z) + dvec2(f.along.x, f.along.z) * static_cast<double>(f.kind == Windfall::Torn ? 0.0f : f.length), line = lies - foot;
+                const double k = std::clamp(glm::dot(me - foot, line) / std::max(glm::dot(line, line), 1.0), 0.0, 1.0);
+                if (glm::length(foot + line * k - me) < ask.near || guarded(f)) continue;
+                const u64 h = hash3(t.at.anchor.x, t.at.anchor.z, static_cast<i64>(ask.seed), 0x57D6);
+                const bool seen = glm::dot(vec2(way), ask.view) > 0.6f * static_cast<float>(r);
+                const float weight = (f.kind == Windfall::Torn ? 0.3f : 1.0f) * (seen ? 5.0f : 1.0f) / (1.0f + static_cast<float>(r) * voxelSize_ / 35.0f);
+                const float score = std::pow(hashToFloat(h), 1.0f / weight);
+                if (score > bestScore) bestScore = score, best = f;
+            }
+    if (bestScore < 0.0f) return nullptr;
+    return cutTreeFall(best, ask);
+}
+
+std::shared_ptr<TreeFall> WorldGenerator::cutTreeFall(const Windfall& f, const TreeFallAsk& ask) const {
+    const Placement& p = f.tree;
+    const Timber& timber = windthrow_.timber[p.structure][p.variant];
+    const auto& mips = structures_.get(p.structure).variants[p.variant].mips;
+    auto out = std::make_shared<TreeFall>();
+    out->kind = f.kind == Windfall::Uprooted ? TreeFall::Uprooted : f.kind == Windfall::Snapped ? TreeFall::Snapped : TreeFall::Limb;
+    out->storm = f.storm, out->tree = p.anchor, out->structure = p.structure;
+    const glm::mat3 turned = turnMatrix(p.rotation);
+    out->stand = glm::quat_cast(turned), out->lie = glm::quat_cast(glm::transpose(f.toModel));
+    out->pivot = f.pivot, out->to = f.at;
+    out->from = dvec3(static_cast<double>(p.anchor.x) + 0.5, static_cast<double>(p.anchor.y), static_cast<double>(p.anchor.z) + 0.5) + dvec3(turned * (f.pivot - vec3(0.5f, 0.0f, 0.5f)));
+    out->dir = glm::normalize(vec3(f.along.x, 0.0f, f.along.z));
+    out->angle = std::acos(std::clamp((glm::transpose(f.toModel) * vec3(0, 1, 0)).y, -1.0f, 1.0f));
+    out->height = f.length, out->trunk = timber.trunk, out->crown = timber.crown;
+    if (f.kind == Windfall::Torn) out->crown = f.limb.w;
+    out->wood = timber.bark;
+
+    // Box of the piece in the model.
+    const VoxelModel& m0 = mips[0];
+    vec3 b0 = -vec3(m0.anchor()), b1 = vec3(m0.size() - m0.anchor());
+    if (f.kind == Windfall::Torn) b0 = vec3(f.limb) - 1.4f * f.limb.w, b1 = vec3(f.limb) + 1.4f * f.limb.w;
+    else if (f.kind == Windfall::Snapped) b0.y = f.tear;
+    else b0 = glm::min(b0, vec3(-1.3f * f.plate, f.base - 0.6f / voxelSize_, -1.3f * f.plate)), b1 = glm::max(b1, vec3(1.3f * f.plate));
+    constexpr int BLOCK = 64; // Renderer::MAX_MODEL_SIZE
+    const vec3 near = f.kind == Windfall::Torn ? vec3(f.limb) : vec3(0.5f, f.pivot.y + 14.0f, 0.5f);
+    for (int level = 0; level < static_cast<int>(mips.size()); ++level) {
+        const int step = 1 << level;
+        const float s = static_cast<float>(step);
+        const VoxelModel& m = mips[level];
+        const ivec3 lo(glm::floor(b0 / s)), hi(glm::ceil(b1 / s));
+        out->parts.clear(), out->step = step;
+        size_t words = 0;
+        float closest = 1e9f;
+        std::vector<MaterialId> dense(static_cast<size_t>(BLOCK) * BLOCK * BLOCK);
+        for (int bz = lo.z; bz < hi.z; bz += BLOCK) for (int by = lo.y; by < hi.y; by += BLOCK) for (int bx = lo.x; bx < hi.x; bx += BLOCK) {
+            ivec3 c0(BLOCK), c1(-1);
+            for (int z = 0; z < BLOCK; ++z) for (int y = 0; y < BLOCK; ++y) for (int x = 0; x < BLOCK; ++x) {
+                MaterialId& v = dense[static_cast<size_t>(x) + BLOCK * (static_cast<size_t>(y) + BLOCK * static_cast<size_t>(z))];
+                v = AIR;
+                const ivec3 g(bx + x, by + y, bz + z);
+                if (g.x >= hi.x || g.y >= hi.y || g.z >= hi.z) continue;
+                const vec3 q = (vec3(g) + 0.5f) * s;
+                MaterialId mat = windfallVoxel(f, m, q, s, true);
+                if (mat == AIR) continue;
+                const u32 flags = mats_.flags(mat);
+                if (flags & MAT_FOLIAGE) {
+                    if ((flags & MAT_DECIDUOUS) && hashToFloat(hash3(g.x, g.y, g.z, 0x57D7)) >= ask.foliage) continue;
+                    if (out->leaf == AIR) out->leaf = mat;
+                }
+                v = mat;
+                c0 = glm::min(c0, ivec3(x, y, z)), c1 = glm::max(c1, ivec3(x, y, z));
+                if (const float d = glm::length(q - near); level == 0 && d < closest && m.get(g.x + m.anchor().x, g.y + m.anchor().y, g.z + m.anchor().z) != AIR) {
+                    closest = d, out->probed = mat;
+                    const ivec2 t = turn(g.x, g.z, p.rotation);
+                    out->probe = p.anchor + i64vec3(t.x, g.y, t.y);
+                }
+            }
+            if (c1.x < 0) continue;
+            PackedModel part;
+            part.size = c1 - c0 + 1, part.anchor = -(ivec3(bx, by, bz) + c0);
+            const size_t count = static_cast<size_t>(part.size.x) * part.size.y * part.size.z;
+            part.words.assign((count + 1) / 2, 0u);
+            size_t i = 0;
+            for (int z = c0.z; z <= c1.z; ++z) for (int y = c0.y; y <= c1.y; ++y) for (int x = c0.x; x <= c1.x; ++x, ++i)
+                part.words[i / 2] |= static_cast<u32>(dense[static_cast<size_t>(x) + BLOCK * (static_cast<size_t>(y) + BLOCK * static_cast<size_t>(z))]) << (16 * (i & 1));
+            words += part.words.size();
+            out->parts.push_back(std::move(part));
+        }
+        if (words <= ask.mostWords && out->parts.size() <= ask.mostParts) return out->parts.empty() ? nullptr : out;
+    }
+    return nullptr;
 }
 
 // The hole a root plate leaves.

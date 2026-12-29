@@ -191,6 +191,7 @@ void Renderer::shutdown() {
     vk_->destroyBuffer(farBuffer_);
     vk_->destroyBuffer(seasonBuffer_);
     vk_->destroyBuffer(modelBuffer_);
+    if (modelStaging_.buffer) vk_->destroyBuffer(modelStaging_);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
     vkDestroyDescriptorPool(vk_->device, descriptorPool_, nullptr);
     vkDestroyDescriptorSetLayout(vk_->device, setLayout_, nullptr);
@@ -548,6 +549,57 @@ u32 Renderer::registerVoxelModel(const VoxelModel& model) {
     modelAnchors_.push_back(model.anchor());
     modelsDirty_ = true;
     return static_cast<u32>(modelInfos_.size() - 1);
+}
+
+u32 Renderer::reserveVoxelModels(u32 slots, size_t words) {
+    if (reservedSlots_) throw std::runtime_error("reserveVoxelModels: only once");
+    if (modelInfos_.size() + slots > MAX_INSTANCE_MODELS) throw std::runtime_error("reserveVoxelModels: too many models");
+    reservedFirst_ = static_cast<u32>(modelInfos_.size()), reservedSlots_ = slots, reservedWords_ = words;
+    reservedOffset_ = static_cast<u32>(modelWords_.size());
+    modelWords_.resize(modelWords_.size() + words, 0u);
+    modelInfos_.resize(modelInfos_.size() + slots, {uvec4(1, 1, 1, reservedOffset_)});
+    modelAnchors_.resize(modelInfos_.size(), ivec3(0));
+    modelStaging_ = vk_->createBuffer(sizeof(VoxelModelInfoGpu) * slots + words * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "instances.staging");
+    modelsDirty_ = true;
+    return reservedFirst_;
+}
+
+bool Renderer::setReservedModels(std::span<const PackedModel> models) {
+    size_t words = 0;
+    for (const PackedModel& m : models) words += m.words.size();
+    if (models.size() > reservedSlots_ || words > reservedWords_ || reservedDirty_ || frameCounter_ < reservedFree_) return false;
+    u32 offset = reservedOffset_;
+    for (size_t i = 0; i < models.size(); ++i) {
+        std::copy(models[i].words.begin(), models[i].words.end(), modelWords_.begin() + offset);
+        modelInfos_[reservedFirst_ + i] = {uvec4(uvec3(models[i].size), offset)};
+        modelAnchors_[reservedFirst_ + i] = models[i].anchor;
+        offset += static_cast<u32>(models[i].words.size());
+    }
+    const size_t header = sizeof(VoxelModelInfoGpu) * reservedSlots_;
+    std::memcpy(modelStaging_.mapped, &modelInfos_[reservedFirst_], header);
+    std::memcpy(static_cast<u8*>(modelStaging_.mapped) + header, &modelWords_[reservedOffset_], words * 4);
+    reservedUsed_ = words, reservedDirty_ = true;
+    return true;
+}
+
+// Copies the reserved models at the start of a frame; nothing draws the old ones any more, but a barrier orders the frames.
+void Renderer::recordReservedModels(VkCommandBuffer cmd) {
+    if (!reservedDirty_) return;
+    const auto barrier = [&](VkPipelineStageFlags2 from, VkAccessFlags2 wrote, VkPipelineStageFlags2 to, VkAccessFlags2 reads) {
+        VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        b.srcStageMask = from, b.srcAccessMask = wrote, b.dstStageMask = to, b.dstAccessMask = reads;
+        VkDependencyInfo d{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        d.memoryBarrierCount = 1, d.pMemoryBarriers = &b;
+        vkCmdPipelineBarrier2(cmd, &d);
+    };
+    barrier(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    const size_t header = sizeof(VoxelModelInfoGpu) * reservedSlots_;
+    const VkBufferCopy c[2] = {{0, sizeof(VoxelModelInfoGpu) * reservedFirst_, header},
+                               {header, sizeof(VoxelModelInfoGpu) * MAX_INSTANCE_MODELS + size_t(reservedOffset_) * 4, std::max<size_t>(reservedUsed_, 1) * 4}};
+    vkCmdCopyBuffer(cmd, modelStaging_.buffer, modelBuffer_.buffer, 2, c);
+    barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
+    reservedDirty_ = false;
+    reservedFree_ = frameCounter_ + 4;
 }
 
 // Model buffer: MAX_INSTANCE_MODELS headers, then the voxel words of all models.
@@ -1070,6 +1122,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
     vkCmdResetQueryPool(cmd, f.timestamps, 0, PASS_COUNT + 1);
 
     world_->recordUploads(cmd, current_);
+    recordReservedModels(cmd); // D-W59
     for (const auto& [id, hook] : uploadHooks_) hook(cmd, current_);
 
     if (farUpload >= 0) {

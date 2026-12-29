@@ -286,7 +286,10 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("hurricanes")) hurricanes_.params.load(wj.at("hurricanes")); // D-W54
         if (wj.contains("tides")) tides_.params.load(wj.at("tides")); // D-W56
-        if (wj.contains("stormDamage")) stormWatch_.params.load(wj.at("stormDamage")); // D-W58
+        if (wj.contains("stormDamage")) {
+            stormWatch_.params.load(wj.at("stormDamage")); // D-W58
+            if (const auto& s = wj.at("stormDamage"); s.contains("topple")) treeFalls_.params.load(s.at("topple"));
+        }
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
@@ -1436,6 +1439,7 @@ int Game::run() {
         updateTide(timeRuns_ ? dt / 60.0f * timeSpeed_ : 0.0f);
         updateWaterStage();
         updateStormDamage(dt); // D-W58
+        updateTreeFall(dt);    // D-W59
         updateRiver(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
@@ -1495,6 +1499,7 @@ int Game::run() {
         creatureInstances_.clear();
         if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
         riverDrift_.append(creatureInstances_, voxelSize_); // D-W52
+        appendTreeFall(creatureInstances_); // D-W59
         appendPlayerInstances(creatureInstances_); // body, held items, props (D-P1–D-P3)
         renderer_.setInstances(creatureInstances_); // creatures + player body (an instance provider, e.g. the demo, wins)
         phase.emplace(PH_RENDER);

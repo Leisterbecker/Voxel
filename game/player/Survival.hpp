@@ -41,7 +41,7 @@ struct SurvivalRules {
     void load(const nlohmann::json& j);
 };
 
-enum class Harm : int { None, Cold, Heat, Drowning, Fall, Lava, Avalanche, Other };
+enum class Harm : int { None, Cold, Heat, Drowning, Fall, Lava, Avalanche, Tree, Other };
 const char* deathText(Harm h); // German: "Du bist erfroren." ...
 
 struct Vitals {
@@ -69,6 +69,7 @@ struct VitalsInput {
     float cold = 0.0f, hot = 0.0f;  // BodyClimate
     bool headUnderWater = false;
     bool inLava = false;
+    float tree = 0.0f;              // HP by a falling tree or limb (D-W59)
     float avalanche = 0.0f;         // HP by flowing snow in this frame (D-W50)
     float impact = 0.0f;            // m/s of landing in this frame (0 = none)
 };

@@ -79,7 +79,7 @@ void CharacterController::move(CharacterBody& b, const World& world, const Mater
     // Vertical first.
     bounds(mn, mx);
     // A dune has crept up on the body (D-G51): it stands on the sand again.
-    if (world.sandMoves() && overlaps(world, mats, mn, dvec3(mx.x, mn.y + 1.0, mx.z), false))
+    if ((world.sandMoves() || world.stormMoves()) && overlaps(world, mats, mn, dvec3(mx.x, mn.y + 1.0, mx.z), false))
         for (int s = 1; s <= 400; ++s) { // normally a voxel or two; more only when days are skipped
             if (overlaps(world, mats, mn + dvec3(0, s, 0), mx + dvec3(0, s, 0), false)) continue;
             b.position.y = std::floor(b.position.y + SKIN) + s;

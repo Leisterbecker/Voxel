@@ -64,6 +64,7 @@ public:
     // Second half: xy change of the sway since the last call. `scale`: for all movement (snow load).
     // Returns the highest tree top (relative).
     float write(std::span<vec4> out, int buffer, i64 originY, float scale);
+    vec2 swayOf(dvec3 base) const; // m the top of the tree at this place is out (x/z), 0 if there is none (D-W59)
     bool active() const { return strength > 0.0f && map_ && !map_->texels.empty(); }
     i64vec2 mapMin() const { return map_ ? map_->min : i64vec2(0); } // voxels
     size_t count() const { return map_ ? map_->trees.size() : 0; }
