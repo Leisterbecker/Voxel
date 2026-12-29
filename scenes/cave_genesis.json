@@ -1,5 +1,5 @@
 {
-  "//": "Entstehung der Hoehlen (D-H37): Bachgaenge, Spalten, Bruchhallen, Lavaroehren im Probegebiet am Start, Auswahl aus docs/history/caves/tools/genesischeck.cpp; mit scenes/headless_mines.json.",
+  "//": "Entstehung der Hoehlen (D-H37): Bachgaenge, Spalten, Bruchhallen, Lavaroehren nahe am Start, Auswahl aus docs/history/caves/tools/genesischeck.cpp; mit scenes/headless_mines.json.",
   "shots": [
     {"name": "bachgang_tropfstein", "fly": true, "hour": 12, "pos": [-191.94, 195.8, 320.29], "look": [33.5, -2.0]},
     {"name": "bachgang_leuchtgrotte", "fly": true, "hour": 12, "pos": [110.04, 124.4, -160.41], "look": [-130.7, -2.0]},
