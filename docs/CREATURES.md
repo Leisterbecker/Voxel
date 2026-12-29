@@ -313,7 +313,7 @@ Glieder; seitliche Welle, beim Auftauchen Buckel aus `AnimState::time`). Der Urh
 sinkt der Spieler auf den Grund: mit kleinem Gitter liegt die Oberfläche dann außerhalb der geladenen Box, also ein hohes Gitter nehmen
 (`{"world":{"levels":3,"grid":[16,20,16]}}`).
 Warmes und kaltes Wasser (D-C33): `habitat.seaTemp` [min, max] °C begrenzt Meeresarten auf die mittlere Meerestemperatur
-(`WorldGenerator::seaTemperature`); Mantas und Leuchtquallen leben im warmen Meer (Saumriff `--pos 316500,1,592500`), die Haarqualle im kühlen.
+(`WorldGenerator::seaTemperature`); Teich-, See- und Flussarten begrenzt `habitat.tempMean` (dieselbe Temperatur auf der Höhe des Ufers, D-C57). Mantas und Leuchtquallen leben im warmen Meer (Saumriff `--pos 316500,1,592500`), die Haarqualle im kühlen.
 Modelle `manta` (Rumpfscheibe, zwei Flügel, Schwanz) und `jelly` (`kind`: `moon`, `lionsmane`, `mauve`; `bellSize`, `tentacles` in m; Schirm
 pulsiert, bleibt aufrecht).
 Robben (D-C34) sind Schwimmer wie der Fischotter (`"swim"`, `"locomotion": "swimmer"`), aber ohne Bau: Ihr Liegeplatz ist der Ansiedlungspunkt am

@@ -443,6 +443,12 @@ void CreatureSystem::fillCell(entt::registry& reg, const CreatureContext& ctx, i
                             continue;
                     }
                 }
+                if (!sp.sea && (sp.tempMean.x > -99.0f || sp.tempMean.y < 99.0f)) {
+                    // Freshwater climate (D-C57): the sea-level mean of the planet cooled by 6.5 deg C per km of height.
+                    const double above = std::max(0.0, static_cast<double>(cl.height - ctx.generator->seaLevelVoxels()) * voxelSize_);
+                    const float temp = ctx.generator->seaTemperature(p.x, p.z) - 0.0065f * static_cast<float>(above);
+                    if (temp < sp.tempMean.x || temp > sp.tempMean.y) continue;
+                }
                 if (sp.needsTrees) {
                     dvec3 trunk;
                     if (!findTree(ctx, p, 14.0 * toV, rng.next(), trunk)) continue;

@@ -543,3 +543,10 @@ Fortbewegung `hopper` mit Loch als Heim) und Seegurke (neuer Körper `seacucumbe
 Ansiedlung: Meerestiere mit `habitat.biomes` siedeln nur dort, wo das Biom am Ort in der Liste steht; dafür nehmen sie auch Flusswasser (die Mangroven liegen an
 Mündungen der großen Ströme, ihr Wasser gilt als Fluss). Alle vier mit `seaTemp` ab 18–20 °C. Bemerkt dabei: in der Testmangrove leben Bachforelle und Rotauge
 (Süßwasserfische ohne Temperaturgrenze) – bei Gelegenheit begrenzen.
+
+## D-C57 – Klima für Süßwassertiere
+Bachforelle und Rotauge lebten in der tropischen Mangrove, weil Teich- und Flussarten keine Temperaturgrenze hatten. `habitat.tempMean` [min, max] °C gilt für alle
+Arten an Teich, See und Fluss (nicht Meer): die Meerestemperatur der Planetenkarte (`seaTemperature`, Jahresmittel auf Meereshöhe), um 6,5 °C je km Höhe des Ufers gekühlt –
+dieselbe Größe wie bei `seaTemp` (D-C33), nur auf der Höhe des Ufers. Kein eigenes Biom- oder Gewässermerkmal: Wärme ist der Grund, warum die Arten fehlen.
+Fenster: Bachforelle −4–15 (kaltes, sauerstoffreiches Wasser), Rotauge −2–21, Teichfrosch 2–22, Biber −6–15, Fischotter −4–22, Stockente −4–24, Graureiher 0–26.
+Tropische Süßwassertiere fehlen damit vorerst ganz.
