@@ -723,7 +723,6 @@ void Game::registerCommands() {
                 renderer_.snowReliefFade, 1.0f, 512.0f);
     c.bindFloat("renderer.season", "Jahreszeit der Farben (0 Mittwinter, 0.25 Fruehling, 0.5 Sommer, 0.75 Herbst; -1 = Kalender)",
                 seasonOverride_, -1.0f, 1.0f);
-    c.bindBool("renderer.skyBounce", "Himmelslicht auch am Abprallpunkt (hellt tiefen Schatten auf, D-R36)", renderer_.skyBounce);
     c.bindFloat("renderer.leafLight", "Licht durch Blaetter (0 = aus, D-R36)", renderer_.leafLight, 0.0f, 2.0f);
     c.bindBool("renderer.leafFall", "Laubfall: Laubbaeume verlieren ausserhalb ihrer Belaubungszeit die Blaetter",
                renderer_.leafFall);

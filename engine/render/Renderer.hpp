@@ -238,7 +238,6 @@ public:
     void setWaterfalls(std::vector<Waterfall> falls) { waterfalls_ = std::move(falls); }
     // Colors over the year (D-R11): year phase 0..1 (0 = midwinter), set by the game each frame.
     float yearPhase = 0.5f;
-    bool skyBounce = true;  // daylight from the sky at the indirect ray's hit (D-R36)
     float leafLight = 1.0f; // light through foliage (D-R36), 0 = leaves are opaque
     bool leafFall = true; // deciduous leaves thin out outside their foliage window (D-R12)
     bool phenologyPhase = false; // deciduous materials take their phase from the phenology per altitude (D-R13)

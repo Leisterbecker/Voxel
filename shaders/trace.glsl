@@ -1174,32 +1174,16 @@ vec3 bounceRadiance(vec3 ro, vec3 n0, vec3 dir, int level) {
     albedo = hailGround(albedo, worldM, n, flags, 1e3, 0.0);
     vec3 off = p + n * (0.02 * s);
     vec3 sun = sunOnFace(g.mat, p, g.voxel, n, g.level, off);
-    // Daylight from the sky at the bounce point (D-R36): without it everything two bounces away from the sun is black, such as
-    // the ground of a dense forest. One ray serves both: it goes to the sun or to the sky.
-    float toSky = U.lights.z > 1.5 ? (sun.g > 0.0 ? 0.3 : 1.0) : 0.0;
-    vec3 day = vec3(0.0);
-    vec2 pick = sample2(13u);
-    bool sky = pick.x < toSky;
-    if (sky || sun.g > 0.0) {
-        vec3 far = sky ? cosineDir(n, sample2(3u)) : coneDir(U.sunDir.xyz, sample2(3u), U.lighting.x);
-        vec3 from = sky ? p + n * (0.02 * s) : off;
-        float clouds = 1.0;
-        if (!sky) {
-            clouds = cloudShadow((off + vec3(U.origin.xyz)) * U.camPos.w);
-            if (withinChasm() && U.chasm.y > 500.0) clouds *= chasmSun((off - U.camPos.xyz) * U.camPos.w);
-        }
-        gLeafTint = vec3(1.0);
-        bool open = clouds > 0.0 && ((U.flags.x & FEATURE_SHADOWS) == 0u || !traceRay(from, far, 0.0, sky ? maxT : 1e6, g.level, MAT_LIQUID).hit);
-        if (open && sky) day = (skyColor(far, 0.0) + starlight()) / toSky;
-        else if (open) day = sun * U.sunColor.rgb * (U.sunDir.w * clouds * landShadow(off, far) / (1.0 - toSky));
-        day *= gLeafTint;
+    if (sun.g > 0.0) {
+        sun *= U.sunColor.rgb * (U.sunDir.w * sunShadow(off, g.level, sample2(3u)));
+        sun *= gLeafTint;
     }
     float emission = materials[g.mat].params.x;
     if (emission > 0.0 && emissionSampledDirectly(g, ro, n0)) emission = 0.0; // emissiveLight() covers it
     // Lamps lighting the bounce point (D-R9): sampled directly there as well, so lamp light reflected by the ground or a
     // wall reaches the first point (before, the bounce point only saw the sun). Same units as the sun term here, like
     // emissiveLight() next to the sun at the first point.
-    vec3 lamps = (uint(U.lights.z) & 1u) != 0u && materials[g.mat].params.x <= 0.0 ? emissiveLight(p + n * (0.02 * s), n, g.level, 8u) : vec3(0.0);
-    return albedo * (day + lamps + emission) * way;
+    vec3 lamps = U.lights.z > 0.5 && materials[g.mat].params.x <= 0.0 ? emissiveLight(p + n * (0.02 * s), n, g.level, 8u) : vec3(0.0);
+    return albedo * (sun + lamps + emission) * way;
 }
 
