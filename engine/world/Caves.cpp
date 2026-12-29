@@ -172,6 +172,7 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
     if (caves.contains("forms")) loadCaveForms(caves["forms"], layerIndex); // D-H6
     if (caves.contains("wonders")) loadWonders(caves["wonders"]); // D-H17
     if (caves.contains("water")) loadCaveWater(caves["water"]); // D-H14
+    if (caves.contains("genesis")) loadCaveGenesis(caves["genesis"]); // D-H37
     if (caves.contains("places")) loadCavePlaces(caves["places"]); // D-H13
     if (caves.contains("shrines") && wonders_.cell > 0.0) loadCaveShrines(caves["shrines"]); // D-H32
     if (caves.contains("trails") && wonders_.cell > 0.0) loadCaveTrails(caves["trails"]); // D-H30
@@ -415,7 +416,8 @@ void WorldGenerator::sampleRockCaves(int count, const double* x, const double* y
         const UndergroundBiome& u = underground_[k.biome];
         s.underground = static_cast<u8>(k.biome);
         s.state = CaveSample::ROCK;
-        if (const int passage = lakePassage(forms.data(), forms.size(), k, p); passage != 0)
+        const bool brook = inBrook(forms, p);
+        if (const int passage = brook ? 0 : lakePassage(forms.data(), forms.size(), k, p); passage != 0)
             s.state = passage > 0 ? CaveSample::AIR : CaveSample::ROCK;
         else if (caveCarved(ch[i], cl[i], ta[i], tb[i], depth, k.shape, u, formField(forms.data(), forms.size(), p)))
             s.state = (k.liquid != AIR && wy < k.liquidY) || inLavaStream(forms, p) ? CaveSample::LIQUID : CaveSample::AIR;
@@ -652,6 +654,7 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
         if (!last || cell.hash != lastRoom || biome != lastBiome) last = &roomOf(underground_[biome], cell.hash), lastRoom = cell.hash, lastBiome = biome;
         const MaterialId own = above ? last->floor : below ? last->ceiling : last->wall;
         m = rockFace(*last, own != AIR ? own : m, above ? 1 : below ? 4 : 2, p, cell.q.y * roomSize_[grid].y);
+        if (genesis_.enabled && c.linkCount > 0) m = genesisFace(c.links.data(), c.linkCount, dvec3(p) + 0.5, above, below, m);
         // Shores of lava (D-H10): glowing right at the melt, then glassy.
         float rise = 1e9f; // voxels above the lava
         // Lake beds and shores (D-H14).
@@ -679,8 +682,8 @@ bool WorldGenerator::paintCaves(MaterialId* ws, u8* ug, int level, i64vec3 origi
             if (rise < -6.0f) rise = 1e9f;
         }
         for (int i = 0; i < c.streamCount; ++i)
-            if (const float d = -lavaStream(*c.streams[i], dvec3(p) + 0.5); d < 12.0f && c.streams[i]->type == CaveForm::Type::Canyon) {
-                if (above && d < 5.0f) m = pools_.looks[0].bed[valueNoise3(vec3(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF)) * 0.11f, 0x3A80) > 0.2f ? 3 : 2];
+            if (const float d = -lavaStream(*c.streams[i], dvec3(p) + 0.5); d < 12.0f && c.streams[i]->type != CaveForm::Type::LavaTube) {
+                if (above && d < 5.0f && c.streams[i]->type == CaveForm::Type::Canyon) m = pools_.looks[0].bed[valueNoise3(vec3(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF)) * 0.11f, 0x3A80) > 0.2f ? 3 : 2];
             } else if (d < 12.0f) rise = std::min(rise, d);
         if (rise < 16.0f) {
             const vec3 q(dvec3(p.x & 0xFFFFF, p.y & 0xFFFFF, p.z & 0xFFFFF));

@@ -448,6 +448,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Schatzkammer, Pilzgarten und Eisgrab: mittlere Orte neben den Gängen (D-H34)
 - [x] Einsiedelei mit Fenster in eine Kristallhalle, versteinerter Wald (D-H35)
 - [x] Eigene Klänge der Kammern: Ofen, klingende Kristalle, knarrende Steinstämme, Fälle, Eis (D-H36)
+- [x] Entstehung der Höhlen: Wasser, Riss, Einsturz oder Lava formen die Gänge, gemeinsame Etagen, Bach auf der untersten (D-H37)
 - [ ] Portalschreine: Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
 - [ ] Leitern bauen, Kletteranimation

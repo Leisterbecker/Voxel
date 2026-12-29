@@ -1,0 +1,21 @@
+{
+  "//": "Entstehung der Hoehlen (D-H37): Bachgaenge, Spalten, Bruchhallen, Lavaroehren am Start, in Tropen, Wueste und Frost, Auswahl aus docs/history/caves/tools/genesischeck.cpp; mit scenes/headless_mines.json.",
+  "shots": [
+    {"name": "bachgang_tropfstein", "fly": true, "hour": 12, "pos": [-191.94, 195.8, 320.29], "look": [33.5, -2.0]},
+    {"name": "bachgang_leuchtgrotte", "fly": true, "hour": 12, "pos": [110.04, 124.4, -160.41], "look": [-130.7, -2.0]},
+    {"name": "bachgang_pilzwald", "fly": true, "hour": 12, "pos": [-117.05, 113.4, 176.3], "look": [-43.2, -2.0]},
+    {"name": "spalte_kristall", "fly": true, "hour": 12, "pos": [-195.8, 98.1, -195.19], "look": [61.0, -2.0]},
+    {"name": "spalte_stein", "fly": true, "hour": 12, "pos": [-169.23, 257.6, 209.47], "look": [25.2, -2.0]},
+    {"name": "bruchhalle_stein", "fly": true, "hour": 12, "pos": [-162.33, 47.3, -130.47], "look": [121.0, -2.0]},
+    {"name": "bruchhalle_pilzwald", "fly": true, "hour": 12, "pos": [-65.58, 123.5, -14.85], "look": [12.9, -2.0]},
+    {"name": "lavaroehre_obsidian", "fly": true, "hour": 12, "pos": [49.96, 123.4, 95.69], "look": [-39.8, -2.0]},
+    {"name": "lavaroehre_asche", "fly": true, "hour": 12, "pos": [-277.42, 132.9, 33.94], "look": [107.7, -2.0]},
+    {"name": "lavaroehre_basalt", "fly": true, "hour": 12, "pos": [40.38, 123.5, -249.73], "look": [174.3, -2.0]},
+    {"name": "tropen_bachgang", "fly": true, "hour": 12, "pos": [315897.71, -138.5, 587892.14], "look": [123.3, -2.0]},
+    {"name": "tropen_bruchhalle", "fly": true, "hour": 12, "pos": [316228.5, -159.2, 588164.6], "look": [90.0, -2.0]},
+    {"name": "wueste_gipsroehre", "fly": true, "hour": 12, "pos": [44052.23, 77.7, 418322.56], "look": [-59.4, -2.0]},
+    {"name": "wueste_bruchhalle", "fly": true, "hour": 12, "pos": [44265.83, 125.0, 418350.6], "look": [-89.7, -2.0]},
+    {"name": "frost_spalte", "fly": true, "hour": 12, "pos": [-436129.75, 1139.5, -252104.98], "look": [-17.9, -2.0]},
+    {"name": "frost_lavaroehre", "fly": true, "hour": 12, "pos": [-436163.03, 950.6, -252384.24], "look": [-146.3, -2.0]}
+  ]
+}

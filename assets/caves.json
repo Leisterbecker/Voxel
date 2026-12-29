@@ -228,6 +228,39 @@
         {"type": "column", "materials": ["stone_dark", "cave_moss"], "size": [1.0, 2.4], "chance": 0.06, "large": true} ] }
     ]
   },
+  "genesis": {
+    "//": "Entstehung der Hoehlen (D-H37): je System (Zellen von cell m) eine Ursache, gewichtet nach Untergrundbiom - water (Roehre, darunter eingeschnittene Schlucht), fracture (gerade Spalte), collapse (Bruchhalle mit Bloecken), fire (Lavaroehre), none = wie bisher. Seine Gaenge laufen auf gemeinsamen Etagen (storeys = Abstand m); auf und unter der Etage in waterTable m Tiefe fliesst der Bach (brook = Anteil), darueber ist es trocken. forms = Faktor auf die Raumformen. area = [x, z, Radius] m: nur dort (Probegebiet), Radius 0 = ueberall.",
+    "enabled": true, "area": [0, 0, 0], "cell": 320, "storeys": [17, 28], "waterTable": [38, 75], "brook": 0.8,
+    "biomes": {
+      "stone_caves": { "water": 1.0, "fracture": 0.8, "collapse": 0.8 },
+      "root_caves": { "water": 1.0, "collapse": 0.5 },
+      "mossy_caves": { "water": 1.0, "fracture": 0.8, "collapse": 0.3 },
+      "dripstone_caves": { "water": 1.0, "collapse": 0.25 },
+      "frozen_caves": { "fracture": 0.6, "water": 1.0 },
+      "crystal_caves": { "fracture": 1.0, "water": 0.4 },
+      "mushroom_forest": { "water": 1.0, "collapse": 0.5 },
+      "glow_grotto": { "water": 1.0, "fracture": 0.6 },
+      "jungle_caves": { "water": 1.0, "collapse": 0.4 },
+      "sand_caves": { "water": 0.7, "collapse": 0.6 },
+      "gypsum_caves": { "water": 0.8, "collapse": 0.6 },
+      "basalt_halls": { "fire": 1.0, "fracture": 0.4 },
+      "magma_depths": { "fire": 1.0 },
+      "obsidian_fields": { "fire": 1.0, "fracture": 0.3 },
+      "ash_caves": { "fire": 1.0, "collapse": 0.4 },
+      "sulfur_caves": { "fracture": 1.0, "collapse": 0.4 },
+      "frost_basalt": { "fire": 1.0, "fracture": 0.4 }
+    },
+    "forms": {
+      "canyon": { "water": 2.5, "fracture": 0.7, "collapse": 0.4, "fire": 0.3 },
+      "keyhole": { "water": 3.0, "fracture": 0.1, "collapse": 0.3, "fire": 0.1 },
+      "maze": { "water": 1.5, "fracture": 1.5, "collapse": 0.2, "fire": 0.2 },
+      "lavaTube": { "water": 0.1, "fracture": 0.1, "collapse": 0.1, "fire": 2.0 },
+      "fissures": { "water": 0.2, "fracture": 4.0, "collapse": 0.3, "fire": 0.5 },
+      "collapse": { "water": 0.4, "fracture": 0.4, "collapse": 4.0, "fire": 0.6 },
+      "bedding": { "water": 1.4, "fracture": 0.2, "collapse": 1.8, "fire": 0.2 }
+    },
+    "materials": { "gravel": "gravel", "pebbles": "river_pebbles", "sand": "lake_sand", "silt": "clay", "stain": "flowstone_dark", "calcite": "quartz", "crust": "lava_black", "glaze": "basalt_grey" }
+  },
   "mines": {
     "//": "Bergwerke (D-H15) hinter den alten Stollen an der Oberflaeche (poi = Ort aus worldgen.json). chance = Anteil der Stollen, states = Gewichte der Zustaende, levels = Zahl der Sohlen, adit = Laenge des Hauptstollens, drop = Abstand der Sohlen, drift = Reichweite der Strecken je Seite (m). ores: ore = Erz, rich = helle Einsprengsel (Anteil specks), gangue = Saum der Ader, rocks = nur in diesen Gesteinen (worldgen.json geology), leer = ueberall.",
     "poi": "mine_adit",
@@ -955,7 +988,8 @@
       {"name": "diggings", "label": "Schürfstelle", "weight": 0.8, "depth": [12, 420], "radius": 1.1, "room": 2.0, "wall": true, "not": ["insect_hive", "magma_depths", "root_caves"], "parts": [{"structures": ["cave_tools"], "wall": true}, {"structures": ["cave_supplies"], "wall": true, "distance": [1.5, 2.2], "chance": 0.5}, {"structures": ["cave_lantern"], "distance": [0.9, 1.4], "chance": 0.6}]},
       {"name": "silk_cocoon", "states": {"flooded": 0}, "label": "Beute einer Spinne", "weight": 1.1, "depth": [20, 320], "radius": 0.8, "room": 2.8, "wall": true, "biomes": {"stone_caves": 1.4, "dripstone_caves": 0.6, "insect_hive": 1.5, "crystal_caves": 0.5, "jungle_caves": 0.8}, "parts": [{"structures": ["cave_cocoon"], "wall": true}, {"structures": ["cave_bones"], "distance": [1.0, 1.6], "chance": 0.8}]},
       {"name": "basket", "states": {"fresh": 0.9}, "label": "Korb eines Pilzsammlers", "weight": 0.6, "depth": [8, 260], "radius": 0.7, "room": 1.9, "biomes": {"mushroom_forest": 2.5, "root_caves": 0.7, "glow_grotto": 1.0, "mossy_caves": 0.4}, "parts": [{"structures": ["cave_basket"]}, {"structures": ["cave_lantern"], "distance": [0.7, 1.2], "chance": 0.5}]},
-      {"name": "cairn", "states": {"buried": 0, "flooded": 0.1}, "label": "Wegzeichen", "mark": true, "weight": 1, "depth": [4, 900], "radius": 0.6, "room": 1.8, "not": ["magma_depths"], "parts": [{"structures": ["cave_cairn"]}], "picture": {"patterns": ["arrow"], "materials": ["gypsum"], "count": [1, 1], "pixel": [1, 1], "onFloor": true}}
+      {"name": "cairn", "states": {"buried": 0, "flooded": 0.1}, "label": "Wegzeichen", "mark": true, "weight": 1, "depth": [4, 900], "radius": 0.6, "room": 1.8, "not": ["magma_depths"], "parts": [{"structures": ["cave_cairn"]}], "picture": {"patterns": ["arrow"], "materials": ["gypsum"], "count": [1, 1], "pixel": [1, 1], "onFloor": true}},
+      {"name": "driftwood", "label": "Angeschwemmtes Holz", "flood": true, "states": {"fresh": 0, "buried": 0, "flooded": 0}, "weight": 25.0, "depth": [6, 900], "radius": 0.35, "room": 1.3, "parts": [{"structures": ["driftwood"]}, {"structures": ["driftwood"], "count": [1, 2], "distance": [0.8, 1.7], "chance": 0.7}]}
     ]
   },
   "underground": [

@@ -118,7 +118,10 @@ int main(int argc, char** argv) {
             while (!todo.empty()) {
                 const i64vec3 p = todo.front(); todo.pop_front();
                 const vec3 q = c.local(dvec3(p) + 0.5);
-                deepest = std::max(deepest, q.x), inside += q.x > -c.half.x;
+                deepest = std::max(deepest, q.x);
+                if (q.x > -c.half.x && glm::abs(q.z) < c.half.z + 8.0f && q.y < c.half.y + 8.0f && chamberAir(c, q) > -3.0f) { // not a passage that runs past beside or below it
+                    if (!inside++ && c.kind == CaveChamber::Kind::Treasury) printf("  inside: first at local %.0f,%.0f,%.0f of half %.0f,%.0f,%.0f, air %.1f\n", q.x, q.y, q.z, c.half.x, c.half.y, c.half.z, chamberAir(c, q));
+                }
                 for (const i64vec3 d : {i64vec3(1, 0, 0), i64vec3(-1, 0, 0), i64vec3(0, 0, 1), i64vec3(0, 0, -1)})
                     for (int up = 5; up >= -5; --up) if (const i64vec3 to = p + d + i64vec3(0, up, 0); stands(to) && fits(to)) { if (glm::abs(c.local(dvec3(to)).z) < c.half.z * 1.2f) add(to); break; }
             }

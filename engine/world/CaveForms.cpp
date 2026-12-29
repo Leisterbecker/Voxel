@@ -97,10 +97,31 @@ Stream riverAt(const CaveForm& c, float at) {
 struct GalleryLine {
     float side, level, r;
 };
+// The same for a passage with an origin (D-H37): it runs on its storey between ramps, straight along cracks, in bends else.
+GalleryLine genesisLine(const CaveForm& c, float e, float l, float env, float swell) {
+    using K = CaveGenesis::Kind;
+    const auto& k = c.k;
+    const float at = e * l, rise = static_cast<float>(c.to.y - c.origin.y);
+    auto ease = [](float t) { t = std::clamp(t, 0.0f, 1.0f); return t - std::sin(2.0f * PI * t) / (8.0f * PI); };
+    GalleryLine g;
+    g.level = c.storey ? c.level * ease(at / c.ramp.x) + (rise - c.level) * ease((at - l + c.ramp.y) / c.ramp.y) : rise * e;
+    const float funnel = 0.35f * std::exp(-std::min(at, l - at) / 16.0f);
+    if (c.genesis == K::Fracture) { // straight runs with corners where it changes from one crack to the next
+        const float t = e * (1.4f + 1.4f * k[1]) + k[0], zig = 4.0f * std::abs(fract(t) - 0.5f) - 1.0f;
+        g.side = env * 0.075f * l * zig;
+        g.r = c.w * (1.0f + 0.5f * funnel);
+        return g;
+    }
+    const float bend = c.genesis == K::Water ? 1.0f : 0.6f;
+    g.side = env * l * bend * (0.085f * std::sin(e * 7.0f + 6.0f * k[0]) + (c.genesis == K::Water ? 0.035f : 0.012f) * std::sin(e * 19.0f + 6.0f * k[1]));
+    g.r = c.w * (1.1f + 0.12f * std::sin(at * 0.03f + 6.0f * k[0]) + (c.genesis == K::Collapse ? 0.0f : 0.3f * swell) + funnel);
+    return g;
+}
 GalleryLine galleryLine(const CaveForm& c, float e, float l) {
     const auto& k = c.k;
     const float env = std::min({1.0f, 6.0f * e, 6.0f * (1.0f - e)}), at = e * l;
     const float swell = std::max(std::sin(at * 0.031f + 6.0f * k[1]) * std::sin(at * 0.0117f + 6.0f * k[2]) - 0.45f, 0.0f);
+    if (c.genesis != CaveGenesis::Kind::None) return genesisLine(c, e, l, env, 2.2f * swell);
     const float funnel = 0.7f * std::exp(-std::min(at, l - at) / 22.0f);
     return {env * (0.09f * l * std::sin(e * 7.0f + 6.0f * k[0]) + 0.035f * l * std::sin(e * 19.0f + 6.0f * k[1])),
             static_cast<float>(c.to.y - c.origin.y) * e + env * std::min(9.0f, 0.009f * l) * std::sin(e * 11.0f + 6.0f * k[2]),
@@ -444,6 +465,13 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         break;
     }
     case T::Gallery: { // walkable passage between two forms, winding on the way
+        if (c.genesis != CaveGenesis::Kind::None) { // D-H37
+            const GallerySpot at = gallerySpot(c, p);
+            if (!at.inside) break;
+            const GenesisProfile g = genesisProfile(c, at.at, at.l, at.side, at.y, at.r);
+            f.air = g.air, f.solid = g.solid, f.bank = g.bank;
+            break;
+        }
         const vec3 to(c.to - c.origin);
         const float l2 = to.x * to.x + to.z * to.z, l = std::sqrt(l2);
         const float t = (q.x * to.x + q.z * to.z) / l2;
@@ -463,8 +491,33 @@ static Field formAt(const CaveForm& c, dvec3 p) {
     return f;
 }
 
+GallerySpot gallerySpot(const CaveForm& c, dvec3 p) {
+    GallerySpot s;
+    const vec3 q(p - c.origin), to(c.to - c.origin);
+    const float l2 = to.x * to.x + to.z * to.z, t = (q.x * to.x + q.z * to.z) / l2;
+    s.l = std::sqrt(l2);
+    if (t < -0.02f || t > 1.02f) return s;
+    s.e = std::clamp(t, 0.0f, 1.0f), s.at = s.e * s.l;
+    const GalleryLine line = galleryLine(c, s.e, s.l);
+    s.side = (-q.x * to.z + q.z * to.x) / s.l - line.side, s.y = q.y - line.level, s.r = line.r;
+    s.inside = s.y >= -30.0f && s.y <= 5.0f * s.r + 30.0f && std::abs(s.side) <= 4.0f * s.r + 30.0f;
+    return s;
+}
+
+CaveForm::Type WorldGenerator::caveFormType(const std::string& name) {
+    for (const Kind& k : KINDS)
+        if (name == k.name) return k.type;
+    throw std::runtime_error("Unknown cave form: " + name);
+}
+
 float WorldGenerator::lavaStream(const CaveForm& c, dvec3 p) {
     if (glm::any(glm::lessThan(p, c.lo)) || glm::any(glm::greaterThan(p, c.hi))) return -1e6f;
+    if (c.type == T::Gallery) { // brook on the lowest storeys (D-H37)
+        const GallerySpot s = gallerySpot(c, p);
+        if (!s.inside || s.y > 1.0f || s.y < -20.0f) return -1e6f;
+        const Brook b = genesisBrook(c, s.at, s.l, s.r);
+        return b.half <= 0.0f ? -1e6f : std::min({b.half + 1.0f - std::abs(s.side - b.mid), b.level - s.y, s.y - (b.level - b.deep) + 2.0f});
+    }
     const vec3 r(p - c.origin);
     const vec3 q(r.x * c.dir.x + r.z * c.dir.y, r.y, -r.x * c.dir.y + r.z * c.dir.x);
     if (std::abs(q.x) > 0.93f * c.a) return -1e6f;
@@ -492,6 +545,12 @@ int WorldGenerator::lakePassage(const CaveForm* const* forms, size_t n, const Ca
 bool WorldGenerator::inLavaStream(const std::vector<const CaveForm*>& forms, dvec3 p) const {
     for (const CaveForm* f : forms)
         if (f->stream && lavaStream(*f, p) > 0.0f) return true;
+    return false;
+}
+
+bool WorldGenerator::inBrook(const std::vector<const CaveForm*>& forms, dvec3 p) const {
+    for (const CaveForm* f : forms)
+        if (f->stream && f->type == T::Gallery && lavaStream(*f, p) > 0.0f) return true;
     return false;
 }
 
@@ -596,10 +655,12 @@ CaveForm WorldGenerator::buildForm(i64vec3 cell) const {
     CaveRegion cand[MAX_REGION_CANDIDATES];
     const int biome = cavePick(cand, regionCandidates(at, at, cand, MAX_REGION_CANDIDATES), at, nUgA_.point3D(at.x, at.y, at.z),
                                nUgB_.point3D(at.x, at.y, at.z), nUgC_.point3D(at.x, at.y, at.z), depth, col.biome).biome;
+    CaveSystem system; // halls fit the passages around them (D-H37)
+    const CaveGenesis::Kind origin = genesisAt(at, system) ? genesisKind(system, biome) : CaveGenesis::Kind::None;
     auto weight = [&](const CaveFormType& t) {
         if (depth - formRoof_ < t.height.x) return 0.0f; // no room below the surface
         const auto it = t.biomes.find(biome);
-        return t.layerWeight[layer] * (it != t.biomes.end() ? it->second : 1.0f);
+        return t.layerWeight[layer] * (it != t.biomes.end() ? it->second : 1.0f) * genesis_.formFactor(t.type, origin);
     };
     float total = 0.0f;
     for (const CaveFormType& t : formTypes_) total += weight(t);
@@ -766,6 +827,9 @@ bool WorldGenerator::buildLink(dvec3 a, dvec3 b, bool up, vec2 width, vec2 radiu
     const double side = up ? 2.0 * g.a + 2.0 * g.w + 8.0 : 0.14 * flat + 8.0 * g.w;
     g.lo = glm::min(a, b) - dvec3(side, 45.0, side);
     g.hi = glm::max(a, b) + dvec3(side, 35.0 + 5.0 * g.w, side);
+    if (!up) shapeGallery(g, static_cast<float>(flat)); // D-H37
+    for (const CaveForm* f : forms) // no brook across a river or lava, none into the hall of a wonder
+        if (g.stream && (f->stream || f->wonder) && glm::all(glm::lessThan(f->lo, g.hi)) && glm::all(glm::greaterThan(f->hi, g.lo))) g.stream = false;
     return true;
 }
 
@@ -804,17 +868,29 @@ dvec3 WorldGenerator::netNode(i64vec3 cell) const {
         const bool shallow = hi.y > ground - 500.0f;
         CaveProbe col{ground, compose(sampleRaw(mid.x, mid.z), mid.x, mid.z, false).biome};
         col.count = regionCandidates(lo - dvec3(0, 250, 0), hi, col.regions.data(), MAX_REGION_CANDIDATES);
+        CaveSystem system;
+        int near = 0; // 1: in a system, -1: not
+        double bestOff = 1e9;
+        dvec3 found = none;
         for (int i = 0; i < 26 && std::isnan(node.y); ++i) {
             dvec3 p = at();
             if (shallow) col.ground = compose(sampleRaw(p.x, p.z), p.x, p.z, false).rawHeight;
             if (p.y > col.ground - formRoof_ || !carvedAt(p, col, forms) || !carvedAt(p + dvec3(0, 6, 0), col, forms)) continue;
             int down = 0;
             while (down < 60 && carvedAt(p - dvec3(0, 4, 0), col, forms)) p.y -= 4.0, ++down;
-            if (down < 60 && p.y > lo.y - 40.0) node = glm::floor(p);
+            if (down == 60 || p.y <= lo.y - 40.0) continue;
+            if (!near) near = genesisAt(p, system) ? 1 : -1;
+            // Best on a storey (D-H37): passages between such places run level.
+            if (const double off = near > 0 ? std::abs(p.y - system.storey(p.y)) : 0.0; off < bestOff) bestOff = off, found = glm::floor(p);
+            if (bestOff < 12.0) node = found;
         }
+        if (std::isnan(node.y)) node = found;
         if (std::isnan(node.y) && rng.chance(0.6f)) {
             const dvec3 p = at();
-            if (p.y < compose(sampleRaw(p.x, p.z), p.x, p.z, false).rawHeight - formRoof_ - 20.0f && beltSide(p) != 0) node = glm::floor(p);
+            if (p.y < compose(sampleRaw(p.x, p.z), p.x, p.z, false).rawHeight - formRoof_ - 20.0f && beltSide(p) != 0) {
+                node = glm::floor(p);
+                if (CaveSystem s; genesisAt(p, s)) node.y = std::clamp(s.storey(node.y), lo.y - 40.0, node.y); // on a storey (D-H37)
+            }
         }
     }
     std::lock_guard lock(formMutex_);

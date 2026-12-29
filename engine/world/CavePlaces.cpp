@@ -56,7 +56,7 @@ void WorldGenerator::loadCavePlaces(const nlohmann::json& j) {
     for (const auto& e : j.at("kinds")) {
         CavePlaceKind k;
         k.name = e.at("name").get<std::string>(), k.label = e.value("label", k.name);
-        k.weight = e.value("weight", 1.0f), k.mark = e.value("mark", false), k.wall = e.value("wall", false);
+        k.weight = e.value("weight", 1.0f), k.mark = e.value("mark", false), k.wall = e.value("wall", false), k.flood = e.value("flood", false);
         k.depth = range(e, "depth", vec2(4.0f, 1e6f) * v), k.radius = e.value("radius", 1.2f) * v, k.room = e.value("room", 2.0f) * v;
         k.biomes.assign(underground_.size(), e.contains("biomes") ? 0.0f : 1.0f);
         const nlohmann::json only = e.value("biomes", nlohmann::json::object());
@@ -194,13 +194,14 @@ WorldGenerator::CavePlace WorldGenerator::buildCavePlace(int grid, i64vec3 cell)
             const dvec3 rough = dvec3(x, std::floor(lo.y) + 2.0 * i, z);
             const int biome = column[i].underground;
             float total = 0.0f;
+            const bool flood = grid == 0 && genesis_.enabled && onFloodedFloor(rough);
             for (const CavePlaceKind& k : placeKinds_)
-                if (k.mark == (grid == 1) && depth >= k.depth.x && depth <= k.depth.y) total += k.weight * k.biomes[biome];
+                if (k.mark == (grid == 1) && (flood || !k.flood) && depth >= k.depth.x && depth <= k.depth.y) total += k.weight * k.biomes[biome];
             if (total <= 0.0f) continue;
             float roll = rng.uniform() * total;
             const CavePlaceKind* kind = nullptr;
             for (const CavePlaceKind& k : placeKinds_) {
-                if (k.mark != (grid == 1) || depth < k.depth.x || depth > k.depth.y || k.biomes[biome] <= 0.0f) continue;
+                if (k.mark != (grid == 1) || (k.flood && !flood) || depth < k.depth.x || depth > k.depth.y || k.biomes[biome] <= 0.0f) continue;
                 kind = &k, roll -= k.weight * k.biomes[biome];
                 if (roll < 0.0f) break;
             }

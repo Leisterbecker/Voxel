@@ -629,3 +629,23 @@ Auf Wunsch des Nutzers (2026-12-28). Es gilt der Grundsatz aus `docs/SOUND.md`: 
   Stämme −22 bis −40 dB, die Fälle −27 bis −32 dB, der Eisblock −17 bis −40 dB. Alle Verursacher zusammen kosten 0,09 ms je Bild, vorher 0,08.
 - **Angehört hat sie noch niemand**: Pegel, Abstände und Tonhöhen sind gemessen, der Klang selbst ist nach Rezept gebaut.
 - **Offen**: Zwergenschmiede und Lavaseen sind noch stumm (Lava steht in SOUND.md als eigener Punkt), ebenso Fackeln in Bergwerken und Katakomben.
+
+## D-H37 – Entstehung der Höhlen: Ursache und Etagen
+Wunsch des Nutzers: Höhlen sollen allgemein glaubwürdiger wirken, nicht nur je Biom. Bisher wurden Gangform, Wände und Boden unabhängig voneinander gewürfelt. `engine/world/CaveGenesis.*`, `caves.json → genesis`:
+- **Ein System, eine Ursache**: Zellen von rund 320 m (`cell`) haben je eine Ursache, gewichtet nach Untergrundbiom (`biomes`). Sie bestimmt Verlauf, Querschnitt, Boden und Bemalung der Gänge:
+  *Wasser* (runde Röhre, darunter eine eingeschnittene, pendelnde Schlucht; Kies in der Mitte, Sand und Lehm am Rand), *Riss* (gerade Spalte mit Knicken, ebene Wände, verkeilte Blöcke über dem
+  Kopf, blinde Querspalten, Kalzitnaht), *Einsturz* (breite, kantige Hallen, Decke steigt in Schichtstufen zu Domen, darunter Schuttkegel und Blöcke), *Lava* (Röhre mit Bänken, waagerechten
+  Fließrillen und Wulstlava). Ohne Gewicht (Insektenbau) bleibt der alte Gang.
+- **Etagen**: Jedes System hat feste Höhen (`storeys`, 17–28 m Abstand). Gänge führen über eine Rampe dorthin und laufen dann waagerecht; Knoten des Gangnetzes werden bevorzugt nahe einer Etage gesetzt.
+- **Alte Wasserstände**: Der Wasserspiegel liegt heute auf einer Etage in 38–75 m Tiefe (`waterTable`). Auf ihr und darunter fließt in den Wassergängen ein flacher Bach (`brook`), darüber ist es trocken; dort
+  bleiben waagerechte Wasserlinien, Lehm und angeschwemmtes Holz (Ort `driftwood`, `"flood": true`). Abwärts geht es also zum Wasser. Keine Bäche in trockenen, gefrorenen und lavanahen Gebieten.
+- **Raumformen passen dazu** (`forms`): Schluchten und Schlüssellochgänge eher bei Wasser, Kluftnetze bei Rissen, Einsturzkessel bei Einsturz, Lavaröhren bei Lava.
+- **Gilt überall** (Entscheidung des Nutzers nach Bildern aus einem Probegebiet von 700 m um den Start; `area` mit Radius > 0 begrenzt es wieder). Bekannte Höhlenorte verschieben sich dadurch.
+- Wer Gänge auswertet, nimmt `gallerySpot` und `genesisProfile` statt eigener Formeln; `galleryFloor` gilt weiter für alle Gänge. Je Chunk merkt sich die Erzeugung bis zu 12 Wasserläufe und 24 Gänge
+  (vorher 4 und 12; zu wenige hinterließen Löcher im Bach).
+- **Gemessen** (500 × 500 m um den Start, `genesischeck`): 824 Gänge, 46–52 % ihrer Länge waagerecht auf einer Etage, Gefälle höchstens 1:2, höchstens 1 % der Prüfpunkte auf dem Weg versperrt.
+  48 Bäche: 0,01 % der Wasservoxel mit Luft daneben, keiner mit Luft darunter. Begehbarkeit (`cavenet`) und Chunknähte (`seamcheck`) wie vorher.
+  Rechenzeit (`cavebench`, dreimal abwechselnd): 6,5–7,8 s mit, 7,9–8,8 s ohne, also nicht langsamer.
+- **Weltweit geprüft** (neu gegen alt): Wunder, Bergwerke, Katakomben, Kammern, Schreine und Spurenketten bleiben erreichbar und dicht; Gangnetz zu Fuß in Normalland, Wüste und Tropen gleich gut
+  (größter Teil 76/72/80 %), im Frost 52 statt 58 %. Bäche in Tropen und Wüste 0,01 % offene Voxel. Rund 2 von 30 Wendelrampen werden von einem Quergang angeschnitten. Bäche enden vor Wunderhallen und an Flüssen und Lava.
+- **Offen**: Treibholz ist selten (12 Stellen auf 320 × 320 m); Bäche stehen still und klingen noch nicht; Wendelgänge und Rauschhöhlen haben noch keine eigene Ursache.

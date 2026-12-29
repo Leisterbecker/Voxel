@@ -3,17 +3,17 @@
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
-    {"name": "bau_versintert", "pos": [54.95, 262.05, -49.05], "look": [-90.0, -32.0]},
-    {"name": "korb_im_pilzgeflecht", "pos": [-30.39, 159.95, -72.0], "look": [-60.0, -29.0]},
-    {"name": "lager_verschuettet", "pos": [-9.75, 296.85, -79.55], "look": [-90.0, -29.0]},
+    {"name": "bau_versintert", "pos": [-114.15, 287.75, 116.65], "look": [-90.0, -24.0]},
+    {"name": "opfergabe_im_pilzgeflecht", "pos": [-167.3, 148.05, -95.89], "look": [30.0, -11.0]},
+    {"name": "lager_verschuettet", "pos": [-119.85, 209.35, -12.15], "look": [-90.0, -28.0]},
     {"name": "bau_ueberflutet", "pos": [93.65, 301.45, -42.45], "look": [-90.0, -32.0]},
-    {"name": "lager_mit_glut", "pos": [43978.75, 181.05, 417954.85], "look": [-90.0, -27.0]},
+    {"name": "lager_mit_glut", "pos": [44022.55, 101.45, 418244.75], "look": [-90.0, -31.0]},
     {"name": "bau_unter_sandstein", "pos": [44057.48, 236.25, 418089.98], "look": [-45.0, -19.0]},
     {"name": "lager_in_kristallen", "pos": [43932.25, 240.85, 417960.35], "look": [-90.0, -22.0]},
-    {"name": "lager_im_wasser", "pos": [3996.62, 239.55, 888200.98], "look": [45.0, -22.0]},
+    {"name": "lager_im_wasser", "pos": [-104.15, 243.25, 180.25], "look": [-90.0, -32.0]},
     {"name": "rast_im_dschungel", "pos": [3803.08, 168.65, 888140.98], "look": [-45.0, -9.0]},
-    {"name": "lager_im_schnee", "pos": [-436188.95, 1076.35, -252393.65], "look": [-90.0, -25.0]},
+    {"name": "lager_im_schnee", "pos": [-436148.55, 1067.25, -252397.55], "look": [-90.0, -28.0]},
     {"name": "lager_im_eis", "pos": [-436182.35, 1105.25, -252348.95], "look": [-90.0, -22.0]},
-    {"name": "rast_im_eis", "pos": [-436138.15, 1143.35, -252409.65], "look": [-90.0, -11.0]}
+    {"name": "rast_im_eis", "pos": [-436155.29, 1130.75, -252365.9], "look": [-120.0, -11.0]}
   ]
 }
