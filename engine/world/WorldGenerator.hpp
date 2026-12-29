@@ -244,7 +244,8 @@ struct CaveForm {
     enum class Type : u8 {
         None, Canyon, LavaTube, Shaft, Cavern, Maze, Bedding, Terraces, Helix, Keyhole, Cathedral, Bubbles, Needles,
         Collapse, Fissures, Hidden, Gallery, Spiral, // the last two link other forms
-        RootHall, LakeHall, ForgeHall // of a wonder (D-H18, D-H19, D-H33)
+        RootHall, LakeHall, ForgeHall, // of a wonder (D-H18, D-H19, D-H33)
+        Lookout // from a passage to a window high in the wall of a hall (D-H38)
     } type = Type::None;
     const std::string* label = nullptr;
     dvec3 origin{0.0};            // middle of the floor (links: one end)
@@ -263,6 +264,8 @@ struct CaveForm {
     bool storey = false;          // it runs level on a storey: at `level` above its origin, after ramps this long at both ends
     float level = 0.0f;
     vec2 ramp{0.0f};
+    std::array<CaveBeat, 4> beats{}; // narrow places and rooms along a passage (D-H38)
+    int beatCount = 0;
     bool wonder = false;          // belongs to a wonder: port, to = caves at both ends, passages always lead there
 };
 
@@ -1877,6 +1880,12 @@ private:
     void shapeGallery(CaveForm& g, float l) const;
     MaterialId genesisFace(const CaveForm* const* links, int count, dvec3 p, bool above, bool below, MaterialId m) const;
     CaveGenesis genesis_;
+    // Rhythm of the passages of the net (D-H38, CaveRhythm.cpp).
+    void loadCaveRhythm(const nlohmann::json& j);
+    void paceGallery(CaveForm& g, const std::vector<const CaveForm*>& forms) const;
+    bool buildLookout(const CaveForm& g, CaveForm& out) const;
+    static bool inNarrows(const CaveForm* const* forms, size_t n, dvec3 p, bool large);
+    CavePace pace_;
     bool buildLink(dvec3 a, dvec3 b, bool up, vec2 width, vec2 radius, const std::vector<const CaveForm*>& forms, u64 seed, CaveForm& out) const;
     dvec3 netNode(i64vec3 cell) const;
     const std::vector<CaveForm>& netLinks(i64vec3 cell) const;
