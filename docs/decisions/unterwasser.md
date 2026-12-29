@@ -556,3 +556,17 @@ Idee aus der Übergabe vom 28.12., vom Nutzer gewählt.
 - Prüfung mit Höhenschnitten: `docs/history/underwater/tools/bedline.cpp` (Grund je 0,1 m), `chanmap.cpp` (Textkarte der Rinnen gegen einen Generator ohne
   `channels`, dazu ein 0,1-m-Schnitt).
 Testszene `scenes/channels.json`.
+
+## D-U35 – Lavafinger nur vor junger Lava
+Idee aus der Übergabe vom 28.12., vom Nutzer gewählt. Bisher hatte jeder Vulkangrund (D-U32) Lavafinger (D-U33), auch vor altem, grünem
+Basaltland, aus dem längst keine Lava mehr ins Meer läuft.
+- Neues Feld `fingers.youth`: Die Finger erscheinen nur, wo die Jugend des Vulkanlands (`volcanicYouth`, D-G49) über diesem Wert liegt (weicher
+  Rand ab 60 % davon). Sie ist ein Feld aus km-großem Rauschen über den Basaltprovinzen und braucht nur das Gestein der Spalte (`rockMix`); ihr Wert
+  auf dem Schelf ist der der nahen Küste. Wert 0,45. Keine Änderung an gemeinsamen Dateien.
+- Prüfung mit `docs/history/underwater/tools/fingercheck.cpp` (Anteil der Finger je km² Vulkangrund gegen den Anteil junger Lava an Land ringsum,
+  vorher/nachher) und `lavacoast.cpp` (Basaltküsten mit junger Lava, nächste zuerst):
+  - Küste der Testszene (−125 km, 95 km), kein junges Land: Finger 0 % statt 16 %.
+  - Küste bei (−212 km, −136 km), 33–81 % junge Lava an Land: Finger bleiben (13–40 %), wo das Land alt ist (0–7 %), fallen sie weg.
+  - Küste bei (26 km, −10 km) mit Aschenebenen (`ash_plain`, junges Land ohne offene Ströme): ein Teil bleibt (134 statt 511 Spalten).
+- Unter Wasser sieht man die Rücken am steilen Inselhang kaum (trüb, steil); geprüft mit Höhenkarte (Rücken ≈ 1 m, alle ≈ 35 m hangab) statt Bild.
+Testszene `scenes/volcanic_sea.json` (neue Aufnahme `lavafinger` an der Lavaküste ≈ 250 km NW).

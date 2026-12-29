@@ -59,6 +59,7 @@ struct UnderwaterDef {
         float scour = 0.0f, scourScale = 300.0f, scourWidth = 0.1f;
         // Lava fingers (D-U33): ridges running down the slope out to sea (direction from the planet map), voxels.
         float finger = 0.0f, fingerSpacing = 400.0f, fingerWidth = 0.35f, fingerShare = 0.5f, fingerScale = 6000.0f;
+        float fingerYouth = 0.0f; // fingers only where the volcanic land is young (volcanicYouth above this, D-U35); 0 = everywhere
         // Current channels on the shelf (D-U34): tidal currents run along the coast and scour channels into the sand, with shell
         // banks (Schillbaenke) on their rims, sand waves between them and current ripples across the flow. Voxels.
         float chanDepth = 0.0f, chanSpacing = 1600.0f, chanWidth = 0.3f, chanStretch = 8.0f, chanFlat = 0.4f;
