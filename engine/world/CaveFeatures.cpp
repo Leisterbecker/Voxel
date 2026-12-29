@@ -1173,6 +1173,8 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
         }
         return false;
     };
+    thread_local std::vector<const CaveForm*> forms;
+    formsNear(dvec3(origin) - 84.0, dvec3(origin) + dvec3(extent) + dvec3(84.0, 108.0, 84.0), forms);
     // Grids: anchor spacing, how far a shape can reach from its anchor, and how high a gap a column can bridge.
     struct Grid {
         i64 cell;
@@ -1204,8 +1206,6 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
         }
         return nullptr;
     };
-    thread_local std::vector<const CaveForm*> forms;
-    formsNear(dvec3(origin) - 84.0, dvec3(origin) + dvec3(extent) + dvec3(84.0, 108.0, 84.0), forms);
     auto formOf = [&](dvec3 p) { return forms.empty() ? vec2(-24.0f) : formField(forms.data(), forms.size(), p); };
     for (int g = level <= 1 ? 0 : 1; g < 2; ++g) {
         const Grid& grid = grids[g];
@@ -1257,6 +1257,7 @@ void WorldGenerator::placeCaveFeatures(MaterialId* ws, int level, i64vec3 origin
                 }
                 if (!any) continue;
                 auto draw = [&](const CaveFeature& f, dvec3 at, vec3 normal, float room, bool closed, float sizePower, u64 h, int i) {
+                    if (inNarrows(forms.data(), forms.size(), at, g == 1)) return; // bare rock, and nothing in the way (D-H38)
                     Rng rng(h);
                     float size = glm::mix(f.size.x, f.size.y, std::pow(rng.uniform(), sizePower)); // small ones are common, big ones rare
                     if (f.surface == CaveFeature::FLOOR) {

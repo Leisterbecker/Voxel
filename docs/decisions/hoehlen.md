@@ -649,3 +649,23 @@ Wunsch des Nutzers: Höhlen sollen allgemein glaubwürdiger wirken, nicht nur je
 - **Weltweit geprüft** (neu gegen alt): Wunder, Bergwerke, Katakomben, Kammern, Schreine und Spurenketten bleiben erreichbar und dicht; Gangnetz zu Fuß in Normalland, Wüste und Tropen gleich gut
   (größter Teil 76/72/80 %), im Frost 52 statt 58 %. Bäche in Tropen und Wüste 0,01 % offene Voxel. Rund 2 von 30 Wendelrampen werden von einem Quergang angeschnitten. Bäche enden vor Wunderhallen und an Flüssen und Lava.
 - **Offen**: Treibholz ist selten (12 Stellen auf 320 × 320 m); Bäche stehen still und klingen noch nicht; Wendelgänge und Rauschhöhlen haben noch keine eigene Ursache.
+
+## D-H38: Rhythmus der Gänge – Enge, Weite, Ausblicke
+
+**Ziel:** Ein Weg durch die Höhlen soll sich wie eine Reise anfühlen. Gleichmäßig breite Gänge tun das nicht, auch wenn sie seit D-H37
+eine Entstehung haben.
+
+**Lösung** (`engine/world/CaveRhythm.cpp`, `caves.json` → `rhythm`): Nur Gänge des feinen Netzes mit Entstehung; Wege zu Wundern bleiben.
+* **Engstellen** (`CaveBeat` mit `size` < 0): Spalt von 1,4–1,8 m Breite und gut 2,5 m Höhe, 2–8 m lang, mit ausgeschliffenen Rändern. Vor
+  einer großen Halle fast immer (`gate`), sonst selten (`narrows`, `middle`). Man zwängt sich durch, dann geht die Halle auf.
+* **Räume** (`size` > 0): Der Gang wächst auf halbem Weg um 1,6–4 m im Radius, die Form macht weiter die Entstehung (Kluft wird hoch,
+  Einsturz bekommt eine Kuppel). Hat der Gang sonst keine Engstelle, kommt eine daneben, damit der Raum wirkt.
+* **Ausblicke** (`CaveForm::Type::Lookout`): Läuft ein Gang höchstens `reach` m neben einer Halle und mindestens `drop` m über ihrem Boden,
+  führt ein kurzer Stollen zu einem Fenster in ihrer Wand, mit Brüstung aus Fels. Gebaut nur, wenn der Blick 9 m weit frei ist.
+* **Man passt durch:** Jeder Gang hält einen Kern von 1,4 m Breite und 2,4 m Höhe frei (`genesisProfile`). In Engstellen und Ausblicken wächst
+  nichts, große Tropfsteine und Pilze meiden die Mitte der Gänge (`inNarrows`). Vorher standen Säulen im Weg.
+* `area` begrenzt den Rhythmus wie bei `genesis` auf ein Gebiet; Radius 0 = überall. Der freie Kern gilt immer.
+
+**Prüfung:** `docs/history/caves/tools/rhythmcheck.cpp` geht mit einem Körper von 0,6 × 1,8 m durch die fertigen Voxel und misst die Sicht der
+Fenster. Im Probegebiet (500 × 500 m): 644 Engstellen, 188 Räume, 33 Ausblicke; von je 24 geprüften 0, 2 und 2 mit Hindernis (ohne Bewuchs
+in der Vorprüfung keine Engstelle und kein Raum). `cavenet`: größtes zusammenhängendes Stück zu Fuß 73,5 % statt 67,5 %, `cavebench` unverändert.
