@@ -1281,4 +1281,6 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - **Blänken**: Kein Biom darf entscheiden, wo Wasser endet, sonst schneidet seine Grenze den Tümpel auf (D-G3); die Ufer bekommen Schilf oder Seggen.
 - **Gemessen** (600 × 600 km um den Start): 19 große Moore mit 459 km² und 475 mittlere mit 540 km², zusammen rund 1 % des dafür geeigneten Landes. Ohne Planetenkarte bitgleich; mit Karte ändern sich nur Chunks, die ein neues
   Moor berühren (näher als 6 km am Start nichts, `startFree`).
+- **Kosten**: Chunks im Moor entstehen langsamer als in Wald und Wiese (ein Thread, `quickbench`: Schilfmeer 38, Seggenried 87, Weidengebüsch 96, Startgebiet 25 ms je Spalte). Beim Gehen durchs Schilfmeer
+  (`--stream-test`) keine Lücken nahe am Spieler, höchstens 508 MB Bricks. Echte GPU noch nicht gemessen.
 - Werkzeuge: `docs/history/worldgen/tools/fensites.cpp` (Größen), `fenmap.cpp` (Karte, Anteile, breiteste Stelle je Biom), `watertight.cpp` (Wasser neben tieferem trockenem Boden), `quickbench.cpp`. Szene `scenes/fens.json`.
