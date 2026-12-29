@@ -1106,4 +1106,17 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Geprüft**: Ohne Sturm sind 97 000 Chunks an 16 Orten in vier Ebenen gleich wie in `main`. Alle Chunks, die ein Sturm ändert, stehen auf der Liste des Jobs (`stormview check`, vier Ebenen, 0 vergessen). Eine geladene Welt folgt Sturm, Welken, zweitem
   Sturm und Aufräumen und gleicht der frisch erzeugten; Bauten des Spielers bleiben (`stormfollow`, Nadel- und Eichenwald). Drei Spieljahre Wetter in der Startregion und an der Hurrikanküste (`stormdays`). Bilderserie im Spiel, Vulkan-Validierung ohne Meldungen (keine neuen Shader). Bei Böen von 54 m/s fallen im Spiel ohne Befehl im Umkreis von 150 m 52 Bäume, 61 verlieren einen Ast.
   Auf echter GPU offen.
-- **Offen**: Umstürzen vor den Augen mit Knacken und Krachen, Schneise eines Wirbelsturms (D-W43), Schäden an Hütten, Totholz als Fundort für Tiere und Werkstoffe.
+- **Offen**: Schneise eines Wirbelsturms (D-W43), Schäden an Hütten, Totholz als Fundort für Tiere und Werkstoffe.
+
+## D-W59 – Bäume stürzen vor den Augen um
+- **Anlass**: Nach D-W58 fallen Bäume nur dort, wo niemand hinsieht. Im schweren Sturm soll man es auch erleben.
+- **Welcher Baum?** Einer von denen, die der Sturm ohnehin geworfen hätte, die er aber wegen der Nähe des Spielers verschont hat (`StormBlow::spares`). `WorldGenerator::nextTreeFall` sucht ihn im Job: bis 110 m entfernt, bevorzugt im Blick, nie so, dass
+  seine Bahn näher als 6 m am Spieler vorbeiführt, nie auf Bauten. Seltener ist es nur ein Ast.
+- **Drei Zustände je Baum** (`StormBlow::loose`): verschont, im Fallen, gefallen. Beim Wechsel erzeugt `World::remake` die betroffenen Chunks neu: erst zeigt die Welt die Lücke mit Stumpf oder Grube, dann bewegt sich das Stück als Voxel-Instanzen (D-R3), am Ende
+  übernimmt die Welt den liegenden Baum. Das Stück kommt aus demselben Modell und endet genau in der Lage, die `Windthrow.cpp` zeichnet.
+- **Bewegung** (`engine/world/TreeFall.*`) ist eine reine Funktion der Zeit: Der Baum knarrt und neigt sich aus seiner Auslenkung im Wind (D-R18), dann kippt er wie ein Stab um den Fuß, vom Laub gebremst, und federt einmal nach. 20 m brauchen rund 7 s.
+  Ein gebrochener Stamm rutscht vom Stumpf, ein Ast fällt und dreht sich. Blätter und Splitter fliegen mit dem Wind.
+- **Platz für wechselnde Modelle** (`Renderer::reserveVoxelModels`, `setReservedModels`): 12 MB im Modellpuffer, neu gefüllt im normalen Bildablauf, ohne auf die GPU zu warten. Ein Baum besteht aus Blöcken bis 64³; zu große werden gröber geschnitten.
+- **Klänge** (`tree.creak|crack|roots|crash|limb|rustle`): Knarren, Brechen oder reißende Wurzeln, Aufschlag; sie kommen mit der Schallgeschwindigkeit an.
+- **Im Überleben** verletzt ein stürzender Stamm (bis 60 LP) oder Ast (bis 14 LP). Das Knarren warnt vorher. Steht jemand im Holz, wird der Baum erst fest, wenn er wieder heraus ist.
+- **Wie oft?** Einer nach dem anderen, je nach Sturm alle 14 bis 45 s; `weather.json` → `stormDamage.topple`, `stormdamage.topple` (0 = nie). Befehl `stormdamage topple [hold <s>]`, `stormdamage fall`; in Skripten nur damit.

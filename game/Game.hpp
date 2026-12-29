@@ -50,6 +50,7 @@
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
 #include "RiverDrift.hpp"
+#include "TreeFalls.hpp"
 #include "world/DuneMotion.hpp"
 #include "world/RiverFlow.hpp"
 #include "world/SandPlumes.hpp"
@@ -290,6 +291,13 @@ private:
     std::shared_ptr<const std::unordered_set<u64>> stormGuards() const;
     void updateStormDamage(float dt);
     void registerStormCommands();
+    TreeFalls treeFalls_; // before the eyes of the player (D-W59), TreeFallGame.cpp
+    void initTreeFalls();
+    void updateTreeFall(float dt);
+    void appendTreeFall(std::vector<VoxelInstance>& out) const;
+    void treeNoise(const char* event, const dvec3& at, float gain, float pitch);
+    void scatterChips(const dvec3& at, vec3 spread, int leaves, int splinters, float force);
+    bool inFallenWood(const TreeFall& tree, float t, const CharacterBody& body) const;
     void updateHurricane();
     void updateStormPush();
     void registerHurricaneCommands();

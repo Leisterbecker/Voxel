@@ -114,6 +114,7 @@ public:
     void sandMoved();
     // Dunes have wandered through here since the start: bodies may find themselves in sand (CharacterController).
     bool sandMoves() const { return sandMoves_; }
+    bool stormMoves() const { return stormMoves_; } // trees have fallen (D-W58)
     bool sandSettled() const; // every chunk shows the dunes and the water as they are
     // The rivers have risen or fallen (D-W51, WorldGenerator::setWaterStage): likewise.
     void waterMoved();

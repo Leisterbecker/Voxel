@@ -167,6 +167,13 @@ void TreeWind::update(float dt, float time, const std::function<vec3(dvec3)>& wi
     }
 }
 
+vec2 TreeWind::swayOf(dvec3 base) const {
+    if (!map_ || strength <= 0.0f) return vec2(0.0f);
+    for (size_t i = 0; i < states_.size(); ++i)
+        if (const dvec3 d = map_->trees[i].base - base; std::abs(d.x) < 1.0 && std::abs(d.z) < 1.0) return states_[i].standing ? states_[i].pos * strength : vec2(0.0f);
+    return vec2(0.0f);
+}
+
 float TreeWind::write(std::span<vec4> out, int buffer, i64 originY, float scale) {
     float top = -1e30f;
     if (!map_) return top;

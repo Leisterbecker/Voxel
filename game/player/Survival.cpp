@@ -61,6 +61,7 @@ const char* deathText(Harm h) {
     case Harm::Drowning: return "Du bist ertrunken.";
     case Harm::Fall: return "Du bist zu tief gestürzt.";
     case Harm::Avalanche: return "Eine Lawine hat dich begraben.";
+    case Harm::Tree: return "Ein stürzender Baum hat dich erschlagen.";
     case Harm::Lava: return "Du bist in der Lava verbrannt.";
     default: return "Du bist gestorben.";
     }
@@ -91,6 +92,7 @@ bool updateVitals(Vitals& v, const SurvivalRules& r, const VitalsInput& in, std:
         v.breath = std::min(r.breath, v.breath + r.breathBack * dt);
     }
     add(in.avalanche, Harm::Avalanche);
+    add(in.tree, Harm::Tree);
     if (in.inLava) add(r.lava * dt, Harm::Lava);
     if (in.impact > r.fallSafe) add((in.impact - r.fallSafe) * r.fallPerMs, Harm::Fall);
 

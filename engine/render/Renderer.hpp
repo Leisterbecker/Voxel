@@ -197,6 +197,11 @@ public:
     static constexpr int MAX_INSTANCE_MODELS = 1024; // must match shaders/instances.glsl
     static constexpr int MAX_MODEL_SIZE = 64; // voxels per axis
     u32 registerVoxelModel(const VoxelModel& model);
+    // Room for models that change during the game (D-W59), without waiting for the GPU: `slots` ids from the returned one on.
+    // setReservedModels fills them from the first; false: no room, or the last ones are still on their way (try again).
+    u32 reserveVoxelModels(u32 slots, size_t words);
+    bool setReservedModels(std::span<const PackedModel> models);
+    u32 reservedModels() const { return reservedFirst_; }
     // Instances drawn from the next frame on (kept until replaced). At most MAX_INSTANCES, nearest first.
     void setInstances(std::span<const VoxelInstance> instances) { instances_.assign(instances.begin(), instances.end()); }
     // Optional: called at the start of every frame with the frame time (s) to fill the instance list (demo/tests).
@@ -428,11 +433,16 @@ private:
     void selectLights(FrameUniforms& u, Frame& f);
     void prepareInstances(FrameUniforms& u, Frame& f);
     void uploadVoxelModels();
+    void recordReservedModels(VkCommandBuffer cmd);
     std::vector<VoxelInstance> instances_;
     std::vector<VoxelModelInfoGpu> modelInfos_;
     std::vector<ivec3> modelAnchors_;
     std::vector<u32> modelWords_;
-    Buffer modelBuffer_;
+    Buffer modelBuffer_, modelStaging_;
+    u32 reservedFirst_ = 0, reservedSlots_ = 0, reservedOffset_ = 0;
+    size_t reservedWords_ = 0, reservedUsed_ = 0;
+    bool reservedDirty_ = false;
+    u64 reservedFree_ = 0; // frame from which on the staging buffer may be written again
     bool modelsDirty_ = true;
     struct PrevInstance {
         dvec3 pos;

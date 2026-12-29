@@ -77,11 +77,23 @@ void Game::updateStormDamage(float dt) {
 
 void Game::registerStormCommands() {
     Console& c = *console_;
-    c.addCommand("stormdamage", "stormdamage [<staerke 0..1> [windrichtung] [alter 0..2] | clear]",
-                 "Sturmschaeden (D-W58): was hier liegt; mit Staerke sofort einen Sturm hinterlassen (0.1 = Gewittersturm, 1 = Hurrikan; Richtung in Grad, in die der Wind weht; Alter 1 = welk, 2 = kahl)",
+    c.addCommand("stormdamage", "stormdamage [<staerke 0..1> [windrichtung] [alter 0..2] | clear | topple [hold <s>] | fall]",
+                 "Sturmschaeden (D-W58): was hier liegt; mit Staerke sofort einen Sturm hinterlassen (0.1 = Gewittersturm, 1 = Hurrikan; Richtung in Grad, in die der Wind weht; Alter 1 = welk, 2 = kahl); topple wirft jetzt einen Baum in der Naehe um (D-W59), hold haelt ihn nach s Sekunden an, fall laesst ihn weiterfallen",
                  [this](const Console::Args& a) {
                      const auto guards = [this] { return stormGuards(); };
                      if (a.size() > 1 && a[1] == "clear") return stormWatch_.clear(), log::info("Sturmschaeden: weggeraeumt");
+                     if (a.size() > 1 && a[1] == "fall") return treeFalls_.hold.reset();
+                     if (a.size() > 1 && a[1] == "topple") {
+                         if (treeFalls_.busy() && a.size() > 3 && a[2] == "hold") { // the same one, further on
+                             treeFalls_.hold = std::stof(a[3]);
+                             return;
+                         }
+                         if (treeFalls_.busy()) return log::info("Baumsturz: einer faellt schon");
+                         if (!stormWatch_.state() || stormWatch_.state()->blows.empty()) stormWatch_.strike(0.6f, stormNow(), 0, voxelSize_, guards, true);
+                         treeFalls_.forced = true, treeFalls_.hold.reset();
+                         if (a.size() > 3 && a[2] == "hold") treeFalls_.hold = std::stof(a[3]);
+                         return;
+                     }
                      if (a.size() > 1) {
                          StormWatch::Now now = stormNow();
                          if (a.size() > 2) now.windDir = std::stof(a[2]);
@@ -100,6 +112,7 @@ void Game::registerStormCommands() {
                      for (size_t i = 0; i < std::min<size_t>(all.size(), 5); ++i)
                          log::info("  {} {} ({:.0f} m) bei {:.0f} {:.0f} {:.0f}, {:.0f} m entfernt", structures_->get(all[i].structure).id, all[i].kind, all[i].length, all[i].at.x * vs, all[i].at.y * vs, all[i].at.z * vs, glm::length(all[i].at - p) * vs);
                  });
+    c.bindFloat("stormdamage.topple", "Baeume stuerzen im Sturm sichtbar um: Haeufigkeit (0 = nie, D-W59)", treeFalls_.params.strength, 0.0f, 10.0f);
     c.bindFloat("stormdamage.strength", "Sturmschaeden: Staerke (0 = keine neuen, D-W58)", stormWatch_.params.strength, 0.0f, 2.0f);
 }
 

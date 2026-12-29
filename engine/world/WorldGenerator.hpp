@@ -28,6 +28,7 @@
 #include "world/Noise.hpp"
 #include "world/Planet.hpp"
 #include "world/Underwater.hpp"
+#include "world/TreeFall.hpp"
 #include "world/Windthrow.hpp"
 #include "world/Site.hpp"
 #include "world/Structures.hpp"
@@ -522,6 +523,17 @@ public:
         dvec3 top{0.0};    // where the far end lies
     };
     std::vector<StormWreck> stormWrecksNear(dvec3 center, double radiusVoxels) const; // tests, console
+    // A tree the newest storm spared because the player was near: to fall before their eyes (D-W59). Slow (tens of ms): from a job.
+    struct TreeFallAsk {
+        dvec3 player{0.0};          // voxels
+        vec2 view{0.0f, -1.0f};
+        double near = 60.0, far = 1000.0; // voxels: so far it stays away from the player; search radius
+        u64 seed = 0;
+        float foliage = 1.0f;       // 0..1 leaves on deciduous trees
+        size_t mostWords = 0, mostParts = 0; // room for its model; larger trees are cut coarser
+        std::shared_ptr<const std::unordered_set<u64>> guards; // as StormBlow::guards
+    };
+    std::shared_ptr<TreeFall> nextTreeFall(const StormDamage& s, const TreeFallAsk& ask) const;
     float seaNow() const { return seaLevel_ + seaRise_ / voxelSize_; } // voxels
     WaterStage waterStageAt(double x, double z) const;
     // Current of rivers and brooks (D-W52): m/s towards x/z at a place (voxels) with the water as high as it stands now. Says
@@ -1967,6 +1979,8 @@ private:
     void stormWrack(const StormDamage& s, i64 tx, i64 tz, std::vector<Windfall>& out) const;
     std::shared_ptr<const StormColumn> stormColumn(const Column& col, int level, i64 x0, i64 z0) const;
     void stampWindfall(MaterialId* ws, int level, i64vec3 originL, const Windfall& f) const;
+    MaterialId windfallVoxel(const Windfall& f, const VoxelModel& m, vec3 q, float step, bool whole) const;
+    std::shared_ptr<TreeFall> cutTreeFall(const Windfall& f, const TreeFallAsk& ask) const;
     void digRootPit(MaterialId* ws, int level, i64vec3 origin, const Column& col, const Windfall& f) const;
     mutable std::mutex stormMutex_, stormTileMutex_;
     std::shared_ptr<const StormDamage> storm_;

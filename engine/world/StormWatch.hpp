@@ -42,7 +42,9 @@ public:
     using Guards = std::function<std::shared_ptr<const std::unordered_set<u64>>()>;
     bool update(float dt, const Now& now, float voxelSize, const Guards& guards);
     // One blow by hand: `force` 0..1; age 0..2 as in StormBlow; spares nobody.
-    void strike(float force, const Now& now, int age, float voxelSize, const Guards& guards);
+    void strike(float force, const Now& now, int age, float voxelSize, const Guards& guards, bool sparing = false);
+    // A tree the newest blow spared falls after all (D-W59). False: its storm is forgotten.
+    bool loosen(u32 storm, const i64vec3& tree, StormBlow::Phase phase);
     void clear(); // the forest as if there had never been a storm
 
     std::shared_ptr<const StormDamage> state() const { return state_; }

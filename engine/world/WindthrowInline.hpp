@@ -14,6 +14,7 @@ struct WorldGenerator::Windfall {
     Placement tree;
     int age = 0;
     u32 storm = 0;
+    bool falling = false;          // still in the air (D-W59): the piece is drawn as a moving model
     float tear = 0.0f;             // Snapped: height where the trunk broke
     vec4 limb{0.0f};               // Torn: middle of the limb that came down and half its length
     vec3 out{1.0f, 0.0f, 0.0f};    // Torn: from the trunk to its tip

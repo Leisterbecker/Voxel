@@ -82,11 +82,23 @@ bool StormWatch::update(float dt, const Now& now, float vs, const Guards& guards
     return changed;
 }
 
-void StormWatch::strike(float force, const Now& now, int age, float vs, const Guards& guards) {
+void StormWatch::strike(float force, const Now& now, int age, float vs, const Guards& guards, bool sparing) {
     ++storm_, peak_ = 0.0f;
-    blow(std::clamp(force, 0.0f, 1.0f), now, vs, guards, false);
+    blow(std::clamp(force, 0.0f, 1.0f), now, vs, guards, sparing);
     blows_.back().age = std::clamp(age, 0, 2), gale_ = now.hours, fixed_ = age > 0;
     publish();
+}
+
+bool StormWatch::loosen(u32 storm, const i64vec3& tree, StormBlow::Phase phase) {
+    StormBlow* b = nullptr;
+    for (StormBlow& k : blows_)
+        if (k.storm == storm && (!b || b->looseAt(tree) == StormBlow::Spared)) b = &k; // where it is noted already, else the newest
+    if (!b) return false;
+    auto loose = b->loose ? std::make_shared<std::unordered_map<u64, StormBlow::Phase>>(*b->loose) : std::make_shared<std::unordered_map<u64, StormBlow::Phase>>();
+    (*loose)[StormBlow::looseKey(tree)] = phase;
+    b->loose = std::move(loose);
+    publish();
+    return true;
 }
 
 void StormWatch::clear() {

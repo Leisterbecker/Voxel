@@ -6,6 +6,7 @@
 #include "core/Log.hpp"
 #include "core/Paths.hpp"
 
+#include <utility>
 #include <imgui.h>
 
 #include <algorithm>
@@ -253,6 +254,7 @@ void Game::updateSurvival(float dt) {
     v.lastVy = body.velocity.y * vs;
     in.avalanche = std::min(survival_.avalanche * avalancheGrip_ * dt, std::max(survival_.avalancheMost - carriedHarm_, 0.0f)); // D-W50
     carriedHarm_ += in.avalanche;
+    in.tree = std::exchange(treeFalls_.pending, 0.0f); // D-W59
     if (avalancheGrip_ > 0.05f) in.impact = 0.0f; // tumbling down in the snow, not falling
     std::string warn;
     const bool died = player::updateVitals(v, survival_, in, warn);
