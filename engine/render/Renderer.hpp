@@ -241,7 +241,7 @@ public:
     float leafLight = 1.0f; // light through foliage (D-R36), 0 = leaves are opaque
     // Glow around very bright spots (D-R37, shaders/bloom.comp): strength (0 = off), the light from which on a pixel glows
     // (1 = about white paper in the sun), share of the light each wider ring gets compared with the next narrower one.
-    float bloom = 0.12f, bloomThreshold = 1.6f, bloomSpread = 0.85f;
+    float bloom = 0.4f, bloomThreshold = 1.3f, bloomSpread = 0.8f;
     bool leafFall = true; // deciduous leaves thin out outside their foliage window (D-R12)
     bool phenologyPhase = false; // deciduous materials take their phase from the phenology per altitude (D-R13)
     // Leaf litter under deciduous crowns (D-R15, shaders/litter.glsl): strength (0 = off), size of a leaf (m), depth
