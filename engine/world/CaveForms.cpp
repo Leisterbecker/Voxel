@@ -828,8 +828,8 @@ bool WorldGenerator::buildLink(dvec3 a, dvec3 b, bool up, vec2 width, vec2 radiu
     g.lo = glm::min(a, b) - dvec3(side, 45.0, side);
     g.hi = glm::max(a, b) + dvec3(side, 35.0 + 5.0 * g.w, side);
     if (!up) shapeGallery(g, static_cast<float>(flat)); // D-H37
-    for (const CaveForm* f : forms) // no brook across a river or lava
-        if (g.stream && f->stream && glm::all(glm::lessThan(f->lo, g.hi)) && glm::all(glm::greaterThan(f->hi, g.lo))) g.stream = false;
+    for (const CaveForm* f : forms) // no brook across a river or lava, none into the hall of a wonder
+        if (g.stream && (f->stream || f->wonder) && glm::all(glm::lessThan(f->lo, g.hi)) && glm::all(glm::greaterThan(f->hi, g.lo))) g.stream = false;
     return true;
 }
 
