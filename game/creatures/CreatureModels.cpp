@@ -2552,7 +2552,11 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
     // Warm reefs (D-C49): "parrot" (parrotfish: big scales, beak), "tang" (palette surgeonfish: tall disc, blue with a black
     // band, yellow tail), "barracuda" (long, silver with dark bars, jutting jaw).
     const bool parrot = form == "parrot", tang = form == "tang", barracuda = form == "barracuda";
-    const bool forked = deep || herring || mackerel || mullet || tuna || barracuda;
+    // Tropical fresh and brackish water (D-C58): "cichlid" (tilapia: deep, dark bars, long spiny dorsal), "piranha" (tall disc,
+    // red throat, jutting toothed jaw), "catfish" (redtail catfish: broad flat head, long barbels, red tail), "archer" (archerfish:
+    // straight back, big eyes, upturned mouth, black blotches on silver).
+    const bool cichlid = form == "cichlid", piranha = form == "piranha", catfish = form == "catfish", archer = form == "archer";
+    const bool forked = deep || herring || mackerel || mullet || tuna || barracuda || piranha;
     const float L = a.value("length", 0.22f); // m, grown
     const float deepK = deep ? rng.range(0.95f, 1.08f) : 1.0f;
     Palette& pal = d.m.palette;
@@ -2594,6 +2598,10 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
                    : parrot  ? vec3(0.1f, 0.17f, 0.4f) * L
                    : tang    ? vec3(0.06f, 0.24f, 0.34f) * L
                    : barracuda ? vec3(0.05f, 0.07f, 0.45f) * L
+                   : cichlid ? vec3(0.09f, 0.19f, 0.4f) * L
+                   : piranha ? vec3(0.085f, 0.25f, 0.36f) * L
+                   : catfish ? vec3(0.11f, 0.095f, 0.43f) * L
+                   : archer  ? vec3(0.075f, 0.18f, 0.4f) * L
                              : vec3(0.085f, 0.15f, 0.4f) * L; // half widths
     auto bodyCol = [&](vec3 p) -> u16 {
         const float y = p.y / R.y;
@@ -2676,6 +2684,36 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
             if (y > -0.05f && std::fmod(p.z / L * 11.0f - y * 0.8f + 40.0f, 1.0f) < 0.28f && p.z > -R.z * 0.5f) return spot;
             return flank;
         }
+        if (cichlid && !young) {
+            // Tilapia: grey-olive, 7-9 faint dark bars down the flanks, pale throat.
+            if (y < -0.5f) return belly;
+            if (y > -0.4f && std::fmod(p.z / L * 10.0f + 40.0f, 1.0f) < (juv ? 0.4f : 0.3f) && p.z > -R.z * 0.6f) return spot;
+            return y > 0.4f ? back : flank;
+        }
+        if (piranha && !young) {
+            // Red-bellied piranha: dark grey back, silver flanks glittering with small spots, red throat and belly.
+            if (y > 0.45f) return back;
+            if (y < -0.25f && p.z < R.z * 0.35f) return red;
+            if (y < -0.5f) return belly;
+            if (valueNoise3(p / L * 70.0f, fs) > 0.66f) return net;
+            return flank;
+        }
+        if (catfish) {
+            // Redtail catfish: dark grey above with fine dark spots, a broad white band low on the flanks, grey belly.
+            if (y < -0.15f && y > -0.6f && p.z > -R.z * 0.7f) return net;
+            if (y <= -0.6f) return belly;
+            if (!young && valueNoise3(p / L * 45.0f, fs) > 0.67f) return spot;
+            return y > 0.3f ? back : flank;
+        }
+        if (archer && !young) {
+            // Archerfish: silver-white, 4-6 black wedges hanging from the back, olive back.
+            if (y > 0.7f) return back;
+            if (y < -0.5f) return belly;
+            const float u = p.z / L * 7.5f + 20.0f, f = u - std::floor(u);
+            const int k = static_cast<int>(std::floor(u)) % 2;
+            if (k == 0 && y > 0.1f - 0.45f * std::abs(f - 0.5f) * 2.0f && f > 0.2f && f < 0.8f && p.z > -R.z * 0.55f) return spot;
+            return flank;
+        }
         if (herring && !young && y > 0.35f) return back;
         if ((herring || mackerel) && y < -0.35f) return belly;
         if (trout && !young) {
@@ -2718,12 +2756,30 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
             b.ellipsoid(hc + vec3(0, -R.y * 0.35f, -R.z * 0.3f), vec3(R.x * 0.5f, R.y * 0.22f, R.z * 0.13f), solid(belly));
         if (cod) // a single barbel under the chin
             b.capsule(hc + vec3(0, -R.y * 0.55f, -R.z * 0.22f), hc + vec3(0, -R.y * 0.85f, -R.z * 0.18f), 0.008f * L, 0.005f * L, solid(net));
-        if (wrasse) // thick lips
+        if (piranha) { // the heavy lower jaw juts forward, a row of white teeth
+            b.ellipsoid(hc + vec3(0, -R.y * 0.28f, -R.z * 0.3f), vec3(R.x * 0.6f, R.y * 0.2f, R.z * 0.14f), solid(red));
+            for (int k = -2; k <= 2; ++k) b.sphere(hc + vec3(R.x * 0.14f * k, -R.y * 0.12f, -R.z * 0.42f + 0.004f * L * k * k), 0.008f * L, solid(lips), false);
+        }
+        if (catfish) { // broad, flat head; three pairs of long barbels
+            b.ellipsoid(hc + vec3(0, -R.y * 0.1f, -R.z * 0.12f), vec3(R.x * 1.25f, R.y * 0.62f, R.z * 0.42f), bodyCol);
+            for (int side = -1; side <= 1; side += 2) {
+                const vec3 m0 = hc + vec3(R.x * 0.9f * side, -R.y * 0.05f, -R.z * 0.42f);
+                b.capsule(m0, m0 + vec3(R.x * 2.2f * side, -R.y * 0.2f, R.z * 0.55f), 0.007f * L, 0.003f * L, solid(spot));
+                for (int k = 0; k < 2; ++k) {
+                    const vec3 c0 = hc + vec3(R.x * (0.25f + 0.25f * k) * side, -R.y * 0.55f, -R.z * 0.36f);
+                    b.capsule(c0, c0 + vec3(R.x * 0.5f * side, -R.y * 0.6f, R.z * 0.3f), 0.005f * L, 0.003f * L, solid(belly));
+                }
+            }
+        }
+        if (archer) // the mouth points up: a jutting lower jaw at the top of the snout
+            b.ellipsoid(hc + vec3(0, R.y * 0.15f, -R.z * 0.36f), vec3(R.x * 0.4f, R.y * 0.16f, R.z * 0.12f), solid(belly));
+        if (wrasse || cichlid) // thick lips
             b.ellipsoid(hc + vec3(0, -R.y * 0.12f, -R.z * 0.36f), vec3(R.x * 0.5f, R.y * 0.25f, R.z * 0.07f), solid(lips));
         for (int side = -1; side <= 1; side += 2) {
-            const vec3 ec = hc + vec3(R.x * 0.72f * side, R.y * 0.12f, -R.z * 0.12f);
-            b.sphere(ec, 0.045f * L, solid(iris), false);
-            b.sphere(ec + vec3(0.012f * L * side, 0, -0.008f * L), 0.024f * L, solid(pupil), false);
+            const float er = archer ? 0.05f : catfish ? 0.022f : 0.045f;
+            const vec3 ec = hc + vec3(R.x * (catfish ? 1.05f : 0.72f) * side, R.y * (archer ? 0.32f : catfish ? 0.2f : 0.12f), -R.z * 0.12f);
+            b.sphere(ec, er * L, solid(iris), false);
+            b.sphere(ec + vec3(0.012f * L * side, 0, -0.008f * L), er * 0.53f * L, solid(pupil), false);
             // Pectoral and pelvic fins, angled back.
             b.ellipsoid(vec3(R.x * 0.8f * side, -R.y * 0.45f, -R.z * 0.4f), vec3(0.01f * L, 0.02f * L, 0.07f * L), solid(fin), true, rotZ(0.6f * side));
             b.ellipsoid(vec3(R.x * 0.35f * side, -R.y * 0.85f, R.z * 0.08f), vec3(0.008f * L, 0.03f * L, 0.06f * L), solid(fin), true, rotZ(0.4f * side));
@@ -2765,7 +2821,18 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
                 b.ellipsoid(vec3(0, R.y * 1.1f, R.z * (-0.45f + 0.42f * k)), vec3(0.007f * L, R.y * (0.62f - 0.1f * k), 0.08f * L), solid(fin), true, rotX(-0.3f));
             for (int k = 0; k < 2; ++k)
                 b.ellipsoid(vec3(0, -R.y * 0.85f, R.z * (0.05f + 0.42f * k)), vec3(0.007f * L, R.y * 0.3f, 0.08f * L), solid(fin), true, rotX(0.3f));
-        } else if (wrasse) { // one long dorsal fin, spiny in front, and a long anal fin
+        } else if (catfish) { // small tall dorsal fin, adipose fin, long low anal fin
+            b.ellipsoid(vec3(0, R.y * 1.05f, -R.z * 0.3f), vec3(0.008f * L, R.y * 0.55f, 0.06f * L), solid(fin), true, rotX(-0.3f));
+            b.ellipsoid(vec3(0, R.y * 0.85f, R.z * 0.45f), vec3(0.008f * L, R.y * 0.3f, 0.09f * L), solid(back));
+            b.ellipsoid(vec3(0, -R.y * 0.85f, R.z * 0.45f), vec3(0.008f * L, R.y * 0.3f, 0.12f * L), solid(fin), true, rotX(0.2f));
+        } else if (archer) { // dorsal fin set far back above the long anal fin, both spiny
+            b.ellipsoid(vec3(0, R.y * 0.95f, R.z * 0.4f), vec3(0.007f * L, R.y * 0.4f, 0.1f * L), solid(spot), true, rotX(-0.3f));
+            b.ellipsoid(vec3(0, -R.y * 0.85f, R.z * 0.3f), vec3(0.007f * L, R.y * 0.4f, 0.15f * L), solid(fin), true, rotX(0.25f));
+        } else if (piranha) { // dorsal fin, adipose fin, a long dark anal fin
+            b.ellipsoid(vec3(0, R.y * 1.0f, R.z * 0.05f), vec3(0.007f * L, R.y * 0.35f, 0.08f * L), solid(fin), true, rotX(-0.35f));
+            b.ellipsoid(vec3(0, R.y * 0.6f, R.z * 0.72f), vec3(0.006f * L, 0.025f * L, 0.03f * L), solid(back));
+            b.ellipsoid(vec3(0, -R.y * 0.8f, R.z * 0.4f), vec3(0.007f * L, R.y * 0.25f, 0.14f * L), solid(spot), true, rotX(0.25f));
+        } else if (wrasse || cichlid) { // one long dorsal fin, spiny in front, and a long anal fin
             b.fill(vec3(-0.008f * L, R.y * 0.6f, -R.z * 0.5f), vec3(0.008f * L, R.y * 1.35f, R.z * 0.8f), [&](vec3 p) -> u16 {
                 if (std::abs(p.x) > 0.005f * L + 0.4f * sp.modelVoxel) return 0;
                 const float u = (p.z / R.z + 0.5f) / 1.3f; // 0 front .. 1 rear
@@ -2809,7 +2876,7 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
                   [&](vec3 p) { return tang ? fin : p.y > R.y * 0.12f ? back : flank; }); // tang: the yellow tail starts at the stalk
         t.fill(vec3(-0.012f * L, -tailH, TL * 0.35f), vec3(0.012f * L, tailH, TL), [&](vec3 p) -> u16 {
             const float u = (p.z - TL * 0.35f) / (TL * 0.65f), ay = std::abs(p.y) / L;
-            const float halfH = 0.03f + u * (deep ? 0.12f : tuna ? 0.2f : 0.1f);
+            const float halfH = catfish ? 0.02f + u * 0.06f : 0.03f + u * (deep ? 0.12f : tuna ? 0.2f : piranha ? 0.15f : 0.1f);
             if (std::abs(p.x) > 0.006f * L + 0.4f * sp.modelVoxel || ay > halfH) return 0;
             if (tuna) { // crescent: two long thin lobes swept back
                 const float lobe = 0.035f + u * 0.2f;
@@ -2819,13 +2886,15 @@ void buildFish(Draft& d, const SpeciesDef& sp, Rng& rng, bool male, Age age, u64
             if (forked && u > (mackerel ? 0.4f : 0.45f) && ay < (u - (mackerel ? 0.4f : 0.45f)) * (mackerel ? 0.24f : 0.2f)) return 0; // forked: a V cut into the rear edge
             if (cod && u > 0.85f && ay < 0.02f) return 0; // nearly square, a hint of a notch
             if (pollack && u > 0.8f && ay < (u - 0.8f) * 0.25f) return 0; // slightly notched
-            if (wrasse && u > 0.6f && ay > halfH * (1.0f - 1.6f * (u - 0.6f) * (u - 0.6f) * 6.0f)) return 0; // rounded
+            if ((wrasse || cichlid || archer) && u > 0.6f && ay > halfH * (1.0f - 1.6f * (u - 0.6f) * (u - 0.6f) * 6.0f)) return 0; // rounded
+            if (catfish && u > 0.2f) return red; // redtail catfish: the bright red tail
+            if (piranha && u > 0.85f) return spot; // a dark rim
             if (tang && u > 0.75f && ay > halfH * (0.6f + (u - 0.75f) * 1.6f)) return 0; // shallow crescent
             return u < 0.2f && !tang ? (p.y > 0.0f ? back : flank) : fin;
         });
         d.add("tail", t.build(), 0, vec3(0, 0, R.z * 0.92f) * s);
     }
-    d.m.label = wrasse || tuna || parrot || tang || barracuda ? (male ? "Maennchen" : "Weibchen") : male ? "Milchner" : "Rogner";
+    d.m.label = wrasse || tuna || parrot || tang || barracuda || cichlid || piranha || catfish || archer ? (male ? "Maennchen" : "Weibchen") : male ? "Milchner" : "Rogner";
 }
 
 // ---------------------------------------------------------------------------------------------------------------

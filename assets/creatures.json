@@ -1114,6 +1114,168 @@
     },
 
     {
+      "id": "nile_tilapia", "label": "Buntbarsch (Tilapia)",
+      "//": "Tropischer Suesswasserfisch (D-C58): kleine Gruppen am Ufer warmer Seen, Teiche und langsamer Fluesse; Jungfische bleiben bei der Mutter (Maulbrueter).",
+      "body": "fish", "locomotion": "fish",
+      "modelVoxel": 0.007,
+      "collider": { "width": 0.08, "height": 0.08 },
+      "speeds": { "swim": 0.3, "turn": 6.0 },
+      "school": { "size": [3, 8], "fry": 3.0, "radius": 1.0, "depth": [0.3, 1.5] },
+      "habitat": { "tempMean": [20, 34], "pond": true, "river": true, "lake": true, "waterDistance": 3, "spawnSites": [1, 2], "siteChance": 0.45 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 20,
+      "senses": { "alert": 7, "flee": 3.5, "hearing": 1.0, "nightVision": 0.5, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.2, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Brut", "scale": 0.12, "chance": 0.35, "count": [1, 1] },
+                "juvenile": { "label": "Jungfisch", "scale": 0.4, "chance": 0.3, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": {
+        "//": "Nil-Tilapia: hochrueckig, grauoliv mit dunklen Querbinden, lange stachlige Rueckenflosse, Flossenraender roetlich",
+        "form": "cichlid", "length": 0.35, "scale": [0.8, 1.2],
+        "back": ["#4a5246", "#525a48", "#444c44"], "flank": ["#8a9488", "#949c8c", "#828c84"], "belly": "#d8dcd0",
+        "fins": ["#7a5a4a", "#8a5c48", "#6a5a50"], "eye": "#c8a84a", "spots": "#4a5448", "lips": "#8a8a7e", "fry": "#9aa094"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [10, 30], "gait": "swim", "radius": 10,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [10, 30], "gait": "swim", "radius": 5,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.3], [0.2, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.8, "duration": [30, 90],
+          "considerations": [["daylight", [[0, 1], [0.1, 0.6], [0.25, 0.1]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "swim", "distance": 6,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "red_bellied_piranha", "label": "Piranha",
+      "//": "Roter Saegesalmler (D-C58): Schwaerme in warmen Fluessen und Seen, scheu, frisst Fisch und Aas; tags aktiv.",
+      "body": "fish", "locomotion": "fish",
+      "modelVoxel": 0.005,
+      "collider": { "width": 0.07, "height": 0.09 },
+      "speeds": { "swim": 0.45, "turn": 7.0 },
+      "school": { "size": [8, 20], "fry": 2.5, "radius": 1.3, "depth": [0.4, 2.5] },
+      "habitat": { "tempMean": [22, 34], "pond": false, "river": true, "lake": true, "waterDistance": 3, "spawnSites": [1, 2], "siteChance": 0.35 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 30,
+      "senses": { "alert": 6, "flee": 3.0, "hearing": 1.0, "nightVision": 0.6, "groupAlarm": 0.9, "heardAlarm": 0.0, "habituate": 25 },
+      "needs": { "hungerPerMinute": 0.2, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Brut", "scale": 0.12, "chance": 0.25, "count": [1, 1] },
+                "juvenile": { "label": "Jungfisch", "scale": 0.4, "chance": 0.35, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": {
+        "//": "Roter Piranha: hohe Scheibe, Ruecken dunkelgrau, Flanken silbern glitzernd, Kehle und Bauch rot, vorspringender Unterkiefer mit Zaehnen",
+        "form": "piranha", "length": 0.28, "scale": [0.85, 1.15],
+        "back": ["#3e4448", "#464a4c", "#383e44"], "flank": ["#9aa0a4", "#a4a8aa", "#8e969c"], "belly": "#c8ccc8",
+        "fins": ["#4a4a4c", "#545052"], "eye": "#b8402a", "spots": "#222426", "redSpots": ["#b8301e", "#c43a22", "#a82e1e"],
+        "net": "#d8dce0", "lips": "#f0ece0", "fry": "#a0a4a4"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [10, 30], "gait": "swim", "radius": 10,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [10, 30], "gait": "swim", "radius": 5,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.3], [0.2, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.8, "duration": [30, 90],
+          "considerations": [["daylight", [[0, 1], [0.1, 0.6], [0.25, 0.1]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "swim", "distance": 6,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "redtail_catfish", "label": "Raubwels",
+      "//": "Rotflossen-Antennenwels (D-C58): grosser Bodenfisch tiefer, warmer Fluesse; ruht tags am Grund, jagt nachts; Jungtiere im flachen Wasser.",
+      "body": "fish", "locomotion": "fish",
+      "modelVoxel": 0.025,
+      "collider": { "width": 0.25, "height": 0.2 },
+      "speeds": { "swim": 0.35, "turn": 3.0 },
+      "school": { "size": [1, 1], "fry": 12.0, "radius": 0.5, "depth": [0.8, 4.0], "minDepth": 1.2 },
+      "habitat": { "tempMean": [22, 34], "pond": false, "river": true, "lake": true, "waterDistance": 4, "spawnSites": [1, 1], "siteChance": 0.25 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 25,
+      "senses": { "alert": 6, "flee": 3.0, "hearing": 1.2, "nightVision": 1.0, "groupAlarm": 0.0, "heardAlarm": 0.0, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.2, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Jungwels", "scale": 0.15, "chance": 0.2, "count": [1, 1] },
+                "juvenile": { "label": "Halbstarker", "scale": 0.4, "chance": 0.3, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": {
+        "//": "Rotflossen-Antennenwels: breiter flacher Kopf, drei Paar lange Barteln, dunkelgrau gesprenkelt, weisses Band an der Flanke, roter Schwanz",
+        "form": "catfish", "length": 1.3, "scale": [0.8, 1.2],
+        "back": ["#3a3c40", "#424448", "#36383a"], "flank": ["#4a4c50", "#52545a"], "belly": "#8a8c8e",
+        "fins": ["#3a3a3e", "#444448"], "eye": "#8a7a4a", "spots": "#1e1e22", "redSpots": ["#c0381e", "#cc4424", "#b03020"],
+        "net": "#e8e6e0", "fry": "#5a5c60"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "hold", "type": "rest", "weight": 1.0, "duration": [40, 120],
+          "considerations": [["daylight", [[0, 0.2], [0.2, 1]]], ["fatigue", [[0, 0.6], [1, 1]]]] },
+        { "id": "hunt", "type": "forage", "weight": 1.0, "duration": [15, 40], "gait": "swim", "radius": 8,
+          "considerations": [["hunger", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.15, 0.4], [0.3, 0.05]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.5, "duration": [10, 25], "gait": "swim", "radius": 12,
+          "considerations": [["daylight", [[0, 1], [0.2, 0.1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [4, 10], "gait": "swim", "distance": 6,
+          "considerations": [["threat", [[0, 0], [0.7, 0.1], [0.9, 1]]]] }
+      ]
+    },
+
+    {
+      "id": "banded_archerfish", "label": "Schuetzenfisch",
+      "//": "Schuetzenfisch (D-C58): kleine Gruppen dicht unter der Oberflaeche im Brackwasser der Mangroven; schiesst mit Wasserstrahlen Insekten von den Wurzeln.",
+      "body": "fish", "locomotion": "fish",
+      "modelVoxel": 0.005,
+      "collider": { "width": 0.06, "height": 0.06 },
+      "speeds": { "swim": 0.35, "turn": 6.5 },
+      "school": { "size": [3, 7], "fry": 3.0, "radius": 1.0, "depth": [0.1, 0.5], "minDepth": 0.4 },
+      "habitat": { "sea": true, "seaTemp": [22, 34], "biomes": { "mangrove": 1.0, "nipa_swamp": 1.0, "mangrove_hall": 1.0, "mangrove_flat": 1.0 }, "waterDistance": 20, "spawnSites": [1, 2], "siteChance": 0.6 },
+      "density": 0,
+      "group": [1, 1],
+      "homeRadius": 20,
+      "senses": { "alert": 7, "flee": 3.5, "hearing": 1.0, "nightVision": 0.4, "groupAlarm": 0.8, "heardAlarm": 0.0, "habituate": 30 },
+      "needs": { "hungerPerMinute": 0.2, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.5 },
+        { "id": "female", "label": "Weibchen", "share": 0.5 }
+      ],
+      "ages": { "baby": { "label": "Brut", "scale": 0.15, "chance": 0.3, "count": [1, 1] },
+                "juvenile": { "label": "Jungfisch", "scale": 0.45, "chance": 0.3, "count": [1, 1] } },
+      "variants": 4,
+      "appearance": {
+        "//": "Gebaenderter Schuetzenfisch: gerader Ruecken, grosse Augen, nach oben weisendes Maul, silberweiss mit schwarzen Keilen vom Ruecken",
+        "form": "archer", "length": 0.2, "scale": [0.85, 1.15],
+        "back": ["#6a6e4a", "#727650", "#646a48"], "flank": ["#d8dcd4", "#e0e2da", "#ccd2cc"], "belly": "#f0f0ea",
+        "fins": ["#c8c49a", "#bcb890"], "eye": "#d8c070", "spots": "#18181a", "fry": "#b8bcb4"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "cruise", "type": "wander", "weight": 1.0, "duration": [10, 30], "gait": "swim", "radius": 10,
+          "considerations": [["random", [[0, 0.6], [1, 1]]]] },
+        { "id": "feed", "type": "forage", "weight": 1.0, "duration": [10, 30], "gait": "swim", "radius": 5,
+          "considerations": [["hunger", [[0, 0.2], [1, 1]]], ["daylight", [[0, 0.3], [0.2, 1]]]] },
+        { "id": "rest", "type": "rest", "weight": 0.8, "duration": [30, 90],
+          "considerations": [["daylight", [[0, 1], [0.1, 0.6], [0.25, 0.1]]], ["fatigue", [[0, 0.5], [1, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [3, 7], "gait": "swim", "distance": 6,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.85, 1]]]] }
+      ]
+    },
+
+    {
       "id": "common_pipistrelle", "label": "Zwergfledermaus",
       "//": "Nachtschwaermer (D-C26): kleine Gruppen jagen ab der Daemmerung an Waldraendern, ueber Wasser und im Dorf; Winterschlaf November bis Maerz (presence).",
       "body": "bat", "locomotion": "swarm",
