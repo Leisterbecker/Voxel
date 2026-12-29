@@ -220,6 +220,9 @@
     {"name": "wuestenkastell", "pos": [-126485.0, 538.9, 654160.0], "look": [135.0, -24.0], "hour": 9.0, "note": "Kastell am Grenzwall in der Wüste (D-G55)"},
     {"name": "versunkene_stadt", "pos": [49311.1, 62.0, -43464.0], "look": [140.0, -26.0], "hour": 10.0, "note": "Versunkene Hafenstadt mit Stadtmauer, 66 km nordöstlich an der Küste (D-G56)"},
     {"name": "klippenbrandung", "pos": [25995.0, 6.0, -10036.0], "look": [240.0, 0.0], "hour": 11.0, "note": "Brandung prallt an eine Basaltklippe, 28 km nordöstlich; am besten mit weather.windSpeed 14 (D-G57)"},
-    {"name": "versunkene_gasse", "pos": [49441.3, -2.4, -43319.5], "look": [120.0, 2.0], "hour": 10.0, "note": "Straße der versunkenen Stadt, unter Wasser (D-G56)"}
+    {"name": "versunkene_gasse", "pos": [49441.3, -2.4, -43319.5], "look": [120.0, 2.0], "hour": 10.0, "note": "Straße der versunkenen Stadt, unter Wasser (D-G56)"},
+    {"name": "schilfmeer", "pos": [-9959.0, 379.6, -10929.0], "look": [40.0, -8.0], "hour": 10.0, "note": "Schilfmeer im großen Niedermoor, 15 km nordwestlich vom Start (D-G58)"},
+    {"name": "grosses_moor", "pos": [-10459.0, 419.9, -10929.0], "look": [300.0, -14.0], "hour": 10.0, "note": "Großes Niedermoor von oben: Blänken, Sandinseln (D-G58)"},
+    {"name": "seggenried", "pos": [-12509.0, 375.0, -11319.0], "look": [120.0, -8.0], "hour": 10.0, "note": "Großseggenried mit Weiderich und Mädesüß (D-G58)"}
   ]
 }
