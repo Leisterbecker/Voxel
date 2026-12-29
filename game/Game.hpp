@@ -34,6 +34,7 @@
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
 #include "world/Hurricane.hpp"
+#include "world/StormWatch.hpp"
 #include "world/Tide.hpp"
 #include "world/BodyClimate.hpp"
 #include "world/AfterRain.hpp"
@@ -49,6 +50,7 @@
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
 #include "RiverDrift.hpp"
+#include "TreeFalls.hpp"
 #include "world/DuneMotion.hpp"
 #include "world/RiverFlow.hpp"
 #include "world/SandPlumes.hpp"
@@ -280,6 +282,22 @@ private:
     float tideAt(double hoursAhead) const; // m, where the player is
     void updateTide(float hours);
     void registerTideCommands();
+    // Storm damage (D-W58), StormGame.cpp
+    StormWatch stormWatch_;
+    std::shared_ptr<const StormDamage> stormComing_; // the generator takes it over once the job has found the chunks
+    std::future<std::array<std::vector<i64vec3>, WorldGenerator::STORM_LEVELS>> stormPending_;
+    dvec2 stormAt_{0.0}; // the player when that job started (voxels)
+    StormWatch::Now stormNow();
+    std::shared_ptr<const std::unordered_set<u64>> stormGuards() const;
+    void updateStormDamage(float dt);
+    void registerStormCommands();
+    TreeFalls treeFalls_; // before the eyes of the player (D-W59), TreeFallGame.cpp
+    void initTreeFalls();
+    void updateTreeFall(float dt);
+    void appendTreeFall(std::vector<VoxelInstance>& out) const;
+    void treeNoise(const char* event, const dvec3& at, float gain, float pitch);
+    void scatterChips(const dvec3& at, vec3 spread, int leaves, int splinters, float force);
+    bool inFallenWood(const TreeFall& tree, float t, const CharacterBody& body) const;
     void updateHurricane();
     void updateStormPush();
     void registerHurricaneCommands();

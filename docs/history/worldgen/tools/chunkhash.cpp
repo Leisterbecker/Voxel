@@ -1,6 +1,7 @@
 // chunkhash : hash of generated chunks at fixed places on all levels. Same output = same world. Used with
 // planet.enabled = false to show that changes to the planet world leave the old world untouched (run it from a folder
-// with its own assets/, once per source tree).
+// with its own assets/, once per source tree). chunkhash [sand shift in m]; with PREP=1 in the environment all hydrology
+// tiles are built beforehand, side by side and the far ones first: when and where a tile is built must not matter (D-G60).
 #include "core/Paths.hpp"
 #include "world/Materials.hpp"
 #include "world/Structures.hpp"
@@ -9,13 +10,22 @@
 #include <cstdio>
 #include <future>
 #include <vector>
+#include <algorithm>
 using namespace vox;
 static nlohmann::json loadAsset(const std::string& n) { return nlohmann::json::parse(paths::readText(paths::asset(n)), nullptr, true, true); }
-int main() {
+int main(int argc, char** argv) {
     MaterialRegistry mats; mats.loadFromJson(loadAsset("materials.json"));
     StructureLibrary st; st.load(loadAsset("structures.json"), mats, 6, 0.1f);
     WorldGenerator gen(loadAsset("worldgen.json"), loadAsset("biomes.json"), loadAsset("caves.json"), loadAsset("underwater.json"), mats, st, 0.1f, 6);
-    const dvec2 places[] = {{0, 0}, {-531, -387}, {3000, 1200}, {-5200, 8100}, {12000, -9000}, {-20000, -3000}};
+    const dvec2 places[] = {{44000,418000},{-12509,-11319},{-9764,-10434},{14900,9000},{-356082,264192},{650,-315},{94000,496720}};
+    if (argc > 1) gen.setSandShift(float(atof(argv[1])));
+    std::vector<std::future<void>> pre;
+    if (getenv("PREP"))
+        for (const dvec2 p : places) {
+            auto tiles = gen.hydrology().unbuiltTiles(p.x * 10, p.y * 10, 12000.0);
+            std::reverse(tiles.begin(), tiles.end());
+            for (const auto& t : tiles) pre.push_back(std::async(std::launch::async, [&gen, t] { gen.hydrology().prepare(t); }));
+        }
     std::vector<std::future<u64>> jobs;
     for (const dvec2 p : places)
         for (int level = 0; level < 6; ++level)

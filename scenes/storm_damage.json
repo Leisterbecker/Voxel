@@ -1,0 +1,11 @@
+{
+ "//": "Sturmschaeden (D-W58): derselbe Wald vor und nach einem schweren Sturm (Wurzelteller, liegende Fichte), zwei Wochen spaeter kahl; ein Palmenstrand vor und nach dem Hurrikan. Befehl stormdamage <staerke> <windrichtung> <alter>.",
+ "shots": [
+  { "name": "sturm_1_vorher", "pos": [-188, 321.5, -275], "look": [95, -14], "hour": 16, "commands": ["weather clear", "set player.mode survival"] },
+  { "name": "sturm_2_wurzelteller", "pos": [-188, 321.5, -275], "look": [95, -14], "hour": 16.1, "commands": ["stormdamage 0.6 90", "waitframes 10"] },
+  { "name": "sturm_3_liegende_fichte", "pos": [-170, 321, -256], "look": [20, -9], "hour": 14, "commands": ["waitframes 10"] },
+  { "name": "sturm_4_zwei_wochen", "pos": [-170, 321, -256], "look": [20, -9], "hour": 14.1, "commands": ["stormdamage clear", "stormdamage 0.6 90 2", "waitframes 10"] },
+  { "name": "sturm_5_strand_vorher", "pos": [93916, 8, 496988], "look": [330, -14], "hour": 15, "commands": ["stormdamage clear", "waitframes 10"] },
+  { "name": "sturm_6_strand_danach", "pos": [93916, 8, 496988], "look": [330, -14], "hour": 15.1, "commands": ["stormdamage 1 45", "waitframes 10", "stormdamage"] }
+ ]
+}

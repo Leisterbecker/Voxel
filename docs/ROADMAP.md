@@ -49,7 +49,8 @@
 - [x] Temporale Akkumulation des Lichts: weiche Schatten, 1 Abprall indirektes Licht (D13)
 - [x] Augenanpassung (D14), Höhennebel mit Sonnenstreuung
 - [x] Anti-Aliasing: Jitter + TAA auf Farbe (D18)
-- [ ] Bloom, leichtes Nachschärfen nach TAA
+- [x] Bloom: Lichtschein um sehr helle Stellen (D-R37)
+- [ ] Leichtes Nachschärfen nach TAA
 - [x] Abendlicht: goldene Färbung bei tiefer Sonne, Himmelsfarben aus Rayleigh/Mie-Streuung (D-W2)
 - [x] Lichtdurchlässige Blätter: Kronen leuchten im Gegenlicht (D-R36); der dunkle Waldboden bleibt so, Wunsch des Nutzers
 - [x] Licht von emissiven Voxeln (Laternen, Kristalle, Lava): direkt abgetastet über eine Liste leuchtender Kästen,
@@ -127,11 +128,11 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Meereis: Zufrieren, Pfannkucheneis, Schollen im Frühjahr, begehbar (D-W45), in natürlichen Formen und Größen (D-W46), Eisbrocken statt fester Schollen (D-W47).
       Schneeverwehungen hinter Hindernissen, Windrippeln, blanke Kuppen (D-W48).
       Schnee auf Ästen, herabrutschende Schneewolken (D-W49).
-      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54). Sturmflut an den Küsten (D-W55). Ebbe und Flut mit dem Mond (D-W56). Sonnen- und Mondfinsternisse (D-W57).
+      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54). Sturmflut an den Küsten (D-W55). Ebbe und Flut mit dem Mond (D-W56). Sonnen- und Mondfinsternisse (D-W57). Sturmschäden: gestürzte Bäume, Äste, Treibholz (D-W58). Bäume stürzen im Sturm sichtbar um (D-W59).
 - [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
-Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
+Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX.
 
 ### Welt & Inhalte
 - [x] Kronen nach Referenz: Laubballen aus kleinen Büscheln, drei Blatttöne, neue Arten Buche, Ahorn, alte Eiche (D23)
@@ -215,6 +216,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] Schatten/indirektes Licht wechseln an den springenden Boxgrenzen auf grobe Daten (evtl. sichtbar in 35–50 m)
 - [ ] Generator beschleunigen (Erstladen ~16 s mit 3 Threads)
    - [x] Pflanzenzellen merken: feinste Ebene etwa dreimal so schnell (D-G59)
+   - [x] Hydrologie-Kacheln parallel und voraus bauen: kein Stocken in neuen Gegenden (D-G60)
 - [ ] Brick-Kompression (Palette 4/8 bit) – Bedarf mit Standardeinstellungen ≈ 1,2 GB
 - [x] GPU-Zeiten pro Pass (F1, Log), `--features-off` zum Aufschlüsseln
 - [x] Traversierung beschleunigt, indirektes Licht in halber Auflösung (D-R1)
@@ -449,6 +451,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Einsiedelei mit Fenster in eine Kristallhalle, versteinerter Wald (D-H35)
 - [x] Eigene Klänge der Kammern: Ofen, klingende Kristalle, knarrende Steinstämme, Fälle, Eis (D-H36)
 - [x] Entstehung der Höhlen: Wasser, Riss, Einsturz oder Lava formen die Gänge, gemeinsame Etagen, Bach auf der untersten (D-H37)
+- [x] Rhythmus der Höhlen: Engstellen vor Hallen, Räume auf dem Weg, Ausblicke in Hallen, überall ein freier Durchgang (D-H38)
 - [ ] Portalschreine: Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
 - [ ] Leitern bauen, Kletteranimation
@@ -527,6 +530,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Lavafinger: Rücken hangabwärts im Vulkangrund (D-U33)
 - [x] Strömungsrinnen mit Schillbänken, Sandwellen und Strömungsrippeln auf dem Schelf; Rippeln ohne Spaltenrauschen (D-U34)
 - [x] Lavafinger nur vor junger Lava (D-U35)
+- [x] Strömungsrinnen vor Flussmündungen verstärkt (D-U36)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

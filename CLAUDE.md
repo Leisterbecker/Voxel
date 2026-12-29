@@ -57,6 +57,7 @@ engine/world     Chunk (32³, 4³ Bricks à 8³), Materials, VoxelModel/ModelBui
                  Klänge der Kammern: `chamberVoices` nennt Ort und verursachenden Voxel, `engine/audio/ChamberSounds.*` spielt sie, `sounds.json` → `chambers`, geprüft von `chambercheck` („sounds:“), D-H36;
                  Entstehung der Höhlen `CaveGenesis.*`, `caves.json` → `genesis`: Ursache je System (Wasser, Riss, Einsturz, Lava) bestimmt Gangform, Boden und Wände, Gänge laufen auf Etagen, unten der Bach; `area` (Radius > 0) begrenzt es auf ein Gebiet,
                  Gänge auswerten mit `gallerySpot`/`genesisProfile`, Werkzeug `docs/history/caves/tools/genesischeck.cpp`, D-H37, Testszene `scenes/cave_genesis.json` mit `scenes/headless_mines.json`;
+                 Rhythmus der Gänge `CaveRhythm.cpp`, `caves.json` → `rhythm`: Engstellen, Räume (`CaveForm::beats`), Ausblicke in Hallen (`Lookout`); Bewuchs meidet sie (`inNarrows`), Werkzeug `docs/history/caves/tools/rhythmcheck.cpp`, D-H38, Testszene `scenes/cave_rhythm.json`;
                  Portalschreine in Höhlen `CaveShrines.cpp`, `caves.json` → `shrines`, `caveShrinesNear`, `find cave_shrine`, Werkzeug `docs/history/caves/tools/shrinecheck.cpp`, D-H32, Testszene `scenes/cave_shrines.json` mit `scenes/headless_mines.json`), Catacombs (Katakomben unter den Kapellenruinen, `catacombs`, `catacombsNear`, D-H21,
                  Testszene `scenes/catacombs.json` mit `scenes/headless_mines.json`), SeaCaves (Höhlen des Meeres: hinter blauen Löchern, in Klippen, unter dem Meeresgrund, `seaCaves`,
                  `seaCavesNear`, `find sea_cave_…`, Werkzeug `docs/history/caves/tools/seacaves.cpp`, D-H23, Testszene `scenes/sea_caves.json` mit `scenes/headless_mines.json`; Schmugglerhöhle in Meeresgrotten `SeaHideout.cpp`, `seaCaves.hideout`, `find smuggler_cave`, D-H24, Testszene `scenes/smugglers.json`), Ores (Erzvorkommen: Gänge und Flöze, an Höhlen- und Felswänden mit eigener 3D-Form je Sorte, `ores`, `oresNear`, `find ore_coal|ore_copper|ore_tin|ore_iron|ore_lead|ore_sulfur|ore_silver|ore_gold|ore_tungsten|ore_obsidian|ore_mithril`, Werkzeug `docs/history/caves/tools/orefind.cpp`,
@@ -103,7 +104,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Befehle `health`/`wear`/`campfire`, D-P10)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
-                 raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
+                 raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, bloom, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
                  seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, surf.glsl, surfspray.glsl, nightsky.glsl,
                  sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl, riverflow.glsl, farstorm.glsl, hurricane.glsl, eyewall.glsl
@@ -131,6 +132,7 @@ assets/          JSON-Daten (siehe README)
 * **Wasser** (D27): `Hydrology` rechnet pro 2-km-Kachel Erosion, Abfluss, Seen und Flüsse auf einem 8-m-Raster;
   jede Spalte hat einen eigenen Wasserspiegel (`Column::water`). Sonderbiome `shore`/`wetland` kommen aus der Hydrologie.
   `--map … --pos x,0,z` loggt Boden- und Wasserhöhe an der Position.
+  Eine Kachel kostet rund 1 s; `World::prepareGround(ort)` baut sie parallel und voraus (D-G60). Vor Fragen des Haupt-Threads nach einem fernen Ort aufrufen.
   Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
   einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
   diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.
@@ -362,6 +364,8 @@ assets/          JSON-Daten (siehe README)
   Phänologie, Farbe aus der Herbstfarbe der Krone; nur mit Phänologie, `renderer.leafLitter.*`.
 * Licht durch Blätter (D-R36): Laub (`MAT_FOLIAGE`) lässt Lichtstrahlen zufällig durch (`leafLetsThrough`, Farbe danach in `gLeafTint`) und leuchtet im Gegenlicht (`sunOnFace`); nur wo `gLeafLight`
   gesetzt ist, weil es rauscht und die Licht-History braucht. `renderer.leafLight 0` = aus, Szene `scenes/leaflight.json`. Neue Strahlaufrufe in `trace.glsl` vermeiden, sie stecken in jedem Shader mehrfach.
+* Lichtschein (D-R37, `shaders/bloom.comp`, letzter Pass, auf dem fertigen Bild nach dem TAA): alles, was heller als `renderer.bloom.threshold` ins Bild kommt, strahlt aus; neue helle Dinge
+  brauchen nichts weiter. Kein eigenes HDR-Bild, `unAces` kehrt die Tonkurve um – wer `aces()` ändert, ändert sie mit. `renderer.bloom.strength 0` = aus, Szene `scenes/bloom.json`.
 * Höhlenlicht (D-R16): Unter Tage steigt die Grenze der Augenanpassung mit dem Bildanteil, den mehr als die Laterne
   beleuchtet (`E.litShare` aus `exposure.comp`, `renderer.autoExposure.litShare`/`darkMax`); leuchtende Flüssigkeiten (Lava) sind
   optisch fest (`opticalFlags`). `stats` zeigt die Werte, `fill x y z r material` setzt Testlicht.
@@ -532,6 +536,11 @@ assets/          JSON-Daten (siehe README)
 * Finsternisse (D-W57, `NightSkyParams::moon|eclipseAt`, `Sky::eclipse`, `nightsky.glsl` → `corona`, `eclipseDusk`, `atmosphere.json` → `nightSky.eclipses`): fester Kalender, etwa eine totale Sonnen- und Mondfinsternis je Spieljahr. `A.sunIlluminance` ist
   dann schon abgedunkelt, `A.eclipse` trägt freien Anteil, Totalität, Erdschatten. Wer Tageslicht für Augen oder Tiere braucht, nimmt `SkyLight::day * seen`. `eclipse` listet die nächsten, `eclipse solar|lunar [stunden] [hold] | end` zeigt eine;
   im Kalender prüfen: `renderer.phenology 2`, `weather day 26`, `time 12.5`. Szene `scenes/eclipse.json`.
+* Sturmschäden (D-W58, `engine/world/Windthrow.*`, `StormWatch.*`, `game/StormGame.cpp`, `worldgen.json` → `windthrow`, `weather.json` → `stormDamage`): `WorldGenerator::setStorm` trägt die Schläge der letzten Stürme, daraus folgt je Baum, ob er
+  liegt, gebrochen ist oder einen Ast verlor (Ebenen 0–3); `World::remake` erzeugt die Chunks aus `stormChanges` neu. Wer Bäume je Spalte liest (`collectPlants`), bekommt sie ohne Sturm; `stormWrecksNear` listet die Schäden. In Skripten nur mit
+  `stormdamage [<staerke> [windrichtung] [alter] | clear]`. Prüfung `docs/history/weather/tools/stormview.cpp` (`check`: 0 MISSED), `stormdays.cpp`, Szene `scenes/storm_damage.json`.
+* Bäume stürzen sichtbar um (D-W59, `engine/world/TreeFall.*`, `WorldGenerator::nextTreeFall`, `game/TreeFalls.hpp`, `TreeFallGame.cpp`, `weather.json` → `stormDamage.topple`): im schweren Sturm fällt ab und zu ein verschonter Baum in der Nähe als Voxel-Instanz,
+  `StormBlow::loose` merkt „im Fallen“ und „gefallen“. Wechselnde Modelle: `Renderer::setReservedModels`. `stormdamage topple [hold <s>]`, `stormdamage fall`, `stormdamage.topple` (0 = nie). Prüfung `docs/history/weather/tools/treefall.cpp`, Szene `scenes/tree_fall.json`.
 
 ### ECS
 

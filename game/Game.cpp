@@ -206,6 +206,12 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);
     renderer_.lightBounce = rs.value("lightBounce", renderer_.lightBounce);
     renderer_.leafLight = std::clamp(rs.value("leafLight", renderer_.leafLight), 0.0f, 2.0f);
+    if (rs.contains("bloom")) {
+        const auto& b = rs["bloom"];
+        renderer_.bloom = std::clamp(b.value("strength", renderer_.bloom), 0.0f, 2.0f);
+        renderer_.bloomThreshold = std::clamp(b.value("threshold", renderer_.bloomThreshold), 0.0f, 7.0f);
+        renderer_.bloomSpread = std::clamp(b.value("spread", renderer_.bloomSpread), 0.1f, 1.5f);
+    }
     renderer_.leafFall = rs.value("leafFall", renderer_.leafFall);
     if (const auto ll = rs.find("leafLitter"); ll != rs.end() && ll->is_object()) {
         renderer_.leafLitter = ll->value("strength", renderer_.leafLitter);
@@ -286,6 +292,10 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("hurricanes")) hurricanes_.params.load(wj.at("hurricanes")); // D-W54
         if (wj.contains("tides")) tides_.params.load(wj.at("tides")); // D-W56
+        if (wj.contains("stormDamage")) {
+            stormWatch_.params.load(wj.at("stormDamage")); // D-W58
+            if (const auto& s = wj.at("stormDamage"); s.contains("topple")) treeFalls_.params.load(s.at("topple"));
+        }
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
@@ -369,6 +379,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         setCamera(b->camera);
         if (b->hour && !options.hour) hour_ = *b->hour;
     }
+    world_->prepareGround(tr.position);
     if (options.showMap) map_->setFullscreen(true, tr.position);
     initAudio();
     log::info("Spawn at ({:.1f}, {:.1f}, {:.1f}) m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
@@ -418,6 +429,7 @@ void Game::teleport(dvec3 voxelPos, double liftMeters) {
     auto& body = registry_.get<CharacterBody>(player_);
     auto& pc = registry_.get<PlayerControl>(player_);
     tr.position = voxelPos + dvec3(0, liftMeters / voxelSize_, 0);
+    world_->prepareGround(tr.position); // before anything asks for the ground there
     log::info("Teleport to {:.1f}, {:.1f}, {:.1f} m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
               tr.position.z * voxelSize_);
     body.position = tr.position;
@@ -1432,6 +1444,8 @@ int Game::run() {
         updateDunes(dt);
         updateTide(timeRuns_ ? dt / 60.0f * timeSpeed_ : 0.0f);
         updateWaterStage();
+        updateStormDamage(dt); // D-W58
+        updateTreeFall(dt);    // D-W59
         updateRiver(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);
@@ -1491,6 +1505,7 @@ int Game::run() {
         creatureInstances_.clear();
         if (creatures_ && creatures_->rendererBound()) creatures_->renderInstances(registry_, eye, 60.0, creatureInstances_);
         riverDrift_.append(creatureInstances_, voxelSize_); // D-W52
+        appendTreeFall(creatureInstances_); // D-W59
         appendPlayerInstances(creatureInstances_); // body, held items, props (D-P1–D-P3)
         renderer_.setInstances(creatureInstances_); // creatures + player body (an instance provider, e.g. the demo, wins)
         phase.emplace(PH_RENDER);

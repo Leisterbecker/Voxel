@@ -37,16 +37,31 @@ float slotHalf(const CaveForm& c, float r) { return c.stream ? std::max(9.0f, 0.
 // The cleft swings to the outside of its bends as it cuts down.
 float slotMid(const CaveForm& c, float at, float y, float r) { return 0.45f * r * std::min(1.0f, cut(c, at)) * std::sin(at * 0.055f + 6.0f * c.k[0] + y * 0.06f); }
 
+// Narrow places (D-H38): distance into the gap that is left there, large everywhere else.
+float narrows(const CaveForm& c, float at, float side, float y) {
+    float d = 1e6f;
+    for (int i = 0; i < c.beatCount; ++i) {
+        const CaveBeat& b = c.beats[static_cast<size_t>(i)];
+        if (b.size >= 0.0f || std::abs(at - b.at) > b.half + 26.0f) continue;
+        const float open = std::max(std::abs(at - b.at) - b.half, 0.0f), wide = 0.09f * open * open; // both sides flare like worn rock
+        const float half = -b.size + wide + 0.5f * valueNoise3(vec3(at * 0.12f, y * 0.1f, side > 0.0f ? 3.0f : 0.0f), c.seed + 41);
+        const float roof = 28.0f + 1.4f * wide + 2.0f * valueNoise3(vec3(at * 0.1f, 0.0f, 5.0f), c.seed + 42);
+        d = std::min({d, half + 0.12f * std::max(9.0f - std::abs(y - 12.0f), 0.0f) - std::abs(side), roof - y - 0.35f * std::abs(side)});
+    }
+    return d;
+}
+
 GenesisProfile water(const CaveForm& c, float at, float l, float side, float y, float r) {
     GenesisProfile f;
     r = std::max(r, 13.0f);
-    const float deep = cut(c, at) * r, middle = deep + 0.62f * r;
+    const float deep = cut(c, at) * std::min(r, 34.0f), middle = deep + 0.62f * r;
     const vec3 q(at, y, side);
     const float tube = r - len2(side, y - middle);
     const float half = slotHalf(c, r), slot = std::min(half - std::abs(side - slotMid(c, at, y, r)), middle - y);
     // Sand and gravel lie flat, a little higher towards the walls.
     const float floor = 0.5f * valueNoise3(q * vec3(0.06f, 0.0f, 0.06f), c.seed + 3) + 0.3f * std::max(std::abs(side) - 0.55f * r, 0.0f);
     f.air = std::min(std::max(tube, slot) + 0.7f * valueNoise3(q * 0.045f, c.seed), y - floor);
+    f.air = std::min(f.air, narrows(c, at, side - slotMid(c, at, 10.0f, r), y));
     f.solid = std::min({-y - 1.0f, y + 8.0f + 0.25f * r, r - std::abs(side)});
     const Brook b = genesisBrook(c, at, l, r);
     if (b.half > 0.0f) {
@@ -62,7 +77,7 @@ GenesisProfile water(const CaveForm& c, float at, float l, float side, float y, 
 GenesisProfile fracture(const CaveForm& c, float at, float side, float y, float r) {
     GenesisProfile f;
     const u64 s = c.seed;
-    const float height = std::max(r * (3.4f + 2.0f * along(at, 60.0f, s + 5)), 26.0f), lean = 0.3f * (c.k[3] - 0.5f);
+    const float height = std::clamp(r * (3.4f + 2.0f * along(at, 60.0f, s + 5)), 26.0f, 170.0f), lean = 0.3f * (c.k[3] - 0.5f);
     const float up = std::clamp(y / height, 0.0f, 1.0f), u = side - lean * y;
     // Plane faces that broke off in slabs: steps of a hand's breadth between them.
     const i64 pa = static_cast<i64>(std::floor(at / 23.0f + 0.4f * up)), py = static_cast<i64>(std::floor(y / 31.0f + 0.3f * unit(s, pa, 1)));
@@ -77,6 +92,7 @@ GenesisProfile fracture(const CaveForm& c, float at, float side, float y, float 
         const float tilt = unit(s, n, 14) - 0.5f, size = 5.0f + 5.0f * unit(s, n, 15);
         f.air = std::min(f.air, std::max(std::abs(x + tilt * h) - size, std::abs(h - tilt * x + 0.3f * u) - 0.6f * size));
     }
+    f.air = std::min(f.air, narrows(c, at, u, y));
     // Cracks of the second set cross it and end blind after some metres.
     const i64 j = static_cast<i64>(std::floor(at / 140.0f));
     for (i64 n = j - 1; n <= j + 1; ++n) {
@@ -123,7 +139,7 @@ GenesisProfile collapse(const CaveForm& c, float at, float side, float y, float 
         }
     const float beside = glm::smoothstep(0.25f, 0.8f, std::abs(side) / half);
     const float floor = 0.22f * std::max(dome, 0.0f) + block * (2.0f + 15.0f * beside) * (best < 5.2f ? 1.0f : 0.4f);
-    f.air = std::min({half - std::abs(side), y - floor, roof - y});
+    f.air = std::min({half - std::abs(side), y - floor, roof - y, narrows(c, at, side, y)});
     f.solid = std::min({-y - 1.0f, y + 8.0f + 0.25f * r, half - std::abs(side)});
     return f;
 }
@@ -135,7 +151,7 @@ GenesisProfile fire(const CaveForm& c, float at, float side, float y, float r) {
     const float bench = std::clamp((u - 0.6f * r) * 0.9f, 0.0f, 0.2f * r);
     const float lines = 0.9f * std::sin(0.9f * (y + 3.0f * along(at, 200.0f, c.seed + 4))) * glm::smoothstep(0.35f * r, 0.7f * r, u); // marks of the sinking lava
     const float ropes = 0.7f * std::sin(0.45f * at + 0.03f * side * side + 3.0f * along(at, 30.0f, c.seed + 5));
-    f.air = std::min(r - len2(u, 1.08f * h) + lines, y - bench - ropes);
+    f.air = std::min({r - len2(u, 1.08f * h) + lines, y - bench - ropes, narrows(c, at, side, y)});
     f.solid = std::min({-y - 1.0f, y + 8.0f + 0.25f * r, r - u});
     return f;
 }
@@ -156,13 +172,18 @@ Brook genesisBrook(const CaveForm& c, float at, float l, float r) {
 }
 
 GenesisProfile genesisProfile(const CaveForm& c, float at, float l, float side, float y, float r) {
+    GenesisProfile f;
+    float mid = 0.0f;
     switch (c.genesis) {
-    case K::Water: return water(c, at, l, side, y, r);
-    case K::Fracture: return fracture(c, at, side, y, r);
-    case K::Collapse: return collapse(c, at, side, y, r);
-    case K::Fire: return fire(c, at, side, y, r);
-    default: return {};
+    case K::Water: f = water(c, at, l, side, y, r), mid = slotMid(c, at, 10.0f, std::max(r, 13.0f)); break;
+    case K::Fracture: f = fracture(c, at, side, y, r), mid = 0.3f * (c.k[3] - 0.5f) * y; break; // it leans
+    case K::Collapse: return collapse(c, at, side, y, r); // wide and high as it is, over heaps of rubble
+    case K::Fire: f = fire(c, at, side, y, r); break;
+    default: return f;
     }
+    // A person fits through upright everywhere, also where the passage runs askew to the voxels (D-H38).
+    f.air = std::max(f.air, std::min({7.0f - std::abs(side - mid), y - 5.0f, 24.0f - y - 0.2f * std::abs(side - mid)}));
+    return f;
 }
 
 void WorldGenerator::loadCaveGenesis(const nlohmann::json& j) {
@@ -180,7 +201,7 @@ void WorldGenerator::loadCaveGenesis(const nlohmann::json& j) {
         if (it == underground_.end()) throw std::runtime_error("caves.json genesis: unknown underground biome " + name);
         g.weights[static_cast<size_t>(it - underground_.begin())] = readWeights(w, 0.0f, name);
     }
-    g.forms.assign(static_cast<size_t>(CaveForm::Type::ForgeHall) + 1, readWeights(nlohmann::json::object(), 1.0f, ""));
+    g.forms.assign(static_cast<size_t>(CaveForm::Type::Lookout) + 1, readWeights(nlohmann::json::object(), 1.0f, ""));
     for (const auto& [name, w] : j.at("forms").items()) g.forms[static_cast<size_t>(caveFormType(name))] = readWeights(w, 1.0f, name);
     const auto& m = j.at("materials");
     auto mat = [&](const char* key) { return mats_.id(m.at(key).get<std::string>()); };

@@ -276,7 +276,8 @@ vec3 mirrorLight(Hit g, vec3 p) {
 }
 
 // gLight.a: AO factor (>= 0) when the indirect sample is still to be added by the temporal pass, -1 when `light`
-// is complete (water bottoms, indirect light switched off), -2 likewise, for water whose mirror image farfield.comp adds.
+// is complete (water bottoms, indirect light switched off), -2 likewise, for water whose mirror image farfield.comp adds, -3 likewise,
+// for hands and tools right at the lantern: they get no glow (bloom.comp).
 void writeOutputs(vec4 pos, vec3 albedo, float fogDist, vec3 direct, vec3 light, float lightW) {
     imageStore(gPos[curBuf()], gPixel, pos);
     imageStore(gAlbedo, gPixel, vec4(albedo, fogDist));
@@ -362,7 +363,8 @@ void main() {
             if (debugView != 0u) albedo = vec3(0.0);
             // Position of this point in the previous frame, for the TAA reprojection of moving instances.
             vec3 prevPos = affinePoint(voxelInstances[ih.index].prevModelToWorld, ih.modelPos);
-            writeOutputs(vec4(prevPos, GPOS_INSTANCE), albedo, debugView != 0u ? -1.0 : ih.t, col, vec3(0.0));
+            writeOutputs(vec4(prevPos, GPOS_INSTANCE), albedo, debugView != 0u ? -1.0 : ih.t, col, vec3(0.0),
+                         ih.t * U.camPos.w < 1.5 && materials[ih.mat].params.x <= 0.0 ? -3.0 : -1.0);
             return;
         }
     }

@@ -173,6 +173,7 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
     if (caves.contains("wonders")) loadWonders(caves["wonders"]); // D-H17
     if (caves.contains("water")) loadCaveWater(caves["water"]); // D-H14
     if (caves.contains("genesis")) loadCaveGenesis(caves["genesis"]); // D-H37
+    if (caves.contains("rhythm")) loadCaveRhythm(caves["rhythm"]);    // D-H38
     if (caves.contains("places")) loadCavePlaces(caves["places"]); // D-H13
     if (caves.contains("shrines") && wonders_.cell > 0.0) loadCaveShrines(caves["shrines"]); // D-H32
     if (caves.contains("trails") && wonders_.cell > 0.0) loadCaveTrails(caves["trails"]); // D-H30

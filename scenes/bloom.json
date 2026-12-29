@@ -1,0 +1,15 @@
+{
+  "//": "Lichtschein um sehr helle Stellen (D-R37): Lava, Laterne, leuchtende Höhlen, Sonne, Sonnenuntergang am Meer, Schnee. Vergleich mit renderer.bloom.strength 0. --settings scenes/headless.json --scene scenes/bloom.json",
+  "size": [960, 540],
+  "shots": [
+    {"name": "lavafall", "pos": [-221.15, -100.3, 125.75], "look": [20, -2], "hour": 12},
+    {"name": "laterne", "pos": [-628, 350.9, -1368], "look": [170, 4], "hour": 23, "commands": ["weather clear"]},
+    {"name": "riesenkristall", "pos": [72.88, 192.8, -181.58], "look": [-135, -19], "hour": 12},
+    {"name": "riesenpilze", "pos": [-45.4, 155.5, -132.05], "look": [-90, -25], "hour": 12},
+    {"name": "laternengarten", "pos": [-24.95, 77.2, 75.05], "look": [-90, 0], "hour": 12},
+    {"name": "leuchtgarten", "pos": [27631.61, -66.86, -8467.5], "look": [13, -5.7], "hour": 12},
+    {"name": "gegenlicht", "pos": [-220, 323.1, -240], "look": [120, 35], "hour": 10, "commands": ["weather clear"]},
+    {"name": "meer_abend", "pos": [14900, 6, 9000], "look": [270, 2], "hour": 18.6, "commands": ["weather clear", "set weather.windSpeed 8"]},
+    {"name": "schnee", "pos": [-636, 350.9, -1360], "look": [20, 2], "hour": 11, "commands": ["weather clear", "set weather.snowDepth 0.3", "set weather.snowCover 1", "set weather.temperature -6"]}
+  ]
+}

@@ -1,5 +1,6 @@
 #include "world/WorldGenerator.hpp"
 #include "world/CavesInline.hpp"
+#include "world/WindthrowInline.hpp"
 
 #include "core/Hash.hpp"
 #include "core/Log.hpp"
@@ -738,6 +739,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     if (wg.contains("shrines")) loadPortalShrines(wg["shrines"]);
     if (wg.contains("borderWall")) loadBorderWall(wg["borderWall"]);
     if (wg.contains("sunkenTowns")) loadSunkenTowns(wg["sunkenTowns"]);
+    if (wg.contains("windthrow")) loadWindthrow(wg["windthrow"]);
     u64 poiSalt = 0; // places without a seed of their own count up (D-G55)
     if (wg.contains("pointsOfInterest"))
         for (const auto& p : wg["pointsOfInterest"]) {
@@ -3003,14 +3005,15 @@ WorldGenerator::PlantCell WorldGenerator::plantCell(int li, i64 cx, i64 cz) cons
     return cell;
 }
 
-void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const {
+template <class Sink>
+void WorldGenerator::collectPlants(const std::vector<const CaveEntrance*>& entrances, int level, i64 x0, i64 z0, i64 extent, int role, Sink&& sink) const {
     std::vector<Reserve> reservedHere; // villages and places around this column
     std::vector<Pad> pads;             // plants stand on the ground of the place, not on the terrain it replaced (D-G36)
     Segments paths;
     {
         double r = 0;
         for (const VegLayer& l : layers_)
-            if (level <= l.maxLevel) r = std::max(r, l.maxRadius);
+            if (role < 0 && level <= l.maxLevel) r = std::max(r, l.maxRadius);
         const double ax = static_cast<double>(x0) - r, az = static_cast<double>(z0) - r, bx = static_cast<double>(x0 + extent) + r, bz = static_cast<double>(z0 + extent) + r;
         reservesNear(ax, az, bx, bz, reservedHere);
         if (planet_) padsNear(ax, az, bx, bz, pads), poiPathsNear(ax, az, bx, bz, paths);
@@ -3033,8 +3036,8 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
     // Vegetation: one candidate per cell, chosen by the biome's densities.
     for (const int li : layerOrder) {
         const VegLayer& layer = layers_[li];
-        if (level > layer.maxLevel) continue;
-        const double r = layer.maxRadius + (layer.keepClear > 0.0 ? canopyReach + layer.keepClear : 0.0);
+        if (level > layer.maxLevel || (role >= 0 && layer.role != role)) continue;
+        const double r = role >= 0 ? layer.keepClear : layer.maxRadius + (layer.keepClear > 0.0 ? canopyReach + layer.keepClear : 0.0);
         const i64 cx0 = static_cast<i64>(std::floor((x0 - r) / layer.cellSize));
         const i64 cx1 = static_cast<i64>(std::floor((x0 + extent + r) / layer.cellSize));
         const i64 cz0 = static_cast<i64>(std::floor((z0 - r) / layer.cellSize));
@@ -3046,7 +3049,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 const double x = cell.x, z = cell.z;
                 const Structure& s = structures_.get(cell.structure);
                 bool blocked = false;
-                for (const CaveEntrance* e : col.entrances)
+                for (const CaveEntrance* e : entrances)
                     for (size_t ni = 0; ni < std::min<size_t>(2, e->nodes.size()) && !blocked; ++ni) {
                         const vec4& n = e->nodes[ni];
                         const double dx = e->origin.x + n.x - x, dz = e->origin.z + n.z - z;
@@ -3068,10 +3071,41 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
                 p.anchor = i64vec3(static_cast<i64>(x), ay, static_cast<i64>(z));
                 p.stage = cell.stage, p.afloat = cell.afloat, p.dry = cell.dry, p.moss = cell.moss;
                 p.hang = mossOn_ == AIR || ground == cell.ground ? cell.hang : hangStrength(cell.site, x, z, ground, s);
-                col.placements.push_back(p);
-                if (!s.companions.empty()) addCompanions(col, p, level, cell.site);
+                sink(p, cell, s);
             }
     }
+}
+
+// Trees rooted in a tile that a storm could throw, with how much each is exposed to it (D-W58).
+std::shared_ptr<const std::vector<WorldGenerator::StormPlant>> WorldGenerator::stormTrees(i64 tx, i64 tz) const {
+    const u64 key = StormBlow::guardKey(tx, tz);
+    {
+        std::lock_guard lock(stormTileMutex_);
+        if (const auto it = stormTrees_.find(key); it != stormTrees_.end()) return it->second;
+    }
+    const SandScope still(0.0f);
+    auto out = std::make_shared<std::vector<StormPlant>>();
+    const i64 x0 = tx * STORM_TILE, z0 = tz * STORM_TILE;
+    std::vector<const CaveEntrance*> entrances;
+    entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + STORM_TILE), static_cast<double>(z0 + STORM_TILE), entrances);
+    collectPlants(entrances, 0, x0, z0, STORM_TILE, 1, [&](const Placement& p, const PlantCell& cell, const Structure&) {
+        const float weak = windthrow_.timber[p.structure].empty() ? 0.0f : windthrow_.timber[p.structure][p.variant].weak;
+        if (weak <= 0.0f || cell.sandy || p.anchor.x < x0 || p.anchor.z < z0 || p.anchor.x >= x0 + STORM_TILE || p.anchor.z >= z0 + STORM_TILE) return;
+        // Crests catch the wind, hollows lie in the lee; wet, sandy and shallow ground gives no hold; old trees are heavy.
+        const SiteInfo& s = cell.site;
+        const float hold = 1.0f + 0.7f * smoothstep(0.6f, 0.95f, s.moisture) + 0.3f * s.sand + 0.5f * s.rock + 0.5f * s.peat;
+        out->push_back({p, weak * hold * (1.0f + 0.8f * std::clamp(s.position, -0.8f, 1.0f)) * (0.7f + 0.6f * s.age)});
+    });
+    std::lock_guard lock(stormTileMutex_);
+    if (stormTrees_.size() > 1500) stormTrees_.clear();
+    return stormTrees_.emplace(key, std::move(out)).first->second;
+}
+
+void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i64 extent) const {
+    collectPlants(col.entrances, level, x0, z0, extent, -1, [&](const Placement& p, const PlantCell& cell, const Structure& s) {
+        col.placements.push_back(p);
+        if (!s.companions.empty()) addCompanions(col, p, level, cell.site);
+    });
 
     if (!spotKinds_.empty()) collectSpotPieces(col, level, x0, z0, extent);
 
@@ -3135,7 +3169,7 @@ void WorldGenerator::collectPlacements(Column& col, int level, i64 x0, i64 z0, i
 // Chunk generation
 // ------------------------------------------------------------------------------------------
 
-void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const {
+void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p, const Windfall* cut) const {
     const Structure& s = structures_.get(p.structure);
     const auto& mips = s.variants[p.variant].mips;
     const VoxelModel& m = mips[std::min<size_t>(level, mips.size() - 1)];
@@ -3183,6 +3217,7 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
                 const int my = static_cast<int>(originL.y + y - anchorL.y) + a.y;
                 MaterialId mat = m.get(mxz.x, my, mxz.y);
                 if (mat == AIR || (p.dry && dunes_.withers[mat])) continue;
+                if (cut && !cut->stands(ivec3(mxz.x, my, mxz.y) - a, step, mats_, mat, windthrow_.wood)) continue; // D-W58
                 if (rock) mat = mat == stone_ ? rock->stones[0] : mat == stoneDark_ ? rock->stones[1] : mat == stoneLight_ ? rock->stones[2] : mat;
                 if (turf != AIR && mat == turfOf_) mat = turf;
                 MaterialId& dst = ws[voxelIndex(x, y, z)];
@@ -3225,7 +3260,7 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
                 if (0.7f * patch + 0.3f * grain < pr) dst = mossOn_;
             }
         }
-    if (level <= 1 && (p.hang[0] | p.hang[1] | p.hang[2]) != 0) stampHanging(ws, level, originL, p);
+    if (level <= 1 && !cut && (p.hang[0] | p.hang[1] | p.hang[2]) != 0) stampHanging(ws, level, originL, p);
 }
 
 std::array<u8, 3> WorldGenerator::hangStrength(const SiteInfo& s, double x, double z, float height, const Structure& host) const {
@@ -3326,7 +3361,9 @@ void WorldGenerator::addCompanions(Column& col, const Placement& host, int level
 WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
     std::shared_ptr<const Column> col;
     WaterState made;
+    const u32 stormVersion = level < STORM_LEVELS ? [this] { const auto s = storm(); return s ? s->version : 0u; }() : 0u; // before the chunk: at worst it is made once more
     Result r = makeChunk(level, cc, col, made);
+    r.storm = stormVersion;
     r.water = made;
     if (col && col->stage) { // D-W51: does it show the water, or ground a flood can reach?
         const float y0 = static_cast<float>(cc.y * (static_cast<i64>(CHUNK_SIZE) << level)), y1 = y0 + static_cast<float>(static_cast<i64>(CHUNK_SIZE) << level);
@@ -3413,6 +3450,13 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     made = now;
     std::array<u8, N * N> silted{};
     std::vector<const Placement*> placements;
+    // What the storms have thrown (D-W58).
+    const std::shared_ptr<const StormColumn> storms = level < STORM_LEVELS ? stormColumn(*col, level, origin.x, origin.z) : nullptr;
+    std::vector<const Windfall*> windfalls;
+    std::vector<std::pair<const Placement*, const Windfall*>> broken;
+    if (storms)
+        for (const Windfall* f : storms->near)
+            if (static_cast<float>(f->hi.y) >= yMin && static_cast<float>(f->lo.y) < yMax) windfalls.push_back(f);
     std::vector<std::unique_ptr<Placement>> floats; // lily pads and the like where the water carries them now
     for (const Placement& still : col->placements) {
         const Placement* at = &still;
@@ -3436,6 +3480,10 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
         const float py1 = py0 + static_cast<float>(m.size().y);
         if (py1 < yMin || py0 >= yMax) continue;
         if (!chasms_.sites().empty() && chasms_.rimDistance(static_cast<double>(p.anchor.x), static_cast<double>(p.anchor.z)) < 30.0f) continue; // over the edge
+        if (const Windfall* f = storms ? storms->of(p) : nullptr) {
+            if (f->kind != Windfall::Uprooted) broken.emplace_back(&p, f);
+            continue;
+        }
         placements.push_back(&p);
     }
 
@@ -3443,7 +3491,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     for (const CaveEntrance* e : col->entrances)
         if (e->hi.y >= yMin && e->lo.y < yMax) entranceHere = true;
     const float top = std::max({col->maxHeight, col->maxWater, stage > 0.0f || now.sea > 0.0f ? col->stageHigh : -1e30f, col->openSea ? seaLevel_ + now.sea / voxelSize_ : -1e30f}) + static_cast<float>(8 * step) + col->growth;
-    if (yMin >= top && placements.empty()) {
+    if (yMin >= top && placements.empty() && broken.empty() && windfalls.empty()) {
         // Where the ground dips below the chasm's rim, its path still needs rock to stand on (D-H11).
         const Chasms::Site* site = hole == Chasms::Fill::Wall ? chasms_.near(static_cast<double>(origin.x), static_cast<double>(origin.z), 4.0 * N * step) : nullptr;
         if (!site || yMin >= static_cast<float>(site->center.y)) return {nullptr, AIR};
@@ -3738,7 +3786,11 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     }
 
     if (col->growth > 0.0f && yMax > col->minHeight) growThickets(ws, level, origin, *col);
+    for (const Windfall* f : windfalls) digRootPit(ws, level, origin, *col, *f); // D-W58
     for (const Placement* p : placements) stamp(ws, level, originL, *p);
+    for (const auto& [p, f] : broken) stamp(ws, level, originL, *p, f);
+    for (const Windfall* f : windfalls)
+        if (!f->falling) stampWindfall(ws, level, originL, *f);
     if (entranceHere) carveEntrances(ws, *col, level, origin);
     if (minePoi_ >= 0 && level <= caveMaxLevel_) drawMines(ws, level, origin, *col);
     if (catacombPoi_ >= 0 && level <= caveMaxLevel_) drawCatacombs(ws, level, origin);
@@ -3961,7 +4013,7 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
         const i64 cz1 = static_cast<i64>(std::floor((center.z + radius) / d.cellSize));
         for (i64 cz = cz0; cz <= cz1; ++cz)
             for (i64 cx = cx0; cx <= cx1; ++cx) {
-                if (d.shrine && !poiReaches(static_cast<int>(t), cx, cz, center.x - radius, center.z - radius, center.x + radius, center.z + radius)) continue;
+                if (!poiReaches(static_cast<int>(t), cx, cz, center.x - radius, center.z - radius, center.x + radius, center.z + radius)) continue;
                 const Poi& p = poi(static_cast<int>(t), cx, cz);
                 if (!p.valid) continue;
                 if (glm::length(dvec2(p.center.x - center.x, p.center.z - center.z)) > radius) continue;
@@ -4132,6 +4184,7 @@ WorldGenerator::SwayField WorldGenerator::swayField(i64vec2 min, int size, doubl
     for (i64 cz = columnOf(min.y - margin); cz <= columnOf(max.y + margin); ++cz)
         for (i64 cx = columnOf(min.x - margin); cx <= columnOf(max.x + margin); ++cx) {
             const auto col = column(LEVEL, cx, cz);
+            const auto storms = stormColumn(*col, LEVEL, cx * WIDTH, cz * WIDTH);
             for (int z = cellsFrom(cz, min.y); z < cellsFrom(cz + 1, min.y); ++z)
                 for (int x = cellsFrom(cx, min.x); x < cellsFrom(cx + 1, min.x); ++x) {
                     const auto local = [&](int i, i64 lo, i64 c) {
@@ -4142,6 +4195,7 @@ WorldGenerator::SwayField WorldGenerator::swayField(i64vec2 min, int size, doubl
             for (const Placement& p : col->placements) {
                 // Placements reach over several columns: the one that holds the anchor reports them.
                 if (columnOf(p.anchor.x) != cx || columnOf(p.anchor.z) != cz) continue;
+                if (const Windfall* f = storms ? storms->of(p) : nullptr; f && f->kind != Windfall::Torn) continue; // D-W58
                 const Structure& s = structures_.get(p.structure);
                 const VoxelModel& m = s.variants[p.variant].mips[0];
                 const ivec3 sz = m.size(), an = m.anchor();

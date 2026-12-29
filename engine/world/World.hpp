@@ -71,6 +71,9 @@ public:
     ~World();
 
     void update(dvec3 camera); // camera in level-0 voxel coordinates
+    // Starts the hydrology tiles a camera there will need, side by side (D-G60). update() does it; call it before asking the
+    // generator about a far place, which else builds them one after the other on the calling thread.
+    void prepareGround(dvec3 camera);
 
     struct LevelView {
         i64vec3 gridMin{0}; // min chunk coord of the committed grid (in this level's chunk units)
@@ -111,9 +114,12 @@ public:
     void sandMoved();
     // Dunes have wandered through here since the start: bodies may find themselves in sand (CharacterController).
     bool sandMoves() const { return sandMoves_; }
+    bool stormMoves() const { return stormMoves_; } // trees have fallen (D-W58)
     bool sandSettled() const; // every chunk shows the dunes and the water as they are
     // The rivers have risen or fallen (D-W51, WorldGenerator::setWaterStage): likewise.
     void waterMoved();
+    // A storm has thrown trees (D-W58, WorldGenerator::setStorm): these chunks of a level show it again.
+    void remake(int level, const std::vector<i64vec3>& keys, u32 storm);
     // Sphere edit in level-0 voxels. `material == AIR` digs, anything else builds.
     void editSphere(dvec3 center, float radius, MaterialId material);
 
@@ -176,6 +182,8 @@ public:
         float sandShift = 0.0f, sandGap = -1.0f; // as in Entry
         WaterState water;
         bool waterMoves = false, seaMoves = false;
+        u32 storm = 0;
+        bool known = false; // `base` and what follows are set
     };
     using ModifiedChunks = std::unordered_map<i64vec3, Modified, I64Vec3Hash>;
     const ModifiedChunks& modifiedChunks() const { return modified_; }
@@ -195,6 +203,7 @@ private:
         float sandShift = 0.0f, sandGap = -1.0f; // see WorldGenerator::Result
         WaterState water; // D-W51, likewise
         bool waterMoves = false, seaMoves = false;
+        u32 storm = 0, stormNeeded = 0; // version of the storm damage it shows, and the oldest that is right here (D-W58)
     };
     // Chunk to generate, nearest first (D-T11). Entries can go stale (box moved, chunk evicted): checked on pop.
     struct Queued {
@@ -230,7 +239,7 @@ private:
     void refreshEntry(int level, const i64vec3& key, Entry& e);
     bool behindSand(int level, const Entry& e) const;
     bool behindWater(int level, i64 y, const Entry& e) const; // y: of its key
-    bool behind(int level, const i64vec3& key, const Entry& e) const { return behindSand(level, e) || behindWater(level, key.y, e); }
+    bool behind(int level, const i64vec3& key, const Entry& e) const { return behindSand(level, e) || behindWater(level, key.y, e) || e.storm < e.stormNeeded; }
     void queueStale(int level, dvec3 camera);
     void keepEdits(const i64vec3& key, Entry& e, std::shared_ptr<Chunk> fresh, MaterialId uniform);
     void applyModifications(int level, const i64vec3& key, Entry& e);
@@ -250,7 +259,11 @@ private:
     std::vector<Completed> completed_;
     size_t gpuChunks_ = 0;
     dvec3 camera_{0.0};
-    bool sandMoves_ = false, waterMoves_ = false;
+    dvec2 preparedAt_{1e300}; // where prepareGround looked last
+    std::mutex groundMutex_;  // the two below
+    std::vector<std::pair<i64, i64>> groundQueued_; // tiles whose job has not begun
+    dvec3 groundWanted_{0.0}; // x, z: middle, y: half size of the square whose tiles are still of use; < 0 = none, the world ends
+    bool sandMoves_ = false, waterMoves_ = false, stormMoves_ = false;
     u64 chunksGenerated_ = 0;
     size_t lastCompleted_ = 0; // chunks finished in the last update (sizes the submit budget)
     std::shared_ptr<std::atomic<int>> inFlight_ = std::make_shared<std::atomic<int>>(0);

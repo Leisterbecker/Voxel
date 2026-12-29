@@ -46,6 +46,7 @@ void Game::registerCommands() {
                 teleport(dvec3(coord(a[1], m.x), coord(a[2], m.y), coord(a[3], m.z)) / vs, 0.0);
             } else if (a.size() == 3) {
                 const dvec2 p(coord(a[1], m.x) / vs, coord(a[2], m.z) / vs);
+                world_->prepareGround(dvec3(p.x, 0.0, p.y));
                 const auto s = generator_->surfaceAt(p.x, p.y);
                 teleport(dvec3(p.x, std::max(s.height, generator_->seaLevelVoxels()), p.y));
             } else if (a.size() == 2 && a[1] == "spawn") {
@@ -56,6 +57,7 @@ void Game::registerCommands() {
                     if (lower(p.name).find(q) != std::string::npos || lower(p.kind) == q) {
                         // Next to the place, not inside its well or tower.
                         const dvec2 xz(p.position.x, p.position.z + 6.0 / vs);
+                        world_->prepareGround(p.position);
                         const auto s = generator_->surfaceAt(xz.x, xz.y);
                         teleport(dvec3(xz.x, std::max(s.height, generator_->seaLevelVoxels()), xz.y));
                         log::info("Teleport zu {} ({})", p.name, p.kind);
@@ -319,6 +321,7 @@ void Game::registerCommands() {
     registerBodyCommands();
     registerHurricaneCommands();
     registerTideCommands();
+    registerStormCommands();
     registerAvalancheCommands();
     registerRiverCommands();
     c.addCommand("tornado", "tornado [entfernung_m [richtung_grad]] [hold] | end", "Wirbelsturm, ueber Wasser eine Wasserhose (D-W43): Zahlen setzen einen, hold haelt ihn dort fest",
@@ -724,6 +727,9 @@ void Game::registerCommands() {
     c.bindFloat("renderer.season", "Jahreszeit der Farben (0 Mittwinter, 0.25 Fruehling, 0.5 Sommer, 0.75 Herbst; -1 = Kalender)",
                 seasonOverride_, -1.0f, 1.0f);
     c.bindFloat("renderer.leafLight", "Licht durch Blaetter (0 = aus, D-R36)", renderer_.leafLight, 0.0f, 2.0f);
+    c.bindFloat("renderer.bloom.strength", "Lichtschein um sehr helle Stellen (0 = aus, D-R37)", renderer_.bloom, 0.0f, 2.0f);
+    c.bindFloat("renderer.bloom.threshold", "Lichtschein: Helligkeit, ab der eine Stelle strahlt", renderer_.bloomThreshold, 0.0f, 7.0f);
+    c.bindFloat("renderer.bloom.spread", "Lichtschein: Anteil der weiten Ringe", renderer_.bloomSpread, 0.1f, 1.5f);
     c.bindBool("renderer.leafFall", "Laubfall: Laubbaeume verlieren ausserhalb ihrer Belaubungszeit die Blaetter",
                renderer_.leafFall);
     c.bindFloat("renderer.leafLitter.strength", "Laub am Boden unter Laubbaeumen (0 = aus; nur mit renderer.phenology)",

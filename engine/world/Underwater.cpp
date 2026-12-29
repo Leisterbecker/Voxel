@@ -170,6 +170,18 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 alt = m.contains("alt") ? mats_.id(m["alt"].get<std::string>()) : top;
                 mix = m.value("mix", 0.0f);
             };
+            if (ch.contains("mouths")) { // D-U36
+                const auto& mj = ch["mouths"];
+                c.mouthReach = mj.value("reach", 3.0f);
+                c.mouthMax = mj.value("maxReach", 6000.0f) * toVox;
+                c.mouthShare = mj.value("share", 0.5f);
+                c.mouthMinDepth = mj.value("minDepth", 6.0f) * toVox;
+                c.mouthDepth = mj.value("depth", 1.0f);
+                c.mouthWidth = mj.value("width", 0.4f);
+                c.mouthTurn = std::clamp(mj.value("turn", 0.8f), 0.0f, 1.0f);
+                c.mouthRiverMin = 0.5f * mj.value("minRiver", 10.0f) * toVox; // river widths in m
+                c.mouthRiverFull = std::max(0.5f * mj.value("fullRiver", 14.0f) * toVox, c.mouthRiverMin + 1.0f);
+            }
             mat("floor", c.chanTop, c.chanAlt, c.chanMix);
             mat("bank", c.bankTop, c.bankAlt, c.bankMix);
         }
@@ -632,12 +644,17 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
             // How far inside its share of the noise range: 0 at a border to another character, 1 well inside.
             if (inside) *inside = smooth01(0.0f, 0.08f * total, std::min(i != first ? u - lo : 1e9f, i != last ? acc - u : 1e9f));
             for (const auto& m : d.overlays) { // seagrass meadows, maerl ... (D-U27, D-U28)
-                if (!(m.replace >> i & 1ull) || depth > m.maxDepth + m.depthFade || depth < m.minDepth - m.depthFade) continue;
+                if (!(m.replace >> i & 1ull) || depth > m.maxDepth + m.depthFade) continue;
                 const auto& mc = d.sea[m.character];
-                float k = m.share * (1.0f - smooth01(m.maxDepth - m.depthFade, m.maxDepth + m.depthFade, depth)) *
+                // In front of river mouths the current channels reach into shallower water and take more of the bed (D-U36).
+                const float ms = mc.mouthReach > 0.0f ? mouthCurrent(mc, x, z) : 0.0f;
+                const float minDepth = m.minDepth > -1e29f ? m.minDepth + ms * (mc.mouthMinDepth - m.minDepth) : m.minDepth;
+                if (depth < minDepth - m.depthFade) continue;
+                float k = std::min(1.0f, m.share + ms * mc.mouthShare) *
+                          (1.0f - smooth01(m.maxDepth - m.depthFade, m.maxDepth + m.depthFade, depth)) *
                           smooth01(mc.tempMin - mc.tempFade, mc.tempMin + mc.tempFade, t) *
                           (1.0f - smooth01(mc.tempMax - mc.tempFade, mc.tempMax + mc.tempFade, t));
-                if (m.minDepth > -1e29f) k *= smooth01(m.minDepth - m.depthFade, m.minDepth + m.depthFade, depth);
+                if (minDepth > -1e29f) k *= smooth01(minDepth - m.depthFade, minDepth + m.depthFade, depth);
                 if (!m.rock.empty() && k > 0.0f) { // share of the wanted rocks where the provinces blend (D-U32)
                     const LandMix rm = rockMix(x, z);
                     float r = 0.0f;
@@ -705,6 +722,51 @@ float WorldGenerator::seaRipple(const UnderwaterDef::Character& c, double x, dou
     return c.ripple * r * (1.0f - smooth01(c.rippleDepth * 0.6f, c.rippleDepth, depth));
 }
 
+float WorldGenerator::mouthCurrent(const UnderwaterDef::Character& c, double x, double z, vec2* dir) const {
+    if (dir) *dir = vec2(0.0f);
+    const UnderwaterDef::Estuary& e = uw_.estuary;
+    if (c.mouthReach <= 0.0f || !e.enabled || tlPlainSea || !hydro_->enabled()) return 0.0f;
+    // Mouths lie on the coast: far out at sea there is none within reach, and asking would build the hydrology out there.
+    if (planet_) {
+        const dvec2 p = planetPosition(x, z);
+        if (planet_->coastDistanceKm(p.x, p.y) > c.mouthMax * voxelSize_ * 0.001f * 1.2f + 2.5f) return 0.0f;
+    }
+    // Mouths within reach of a 256 m cell, kept per thread like the plumes' (estuaryAt). Never farther than the plumes look:
+    // a wider box would build hydrology tiles out at sea and thrash their cache (48 tiles).
+    constexpr float STRETCH = 1.2f; // the current runs out along the river's flow a little farther than across it
+    const float maxReach = std::min(c.mouthMax, e.maxReach * std::max(e.stretch, 1.0f) / STRETCH);
+    const double r = maxReach * STRETCH, cell = 2560.0;
+    const i64 cx = static_cast<i64>(std::floor(x / cell)), cz = static_cast<i64>(std::floor(z / cell));
+    thread_local std::vector<Hydrology::Mouth> mouths;
+    thread_local i64 lastX = INT64_MIN, lastZ = INT64_MIN;
+    thread_local u64 lastEpoch = 0;
+    thread_local float lastMax = 0.0f, lastMin = -1.0f;
+    if (cx != lastX || cz != lastZ || lastEpoch != e.epoch || lastMax != maxReach || lastMin != c.mouthRiverMin) {
+        mouths.clear();
+        hydro_->mouthsNear(cx * cell - r, cz * cell - r, (cx + 1) * cell + r, (cz + 1) * cell + r, mouths);
+        std::erase_if(mouths, [&](const Hydrology::Mouth& m) { return m.halfWidth <= c.mouthRiverMin; });
+        lastX = cx, lastZ = cz, lastEpoch = e.epoch, lastMax = maxReach, lastMin = c.mouthRiverMin;
+    }
+    // Like the plume (estuaryAt), only `mouthReach` times as far and rounder; strengths of several mouths add up, the flow directions
+    // are summed by strength so the channels turn smoothly between them.
+    float sum = 0.0f;
+    vec2 flow(0.0f);
+    for (const Hydrology::Mouth& m : mouths) {
+        const vec2 d(static_cast<float>(x - m.p.x), static_cast<float>(z - m.p.y));
+        const float along = glm::dot(d, m.dir), across = m.dir.x * d.y - m.dir.y * d.x;
+        const float a = along / (along > 0.0f ? STRETCH : e.back);
+        const float reach = std::min((e.reach + e.perWidth * m.halfWidth) * c.mouthReach, maxReach);
+        const float v = 1.0f - std::sqrt(a * a + across * across) / reach;
+        if (v <= 0.0f) continue;
+        const float s = smooth01(0.0f, 0.6f, v) * smooth01(c.mouthRiverMin, c.mouthRiverFull, m.halfWidth);
+        sum += s;
+        flow += s * m.dir;
+    }
+    const float s = std::min(sum, 1.0f);
+    if (dir && sum > 0.0f) *dir = flow / sum * s;
+    return s;
+}
+
 float WorldGenerator::seaChannels(const UnderwaterDef::Character& c, double x, double z, int* zone) const {
     if (zone) *zone = 0;
     if (c.chanDepth <= 0.0f) return 0.0f;
@@ -717,9 +779,18 @@ float WorldGenerator::seaChannels(const UnderwaterDef::Character& c, double x, d
         const float gx = coast(x + o, z) - coast(x - o, z), gz = coast(x, z + o) - coast(x, z - o);
         if (gx * gx + gz * gz > 1e-6f) ang = std::atan2(gx, -gz); // flow (-gz, gx): the coast on its left
     }
+    // In front of river mouths (D-U36) the channels turn towards the river's flow and grow deeper and wider.
+    vec2 mdir(0.0f);
+    const float ms = c.mouthReach > 0.0f ? mouthCurrent(c, x, z, &mdir) : 0.0f;
+    if (ms > 0.0f && glm::dot(mdir, mdir) > 1e-6f) {
+        const float to = std::atan2(mdir.y, mdir.x);
+        float diff = to - ang;
+        diff -= 2.0f * kPi * std::floor((diff + kPi) / (2.0f * kPi));
+        ang += diff * c.mouthTurn * std::min(1.0f, glm::length(mdir));
+    }
     ang += 0.35f * vnoise(x, z, c.chanSpacing * 25.0f, c.seed ^ 0xC4A0);
-    if (ang > kPi) ang -= 2.0f * kPi;
-    if (ang < -kPi) ang += 2.0f * kPi;
+    ang -= 2.0f * kPi * std::floor((ang + kPi) / (2.0f * kPi));
+    const float chanDepth = c.chanDepth * (1.0f + ms * c.mouthDepth), chanWidth = c.chanWidth * (1.0f + ms * c.mouthWidth);
     constexpr int K = 16;
     const Snap sn = snapAngle(ang, K);
     struct Out {
@@ -733,11 +804,11 @@ float WorldGenerator::seaChannels(const UnderwaterDef::Character& c, double x, d
         const double la = along / c.chanStretch;
         const float n = vnoise(la, across, c.chanSpacing, c.seed ^ 0xC4A1) + 0.25f * vnoise(la, across, c.chanSpacing * 0.35f, c.seed ^ 0xC4A2);
         const float t = std::abs(n);
-        const float w = c.chanWidth * (0.75f + 0.25f * vnoise(la * 0.5, across, c.chanSpacing * 3.0f, c.seed ^ 0xC4A3));
+        const float w = chanWidth * (0.75f + 0.25f * vnoise(la * 0.5, across, c.chanSpacing * 3.0f, c.seed ^ 0xC4A3));
         Out o;
         o.chan = 1.0f - smooth01(w * c.chanFlat, w, t);
         const float deep = 0.75f + 0.25f * vnoise(la, across, c.chanSpacing * 1.5f, c.seed ^ 0xC4A8);
-        o.relief = -c.chanDepth * o.chan * deep;
+        o.relief = -chanDepth * o.chan * deep;
         // Shell banks: low lenses along the rims, long in the flow.
         if (c.bankHeight > 0.0f) {
             const float rim = smooth01(w * 0.85f, w * 1.15f, t) * (1.0f - smooth01(w * 1.5f, w * 2.1f, t));

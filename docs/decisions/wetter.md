@@ -1087,3 +1087,36 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - `eclipse` nennt die nächsten, `eclipse solar|lunar [stunden] [hold] | end` zeigt eine; `atmosphere.json` → `nightSky.eclipses` (`on: false` = keine). In Skripten steht der Mond fest und zieht vorbei. Szene `scenes/eclipse.json`.
 - **Geprüft**: Kalender über 22 Spieljahre (21 totale Sonnen-, 24 totale Mondfinsternisse); im Spiel am Tag 22, 26 und 53 zur vorhergesagten Stunde. Bilderserie, Vulkan-Validierung ohne Meldungen. Auf echter GPU offen.
 - **Offen**: Abkühlung und Wind während der totalen Phase, Reaktion der Klangkulisse, Lichtsicheln unter Bäumen (die Lücken im Voxellaub sind zu groß, man erkennt sie nicht).
+
+## D-W58 – Sturmschäden: gestürzte Bäume, abgerissene Äste, Treibholz
+- **Anlass**: Im Sturm biegen sich die Bäume (D-R18), danach sah der Wald aus wie vorher.
+- **Zustand am Generator, wie der Pegel der Flüsse** (D-W51): `setStorm(StormDamage)` trägt die Schläge der letzten Stürme (Ort, Kraft, Windrichtung, Alter). Ohne Schläge bleibt jeder Voxel, wie er war. Welcher Baum fällt, ist eine reine
+  Funktion von Baum und Sturm; ein späterer, stärkerer Schlag desselben Sturms fällt weitere, nie andere.
+- **Wer fällt?** (`windthrow` in `worldgen.json`) Anfällig sind Fichten, alte Bestände, Kuppen, nasser und torfiger Boden, flacher Boden über Fels und die erste Reihe hinter freiem Land auf der Windseite. Auf weichem Boden kippt der Baum mit
+  Wurzelteller und hinterlässt eine Grube, sonst bricht der Stamm (Stumpf, manchmal hängt der Stamm noch daran). Rund ebenso viele Bäume verlieren nur einen Ast; das Loch in der Krone und der Ast daneben sind dasselbe Stück, mit Holz und Zweigen dazu.
+- **Kein eigenes Modell**: Der liegende Baum ist derselbe Baum, beliebig gedreht aus seinem Modell abgetastet und an den Boden gelegt. Er liegt nie auf Häusern, Ruinen, Mauern oder Bauten des Spielers und nicht über Steilkanten.
+- **Danach**: Nach 3 Tagen ist das Laub braun, nach 12 Tagen kahl (wechselt nachts), nach 40 Tagen ist der Wald erholt; das passiert nur nach einem Zeitsprung oder wenn der Spieler weit weg ist.
+- **Treibholz** liegt nach dem Sturm am Strand auf der Höhe, bis zu der die Wellen liefen, nach einer Sturmflut (D-W55) entsprechend höher.
+- **Wann?** `StormWatch` hört auf die Böen am Ort: ab 26 m/s fallen die ersten Bäume, bei 56 m/s (Hurrikan) wirkt die volle Kraft. In der Startregion ein bis zwei schwere Stürme je Spieljahr. Im Umkreis von 45 m und im Blick bis 170 m fällt
+  nichts plötzlich um; wer weitergeht, findet es hinter sich. Wer den Sturm verschläft, findet am Morgen alles.
+- **Reichweite**: Ebenen 0 bis 3 (rund 400 m); weiter weg stehen die Bäume noch.
+- **Kosten**: Ein Job sucht die betroffenen Chunks, nur sie entstehen neu. Ohne Schäden ein Vergleich je Chunk.
+- `stormdamage [<staerke> [windrichtung] [alter] | clear]`, `stormdamage.strength` (0 = keine neuen), `weather.json` → `stormDamage`. In Skripten nur mit dem Befehl. Szene `scenes/storm_damage.json`; Werkzeuge
+  `docs/history/weather/tools/stormview.cpp` (Bilder, Listen, Prüfung ohne GPU), `stormdays.cpp` (Stürme je Jahr), `stormfollow.cpp` (geladene Welt).
+- **Geprüft**: Ohne Sturm sind 97 000 Chunks an 16 Orten in vier Ebenen gleich wie in `main`. Alle Chunks, die ein Sturm ändert, stehen auf der Liste des Jobs (`stormview check`, vier Ebenen, 0 vergessen). Eine geladene Welt folgt Sturm, Welken, zweitem
+  Sturm und Aufräumen und gleicht der frisch erzeugten; Bauten des Spielers bleiben (`stormfollow`, Nadel- und Eichenwald). Drei Spieljahre Wetter in der Startregion und an der Hurrikanküste (`stormdays`). Bilderserie im Spiel, Vulkan-Validierung ohne Meldungen (keine neuen Shader). Bei Böen von 54 m/s fallen im Spiel ohne Befehl im Umkreis von 150 m 52 Bäume, 61 verlieren einen Ast.
+  Auf echter GPU offen.
+- **Offen**: Schneise eines Wirbelsturms (D-W43), Schäden an Hütten, Totholz als Fundort für Tiere und Werkstoffe.
+
+## D-W59 – Bäume stürzen vor den Augen um
+- **Anlass**: Nach D-W58 fallen Bäume nur dort, wo niemand hinsieht. Im schweren Sturm soll man es auch erleben.
+- **Welcher Baum?** Einer von denen, die der Sturm ohnehin geworfen hätte, die er aber wegen der Nähe des Spielers verschont hat (`StormBlow::spares`). `WorldGenerator::nextTreeFall` sucht ihn im Job: bis 110 m entfernt, bevorzugt im Blick, nie so, dass
+  seine Bahn näher als 6 m am Spieler vorbeiführt, nie auf Bauten. Seltener ist es nur ein Ast.
+- **Drei Zustände je Baum** (`StormBlow::loose`): verschont, im Fallen, gefallen. Beim Wechsel erzeugt `World::remake` die betroffenen Chunks neu: erst zeigt die Welt die Lücke mit Stumpf oder Grube, dann bewegt sich das Stück als Voxel-Instanzen (D-R3), am Ende
+  übernimmt die Welt den liegenden Baum. Das Stück kommt aus demselben Modell und endet genau in der Lage, die `Windthrow.cpp` zeichnet.
+- **Bewegung** (`engine/world/TreeFall.*`) ist eine reine Funktion der Zeit: Der Baum knarrt und neigt sich aus seiner Auslenkung im Wind (D-R18), dann kippt er wie ein Stab um den Fuß, vom Laub gebremst, und federt einmal nach. 20 m brauchen rund 7 s.
+  Ein gebrochener Stamm rutscht vom Stumpf, ein Ast fällt und dreht sich. Blätter und Splitter fliegen mit dem Wind.
+- **Platz für wechselnde Modelle** (`Renderer::reserveVoxelModels`, `setReservedModels`): 12 MB im Modellpuffer, neu gefüllt im normalen Bildablauf, ohne auf die GPU zu warten. Ein Baum besteht aus Blöcken bis 64³; zu große werden gröber geschnitten.
+- **Klänge** (`tree.creak|crack|roots|crash|limb|rustle`): Knarren, Brechen oder reißende Wurzeln, Aufschlag; sie kommen mit der Schallgeschwindigkeit an.
+- **Im Überleben** verletzt ein stürzender Stamm (bis 60 LP) oder Ast (bis 14 LP). Das Knarren warnt vorher. Steht jemand im Holz, wird der Baum erst fest, wenn er wieder heraus ist.
+- **Wie oft?** Einer nach dem anderen, je nach Sturm alle 14 bis 45 s; `weather.json` → `stormDamage.topple`, `stormdamage.topple` (0 = nie). Befehl `stormdamage topple [hold <s>]`, `stormdamage fall`; in Skripten nur damit.

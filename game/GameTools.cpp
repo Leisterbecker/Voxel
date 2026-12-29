@@ -53,7 +53,7 @@ void Game::updateSettled() {
     const bool done = st.syncedLevels == world_->settings().levels && st.pendingJobs == 0 && gs.pendingBytes == 0 &&
                       (st.waitingForGpu == 0 || gs.outOfMemory) &&
                       world_->isLoadedAround(registry_.get<Transform>(player_).position) && map_->missingTiles() == 0 && valleyFog_.settled() &&
-                      mountainClouds_.settled() && (!generator_->movesDunes() || sandPlumes_.settled()) && placeMood_.settled() && surf_.settled() && sky_.wind().terrain.settled() &&
+                      mountainClouds_.settled() && (!generator_->movesDunes() || sandPlumes_.settled()) && placeMood_.settled() && surf_.settled() && !stormPending_.valid() && treeFalls_.settled() && !(treeFalls_.forced && treeFalls_.phase == TreeFalls::Phase::Idle) && (!stormWatch_.state() || (generator_->storm() && generator_->storm()->version == stormWatch_.state()->version)) && sky_.wind().terrain.settled() &&
                       !portalView_.pending.valid() && (!portalView_.land || portalView_.open <= 0.0f || portalView_.open >= 1.0f) &&
                       (!portalView_.scene || portalView_.scene->settled()) &&
                       farField_.complete() && renderer_.farFieldUploaded() &&

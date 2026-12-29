@@ -1295,3 +1295,18 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - **Gemessen** (`quickbench`, ein Thread, Median je Spalte): Startgebiet 23,2 → 7,5 ms, Seggenried 38,9 → 11,2 ms, Weidengebüsch 45,5 → 11,5 ms. Erstes Laden
   aller sechs Ebenen (16 × 16 Spalten je Ebene, 3 Threads): 25,3 → 20,1 s am Start, 24,7 → 17,9 s im Seggenried; dort überwiegt, was je Gegend nur einmal anfällt (Hydrologie-Kacheln, Höhlenspuren).
 - **Geprüft**: Chunks auf allen Ebenen bitgleich an 13 Orten (Start, Moore, Wüste, Küsten, Hochgebirge), auch ohne Planetenkarte; `dunetest` im Dünenmeer ohne Abweichung.
+
+## D-G60 – Hydrologie-Kacheln parallel und voraus bauen
+- **Anlass**: Beim Betreten neuer Gegenden warteten Chunks mehrere Sekunden. Das Profil zeigte den Aufbau der Höhlenspuren (D-H30), aber die Spuren selbst kosten nur rund 0,3 s. Den Rest machten Hydrologie-Kacheln (2 km, je
+  1,0–1,3 s), die sie als Erste anfragten: Wunder, Orte und Gangnetz suchen bis zu 4 km weit. Alle Threads warteten auf dieselbe Kachel und danach auf die nächste, so entstanden beim Laden 8 bis 13 Kacheln nacheinander.
+- **Entscheidung**: `World::prepareGround(ort)` gibt jeder Kachel einen eigenen Job (Kategorie „Hydrologie“). Kacheln bis 700 m jenseits der gröbsten Box kommen vor allen Chunks an die Reihe, die nächsten 800 m reihen sich unter die
+  Chunks der gröbsten Ebene ein. Verlassene Kacheln verfallen. `World::update` ruft das alle 100 m auf; wer den Haupt-Thread nach einem fernen Ort fragen lässt (Teleport, Start), ruft es vorher auf.
+- **Regionalwasser** (32-km-Kacheln): `tilesFor` baut zuerst, was noch niemand begonnen hat. Mehrere Threads teilen sich die Arbeit so, ohne voneinander zu wissen.
+- **Nicht geändert**: Was gebaut wird. Die Kacheln sind reine Funktionen ihres Ortes; nur Zeitpunkt und Thread sind andere.
+- **Verworfen**: `priorityFlood` mit einem 4-fach verzweigten Heap (gleiche Reihenfolge, 32 → 28 ms je Aufruf, rund 5 % je Kachel).
+- **Orte**: `pointsOfInterest` arbeitete jeden Ort aller berührten Zellen (bis 10 km groß) aus, samt Suche nach Bach oder Kuppe, und warf ferne danach weg. Jetzt fragt es vorher `poiReaches` wie die Spalten: Kein Ort liegt weiter
+  als `reach` von seinem Startpunkt. Erzgänge fragen so nach Orten im Umkreis von 25 m und bauten dafür Kacheln in 4 km Entfernung. Das war auch das Stocken unterwegs.
+- **Gemessen** (3 Threads; Sprung in eine unbekannte Gegend, bis die Umgebung in feinster Stufe steht, alle sechs Ebenen): Moor (−12509, −11319) 10,9 → 6,0 s, Wüste (44000, 418000) 17,2 → 6,3 s. Davon hält der
+  Haupt-Thread 3,6 → 1,3 s und 7,0 → 3,4 s an, bis er die Bodenhöhe kennt. Flug mit 30 m/s über neues Land (`scenes/headless.json`): langsamster Chunk 2,5 → 0,5 s, Laden 18,5 → 11,7 s. Auf echter Hardware nicht gemessen.
+- **Geprüft**: Prüfsummen von Chunks an 7 Orten auf 6 Ebenen gleich, auch wenn alle Kacheln vorher parallel und in umgekehrter Reihenfolge entstehen, mit gewanderten Dünen und ohne Planetenkarte; 6112 Orte an 28 Stellen gleich.
+  Werkzeuge: `docs/history/worldgen/tools/chunkhash.cpp` (mit `PREP=1`), `poilist.cpp`.
