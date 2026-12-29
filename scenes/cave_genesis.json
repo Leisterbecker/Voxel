@@ -1,0 +1,15 @@
+{
+  "//": "Entstehung der Hoehlen (D-H37): Bachgaenge, Spalten, Bruchhallen, Lavaroehren im Probegebiet am Start, Auswahl aus docs/history/caves/tools/genesischeck.cpp; mit scenes/headless_mines.json.",
+  "shots": [
+    {"name": "bachgang_tropfstein", "fly": true, "hour": 12, "pos": [-191.94, 195.8, 320.29], "look": [33.5, -2.0]},
+    {"name": "bachgang_leuchtgrotte", "fly": true, "hour": 12, "pos": [110.04, 124.4, -160.41], "look": [-130.7, -2.0]},
+    {"name": "bachgang_pilzwald", "fly": true, "hour": 12, "pos": [-117.05, 113.4, 176.3], "look": [-43.2, -2.0]},
+    {"name": "spalte_kristall", "fly": true, "hour": 12, "pos": [-195.8, 98.1, -195.19], "look": [61.0, -2.0]},
+    {"name": "spalte_stein", "fly": true, "hour": 12, "pos": [-169.23, 257.6, 209.47], "look": [25.2, -2.0]},
+    {"name": "bruchhalle_stein", "fly": true, "hour": 12, "pos": [-162.33, 47.3, -130.47], "look": [121.0, -2.0]},
+    {"name": "bruchhalle_pilzwald", "fly": true, "hour": 12, "pos": [-65.58, 123.5, -14.85], "look": [12.9, -2.0]},
+    {"name": "lavaroehre_obsidian", "fly": true, "hour": 12, "pos": [49.96, 123.4, 95.69], "look": [-39.8, -2.0]},
+    {"name": "lavaroehre_asche", "fly": true, "hour": 12, "pos": [-277.42, 132.9, 33.94], "look": [107.7, -2.0]},
+    {"name": "lavaroehre_basalt", "fly": true, "hour": 12, "pos": [40.38, 123.5, -249.73], "look": [174.3, -2.0]}
+  ]
+}

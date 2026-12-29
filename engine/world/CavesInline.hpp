@@ -231,11 +231,13 @@ inline MaterialId WorldGenerator::carveCave(const CaveNoise& c, int x, int y, in
     if (caveCarved(ch, cl, ta, tb, depth, k.shape, ubiome, form)) {
         if (wy < k.liquidY + LAVA_FREEBOARD || c.streamCount > 0) {
             const dvec3 p = dvec3(c.origin) + (dvec3(x, y, z) + 0.5) * static_cast<double>(c.step);
+            for (int i = 0; i < c.streamCount; ++i) // brook of a passage (D-H37)
+                if (c.streams[i]->type == CaveForm::Type::Gallery && lavaStream(*c.streams[i], p) > 0.0f) return pools_.water;
             if (c.linkCount > 0)
                 if (const int passage = lakePassage(c.links.data(), static_cast<size_t>(c.linkCount), k, p); passage != 0) return passage > 0 ? AIR : m;
             if (wy < k.liquidY + LAVA_FREEBOARD && lavaBank(c.regions.data(), c.regionCount, *region, (p + dvec3(ua, 0.5f * uc, ub) * static_cast<double>(regionWarp_)) / regionSize_, p)) return m;
             for (int i = 0; i < c.streamCount; ++i)
-                if (lavaStream(*c.streams[i], p) > 0.0f) return c.streams[i]->type == CaveForm::Type::Canyon ? pools_.water : lavaDefault_;
+                if (lavaStream(*c.streams[i], p) > 0.0f) return c.streams[i]->type != CaveForm::Type::LavaTube ? pools_.water : lavaDefault_;
         }
         m = AIR;
         if (k.liquid != AIR && wy < k.liquidY) m = k.frozen && wy >= k.liquidY - 3.0f ? pools_.ice : k.liquid;

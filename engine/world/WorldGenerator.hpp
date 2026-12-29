@@ -12,6 +12,7 @@
 //   3. Caves (3D noise: large caverns + tunnels), painted by underground biome.
 //   4. Small details: grass blades, flowers, crystals, stalactites, mushrooms, vines.
 //   5. Structure stamping from the pre-baked StructureLibrary.
+#include "world/CaveGenesis.hpp"
 #include "world/Chasm.hpp"
 #include "world/Chunk.hpp"
 #include "world/GreatRivers.hpp"
@@ -257,6 +258,10 @@ struct CaveForm {
     const CaveSky* sky = nullptr; // D-H7
     float deck = 0.0f;            // > 0: canyon of a dwarven bridge (D-H17), its height above the floor
     int axis = -1;                // passage of the net (D-H6): to the next cell in 0 = x, 1 = z, 2 = y
+    CaveGenesis::Kind genesis = CaveGenesis::Kind::None; // passage: what made it (D-H37)
+    bool storey = false;          // it runs level on a storey: at `level` above its origin, after ramps this long at both ends
+    float level = 0.0f;
+    vec2 ramp{0.0f};
     bool wonder = false;          // belongs to a wonder: port, to = caves at both ends, passages always lead there
 };
 
@@ -344,6 +349,7 @@ struct CavePlaceKind {
     vec2 depth{0.0f};                           // voxels below the surface
     float radius = 12.0f, room = 20.0f;         // level ground and headroom it needs (voxels)
     std::vector<float> biomes;                  // factor per underground biome
+    bool flood = false;                         // only where water once ran through a passage (D-H37)
     struct Part {
         std::vector<int> structures;
         ivec2 count{1, 1};
@@ -1556,9 +1562,9 @@ private:
         bool forms = false;
         bool deep = false;          // reaches below the layers whose depth is fixed: needs beltAt
         mutable vec2 belt{0.0f};    // beltAt of the current column
-        std::array<const CaveForm*, 12> links{}; // passages, for lakes in their way (D-H14)
+        std::array<const CaveForm*, 24> links{}; // passages, for lakes in their way (D-H14)
         int linkCount = 0;
-        std::array<const CaveForm*, 4> streams{}; // lava tubes with a stream (D-H10)
+        std::array<const CaveForm*, 12> streams{}; // lava tubes with a stream (D-H10), rivers, brooks
         int streamCount = 0;
         bool large = false; // cheeseLarge sampled
         i64vec3 origin{0};
@@ -1802,6 +1808,7 @@ private:
     // Lava as a liquid (D-H10): banks where lakes of different level or dry regions meet, streams in lava tubes, falls.
     bool lavaBank(const CaveRegion* cand, int n, const CaveRegion& own, dvec3 q, dvec3 p) const;
     static float lavaStream(const CaveForm& c, dvec3 p); // > 0: distance into the stream (voxels), <= 0 outside
+    bool inBrook(const std::vector<const CaveForm*>& forms, dvec3 p) const; // of a passage (D-H37)
     bool inLavaStream(const std::vector<const CaveForm*>& forms, dvec3 p) const;
     LavaFall buildLavaFall(i64vec3 cell) const;
     const LavaFall& lavaFallOf(i64vec3 cell) const; // cached
@@ -1832,6 +1839,15 @@ private:
     };
     bool carvedAt(dvec3 p, const CaveProbe& probe, const std::vector<const CaveForm*>& forms) const;
     dvec3 walkToWall(dvec3 from, dvec3 to, const std::vector<const CaveForm*>& forms) const;
+    // Genesis of cave systems (D-H37, CaveGenesis.cpp).
+    static CaveForm::Type caveFormType(const std::string& name);
+    void loadCaveGenesis(const nlohmann::json& j);
+    bool onFloodedFloor(dvec3 p) const; // floor of a passage on a storey of a system made by water
+    bool genesisAt(dvec3 p, CaveSystem& out) const; // false where it does not apply
+    CaveGenesis::Kind genesisKind(const CaveSystem& s, int undergroundBiome) const;
+    void shapeGallery(CaveForm& g, float l) const;
+    MaterialId genesisFace(const CaveForm* const* links, int count, dvec3 p, bool above, bool below, MaterialId m) const;
+    CaveGenesis genesis_;
     bool buildLink(dvec3 a, dvec3 b, bool up, vec2 width, vec2 radius, const std::vector<const CaveForm*>& forms, u64 seed, CaveForm& out) const;
     dvec3 netNode(i64vec3 cell) const;
     const std::vector<CaveForm>& netLinks(i64vec3 cell) const;
