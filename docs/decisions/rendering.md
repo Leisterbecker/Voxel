@@ -760,3 +760,19 @@ Laub war für Licht undurchlässig: Kronen gegen die Sonne waren fast schwarz.
 * Verworfen: Himmelslicht auch am Abprallpunkt. Es hellte den Waldboden kaum auf (18 → 20 von 255), hätte aber überall gewirkt. Der Nutzer will den Waldboden nicht heller.
 * Gemessen (lavapipe, 960 × 540, Schluchtwald, abwechselnd aus/an, je 4 × 12 Bilder): GPU 1087–1132 gegen 1085–1119 ms, also keine messbaren Mehrkosten. Echte GPU noch nicht gemessen.
 * Geprüft: Schluchtwald, Buchenwald, Nadelbäume gegen die Sonne und Herbstlaub (Laub golden im Gegenlicht); nachts unverändert dunkel; Vulkan-Validierung im Wald ohne Meldung.
+
+## D-R37 Lichtschein um sehr helle Stellen
+
+Lava, Laternen, Kristalle und die Sonne endeten hart an der Pixelkante.
+
+* **Letzter Pass** `bloom.comp`, auf dem fertigen Bild nach dem TAA: Dort ist alles schon geglättet (kein Flackern durch den Jitter) und auch Glühwürmchen und Funken sind drin. Ein eigenes HDR-Bild gibt
+  es nicht; `unAces` kehrt die Tonkurve je Kanal um (bis etwa zum 7-Fachen von Weiß, reicht für die Farbe der Lava und begrenzt die Sonne). Wer `aces()` ändert, ändert `unAces` mit.
+* **Ablauf**: Licht über der Schwelle (`threshold`, weicher Übergang) → halbe Auflösung → immer kleiner bis etwa 8 Zeilen (Gewichte 1 3 3 1) → wieder hinauf, jede Stufe nimmt die breiteren mit
+  `spread` gewichtet dazu → vor der Tonkurve auf das Bild addiert, mit Dithering gegen Streifen im Dunkeln. Alle Stufen liegen in einem Bild (Bindung 40), der Schritt kommt als Push-Konstante.
+* **Gleich stark bei jeder Auflösung**: Größere Bilder haben mehr schmale Stufen, die breiten behalten ihr Gewicht (Full HD gegen 540 Zeilen: höchstens 7 % Unterschied).
+* **Hand und Werkzeug** direkt an der Laterne sind überstrahlt, leuchten aber nicht: `gLight.a = -3` nimmt sie aus. Leuchtende Dinge in der Hand strahlen.
+* `renderer.bloom.strength` (0 = aus, Standard 0,4), `.threshold`, `.spread`. Szene `scenes/bloom.json`.
+* Dabei behoben: `renderer.leafLight` (D-R36) war aus, wenn nirgends in der geladenen Welt etwas leuchtete.
+* Gemessen (lavapipe, am Lavafall): 11 von 814 ms bei 960 × 540, 34 von 2441 ms bei 1920 × 1080, also rund 1,4 % des Bildes. Echte GPU noch nicht gemessen.
+* Geprüft: Bildserien am Meer im Gegenlicht und beim Gehen im Wald – das Hin und Her der Helligkeit (16-Pixel-Blöcke) ist mit und ohne Schein gleich; der Schein ist dafür aus der Serie ohne Schein
+  nachgerechnet, die Rechnung stimmt mit dem Shader überein. Lava, Laterne, Kristalle, Pilze, Laternengarten, Leuchtgarten unter Wasser, Abend am Meer, Schnee; Vulkan-Validierung ohne Meldung.

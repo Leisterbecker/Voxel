@@ -41,6 +41,9 @@ vec3 brightPart(vec3 c) {
     return c * (max(peak - t, soft * soft / (4.0 * knee + 1e-4)) / max(peak, 1e-4));
 }
 
+// Hands and tools right at the lantern are overexposed, but nothing about them glows.
+vec3 imageBright(ivec2 q) { return imageLoad(gLight, q).a == -3.0 ? vec3(0.0) : brightPart(imageLoad(outImage, q).rgb); }
+
 vec3 levelAt(ivec2 origin, ivec2 size, ivec2 p) { return imageLoad(bloomLevels, origin + clamp(p, ivec2(0), size - 1)).rgb; }
 
 // Level k at a texel of the next finer image, bilinear.
@@ -62,7 +65,7 @@ void main() {
             for (int x = 0; x < 4; ++x) {
                 ivec2 q = p * 2 + ivec2(x, y) - 1;
                 float w = (x == 0 || x == 3 ? 0.125 : 0.375) * (y == 0 || y == 3 ? 0.125 : 0.375);
-                sum += w * (k > 0 ? levelAt(from, size, q) : brightPart(imageLoad(outImage, clamp(q, ivec2(0), size - 1)).rgb));
+                sum += w * (k > 0 ? levelAt(from, size, q) : imageBright(clamp(q, ivec2(0), size - 1)));
             }
         imageStore(bloomLevels, bloomOrigin(k) + p, vec4(sum, 1.0));
     } else if (P.phase < BLOOM_MERGE) { // up: every level adds the wider ones, a little weaker each
