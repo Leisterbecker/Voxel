@@ -102,6 +102,8 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - D-U32: Vulkangrund als fünfte Auflage nur über Basalt (Overlay-Feld `rocks`): schwarzer Sand, Kissenlava `uw_pillow_lava`, Lavabrocken,
   Säulenstümpfe; Korallen im warmen, Tang im kühlen Wasser. Testszene `scenes/volcanic_sea.json`.
 - D-U33: Lavafinger im Vulkangrund (Charakter-Feld `fingers`): Rücken hangabwärts, Richtung je 400-m-Zelle fest.
+- D-U34: Strömungsrinnen als sechste Auflage auf Sand- und Mischgrund 12–45 m (Charakter `stroemungsrinne`, Feld `channels`): Rinnen längs der Küste mit
+  Schill und Kies, Schillbänke an den Rändern, Sandwellen und Strömungsrippeln. Rippeln aller Charaktere ohne Spaltenrauschen. Testszene `scenes/channels.json`.
 - D-U17: Seeberggipfel als eigener Charakter (Fels, Kaltwasserkorallen, Glasschwämme, Seelilien, Tiefsee-Gorgonien), Schuttzungen
   am unteren Hang. Testszene `scenes/deep.json` (`seeberggipfel`).
 
