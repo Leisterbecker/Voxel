@@ -73,6 +73,18 @@ struct SurfaceBiome {
     int grassTallHeight = 0;     // voxels, tallest blade inside such a patch
     MaterialId grassSeed = AIR;  // optional seed-head tip on tall blades
     std::vector<MaterialId> grass;
+    // A closed stand of reed, saw sedge or willows (D-G58): stems per voxel column with one outline on every level of
+    // detail. Structures of the floor layer end after two levels, a sea of reed must reach the horizon.
+    struct Thicket {
+        std::vector<MaterialId> materials;
+        MaterialId head = AIR;    // panicles, near levels only
+        vec2 height{0.0f};        // voxels
+        float density = 0.0f;     // share of the columns with a stem on level 0
+        float share = 1.0f;       // rough share of the ground inside the stand, the rest are gaps
+        float scale = 100.0f;     // of the gaps, voxels
+        float wade = 0.0f;        // deepest water it stands in, voxels
+        int fromLevel = 0;
+    } thicket;
     float flowerDensity = 0.0f;
     std::vector<MaterialId> flowers;
     MaterialId flowerStem = AIR;
@@ -1025,6 +1037,7 @@ private:
         u8 foam[CHUNK_SIZE * CHUNK_SIZE];        // foam on the plunge pool * 255 (D-G13)
         u8 spring[CHUNK_SIZE * CHUNK_SIZE];      // karst spring pot and rim * 255 (D-G14)
         float minHeight, maxHeight, maxWater;
+        float growth = 0.0f; // tallest thicket here (D-G58)
         MaterialId spotMat[CHUNK_SIZE * CHUNK_SIZE]; // ground of a small spot (D-G44), AIR = the biome's
         u16 spot[CHUNK_SIZE * CHUNK_SIZE];        // kind of the spot + 1, 0 = none
         std::vector<Placement> placements;
@@ -2069,7 +2082,49 @@ private:
         float raisedHumidity = 1.7f;               // precipitation / dryness limit from which bogs live on rain alone
         float stringMean = 2.5f, palsaMean = -3.0f; // annual mean below which string bogs, palsas form
         vec2 dome{1.2f, 3.4f}, mound{1.2f, 3.6f}, gullyDepth{0.6f, 1.6f};
+        int reed = -1, sedge = -1, sawSedge = -1, brownMoss = -1, moorGrass = -1, willow = -1, iris = -1, orchid = -1, island = -1; // of the large fens (D-G58)
     } bogs_;
+    // Fens as landforms (Fens.cpp, D-G58): level basins of three sizes fed by ground water.
+    struct Fen {
+        bool valid = false;
+        dvec2 center{0.0};
+        float length = 1.0f, width = 1.0f, reach = 0.0f; // voxels: half axes, circle around everything it changes
+        vec2 along{1.0f, 0.0f}, tilt{0.0f};              // direction of the long axis, slope of the floor
+        float level = 0.0f;                              // voxels: floor at the centre
+        float radius = 0.0f, range = 1.0f;               // m, of a circle of the same area; how far up and down the land is levelled
+        float plain = 0.0f, fill = 0.0f;                 // m (largest only): land up to this height above the floor is levelled, valleys to this depth filled
+        float lime = 0.0f;                               // 0..1: calcareous ground water
+        u64 seed = 0;
+    };
+    struct FenSite {
+        const Fen* fen = nullptr;
+        float in = 0.0f;     // 0 at the outline, 1 well inside
+        float floor = 0.0f;  // voxels
+        float island = 0.0f; // 0..1: sandy rise
+    };
+    struct FenParams {
+        bool enabled = false;
+        u64 generation = 0;
+        struct Grid {
+            double cell = 0.0;                                // voxels
+            float chance = 0.0f, slope = 0.0f, relief = 0.0f; // per cell; steepest floor; scatter of the land around it (voxels)
+            float skew = 1.0f;                                // above 1: more small ones
+            vec2 area{1.0f}, stretch{1.0f};                   // ha, length : width
+        } grid[3];
+        vec2 humidity{0.9f, 1.4f}; // precipitation / dryness limit: none .. full
+        float minMean = 3.6f, startFree = 0.0f, boost = 2.5f;
+        vec2 islands{1.2f, 4.0f}; // m above the peat
+    } fens_;
+    mutable std::unordered_map<u64, std::unique_ptr<Fen>> fenCache_; // guarded by settlementMutex_
+    void loadFens(const nlohmann::json& def);
+    const Fen& fenOf(int grid, i64 cx, i64 cz) const;
+    Fen makeFen(int grid, i64 cx, i64 cz, u64 key) const;
+    bool fenAt(double x, double z, FenSite& out) const;
+    bool findFen(double x, double z, FenSite& out) const;
+    void growThickets(MaterialId* ws, int level, const i64vec3& origin, const Column& col) const;
+    float fenGround(double x, double z, float h, const Raw& r, float plain) const; // plain: flood plain of a great river, it stays
+    bool fenMarsh(float* out, const float* h, i64 x0, i64 z0, int n, int step) const;
+    int fenBiome(double x, double z, const FenSite& s, float inside, float* reedy = nullptr) const; // reedy: noise, high where it is wettest
     struct BogForm {
         int biome;
         float height, water; // voxels, water -1e30 outside pools
@@ -2275,6 +2330,7 @@ private:
         std::vector<MaterialId> beach;    // sand or shingle on its beaches (D-G34), empty = the biome's
         MaterialId stones[3] = {0, 0, 0}; // loose stones and boulders: replaces stone, stone_dark, stone_light
         RockRelief relief;
+        bool lime = false;                // calcareous ground water (D-G58)
         bool badlands = false;            // biomes with their own rock (badlands) may stand here
         std::string badlandName;          // the badlands of this rock (D-G49)
         int badlandBiome = -1;

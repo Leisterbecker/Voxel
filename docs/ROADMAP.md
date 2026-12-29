@@ -293,6 +293,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
     - [x] Kastelle und Kleinkastelle am Grenzwall (D-G55)
     - [x] Versunkene Hafenstädte mit Stadtmauer (D-G56); Brandung prallt an Mauern und Klippen auf (D-G57)
+    - [x] Niedermoore als eigene Landschaft, 0,3 ha bis 100 km², sieben neue Biome (D-G58)
     - [x] Inselberge: Granitkuppeln, Sandsteinmonolithe, Blockburgen, Walrücken in den Ebenen warmer Länder (D-G54)
     - [ ] Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste

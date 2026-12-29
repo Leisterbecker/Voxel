@@ -827,6 +827,16 @@
     {"name": "cloth_red", "color": "#8c2323", "variation": 0.1, "tint": 0.1, "acoustic": "foliage"},
     {"name": "silver_coin", "color": "#c9ced6", "variation": 0.1, "emissive": 0.08, "acoustic": "metal"},
     {"name": "glass_clear", "//": "Fensterglas, durch das man sieht (D-H35)", "color": "#cfe0dc", "variation": 0.0, "type": "clear", "acoustic": "glass"},
-    {"name": "agate_red", "//": "Roter Achat der versteinerten Staemme (D-H35)", "color": "#a3301f", "variation": 0.12, "acoustic": "stone"}
+    {"name": "agate_red", "//": "Roter Achat der versteinerten Staemme (D-H35)", "color": "#a3301f", "variation": 0.12, "acoustic": "stone"},
+    {"name": "saw_blade", "color": "#7f8f63", "variation": 0.12, "tint": 0.2, "blades": true, "type": "plant", "sway": 0.9, "acoustic": "foliage"},
+    {"name": "saw_blade_dark", "color": "#66774f", "variation": 0.12, "tint": 0.2, "blades": true, "type": "plant", "sway": 0.9, "acoustic": "foliage"},
+    {"name": "saw_head", "blades": true, "color": "#7a4d2c", "variation": 0.12, "type": "plant", "sway": 0.9, "acoustic": "foliage"},
+    {"name": "moor_grass_blade", "color": "#7f9a48", "variation": 0.12, "tint": 0.2, "blades": true, "type": "plant", "sway": 0.9, "acoustic": "foliage", "season": "grass"},
+    {"name": "moor_grass_head", "blades": true, "color": "#67507a", "variation": 0.14, "type": "plant", "sway": 1.0, "acoustic": "foliage"},
+    {"name": "brown_moss", "color": "#7a6a2c", "variation": 0.16, "tint": 0.2, "acoustic": "mud"},
+    {"name": "brown_moss_dark", "color": "#574a24", "variation": 0.16, "tint": 0.2, "acoustic": "mud"},
+    {"name": "reed_litter", "color": "#8f8154", "variation": 0.18, "tint": 0.15, "acoustic": "foliage"},
+    {"name": "myrtle_leaves", "color": "#6c8a55", "variation": 0.12, "tint": 0.2, "season": "shrub", "acoustic": "foliage"},
+    {"name": "myrtle_leaves_dark", "color": "#4f6a40", "variation": 0.12, "tint": 0.2, "season": "shrub", "acoustic": "foliage"}
   ]
 }
