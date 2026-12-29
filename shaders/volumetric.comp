@@ -13,6 +13,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "common.glsl"
 #include "water.glsl"
+#define CAVE_AIR_READ
+#include "caveair.glsl"
 
 // Under water (D-R21): only the sun light scattered by the water, with its shadows and shafts; the rest is analytic
 // (composite.comp).
@@ -65,6 +67,8 @@ void main() {
     }
     bool water = fogDist >= 0.0 && U.water.w > 0.0 && divingAt(px, size);
     float range = water ? WATER_SHAFT_RANGE : A.volume.y;
+    bool caveAir = !water && U.glowInfo.x > 0.0; // D-H39
+    if (caveAir) range = max(range, U.glowInfo.x * vs * 0.5 * float(GLOW_SIZE.x));
     float distM = fogDist >= 0.0 ? fogDist * vs : 1e9; // sky: up to the range
     float tEnd = min(distM, range);
     vec3 rd = cameraRay(vec2(px), size);
@@ -93,12 +97,14 @@ void main() {
         float sH = hazeAt(pW.y) + A.volume.z * (1.0 - smoothstep(0.4, 0.9, t / range)), sF = fogAt(pW);
         bool hole = chasmNear() && inChasm(rd * t); // D-H11
         if (hole) sH = min(sH, A.haze.x) + chasmMist(rd * t), sF = 0.0;
-        float sigma = sH + sF;
+        float sC = caveAir ? caveHaze(rd * t) : 0.0;
+        float sigma = sH + sF + sC;
         if (sigma < 1e-7) continue;
         float vis = 1.0;
         if (lit) vis = sunShadowMapVisibility(pW);
         if (hole) vis *= chasmSun(rd * t);
         vec3 src = sH * (light * vis * pH + (hole ? skyAmb * chasmDay(rd * t) : amb)) * A.hazeTint.rgb + sF * (light * vis * pF + amb) * A.fogTint.rgb;
+        if (sC > 0.0) src += airGlow(U.camPos.xyz + rd * (t / vs)) * U.caveAir.rgb * (sC * U.glowInfo.w);
         float stepT = exp(-sigma * dt);
         S += T * src * (1.0 - stepT) / sigma;
         T *= stepT;

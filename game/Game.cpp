@@ -626,6 +626,34 @@ Bubbles::Frame Game::bubbleFrame(const dvec3& eye, float time) const {
     return f;
 }
 
+// Air of the cave around the camera (D-H39): that of the biome there, blended over a few seconds.
+void Game::updateCaveAir(const dvec3& eye, float time) {
+    vec4 want(1.0f, 1.0f, 1.0f, 0.0f);
+    if (glm::length(eye - caveAir_.at) * voxelSize_ > 2.0) {
+        caveAir_.jump = glm::length(eye - caveAir_.at) * voxelSize_ > 40.0;
+        caveAir_.at = eye;
+        caveAir_.biome = generator_ ? generator_->undergroundBiomeAt(eye) : -1;
+    }
+    const float dt = caveAir_.jump ? 1e3f : ImGui::GetIO().DeltaTime, k = 1.0f - std::exp(-dt / 2.5f);
+    caveAir_.jump = false;
+    vec3 look = caveAir_.look;
+    float drift = 0.0f;
+    if (caveAir_.biome >= 0) {
+        const UndergroundBiome::Air& a = generator_->undergroundBiomeDef(caveAir_.biome).air;
+        want = vec4(a.tint * a.glow, a.density * caveHaze_);
+        look = vec3(a.banks, a.size, 0.0f);
+        drift = a.drift;
+    }
+    caveAir_.air = glm::mix(caveAir_.air, want, k);
+    if (caveAir_.air.w < 1e-5f) caveAir_.air.w = 0.0f;
+    if (caveAir_.look.y <= 0.0f || k > 0.99f) caveAir_.look = look; // banks of another size would slide: only with new air
+    else caveAir_.look.x = glm::mix(caveAir_.look.x, look.x, k);
+    caveAir_.drift = std::fmod(caveAir_.drift + drift * std::clamp(time - caveAir_.time, 0.0f, 0.1f), 4096.0f);
+    caveAir_.time = time;
+    renderer_.caveAir = waterView_.mode > 0.9f ? vec4(0.0f) : caveAir_.air;
+    renderer_.caveAirLook = vec4(caveAir_.look.x, caveAir_.drift, std::max(caveAir_.look.y, 1.0f), 0.0f);
+}
+
 FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime) {
     const WorldSettings& ws = world_->settings();
     FrameUniforms u{};
@@ -743,6 +771,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         bubbles_.write(u, origin);
     }
     writeShaft(u, origin, eye); // D-R34
+    updateCaveAir(eye, time);
     writePortal(u, origin); // D-R24
     u.bubbleInfo.y = static_cast<float>(waterView_.flags);
     u.bubbleInfo.w = caveGlimmer_;

@@ -391,6 +391,9 @@ private:
     Bubbles bubbles_; // air bubbles under water (D-R23)
     Bubbles::Frame bubbleFrame(const dvec3& eye, float time) const;
     float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off
+    void updateCaveAir(const dvec3& eye, float time);
+    struct { dvec3 at{1e18}; int biome = -1; bool jump = true; vec4 air{1.0f, 1.0f, 1.0f, 0.0f}; vec3 look{0.0f}; float drift = 0.0f, time = 0.0f; } caveAir_; // D-H39
+    float caveHaze_ = 1.0f;    // strength of the haze in caves (D-H39), 0 = off
     float caveGlimmer_ = 1.0f; // faint light of the water in caves (D-H14), 0 = off
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)

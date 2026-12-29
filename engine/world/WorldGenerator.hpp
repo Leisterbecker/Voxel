@@ -295,6 +295,14 @@ struct UndergroundBiome {
     std::unordered_map<int, float> surfaceAffinity; // surface biome index -> weight factor 1 + value (shallow only)
     float affinityDepth = 40.0f;                    // affinity fades out over this depth (m)
     vec3 mapColor{0.5f};                            // sRGB 0..1 ("mapColor", else the floor/wall material color)
+    // Haze in its air (D-H39): only the light of what glows down there makes it visible.
+    struct Air {
+        float density = 0.012f;          // 1/m
+        vec3 tint{1.0f};                 // linear
+        float glow = 1.0f;               // brightness of the light in it
+        float banks = 0.4f, size = 14.0f; // share of it in drifting banks, their size (m)
+        float drift = 0.15f;             // m/s
+    } air;
     float seepage = 0.3f; // 0..1, water seeping through the rock (drips from cave ceilings)
 };
 

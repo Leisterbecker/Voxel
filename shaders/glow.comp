@@ -1,0 +1,51 @@
+#version 460
+// Spreads the light of the caves through their open air (D-H39, caveair.glsl): every cell takes the mean of its six
+// neighbours plus what glows in it. Runs a few times per frame in place and settles within a second; a cell keeps its
+// light while the window follows the camera.
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
+
+#include "common.glsl"
+#include "caveair.glsl"
+
+// Share of open air in a cell (relative to the render origin, level-0 voxels): eight probes on the finest level there.
+float openAir(ivec3 lo, int edge) {
+    int n = 0;
+    for (int i = 0; i < 8; ++i) {
+        ivec3 p = lo + edge / 4 + (edge / 2) * ivec3(i & 1, (i >> 1) & 1, i >> 2);
+        for (int l = 0; l < U.grid.w; ++l) {
+            ivec3 v = p >> l;
+            if (!chunkInLevel(l, v >> 5)) continue;
+            uint slot = slotValue(l, v >> 5);
+            if (slot == SLOT_MISSING) continue;
+            uint m = slot == 0u ? 0u : voxelAtRaw(l, v);
+            if (m == 0u || (materialFlags(m) & MAT_SOLID) == 0u) ++n;
+            break;
+        }
+    }
+    return smoothstep(0.1, 0.6, float(n) / 8.0);
+}
+
+void main() {
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    if (any(greaterThanEqual(id, GLOW_SIZE))) return;
+    ivec3 cell = U.glowMin.xyz + id;
+    int i = glowIndex(cell), edge = int(U.glowInfo.x);
+    bool fresh = U.glowPrev.w == 0 || any(lessThan(cell, U.glowPrev.xyz)) || any(greaterThanEqual(cell, U.glowPrev.xyz + GLOW_SIZE));
+    vec4 c = fresh ? vec4(0.0) : glowCell(cell);
+    if (fresh || ((uint(i) + uint(i) / 80u * 5u + uint(U.origin.w)) & 15u) == 0u) c.w = openAir(cell * edge - U.origin.xyz, edge);
+    vec3 light = glowSource(i);
+    if (c.w > 0.0) {
+        vec3 sum = vec3(0.0);
+        for (int k = 0; k < 6; ++k) {
+            ivec3 o = ivec3(0);
+            o[k >> 1] = (k & 1) * 2 - 1;
+            ivec3 q = id + o;
+            if (any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, GLOW_SIZE))) continue;
+            vec4 n = glowCell(cell + o);
+            sum += n.rgb + c.rgb * (U.glowInfo.y * (1.0 - n.w));
+        }
+        light += sum * (c.w * (1.0 - U.glowInfo.z) / 6.0);
+    }
+    glowCells[i] = uvec2(packHalf2x16(light.rg), packHalf2x16(vec2(light.b, c.w)));
+}

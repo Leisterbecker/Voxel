@@ -141,6 +141,17 @@ void WorldGenerator::loadCaves(const nlohmann::json& caves, const std::function<
         for (const auto& [name, w] : b.at("layers").items()) u.layerWeight[layerIndex(name)] = w.get<float>();
         u.caveBias = b.value("caveBias", 0.0f);
         u.seepage = b.value("seepage", u.seepage);
+        if (caves.contains("air")) { // D-H39
+            const auto& a = caves["air"];
+            const nlohmann::json own = a.contains("biomes") ? a["biomes"].value(u.name, nlohmann::json::object()) : nlohmann::json::object();
+            const auto read = [&](const char* key, float v) { return own.value(key, a.value(key, v)); };
+            u.air.density = read("density", u.air.density);
+            u.air.glow = read("glow", u.air.glow);
+            u.air.banks = read("banks", u.air.banks);
+            u.air.size = read("size", u.air.size);
+            u.air.drift = read("drift", u.air.drift);
+            if (own.contains("tint")) u.air.tint = srgbHexToLinear(own["tint"].get<std::string>());
+        }
         u.liquid = matOrAir(b, "liquid");
         if (b.contains("climates")) { // D-H8
             static const char* names[PlanetMap::CLIMATE_CLASSES] = {"ice", "tundra", "boreal", "continental", "oceanic", "subtropics", "steppe", "desert", "savanna", "rainforest"};
