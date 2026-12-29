@@ -18,8 +18,10 @@ void Game::bindHurricanes() {
     if (planet && planet->enabled()) {
         const dvec2 o = generator_->planetPosition(0.0, 0.0), z = generator_->planetPosition(0.0, 1.0);
         hurricanes_.setPlanet(planet, o, z.y > o.y ? 1.0 : -1.0, generator_->seed());
+        tides_.setPlanet(planet, o, z.y > o.y ? 1.0 : -1.0); // D-W56
     } else {
         hurricanes_.setPlanet(nullptr, dvec2(0.0), 1.0, 0);
+        tides_.setPlanet(nullptr, dvec2(0.0), 1.0);
     }
     if (const WeatherSim* sim = weather_.simulation()) hurricanes_.setCalendar(static_cast<float>(sim->daysPerYear()));
     weather_.setHurricanes(&hurricanes_);

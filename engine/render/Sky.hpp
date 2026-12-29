@@ -176,6 +176,7 @@ struct AtmosphereUniforms {
     // Hurricane (D-W54), shaders/hurricane.glsl.
     vec4 hurricane;     // xy: its middle (world xz, m), z: m from there to the strongest wind, w: strength (0 = none)
     vec4 hurricaneLook; // x: 1 counterclockwise, -1 clockwise, y: turn of the rain bands (rad), z: reach of the clouds (m), w: how clear the eye is
+    vec4 tide;          // x: sea level now, y: so high the ebb has left it wet (m), z: 0..1 how wet (D-W56), w: unused
 };
 
 // A body that pushes plants aside (D-W8): player, animals, NPCs on the ground. World meters.
@@ -395,6 +396,8 @@ public:
     NightSkyParams nightSky; // D-W41
     float moonOverride = -1.0f; // fixed phase of the moon, < 0 = by the calendar
     // Game time (hours) for the moon; `calendar` false (scripts, screenshots): it keeps the phase of the config.
+    // Ground the ebb has left (D-W56): sea level and the line up to which it is still wet (m).
+    void setTide(float level, float line) { tide_ = vec4(level, line, line > level + 0.02f ? 1.0f : 0.0f, 0.0f); }
     void setMoonTime(double hours, bool calendar) {
         moonPhase = moonOverride >= 0.0f ? moonOverride : calendar ? nightSky.moonPhase(moonStart_, hours) : moonStart_;
     }
@@ -509,6 +512,7 @@ private:
     bool frontSet_ = false; // without a profile every sample is the weather state passed to uniforms()
     vec2 fogDrift_{0.0f};
     vec4 hurricane_{0.0f}, hurricaneLook_{1.0f, 0.0f, 400000.0f, 0.0f};
+    vec4 tide_{0.0f};
     FarStorm farStorms_[2], farForced_, farNow_;
     bool farHold_ = false;
     float farLight_ = 0.0f, farTimer_ = 0.0f, farSeed_ = 0.0f;

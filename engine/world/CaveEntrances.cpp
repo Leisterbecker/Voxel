@@ -288,8 +288,9 @@ void WorldGenerator::carveEntrances(MaterialId* ws, const Column& col, int level
                     MaterialId& dst = ws[voxelIndex(x, y, z)];
                     const float wy = static_cast<float>(origin.y) + (y + 0.5f) * step;
                     const bool flooded = e->type == CaveEntrance::Type::SeaCave && seaRise_ > 0.0f && wy < seaNow(); // D-W55
+                    const float waterTop = waterNow(col, ci);
                     if (q < 1.0f) {
-                        dst = flooded || wy < col.water[ci] ? waterOf(col, ci) : AIR;
+                        dst = flooded || wy < waterTop ? waterOf(col, ci) : AIR;
                         continue;
                     }
                     const float rMax = std::max(e->nodes.front().w, 1.0f);
@@ -298,10 +299,10 @@ void WorldGenerator::carveEntrances(MaterialId* ws, const Column& col, int level
                             // Timber frames every 3 m along the adit: posts and a cap beam around the opening.
                             const float spacing = 3.0f / voxelSize_;
                             if (std::fmod(along, spacing) < 0.35f / voxelSize_ + step) dst = timberMat_;
-                            else if (mats_.isPlant(dst)) dst = flooded || (wy < col.water[ci] && wy > col.height[ci]) ? waterOf(col, ci) : AIR;
+                            else if (mats_.isPlant(dst)) dst = flooded || (wy < waterTop && wy > col.height[ci]) ? waterOf(col, ci) : AIR;
                             else dst = rimMat_;
                         } else if (mats_.isPlant(dst)) {
-                            dst = flooded || (wy < col.water[ci] && wy > col.height[ci]) ? waterOf(col, ci) : AIR; // plants under water (D-U4) leave water, not an air pocket
+                            dst = flooded || (wy < waterTop && wy > col.height[ci]) ? waterOf(col, ci) : AIR; // plants under water (D-U4) leave water, not an air pocket
                         } else {
                             const bool nearSurface = wy > col.height[ci] - 3.0f / voxelSize_;
                             dst = nearSurface && (hash3(static_cast<i64>(p.x), static_cast<i64>(p.y), static_cast<i64>(p.z), e->seed) & 3) == 0

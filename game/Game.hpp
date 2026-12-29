@@ -34,6 +34,7 @@
 #include "render/Renderer.hpp"
 #include "render/VulkanContext.hpp"
 #include "world/Hurricane.hpp"
+#include "world/Tide.hpp"
 #include "world/BodyClimate.hpp"
 #include "world/AfterRain.hpp"
 #include "world/Avalanche.hpp"
@@ -267,11 +268,18 @@ private:
     void registerRiverCommands();
     // Hurricanes (D-W54), HurricaneGame.cpp
     Hurricanes hurricanes_;
+    Tides tides_; // D-W56
+    float tideNow_ = 0.0f, tideFixed_ = -1e9f, wetLine_ = -1e9f; // m; fixed by command, so high the ground is wet
+    bool tideAuto_ = false;
     Hurricanes::Here hurricaneHere_;
     Hurricanes::Shape hurricaneShape_;
     const PlanetMap* hurricanePlanet_ = nullptr;
     float stormPush_ = 1.0f;
     void bindHurricanes();
+    // TideGame.cpp (D-W56)
+    float tideAt(double hoursAhead) const; // m, where the player is
+    void updateTide(float hours);
+    void registerTideCommands();
     void updateHurricane();
     void updateStormPush();
     void registerHurricaneCommands();

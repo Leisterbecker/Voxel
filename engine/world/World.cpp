@@ -279,8 +279,8 @@ bool World::behindWater(int l, i64 y, const Entry& e) const {
     // `last`: how high the last flood stood; silt and sand show where the water has gone again.
     const auto moved = [&](float level, float last, float level0, float last0) {
         if (std::abs(level - level0) >= step) return true;
-        const float a = std::max(last, level), b = std::max(last0, level0);
-        return std::abs(a - b) >= 2.0f * step || (a - level < 0.05f) != (b - level0 < 0.05f);
+        const float a = std::max({last, level, 0.0f}), b = std::max({last0, level0, 0.0f});
+        return std::abs(a - b) >= 2.0f * step || (last > level + 0.05f) != (last0 > level0 + 0.05f);
     };
     if (e.waterMoves && moved(now.stage, now.mark, e.water.stage, e.water.mark)) return true;
     if (!e.seaMoves) return false;
