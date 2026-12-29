@@ -512,7 +512,7 @@ namespace {
 // latitude `lat`: x east, y up, -z north.
 constexpr float EARTH_SHADOW = 2.7f;    // radius of the planet's shadow at the moon, in radii of the moon (D-W57; nightsky.glsl)
 constexpr float CORONA_LIGHT = 0.03f;  // of the sun, on the ground in a total eclipse
-constexpr float SKY_IN_ECLIPSE = 0.018f; // light left in the sky then
+constexpr float SKY_IN_ECLIPSE = 0.009f; // light left in the sky then
 vec3 celestialDir(float lat, float dec, float ha) {
     const float east = -std::cos(dec) * std::sin(ha);
     const float north = std::cos(lat) * std::sin(dec) - std::sin(lat) * std::cos(dec) * std::cos(ha);

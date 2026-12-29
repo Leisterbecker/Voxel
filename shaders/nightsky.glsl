@@ -152,8 +152,8 @@ vec3 corona(vec3 rd) {
 }
 // Dusk all around: beyond the shadow of the moon the sun shines, its light comes in over the horizon from every side.
 vec3 eclipseDusk(vec3 rd) {
-    float low = exp(-max(rd.y, 0.0) * 9.0), wide = exp(-max(rd.y, 0.0) * 2.5);
-    return A.eclipse.y * (vec3(1.0, 0.47, 0.18) * 0.20 * low + vec3(0.34, 0.38, 0.62) * 0.035 * wide);
+    float low = exp(-max(rd.y, 0.0) * 11.0), wide = exp(-max(rd.y, 0.0) * 2.5);
+    return A.eclipse.y * (vec3(1.0, 0.47, 0.18) * 0.20 * low + vec3(0.34, 0.38, 0.62) * 0.018 * wide);
 }
 
 // The shooting star of the moment: a bright head on a great circle with a tail behind it.
