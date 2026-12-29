@@ -535,3 +535,24 @@ Vom Nutzer gewählt. Wo Lava ins Meer lief, hinterlässt sie Rücken, die vom Uf
   Ursprung, die Rücken der vier Ecken um eine Spalte werden überblendet. Wer Muster nach einer Richtung ausrichtet, macht es ebenso.
 - Geprüft mit einem Höhenschnitt quer zum Hang (`charline`-Werkzeug im Chat): breite Rücken bis ≈ 2,5 m, keine Spitzen mehr.
 
+
+## D-U34 – Strömungsrinnen mit Schillbänken, Rippeln ohne Spaltenrauschen
+Idee aus der Übergabe vom 28.12., vom Nutzer gewählt.
+- **Sechste Auflage** (`sea.overlays`, am Ende, damit alle älteren Auflagen ihre Stellen behalten): Sand- und Mischgrund 12–45 m wird zu 35 %
+  (Flecken von 2,5 km) zum Charakter `stroemungsrinne` (Gewicht 0, 2–24 °C). Flacher gehen Seegraswiese und Maërl vor.
+- **Neues Charakter-Feld `channels`** (Längen in m): Gezeitenströme laufen längs der Küste (quer zum Gefälle des Küstenabstands der Planetenkarte,
+  über 8 km gemittelt, leicht schwingend). Rinnen = Nulllinien eines in Strömungsrichtung 8-fach gestreckten Rauschens, 3 m tief, flacher Boden aus
+  Schill und Kies (`floor`); an den Rändern **Schillbänke** als lange flache Linsen (0,8 m, 50 m lang, Hälfte der Ränder, `bank`: Schill mit weißen
+  Schalen); dazwischen **Sandwellen** (0,6 m, 14 m, steile Seite stromab) und überall **Strömungsrippeln** (0,12 m, 0,9 m, schief), im Rinnenboden schwächer.
+  Rinnenboden und Bänke wählen ihr Material in `bedMaterials` aus derselben Funktion `seaChannels`. Dazu Kammmuscheln, Seesterne, Miesmuscheln, Steine;
+  Koggen und Langschiffe liegen auch hier.
+- **Richtung ohne Spaltenrauschen:** Die Richtung springt auf 32 feste Ausrichtungen (je eine ebene Welle in Weltkoordinaten), die beiden nächsten werden
+  überblendet – wie bei den Canyons (D-U14). So dreht sich nichts von Spalte zu Spalte.
+- **Fehler der alten Rippeln (D-U5) behoben:** Sie drehten ihre Richtung mit einem Rauschen über 300 m je Spalte; mal den Weltkoordinaten (≈ 10⁵ Voxel)
+  sprang die Phase von Spalte zu Spalte: Höhensprünge bis 0,15 m alle 0,1 m statt Rippeln von 1,1 m (Sandgrund, Lagune, Korallengarten, Maërl,
+  Seegraswiese, Mündung, Brackwasser). Jetzt dieselben 32 Ausrichtungen (`seaRipple`): glatte Kämme. Gemeinsame Datei: zwei Deklarationen in `WorldGenerator.hpp`.
+- `scenecheck` über 14 Meeres- und Seeszenen gegen `main`: Sonst ändert sich nur die Grundhöhe um ≤ 0,1 m (Rippeln); die Aufnahmen `meer_sand` und
+  `meer_sand_unter` (`scenes/sea.json`, 14 m) liegen jetzt in einem Feld der Strömungsrinnen.
+- Prüfung mit Höhenschnitten: `docs/history/underwater/tools/bedline.cpp` (Grund je 0,1 m), `chanmap.cpp` (Textkarte der Rinnen gegen einen Generator ohne
+  `channels`, dazu ein 0,1-m-Schnitt).
+Testszene `scenes/channels.json`.

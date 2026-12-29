@@ -27,6 +27,10 @@ void WorldGenerator::loadBogs(const nlohmann::json& def, const std::function<int
     p.raised = biome("raised"), p.string = biome("string"), p.palsa = biome("palsa"), p.fen = biome("fen"), p.carr = biome("carr");
     p.blanket = biome("blanket"), p.gully = biome("gully");
     const auto v2 = [&](const char* key, vec2 d) { return def.contains(key) ? vec2(def[key][0].get<float>(), def[key][1].get<float>()) : d; };
+    const auto extra = [&](const char* key) { return def["biomes"].contains(key) ? biome(key) : p.fen; }; // D-G58
+    p.reed = extra("reed"), p.sedge = extra("sedge"), p.sawSedge = extra("sawSedge"), p.brownMoss = extra("brownMoss"), p.moorGrass = extra("moorGrass");
+    p.willow = extra("willow"), p.iris = extra("iris"), p.orchid = extra("orchid");
+    if (def["biomes"].contains("island")) p.island = biome("island");
     p.raisedHumidity = def.value("raisedHumidity", p.raisedHumidity);
     p.stringMean = def.value("stringMean", p.stringMean), p.palsaMean = def.value("palsaMean", p.palsaMean);
     p.dome = v2("dome", p.dome), p.mound = v2("mound", p.mound), p.gullyDepth = v2("gullyDepth", p.gullyDepth);
@@ -44,8 +48,14 @@ bool WorldGenerator::bogForm(const Raw& r, double x, double z, const Hydrology::
     const float region = n(6500.0f, 0xB060) + 0.3f * n(1700.0f, 0xB061);
     const float mean = r.tSea - lapseVox_ * std::max(hs.ground, 0.0f);
     const float humidity = r.precip / (20.0f * std::max(mean, 0.0f) + 200.0f);
-    const float cold = (p.stringMean + 1.6f * region - mean) / 1.5f, frozen = (p.palsaMean + 1.6f * region - mean) / 1.5f;
-    const float rainy = (humidity - p.raisedHumidity - 1.0f * region) / 0.3f;
+    float cold = (p.stringMean + 1.6f * region - mean) / 1.5f, frozen = (p.palsaMean + 1.6f * region - mean) / 1.5f;
+    float rainy = (humidity - p.raisedHumidity - 1.0f * region) / 0.3f;
+    FenSite fen; // a basin with ground water (D-G58): peat moss domes only in the heart of some of them
+    const bool basin = fenAt(x, z, fen) && std::abs(hs.ground - fen.floor) * voxelSize_ < 15.0f; // the hydrology may have raised the whole basin
+    if (basin) {
+        const float heart = fen.fen->radius > 500.0f ? 2.0f * (n(1500.0f, 0xB077) - 0.6f) - 2.5f * (1.0f - smoothstep(80.0f, 196.0f, inside + 25.0f * n(170.0f, 0xB076))) : -1.0f;
+        rainy = glm::mix(rainy, std::min(rainy, heart), fen.in), cold = glm::mix(cold, std::min(cold, -1.0f), fen.in);
+    }
     enum { Fen, Raised, String, Palsa } kind = Fen;
     float sure = 1.0f; // 0 at the border to another kind
     if (frozen > 0.0f) kind = Palsa, sure = frozen;
@@ -58,7 +68,7 @@ bool WorldGenerator::bogForm(const Raw& r, double x, double z, const Hydrology::
 
     const float slope = glm::length(hs.gradient);
     const bool open = hs.water <= -1e29f && hs.river <= 0.0f; // not in the bed or on the bank of other water
-    const float w = smoothstep(7.0f, 24.0f, inside) * (1.0f - std::min(3.0f * hs.river, 1.0f));
+    float w = smoothstep(7.0f, 24.0f, inside) * (1.0f - std::min(3.0f * hs.river, 1.0f));
     const float base = hs.ground * voxelSize_; // m, the ground without its small bumps
 
     // Ground stepped along the contours of `height` (m): on each step a ridge, then lawn or a pool (`where` > 0 = depth 0..1).
@@ -108,6 +118,21 @@ bool WorldGenerator::bogForm(const Raw& r, double x, double z, const Hydrology::
         break;
     }
     case Fen: {
+        if (basin && fen.in > 0.2f) {
+            float reedy;
+            out.biome = fenBiome(x, z, fen, inside, &reedy);
+            // Broad shallow hollows with open water: shares of a level floor, further in than the belt of the margin.
+            w *= smoothstep(3.0f, 12.0f, hs.waterDist * voxelSize_); // the banks of brooks stay as the hydrology built them
+            const float reach = std::clamp(0.12f * fen.fen->radius, 14.0f, 45.0f);
+            const float where = n(150.0f, 0xB078) + 0.4f * n(36.0f, 0xB079) + 0.12f * n(9.0f, 0xB07A) - 0.52f + 0.27f * smoothstep(0.0f, 0.35f, reedy) -
+                                1.5f * (1.0f - smoothstep(reach, reach + 20.0f, inside)) - 30.0f * std::max(slope - 0.02f, 0.0f) - 2.0f * (1.0f - sure);
+            height += 0.1f * n(33.0f, 0xB07B) * w;
+            ground = stepped(height, 0.34f, 0.2f, 0.12f, open ? where : -1.0f, 1.5f, water);
+            // The shores belong to reed and sedges. No biome may decide where the water ends: its border would cut the pool open (D-G3).
+            if (where > -0.16f && (out.biome == p.carr || out.biome == p.willow || out.biome == p.moorGrass)) out.biome = reedy > 0.1f ? p.reed : p.sedge;
+            if (water <= -1e29f) ground += (out.biome == p.sedge || out.biome == p.moorGrass ? 0.26f : 0.12f) * std::max(tuft, 0.0f);
+            break;
+        }
         out.biome = n(210.0f, 0xB072) + 0.35f * n(60.0f, 0xB073) > 0.22f ? p.carr : p.fen;
         ground += 0.1f * n(28.0f, 0xB074) + 0.14f * std::max(tuft, 0.0f);
         break;

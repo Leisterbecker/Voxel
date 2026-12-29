@@ -1,0 +1,10 @@
+{
+  "//": "Strömungsrinnen (D-U34): Rinne mit Schillbank am Rand und Sandwellen daneben, ≈ 22 km O des Starts (Grund 15–21 m, 10,3 °C). Rippeln quer zur Strömung.",
+  "size": [960, 540],
+  "defaults": { "hour": 12, "debugView": 0 },
+  "shots": [
+    { "name": "rinne_rand", "pos": [22138.0, -13.4, 60.0], "look": [90, -28] },
+    { "name": "rinne_schill", "pos": [22126.0, -14.0, 62.0], "look": [100, -55] },
+    { "name": "rinne_sandwellen", "pos": [22098.0, -13.0, 60.0], "look": [270, -35] }
+  ]
+}

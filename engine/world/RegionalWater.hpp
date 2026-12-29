@@ -54,6 +54,8 @@ struct WaterStyle {
 };
 using WaterStyleFn = std::function<WaterStyle(double x, double z)>;
 // Water surface (voxels) of the great rivers (D-G47) on an n*n grid, -1e30 off their channels; false = none here.
+// Wetness 0..1 per grid cell of ground that is wet by itself; h = base terrain. False if there is none (D-G58).
+using MarshFn = std::function<bool(float* out, const float* h, i64 x0, i64 z0, int n, int step)>;
 using RiverLevelFn = std::function<bool(float* out, i64 x0, i64 z0, int n, int step)>;
 
 class RegionalWater {

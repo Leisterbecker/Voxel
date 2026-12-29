@@ -240,6 +240,9 @@ assets/          JSON-Daten (siehe README)
   `river_bar`; Klimavarianten über `planet.biomes.zones`), Pflanzen `RiverPlants.cpp`. Karte und Liste aller Ströme in Sekunden: `docs/history/worldgen/tools/rivermap.cpp`. Szene `scenes/rivers.json`.
 * **Moore** (D-G48, `engine/world/Bogs.cpp`, `worldgen.json` → `bogs`): Hochmoor, Strangmoor, Palsamoor, Niedermoor, Erlenbruch als Mikrobiome von `wetland` (Art nach Klima und
   Gegend, Form nach `Sample::ground`/`wetInside`), Deckenmoor als Klimabiom `blanket_bog` mit Torfrinnen. Fundorte: `docs/history/worldgen/tools/bogsites.cpp`, Szene `scenes/bogs.json`.
+* **Niedermoore** (D-G58, `engine/world/Fens.cpp`, `worldgen.json` → `fens`): Becken in drei Größen (0,3 ha–100 km²) am Ende von `landforms()` (`fenGround`), Nässe über `MarshFn` an die Hydrologie, Mosaik `fenBiome` aus Schilfmeer,
+  Seggen-, Schneid-, Braunmoosried, Pfeifengraswiese, Weiden, Sandinseln. Dichte Bestände auf allen Ebenen: `"thicket"` je Biom (`growThickets`). Karte `docs/history/worldgen/tools/fenmap.cpp`, Wasserdichtheit `tools/watertight.cpp`,
+  Rechenzeit je Ort `tools/quickbench.cpp`, Szene `scenes/fens.json`.
 * **Badlands, Kältewüste** (D-G49, `engine/world/DryLand.cpp`, `worldgen.json` → `dryLand`): Badlands je Gestein (`geology.types[].badlands`: Biom, Menge je Form), Rinnen nach dem
   Gefälle (`rainGullies`, reine Funktion, für jeden Hang brauchbar), eigene Schichten je Biom (`"beds"`), ebene Becken `dryBasin`, Mikrobiome nur auf ebenem Boden (`"flat"`).
   Pflanzen in `DryPlants.cpp`. Formen allein in Sekunden: `docs/history/worldgen/tools/formview.cpp`, Fundorte `tools/drysites.cpp`, Szene `scenes/dryland.json`.
