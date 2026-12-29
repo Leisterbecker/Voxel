@@ -132,6 +132,7 @@ assets/          JSON-Daten (siehe README)
 * **Wasser** (D27): `Hydrology` rechnet pro 2-km-Kachel Erosion, Abfluss, Seen und Flüsse auf einem 8-m-Raster;
   jede Spalte hat einen eigenen Wasserspiegel (`Column::water`). Sonderbiome `shore`/`wetland` kommen aus der Hydrologie.
   `--map … --pos x,0,z` loggt Boden- und Wasserhöhe an der Position.
+  Eine Kachel kostet rund 1 s; `World::prepareGround(ort)` baut sie parallel und voraus (D-G60). Vor Fragen des Haupt-Threads nach einem fernen Ort aufrufen.
   Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
   einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
   diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.

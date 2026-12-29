@@ -71,6 +71,9 @@ public:
     ~World();
 
     void update(dvec3 camera); // camera in level-0 voxel coordinates
+    // Starts the hydrology tiles a camera there will need, side by side (D-G60). update() does it; call it before asking the
+    // generator about a far place, which else builds them one after the other on the calling thread.
+    void prepareGround(dvec3 camera);
 
     struct LevelView {
         i64vec3 gridMin{0}; // min chunk coord of the committed grid (in this level's chunk units)
@@ -255,6 +258,10 @@ private:
     std::vector<Completed> completed_;
     size_t gpuChunks_ = 0;
     dvec3 camera_{0.0};
+    dvec2 preparedAt_{1e300}; // where prepareGround looked last
+    std::mutex groundMutex_;  // the two below
+    std::vector<std::pair<i64, i64>> groundQueued_; // tiles whose job has not begun
+    dvec3 groundWanted_{0.0}; // x, z: middle, y: half size of the square whose tiles are still of use; < 0 = none, the world ends
     bool sandMoves_ = false, waterMoves_ = false, stormMoves_ = false;
     u64 chunksGenerated_ = 0;
     size_t lastCompleted_ = 0; // chunks finished in the last update (sizes the submit budget)

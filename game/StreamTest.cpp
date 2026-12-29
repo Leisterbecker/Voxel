@@ -94,6 +94,7 @@ int runStreamTest(const LaunchOptions& options) {
         return p;
     };
     const bool fly = options.fly;
+    world.prepareGround(pos);
     if (!fly) pos = groundCamera(pos);
     const dvec3 velocity = (options.move ? *options.move : dvec3(4.3, 0, 0)) / static_cast<double>(voxelSize);
 

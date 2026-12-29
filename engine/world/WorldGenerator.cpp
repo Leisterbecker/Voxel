@@ -4012,7 +4012,7 @@ std::vector<PointOfInterest> WorldGenerator::pointsOfInterest(dvec3 center, doub
         const i64 cz1 = static_cast<i64>(std::floor((center.z + radius) / d.cellSize));
         for (i64 cz = cz0; cz <= cz1; ++cz)
             for (i64 cx = cx0; cx <= cx1; ++cx) {
-                if (d.shrine && !poiReaches(static_cast<int>(t), cx, cz, center.x - radius, center.z - radius, center.x + radius, center.z + radius)) continue;
+                if (!poiReaches(static_cast<int>(t), cx, cz, center.x - radius, center.z - radius, center.x + radius, center.z + radius)) continue;
                 const Poi& p = poi(static_cast<int>(t), cx, cz);
                 if (!p.valid) continue;
                 if (glm::length(dvec2(p.center.x - center.x, p.center.z - center.z)) > radius) continue;

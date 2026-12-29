@@ -26,6 +26,10 @@ World::World(const WorldSettings& settings, const WorldGenerator& generator, con
 }
 
 World::~World() {
+    {
+        std::lock_guard lock(groundMutex_);
+        groundWanted_.y = -1.0;
+    }
     // Jobs reference the generator and this object: wait for them to drain.
     while (inFlight_->load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
 }
@@ -209,6 +213,7 @@ void World::update(dvec3 camera) {
 
     for (int l = 0; l < settings_.levels; ++l)
         if (late >> l & 1) queueStale(l, camera);
+    prepareGround(camera);
     dispatch();
     retryUploads();
     for (int l = 0; l < settings_.levels; ++l) {
@@ -377,6 +382,47 @@ void World::submitChunk(int l, const i64vec3& key, float priority) {
             (*inFlight)--;
         },
         CATEGORY[std::min(l, MAX_LEVELS - 1)]);
+}
+
+// Chunks need the hydrology tiles below and around them, a second of work each (D-G60). Left to the chunks, all workers wait
+// for the same tile and then for the next one. So the tiles get jobs of their own: those the boxes need side by side, and
+// before the camera comes near the next ones, those too.
+void World::prepareGround(dvec3 camera) {
+    const dvec2 at(camera.x, camera.z);
+    const double toVox = 1.0 / generator_.voxelSize();
+    if (glm::length(at - preparedAt_) < 100.0 * toVox) return;
+    preparedAt_ = at;
+    const int top = settings_.levels - 1;
+    // Caves, wonders and places ask up to 700 m beyond the coarsest box.
+    const double box = 0.5 * std::max(settings_.grid.x, settings_.grid.z) * static_cast<double>(static_cast<i64>(CHUNK_SIZE) << top);
+    const double need = box + 700.0 * toVox, ahead = need + 800.0 * toVox;
+    const std::vector<Hydrology::TileRef> tiles = generator_.hydrology().unbuiltTiles(at.x, at.y, ahead);
+    std::lock_guard lock(groundMutex_);
+    groundWanted_ = {at.x, ahead, at.y};
+    for (const Hydrology::TileRef& t : tiles) {
+        const std::pair<i64, i64> id(t.x, t.z);
+        // What the boxes need comes before all chunks: near ones ask far away as well (trails to wonders). The next ones on the way
+        // take their turn among the chunks of the coarsest level, early enough. One that comes into need while it waits gets a
+        // second job, whichever is first does the work.
+        const bool now = t.distance < need;
+        if (!now && std::find(groundQueued_.begin(), groundQueued_.end(), id) != groundQueued_.end()) continue;
+        groundQueued_.push_back(id);
+        const float priority = static_cast<float>(t.distance / (1.0 + 0.6 * top)) - (now ? 1e6f : static_cast<float>(150.0 * toVox));
+        auto inFlight = inFlight_;
+        (*inFlight)++;
+        jobs_.submit(priority, [this, t, id, inFlight] {
+            bool wanted = false;
+            {
+                std::lock_guard lock(groundMutex_);
+                const auto it = std::find(groundQueued_.begin(), groundQueued_.end(), id);
+                wanted = it != groundQueued_.end();
+                std::erase(groundQueued_, id);
+                wanted = wanted && generator_.hydrology().touches(t, groundWanted_.x, groundWanted_.z, groundWanted_.y); // the camera may have gone
+            }
+            if (wanted) generator_.hydrology().prepare(t);
+            (*inFlight)--;
+        }, "Hydrologie");
+    }
 }
 
 // Hands the nearest queued chunks of all levels to the job system, only as many as the workers finish in about two

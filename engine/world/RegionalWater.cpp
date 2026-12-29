@@ -50,6 +50,11 @@ RegionalWater::Stats RegionalWater::stats() const {
     return stats_;
 }
 
+bool RegionalWater::begun(i64 tx, i64 tz) const {
+    std::lock_guard lock(mutex_);
+    return tiles_.contains(tileKey(tx, tz));
+}
+
 std::shared_ptr<const RegionalWater::Tile> RegionalWater::tile(i64 tx, i64 tz) const {
     const u64 key = tileKey(tx, tz);
     std::promise<std::shared_ptr<const Tile>> promise;
@@ -310,9 +315,13 @@ std::vector<std::shared_ptr<const RegionalWater::Tile>> RegionalWater::tilesFor(
     const double tileVox = static_cast<double>(coreCells_) * cellVox_;
     const double m = static_cast<double>(marginCells_) * cellVox_;
     std::vector<std::shared_ptr<const Tile>> out;
-    for (i64 tz = static_cast<i64>(std::floor((z0 - m) / tileVox)); tz <= static_cast<i64>(std::floor((z1 + m) / tileVox)); ++tz)
-        for (i64 tx = static_cast<i64>(std::floor((x0 - m) / tileVox)); tx <= static_cast<i64>(std::floor((x1 + m) / tileVox)); ++tx)
-            out.push_back(tile(tx, tz));
+    // First those nobody has begun: several threads that need the same tiles share the work instead of waiting for each other (D-G60).
+    for (const bool all : {false, true})
+        for (i64 tz = static_cast<i64>(std::floor((z0 - m) / tileVox)); tz <= static_cast<i64>(std::floor((z1 + m) / tileVox)); ++tz)
+            for (i64 tx = static_cast<i64>(std::floor((x0 - m) / tileVox)); tx <= static_cast<i64>(std::floor((x1 + m) / tileVox)); ++tx) {
+                if (all) out.push_back(tile(tx, tz));
+                else if (!begun(tx, tz)) tile(tx, tz);
+            }
     return out;
 }
 

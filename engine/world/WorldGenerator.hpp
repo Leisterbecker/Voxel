@@ -667,6 +667,7 @@ public:
     // Masonry that rises out of the sea between such a point and the next one: bit 0 in +x, bit 1 in +z (D-G56). `out` starts as 0.
     void seaWalls(u8* out, i64 x0, i64 z0, int n, int step) const;
     float voxelSize() const { return voxelSize_; }
+    const Hydrology& hydrology() const { return *hydro_; }
     float seaLevelVoxels() const { return seaLevel_; }
     // Planet map (A3, D-G19): null while worldgen.json planet.enabled is false. World (0, 0) lies in the middle of the
     // start cell; world -z is north. planetPosition maps level-0 voxel coords to planet meters.

@@ -46,6 +46,7 @@ void Game::registerCommands() {
                 teleport(dvec3(coord(a[1], m.x), coord(a[2], m.y), coord(a[3], m.z)) / vs, 0.0);
             } else if (a.size() == 3) {
                 const dvec2 p(coord(a[1], m.x) / vs, coord(a[2], m.z) / vs);
+                world_->prepareGround(dvec3(p.x, 0.0, p.y));
                 const auto s = generator_->surfaceAt(p.x, p.y);
                 teleport(dvec3(p.x, std::max(s.height, generator_->seaLevelVoxels()), p.y));
             } else if (a.size() == 2 && a[1] == "spawn") {
@@ -56,6 +57,7 @@ void Game::registerCommands() {
                     if (lower(p.name).find(q) != std::string::npos || lower(p.kind) == q) {
                         // Next to the place, not inside its well or tower.
                         const dvec2 xz(p.position.x, p.position.z + 6.0 / vs);
+                        world_->prepareGround(p.position);
                         const auto s = generator_->surfaceAt(xz.x, xz.y);
                         teleport(dvec3(xz.x, std::max(s.height, generator_->seaLevelVoxels()), xz.y));
                         log::info("Teleport zu {} ({})", p.name, p.kind);
