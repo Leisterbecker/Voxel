@@ -127,6 +127,10 @@ void WorldGenerator::farGrid(i64 x0, i64 z0, int n, int step, FarSample* out) co
             if (const int along = riverLandBiome(x, z, h, level, r, near ? &great : nullptr, biome[k]); along >= 0) biome[k] = zoneSwap(along, r, h, jitter);
             else if (near && great.plain > 0.5f && great.brine < 0.6f && floodplainBiome_ >= 0 && surface_[biome[k]].special.empty()) biome[k] = zoneSwap(floodplainBiome_, r, h, jitter);
         }
+        if (FenSite fen; !wet[k] && fenAt(x, z, fen) && fen.in > 0.35f && zoneSwap(wetlandBiome_, r, h, jitter) == wetlandBiome_) { // D-G58
+            if (fen.island > 0.4f && bogs_.island >= 0) biome[k] = bogs_.island;
+            else if (std::abs(h - fen.floor) * voxelSize_ < 1.5f) biome[k] = fenBiome(x, z, fen, 200.0f * std::min(fen.in, 1.0f));
+        }
         out[k].height = std::max(h, level);
         out[k].trees = 0.0f;
         if (inselbergs_.enabled) // D-G54

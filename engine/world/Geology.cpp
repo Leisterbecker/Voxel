@@ -45,6 +45,7 @@ void WorldGenerator::loadGeology(const nlohmann::json& def, const nlohmann::json
             r.relief.gullies = v.value("gullies", 0.0f), r.relief.domes = v.value("domes", 0.0f), r.relief.pillars = v.value("pillars", 0.0f);
             r.relief.buttes = v.value("buttes", 0.0f), r.relief.gorges = v.value("gorges", 0.0f);
         }
+        r.lime = e.value("lime", false);
         r.mesas = e.value("mesas", 0.0f);
         r.cliffSlope = e.value("cliffSlope", 1.0f);
         if (e.contains("stones"))

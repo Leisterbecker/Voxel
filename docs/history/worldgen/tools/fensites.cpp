@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
             const float tm = r.tSea - gen.lapseVox_ * std::max(s.height, 0.0f); mean += tm; hum += r.precip / (20.0f * std::max(tm, 0.0f) + 200.0f);
             int b = s.biome; const auto& B = gen.bogs_; const auto is = [&](int x) { return x >= 0 && (b == x || gen.surface_[b].variantOf == x); };
             const char* kind = nullptr;
-            if (is(B.fen)) kind = "fen", fen[i + j * n] = 1; else if (is(B.carr)) kind = "carr", fen[i + j * n] = 1; else if (is(B.raised)) kind = "raised"; else if (is(B.string)) kind = "string"; else if (is(B.palsa)) kind = "palsa";
+            if (is(B.fen)) kind = "fen", fen[i + j * n] = 1; else if (is(B.carr)) kind = "carr", fen[i + j * n] = 1; else if (is(B.reed) || is(B.sedge) || is(B.sawSedge) || is(B.brownMoss) || is(B.moorGrass) || is(B.willow)) kind = "fen", fen[i + j * n] = 1; else if (is(B.raised)) kind = "raised"; else if (is(B.string)) kind = "string"; else if (is(B.palsa)) kind = "palsa";
             else if (gen.rootBiome(b) == gen.wetlandBiome_) kind = "plain"; else if (gen.rootBiome(b) == gen.floodplainBiome_) kind = "floodplain"; else ++dry;
             if (kind) ++c[kind];
         }

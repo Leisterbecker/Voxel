@@ -319,7 +319,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             return any;
         };
     hydro_ = std::make_unique<Hydrology>(hydroDef, voxelSize, seaLevel_, baseFn(false),
-                                         planet_ ? Hydrology::BaseFn(baseFn(true)) : Hydrology::BaseFn(), waterStyle, riverLevel);
+                                         planet_ ? Hydrology::BaseFn(baseFn(true)) : Hydrology::BaseFn(), waterStyle, riverLevel,
+                                         planet_ && wg.contains("fens") ? MarshFn([this](float* out, const float* h, i64 x0, i64 z0, int n, int step) { return fenMarsh(out, h, x0, z0, n, step); }) : MarshFn());
     if (wg.contains("ground")) {
         const auto& g = wg["ground"];
         grassKinks_ = g.value("grassKinks", grassKinks_);
@@ -703,6 +704,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         if (pb.contains("zones")) loadClimateZones(pb["zones"], biomeIndex);
         if (wg.contains("coldLand")) loadColdLand(wg["coldLand"], biomeIndex);
         if (wg.contains("bogs")) loadBogs(wg["bogs"], biomeIndex);
+        if (wg.contains("fens") && bogs_.enabled) loadFens(wg["fens"]);
         if (wg.contains("dryLand")) loadDryLand(wg["dryLand"], biomeIndex);
         if (wg.contains("volcanic")) loadVolcanic(wg["volcanic"], biomeIndex);
         if (wg.contains("inselbergs")) loadInselbergs(wg["inselbergs"], biomeIndex);
@@ -1547,6 +1549,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
                 if (dry_.yardang >= 0 && c.biome == dry_.yardang) h += yardangs(c.biome, x, z, r.land); // D-G49
             }
         }
+        if (fens_.enabled && bogs_.island >= 0 && along < 0 && c.wet <= 0.45f && !c.waterKind && river <= 0.0f && !c.crag) // sandy rises in the large fens (D-G58)
+            if (FenSite fen; fenAt(x, z, fen) && fen.island > 0.25f && zoneSwap(wetlandBiome_, r, h, r.detail * 0.03f) == wetlandBiome_) c.biome = bogs_.island;
         // Dunes behind the beach (D-G34).
         if (dunesBiome_ >= 0 && along < 0 && coast_.enabled && water <= -1e29f && r.rock.dunes > 0.0f && r.coast > -3.0f && h > seaLevel_ + 0.6f / voxelSize_ &&
             h < seaLevel_ + 19.0f / voxelSize_) {
