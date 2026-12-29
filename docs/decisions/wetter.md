@@ -1054,3 +1054,18 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
   dem Meer hinauf und hinunter und gleicht der frisch erzeugten, eine Grube und ein Bau des Spielers überstehen es. Bei normalem Meer sind 97 000 Chunks an 16 Orten in vier Ebenen gleich wie in `main`. „Quirin“ (Tag 33) hebt das
   Meer in der laufenden Simulation im Spiel um 2,8 m. Vulkan-Validierung ohne Meldungen (keine neuen Shader). Auf echter GPU offen.
 - **Offen**: Ebbe und Flut, Schäden an Bäumen und Hütten, Auf- und Ablaufen einzelner Wellen über das überspülte Land.
+
+## D-W56 – Ebbe und Flut: das Meer folgt dem Mond
+- **Anlass**: Seit der Sturmflut (D-W55) kann das Meer steigen. Ohne Sturm stand es trotzdem immer gleich.
+- **Zeit**: `Tides::at(Ort, Stunde, Mond)` ist eine reine Funktion. Zwei Flutberge laufen mit dem Mond, den man am Himmel sieht (D-W41): Hochwasser alle rund 13,7 Spielstunden, bei Voll- und Neumond am stärksten (Springflut), bei
+  Halbmond halb so stark. Tidenhub 0,9 bis 2,2 m und Verzug hinter dem Mond wechseln weich von Küste zu Küste, ab 12 km im Land klingen sie aus.
+- **Lage**: Hochwasser liegt nur 0,3 bis 0,7 m über dem normalen Stand, Niedrigwasser bis 1,5 m darunter. So bleiben Landpflanzen trocken, und Riffe, Watt, Hafenstädte und Seegrotten fallen trocken.
+- **Wasser unter dem normalen Stand** (`WaterStage::ebb`): Das Meer sinkt überall gleich, Flüsse und Seen knapp darüber umso weniger, je höher sie liegen (bis zum Doppelten der Ebbe). Der neue Spiegel hängt nur vom alten ab, darum treffen sich
+  benachbarte Gewässer weiter ohne Stufe: Ein Strom sinkt in seine Rinne, ein Bach versickert im Strand. Verworfen: Flüsse stehen lassen (Wasserwand an der Mündung) und Gezeitentümpel mit eigenem Rand (die 8-m-Zellen kennen den
+  Rand nicht genau genug; Pfützen in Mulden malt der Shader).
+- **Pflanzen und Korallen**: Wasserpflanzen über dem Spiegel liegen 25 cm hoch auf dem Grund, Korallen und Muscheln ragen heraus.
+- **Nass**: Der freigelegte Grund glänzt dunkel mit Pfützen und trocknet von oben her fleckig ab (`A.tide`, `surfaceWeather`), solange das Wasser wegbleibt.
+- **Kosten**: Das Meer bewegt sich in Schritten von 10 cm, an der Küste im Mittel alle 20 Sekunden einer; neu gemacht werden nur Chunks an der Wasseroberfläche (rund 1 bis 3 ms je Chunk im Hintergrund). Auf der GPU zwei Vergleiche je Treffer.
+- `tide [<m> | auto | off]` nennt Stand und nächstes Hoch- und Niedrigwasser; `tide.strength 0` schaltet ab, `weather.json` → `tides`. In Skripten und Bildern steht das Meer normal, außer mit `tide`. Szene `scenes/tides.json`.
+- **Geprüft**: PRUEFUNG
+- **Offen**: Gezeitenströmung in Buchten und Mündungen, Tiere am Watt (Vögel, Krabben), Karte und Fernsicht jenseits der Voxel (normaler Stand).
