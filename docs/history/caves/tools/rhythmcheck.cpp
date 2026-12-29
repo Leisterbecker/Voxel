@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
         }
     };
     std::vector<std::thread> threads;
-    for (int i = 0; i < 4; ++i) threads.emplace_back(work);
+    for (int i = 0; i < (getenv("THREADS") ? atoi(getenv("THREADS")) : 4); ++i) threads.emplace_back(work);
     for (auto& t : threads) t.join();
     printf("bad: %d narrow, %d rooms, %d lookouts\n", bad[0], bad[1], bad[2]);
     nlohmann::json out = nlohmann::json::array();

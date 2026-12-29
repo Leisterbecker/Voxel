@@ -263,7 +263,7 @@
   },
   "rhythm": {
     "//": "Rhythmus der Gaenge (D-H38), nur Gaenge des feinen Netzes mit Entstehung: Engstellen (tight = halbe Breite m) an ihren Enden - gate = Chance vor einer grossen Halle, narrows = sonst - oder auf halbem Weg (middle); Raeume, in denen der Gang aufgeht (room = Chance, roomSize = um so viel m waechst sein Radius); lookout = Chance auf ein Fenster in die Wand einer Halle, hoechstens reach m vom Gang und mindestens drop m ueber ihrem Boden. area wie bei genesis.",
-    "enabled": true, "area": [0, 0, 700],
+    "enabled": true, "area": [0, 0, 0],
     "gate": 0.85, "narrows": 0.2, "middle": 0.25, "tight": [0.72, 0.88],
     "room": 0.45, "roomSize": [1.6, 4.0],
     "lookout": 0.9, "reach": 28, "drop": 4.5
