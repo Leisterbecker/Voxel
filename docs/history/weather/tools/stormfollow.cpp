@@ -51,7 +51,10 @@ int main(int argc, char** argv) {
     settle();
     struct Work { const char* name; dvec3 at; MaterialId is; };
     std::vector<Work> works;
-    const auto put = [&](const char* name, dvec3 at, MaterialId m) { world.editSphere(at, 5.0f, m), works.push_back({name, at, m}); };
+    const auto put = [&](const char* name, dvec3 at, MaterialId m) {
+        world.editSphere(at, 5.0f, m); // stone fills only what is free
+        if (world.voxel(i64vec3(glm::floor(at))) == m) works.push_back({name, at, m});
+    };
     const auto step = [&](const char* name, std::vector<StormBlow> blows) {
         auto to = std::make_shared<StormDamage>();
         static u32 version = 0;
@@ -121,7 +124,7 @@ int main(int argc, char** argv) {
         }
         return b;
     };
-    put("hut", cam + dvec3(40, 0, 10), stone); // before any storm
+    for (int k = 0; k < 12 && works.empty(); ++k) put("hut", cam + dvec3(40.0 * std::cos(k * 0.52), 6, 40.0 * std::sin(k * 0.52)), stone); // before any storm
     const StormBlow a = blow(1, force, 0, true);
     step("storm", {a});
     const auto lying = gen->stormWrecksNear(cam, 260.0);
