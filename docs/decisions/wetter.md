@@ -1104,6 +1104,6 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - `stormdamage [<staerke> [windrichtung] [alter] | clear]`, `stormdamage.strength` (0 = keine neuen), `weather.json` → `stormDamage`. In Skripten nur mit dem Befehl. Szene `scenes/storm_damage.json`; Werkzeuge
   `docs/history/weather/tools/stormview.cpp` (Bilder, Listen, Prüfung ohne GPU), `stormdays.cpp` (Stürme je Jahr), `stormfollow.cpp` (geladene Welt).
 - **Geprüft**: Ohne Sturm sind 97 000 Chunks an 16 Orten in vier Ebenen gleich wie in `main`. Alle Chunks, die ein Sturm ändert, stehen auf der Liste des Jobs (`stormview check`, vier Ebenen, 0 vergessen). Eine geladene Welt folgt Sturm, Welken, zweitem
-  Sturm und Aufräumen und gleicht der frisch erzeugten; Bauten des Spielers bleiben (`stormfollow`, Nadel- und Eichenwald). Drei Spieljahre Wetter in der Startregion und an der Hurrikanküste (`stormdays`). Bilderserie im Spiel. Bei Böen von 54 m/s fallen im Spiel ohne Befehl im Umkreis von 150 m 52 Bäume, 61 verlieren einen Ast.
+  Sturm und Aufräumen und gleicht der frisch erzeugten; Bauten des Spielers bleiben (`stormfollow`, Nadel- und Eichenwald). Drei Spieljahre Wetter in der Startregion und an der Hurrikanküste (`stormdays`). Bilderserie im Spiel, Vulkan-Validierung ohne Meldungen (keine neuen Shader). Bei Böen von 54 m/s fallen im Spiel ohne Befehl im Umkreis von 150 m 52 Bäume, 61 verlieren einen Ast.
   Auf echter GPU offen.
 - **Offen**: Umstürzen vor den Augen mit Knacken und Krachen, Schneise eines Wirbelsturms (D-W43), Schäden an Hütten, Totholz als Fundort für Tiere und Werkstoffe.
