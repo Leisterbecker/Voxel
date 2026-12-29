@@ -3,17 +3,17 @@
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
-    {"name": "bruecke_laterne", "pos": [637.89, 327.45, -1018.91], "look": [106.4, -15.8]},
-    {"name": "bruecke_wegstein", "pos": [727.6, 391.85, -1081.84], "look": [112.2, -15.8]},
-    {"name": "bruecke_pflaster", "pos": [728.86, 348.15, -1107.08], "look": [87.2, -16.1]},
-    {"name": "wurzelherz_wurzeln", "pos": [-2248.56, 367.95, -1151.54], "look": [-148.1, -15.8]},
-    {"name": "wurzelherz_trieb", "pos": [-2268.12, 383.75, -1153.51], "look": [-142.1, -17.0]},
-    {"name": "wurzelherz_pfeil", "pos": [-2224.17, 390.95, -918.48], "look": [62.6, -15.8]},
-    {"name": "spiegelsee_blueten", "pos": [-2565.34, 238.35, 1966.9], "look": [153.9, -15.8]},
-    {"name": "spiegelsee_schale", "pos": [-2560.05, 269.75, 1867.45], "look": [-143.1, -22.1]},
-    {"name": "spiegelsee_schoessling", "pos": [-2548.38, 327.35, 2001.67], "look": [-57.5, -15.8]},
-    {"name": "titanenhand_finger", "pos": [2396.25, 244.45, -544.55], "look": [139.8, -15.8]},
-    {"name": "titanenhand_abdruck", "pos": [2171.53, 210.65, -477.79], "look": [-121.6, -16.1]},
-    {"name": "titanenhand_finger_oben", "pos": [2217.71, 272.55, -598.01], "look": [131.6, -15.8]}
+    {"name": "bruecke_laterne", "pos": [2348.81, 199.15, -2529.39], "look": [56.8, -15.8]},
+    {"name": "bruecke_wegstein", "pos": [-600.46, 395.55, 997.9], "look": [-67.8, -17.0]},
+    {"name": "bruecke_pflaster", "pos": [-1957.82, 298.85, 1133.38], "look": [-14.0, -17.0]},
+    {"name": "wurzelherz_wurzeln", "pos": [-2475.61, 254.45, -2278.86], "look": [4.4, -15.8]},
+    {"name": "wurzelherz_trieb", "pos": [-2451.27, 287.55, -2481.25], "look": [2.0, -15.8]},
+    {"name": "wurzelherz_pfeil", "pos": [-2712.8, 278.15, -2307.45], "look": [100.1, -15.8]},
+    {"name": "spiegelsee_blueten", "pos": [-2557.68, 228.55, 2153.05], "look": [-177.2, -15.8]},
+    {"name": "spiegelsee_schale", "pos": [-2621.22, 320.45, 2087.06], "look": [67.8, -16.1]},
+    {"name": "spiegelsee_schoessling", "pos": [-2657.73, 252.55, 2085.91], "look": [16.7, -15.8]},
+    {"name": "titanenhand_finger", "pos": [2394.19, 650.65, 839.63], "look": [-114.1, -16.1]},
+    {"name": "titanenhand_abdruck", "pos": [1099.28, 343.25, -2014.88], "look": [-15.8, -15.8]},
+    {"name": "titanenhand_finger_oben", "pos": [2484.44, 649.55, 1039.31], "look": [16.4, -18.8]}
   ]
 }

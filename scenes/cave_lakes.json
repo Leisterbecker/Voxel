@@ -4,8 +4,8 @@
   "defaults": {"hour": 12},
   "shots": [
     {"name": "leuchtgrund", "pos": [49.65, 44.1, -186.55], "look": [98, -11]},
-    {"name": "kristallsee", "pos": [-233.75, 115.1, -194.75], "look": [175, -17]},
-    {"name": "inselsee", "pos": [272.35, 259.7, -86.25], "look": [-148, -10]},
+    {"name": "kristallsee", "pos": [-127.65, 111.9, -239.45], "look": [-12, -12]},
+    {"name": "inselsee", "pos": [-269.35, 111.6, -267.05], "look": [-101, -10]},
     {"name": "see_mit_wasserfall", "pos": [-125.85, 110.6, -239.95], "look": [-11, 2]},
     {"name": "wasserfall", "pos": [153.75, 259.8, -215.75], "look": [-89, -8]},
     {"name": "fluss_im_bluetenmoos", "pos": [-214.35, 27.9, 71.05], "look": [-166, -33]},
