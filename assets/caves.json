@@ -230,7 +230,7 @@
   },
   "genesis": {
     "//": "Entstehung der Hoehlen (D-H37): je System (Zellen von cell m) eine Ursache, gewichtet nach Untergrundbiom - water (Roehre, darunter eingeschnittene Schlucht), fracture (gerade Spalte), collapse (Bruchhalle mit Bloecken), fire (Lavaroehre), none = wie bisher. Seine Gaenge laufen auf gemeinsamen Etagen (storeys = Abstand m); auf und unter der Etage in waterTable m Tiefe fliesst der Bach (brook = Anteil), darueber ist es trocken. forms = Faktor auf die Raumformen. area = [x, z, Radius] m: nur dort (Probegebiet), Radius 0 = ueberall.",
-    "enabled": true, "area": [0, 0, 700], "cell": 320, "storeys": [17, 28], "waterTable": [38, 75], "brook": 0.8,
+    "enabled": true, "area": [0, 0, 0], "cell": 320, "storeys": [17, 28], "waterTable": [38, 75], "brook": 0.8,
     "biomes": {
       "stone_caves": { "water": 1.0, "fracture": 0.8, "collapse": 0.8 },
       "root_caves": { "water": 1.0, "collapse": 0.5 },
