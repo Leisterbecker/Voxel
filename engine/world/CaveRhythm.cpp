@@ -107,6 +107,7 @@ bool WorldGenerator::buildLookout(const CaveForm& g, CaveForm& out) const {
     const double far = static_cast<double>(pace_.reach) + 60.0;
     placedForms(glm::min(g.origin, g.to) - far, glm::max(g.origin, g.to) + far, forms);
     double best = 1e300;
+    const float turn = 14.0f / static_cast<float>(glm::length(dvec2(g.to.x - g.origin.x, g.to.z - g.origin.z)));
     for (const CaveForm* f : forms) {
         if (!isHall(*f)) continue;
         auto air = [&](dvec3 p) { return inBox(*f, p, 0.0) ? formField(&f, 1, p).x : -24.0f; };
@@ -117,14 +118,15 @@ bool WorldGenerator::buildLookout(const CaveForm& g, CaveForm& out) const {
         for (int i = 0; i < 24; ++i) {
             const float e = 0.1f + 0.8f * static_cast<float>(i) / 23.0f;
             const dvec3 p = galleryFloor(g, e);
+            if (std::max(std::abs(galleryFloor(g, e - turn).y - p.y), std::abs(galleryFloor(g, e + turn).y - p.y)) > 4.0) continue; // the way there is level
             if (p.y < f->origin.y + pace_.drop || !inBox(*f, p, pace_.reach) || air(p + dvec3(0.0, 9.0, 0.0)) > -4.0f) continue;
             // Towards the middle of the hall, or its nearest wall if it is long.
             const dvec2 to(f->origin.x - p.x, f->origin.z - p.z);
             const dvec2 across(-f->dir.y, f->dir.x);
             for (int k = 0; k < 4; ++k) {
                 if (k == 3 && f->type != T::Canyon) break;
-                const double turn = k == 1 ? 0.6 : k == 2 ? -0.6 : 0.0;
-                const dvec2 t = glm::normalize(to), d = k == 3 ? across * (glm::dot(to, across) > 0.0 ? 1.0 : -1.0) : dvec2(t.x * std::cos(turn) - t.y * std::sin(turn), t.x * std::sin(turn) + t.y * std::cos(turn));
+                const double side = k == 1 ? 0.6 : k == 2 ? -0.6 : 0.0;
+                const dvec2 t = glm::normalize(to), d = k == 3 ? across * (glm::dot(to, across) > 0.0 ? 1.0 : -1.0) : dvec2(t.x * std::cos(side) - t.y * std::sin(side), t.x * std::sin(side) + t.y * std::cos(side));
                 double wall = 0.0;
                 for (double s = 26.0; s <= pace_.reach && wall == 0.0; s += 6.0)
                     if (air(p + dvec3(d.x * s, 9.0, d.y * s)) > 2.0f && air(p + dvec3(d.x * s, 17.0, d.y * s)) > 0.0f) wall = s;

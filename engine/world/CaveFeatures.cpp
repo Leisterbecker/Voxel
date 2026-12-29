@@ -1104,6 +1104,7 @@ WorldGenerator::RoomPiece WorldGenerator::buildRoomPiece(int grid, const CaveReg
         }
         const bool hang = f.surface == CaveFeature::CEILING;
         const float size = supportedSize(f, rng.range(f.size.x, f.size.y), floorAt, bestPick, bestDepth, forms);
+        if (inNarrows(forms.data(), forms.size(), hang ? ceilingAt : floorAt, true)) break; // not in the way of a passage (D-H38)
         if (size > 0.0f) best = {&f, hang ? ceilingAt : floorAt, vec3(0.0f, hang ? -1.0f : 1.0f, 0.0f), size, bestRoom, true, rng.next()};
         break;
     }

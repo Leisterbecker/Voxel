@@ -483,7 +483,7 @@ static Field formAt(const CaveForm& c, dvec3 p) {
         const float sill = at > l - 9.0f ? 7.0f + 3.0f * valueNoise3(vec3(side * 0.13f, 0.0f, 0.0f), s + 1) : 0.0f; // one leans on it
         const float arch = h + 0.5f * (flare - w) - 0.045f * side * side + 1.5f * valueNoise3(vec3(at, 0.0f, side) * 0.07f, s + 2);
         f.open(std::min({flare - std::abs(side), q.y - sill - 0.6f * valueNoise3(q * 0.08f, s + 3), arch - q.y}));
-        if (at > 16.0f && at < l) f.rock(std::min({(at > l - 9.0f ? sill : 0.0f) - q.y - 1.0f, q.y + 12.0f, flare - std::abs(side)}));
+        if (at > 3.0f && at < l) f.rock(std::min({(at > l - 9.0f ? sill : 0.0f) - q.y - 1.0f, q.y + 12.0f, flare - std::abs(side)}));
         break;
     }
     case T::Gallery: { // walkable passage between two forms, winding on the way
