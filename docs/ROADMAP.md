@@ -49,7 +49,8 @@
 - [x] Temporale Akkumulation des Lichts: weiche Schatten, 1 Abprall indirektes Licht (D13)
 - [x] Augenanpassung (D14), Höhennebel mit Sonnenstreuung
 - [x] Anti-Aliasing: Jitter + TAA auf Farbe (D18)
-- [ ] Bloom, leichtes Nachschärfen nach TAA
+- [x] Bloom: Lichtschein um sehr helle Stellen (D-R37)
+- [ ] Leichtes Nachschärfen nach TAA
 - [x] Abendlicht: goldene Färbung bei tiefer Sonne, Himmelsfarben aus Rayleigh/Mie-Streuung (D-W2)
 - [x] Lichtdurchlässige Blätter: Kronen leuchten im Gegenlicht (D-R36); der dunkle Waldboden bleibt so, Wunsch des Nutzers
 - [x] Licht von emissiven Voxeln (Laternen, Kristalle, Lava): direkt abgetastet über eine Liste leuchtender Kästen,
@@ -131,7 +132,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
 - [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
-Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX, Bloom.
+Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen, Messung auf der RTX.
 
 ### Welt & Inhalte
 - [x] Kronen nach Referenz: Laubballen aus kleinen Büscheln, drei Blatttöne, neue Arten Buche, Ahorn, alte Eiche (D23)
