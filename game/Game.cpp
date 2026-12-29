@@ -1221,7 +1221,7 @@ int Game::run() {
         }
         {
             const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
-            frost.sea.seaLevel = generator_->seaLevelVoxels() * voxelSize_;
+            frost.sea.seaLevel = generator_->seaNow() * voxelSize_; // with the storm surge (D-W55)
             frost.seaHere = frost.sea.thickness(dvec2(p.x, p.z)) * (1.0f - glm::smoothstep(0.05f, 0.8f, frost.sea.openAt(dvec2(p.x, p.z))));
         }
         sky_.setFrost(frost);
@@ -1571,9 +1571,21 @@ void Game::updateWaterStage() {
     else if (waterStageKnown_ && weather_.source() == WeatherController::Source::Simulation && std::abs(stage - now) < 0.45f) stage = now + (stage > now ? 0.1f : -0.1f);
     float silt = std::ceil(a.waterMark * 5.0f - 0.25f) * 0.2f; // in steps of 20 cm
     if (silt <= stage + 0.05f) silt = 0.0f;
+    // The sea in a storm surge (D-W55): the same way.
+    const float sea = generator_->seaRise(), sand = generator_->seaMark();
+    float rise = std::round(a.seaRise * 10.0f) * 0.1f;
+    if (std::abs(a.seaRise - sea) < 0.08f && (rise > 0.0f || sea == 0.0f)) rise = sea;
+    else if (waterStageKnown_ && weather_.source() == WeatherController::Source::Simulation && std::abs(rise - sea) < 0.75f) rise = sea + (rise > sea ? 0.1f : -0.1f);
+    rise = std::max(rise, 0.0f);
+    if (rise < 0.05f) rise = 0.0f;
+    float line = std::ceil(a.seaMark * 4.0f - 0.25f) * 0.25f;
+    if (line <= rise + 0.05f) line = 0.0f;
     waterStageKnown_ = true; // at the start, and after a jump in time or place, at once
-    if (std::abs(stage - now) < 0.01f && std::abs(silt - mark) < 0.01f) return;
+    const bool seaMoved = std::abs(rise - sea) >= 0.01f || std::abs(line - sand) >= 0.01f;
+    if (std::abs(stage - now) < 0.01f && std::abs(silt - mark) < 0.01f && !seaMoved) return;
     generator_->setWaterStage(stage, silt);
+    generator_->setSeaRise(rise, line);
+    if (std::abs(rise - surfRise_) >= 0.4f || (rise == 0.0f && surfRise_ > 0.0f)) surfRise_ = rise, surf_.reset(); // new breakers
     waterView_.at.x += 1.0 / voxelSize_; // its colour changes, too
     world_->waterMoved();
 }
@@ -1678,6 +1690,8 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     surf_.update(p, std::max(glm::length(sky_.wind().mean()), hurricaneShape_.swell), // the swell runs ahead of a hurricane (D-W54)
                  [gen, vs](float* out, dvec2 corner, int n, float spacing) {
                      gen->seaDepths(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
+                     if (const float rise = gen->seaRise(); rise > 0.0f) // the breakers run up with the surge (D-W55)
+                         for (int k = 0; k < n * n; ++k) out[k] += rise;
                  },
                  [gen, vs](u8* out, dvec2 corner, int n, float spacing) {
                      gen->seaWalls(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));

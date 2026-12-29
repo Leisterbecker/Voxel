@@ -160,6 +160,8 @@ private:
         // share of a rise and of a fall that arrives there (0..255). Empty without rivers and lakes.
         std::vector<float> stage;
         std::vector<u8> stageGain, stageLow;
+        // Storm surge (D-W55): sill and loss in 2.5 cm (255 = never reached). Empty without the sea.
+        std::vector<u8> seaSill, seaLoss;
         std::vector<Segment> segs;
         std::vector<Fall> falls; // lips in the tile core only (D-G13)
         std::vector<Mouth> mouths; // river mouths in the tile core only (D-U23)
@@ -203,6 +205,7 @@ private:
     void buildStage(Tile& t, const std::vector<float>& h, const std::vector<float>& level, const std::vector<float>& area, const std::vector<int>& recv,
                     const std::vector<u8>& isRiver, const std::vector<float>& outlet, const std::vector<float>& great, std::vector<float>& gain,
                     std::vector<float>& low) const;
+    void buildSurge(Tile& t, const std::vector<float>& h, const std::vector<float>& level, const std::vector<u8>& isRiver) const; // D-W55
     void finishStage(Tile& t, std::vector<float>& gain, std::vector<float>& low) const; // once the rivers and falls are known
 
     bool enabled_ = false;

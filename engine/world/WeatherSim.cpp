@@ -562,6 +562,12 @@ void WeatherSim::stepGround(double t, double dtHours, float groundAltitude) {
     const float drying = dryRate_ * dt * (1.0f + std::max(temp, 0.0f) / 10.0f + a.windSpeed / 8.0f) *
                          (1.2f - a.humidity) * (1.0f - 0.5f * a.cloudCover);
     stepRivers(dt, a, meltDepth);
+    if (hurricanes_) { // storm surge (D-W55)
+        const auto& s = hurricanes_->params.surge;
+        seaRise_ += (surgeTo(a, t) - seaRise_) * (1.0f - std::exp(-dt / s.lagHours));
+        if (seaRise_ < 0.02f) seaRise_ = 0.0f;
+        seaMark_ = std::max(seaMark_ - dt / 24.0f * 0.5f * WaterStage::SURGE / s.sandDays, seaRise_);
+    }
     wet_ = std::clamp(wet_ + a.rain * wetRate_ * dt + melt * 2.0f - drying * (1.0f - 0.8f * snow_),
                       0.0f, 1.0f);
     // Hailstones whiten the ground within minutes and melt within an hour or two.
@@ -586,6 +592,11 @@ float WeatherSim::usualWater() {
         usualWater_ = std::max(static_cast<float>(2.0 * sum / hours), 0.004f);
     }
     return usualWater_;
+}
+
+float WeatherSim::surgeTo(const AtmosphereState& a, double t) {
+    const float d = glm::radians(a.windDir);
+    return hurricanes_ ? hurricanes_->surge(observer_, vec2(std::sin(d), -std::cos(d)) * a.windSpeed, hurricanes_->pressure(observer_, t, a.pressure)) : 0.0f;
 }
 
 float WeatherSim::stageOf(float flow) const {
@@ -616,7 +627,7 @@ void WeatherSim::advance(double t, float groundAltitude) {
         treeSnow_ = 0.0f;
         highSnow_ = 0.0f;
         drought_ = 0.0f;
-        quick_ = slow_ = springs_ = 1.0f, mark_ = 0.0f;
+        quick_ = slow_ = springs_ = 1.0f, mark_ = 0.0f, seaRise_ = seaMark_ = 0.0f;
         tAvg_ = airHere(std::max(t - spin, 0.0)).temperature;
         frost_.fill(0.0f, 0.0f, 0.0f);
         for (int i = 0; i < FrostProfile::SIZE; ++i)
@@ -647,6 +658,8 @@ void WeatherSim::advance(double t, float groundAltitude) {
     state_.seaIceOpen = sea_.open;
     state_.waterStage = stageOf(riverFlow());
     state_.waterMark = mark_;
+    state_.seaRise = seaRise_;
+    state_.seaMark = seaMark_;
     // Freezing level of the last days: above it the ground keeps snow (mountains white while the valley is green).
     state_.snowLine = tAvg_ > 0.0f ? tAvg_ / std::max(lapse_, 1e-4f) : -1000.0f;
     state_.snowLineCover = highSnow_;

@@ -1,0 +1,92 @@
+{
+ "//": "Sturmflut (D-W55): derselbe Palmenstrand bei normalem Meer, drei Meter hoeher, danach mit angespueltem Sand, und im Hurrikan. weather.seaRise und weather.seaMark in m.",
+ "shots": [
+  {
+   "name": "sturmflut_1_normal",
+   "pos": [
+    93916,
+    8,
+    496988
+   ],
+   "look": [
+    330,
+    -10
+   ],
+   "hour": 15,
+   "commands": [
+    "weather clear",
+    "waitframes 20"
+   ]
+  },
+  {
+   "name": "sturmflut_2_drei_meter",
+   "pos": [
+    93916,
+    8,
+    496988
+   ],
+   "look": [
+    330,
+    -10
+   ],
+   "hour": 15,
+   "commands": [
+    "set weather.seaRise 3",
+    "waitframes 40"
+   ]
+  },
+  {
+   "name": "sturmflut_3_von_oben",
+   "pos": [
+    93960,
+    30,
+    496760
+   ],
+   "look": [
+    42,
+    -25
+   ],
+   "hour": 15,
+   "commands": [
+    "waitframes 20"
+   ]
+  },
+  {
+   "name": "sturmflut_4_danach",
+   "pos": [
+    93916,
+    8,
+    496988
+   ],
+   "look": [
+    330,
+    -10
+   ],
+   "hour": 15,
+   "commands": [
+    "set weather.seaRise 0",
+    "set weather.seaMark 3",
+    "waitframes 40"
+   ]
+  },
+  {
+   "name": "sturmflut_5_im_hurrikan",
+   "pos": [
+    93916,
+    8,
+    496988
+   ],
+   "look": [
+    330,
+    -10
+   ],
+   "hour": 14.9,
+   "commands": [
+    "set weather.seaMark 0",
+    "hurricane 26 90 1 hold",
+    "set weather.seaRise 3",
+    "waitframes 160"
+   ]
+  }
+ ]
+}

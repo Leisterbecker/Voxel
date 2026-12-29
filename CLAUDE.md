@@ -514,6 +514,9 @@ assets/          JSON-Daten (siehe README)
 * Hurrikane (D-W54, `engine/world/Hurricane.*`, `game/HurricaneGame.cpp`, `shaders/hurricane.glsl` = Wolken je Ort, `eyewall.glsl` = Wand um das Auge, `weather.json` → `hurricanes`): Zugbahnen als reine Funktion der Zeit über
   der Planetenkarte; `Hurricanes::shape` und `hurricaneShape` im Shader gemeinsam ändern. In der Simulation wirkt er über `WeatherSim::airHere`, bei anderem Wetter nur ein gesetzter. `hurricane [<km> [richtung] [staerke] [hold] | end | list]`,
   `hurricane.strength|push`. Test: `--pos 94000,11,496720 --look 42,3 --hour 15`, `weather clear`, `hurricane 23 90 1 hold` (Augenwand), `3 90 1 hold` (Auge); Szene `scenes/hurricane.json`, Bahnen `docs/history/weather/tools/hurricanes.cpp`.
+* Sturmflut (D-W55, `WaterStage.hpp` → `WaterState`, `Hydrology::buildSurge`, `Hurricanes::surge`, `weather.json` → `hurricanes.surge`): Das Meer steht um `WorldGenerator::seaRise()` höher (0–4,5 m, `seaNow()` = Spiegel
+  von jetzt in Voxeln; `seaLevelVoxels()` bleibt der normale). Je Zelle steht in der Hydrologie, ab welcher Höhe das Meer sie über den niedrigsten Weg erreicht (Dünen halten es auf). Felder `weather.seaRise|seaMark` (m,
+  Sand der letzten Flut), in Skripten 0; `World::waterMoved` erzeugt nur betroffene Chunks neu. Wer in Meereshöhlen Luft über dem Spiegel zeichnet, nimmt `seaNow()`. Prüfung `stagetest seacheck|seafollow`, Szene `scenes/surge.json`.
 
 ### ECS
 

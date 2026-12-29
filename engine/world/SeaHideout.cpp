@@ -167,7 +167,7 @@ void SeaHideout::furnish(Rng& rng, float doorSlope) {
     for (int k = 0; k < 2; ++k) put(T::Rope, 5.0f, vec3(4.0f, 0, 0), 0.0f);
 }
 
-void SeaHideout::draw(MaterialId* ws, vec3 base, float step, const HideoutMaterials& m, const MaterialId* rock, const MaterialRegistry& mats) const {
+void SeaHideout::draw(MaterialId* ws, vec3 base, float step, const HideoutMaterials& m, const MaterialId* rock, const MaterialRegistry& mats, float flood, MaterialId water) const {
     constexpr int N = CHUNK_SIZE;
     const float size = N * step;
     for (const Prop& p : props) {
@@ -286,7 +286,7 @@ void SeaHideout::draw(MaterialId* ws, vec3 base, float step, const HideoutMateri
                             v = rock[valueNoise3(q * 0.25f, p.seed + 3) > 0.1f ? 1 : 0];
                         break;
                     }
-                    if (v != KEEP) dst = v;
+                    if (v != KEEP) dst = v == AIR && w.y < flood ? water : v;
                 }
     }
 }

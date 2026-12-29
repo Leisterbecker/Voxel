@@ -252,6 +252,7 @@ private:
     void updateDunes(float dt);
     void updateWaterStage(); // D-W51
     bool waterStageKnown_ = false;
+    float surfRise_ = 0.0f; // m the surge had when the breakers were made (D-W55)
     // Current of the rivers (D-W52, RiverGame.cpp).
     RiverFlow riverFlow_;
     RiverDrift riverDrift_;

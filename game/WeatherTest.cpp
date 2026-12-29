@@ -167,6 +167,7 @@ int runWeatherTest(const LaunchOptions& options) {
             log::info("        Schnee {:.0f} cm, auf Aesten {:.2f}, verweht nach ({:.2f}, {:.2f})", s.snowDepth * 100.0f, s.treeSnow, s.driftX, s.driftZ); // D-W48, D-W49
         if (std::abs(s.waterStage) > 0.05f || s.waterMark > 0.05f)
             log::info("        Pegel {:+.2f} m (Abfluss {:.2f} des ueblichen), Schlamm bis {:.2f} m", s.waterStage, sim.riverFlow(), s.waterMark); // D-W51
+        if (s.seaRise > 0.05f || s.seaMark > 0.05f) log::info("        Sturmflut {:.2f} m, Sand bis {:.2f} m", s.seaRise, s.seaMark); // D-W55
         log::info("        Luftdruck {} hPa | um 7 Uhr: {}; {}", pressures, pressureText(morning), outlook); // D-W53
         if (danger > 0.1f) log::info("        Lawinengefahr bis {:.2f}, Abgaenge an einem steilen Hang: {}", danger, avalanche.count() - slides); // D-W50
         if (s.seaIce > 0.0f || sim.seaIce().water < 0.5f)

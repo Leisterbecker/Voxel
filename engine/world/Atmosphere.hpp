@@ -68,6 +68,8 @@ struct AtmosphereState {
     float seaIce = 0.0f;     // m of ice on the sea around (D-W45, world/SeaIce.hpp)
     float waterStage = 0.0f; // m the rivers stand above (rain, thaw) or below (drought) their normal level (D-W51, world/WaterStage.hpp)
     float waterMark = 0.0f;  // m the last flood reached; its silt lies there until rain and grass have taken it
+    float seaRise = 0.0f;    // m a storm has raised the sea at the coast (storm surge, D-W55)
+    float seaMark = 0.0f;    // m the last storm surge reached; its sand lies there for some days
     // Signs of the weather to come (D-W53, world/WeatherForecast.hpp): air pressure at sea level (hPa), its change in three hours, and
     // how far the flowers of the meadows have closed (at night, before rain).
     float pressure = 1013.0f, pressureTrend = 0.0f, flowersShut = 0.0f;
