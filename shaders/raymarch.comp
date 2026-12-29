@@ -90,11 +90,15 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
         ndl = max(dot(normalize(vec3(-g.x, 1.0, -g.y)), U.sunDir.xyz), 0.0);
         step1 = 1.3 * max(abs(g.x), abs(g.y)); // height of a step from one column to the next: it does not shade the next one
     }
-    float shadow = ndl > 0.0 ? sunShadow(offsetPos, h.level, sample2(1u)) : 0.0;
+    gLeafLight = deferIndirect && U.lights.w > 0.0; // light through leaves (D-R36): noisy, only for the light history
+    vec3 sunFrom = offsetPos, face = ndl > 0.0 ? vec3(ndl) : sunOnFace(h.mat, restPos, h.voxel - h.shift, n, h.level, sunFrom);
+    float shadow = face.g > 0.0 ? sunShadow(sunFrom, h.level, sample2(1u)) : 0.0;
+    face *= gLeafTint;
     // The snow relief shades too (D-R7): same jittered direction as the voxel shadow ray.
     if (shadow > 0.0) shadow *= snowShadow(offsetPos + vec3(0.0, step1, 0.0), lightRay(sample2(1u)));
     float under = waterDepth(pos); // m below the water surface (D-R19)
-    vec3 sun = U.sunColor.rgb * U.sunDir.w * ndl * shadow * waterSunLight(under);
+    vec3 sun = U.sunColor.rgb * face * (U.sunDir.w * shadow) * waterSunLight(under);
+    gLeafLight = false;
 
     brushAround(pos);
     float ao = (features & FEATURE_AO) != 0u && !blade ? voxelAO(h.level, h.bend != vec2(0.0) ? h.voxel - h.shift : h.voxel, h.normal, restPos / s) : 1.0;

@@ -51,7 +51,7 @@
 - [x] Anti-Aliasing: Jitter + TAA auf Farbe (D18)
 - [ ] Bloom, leichtes Nachschärfen nach TAA
 - [x] Abendlicht: goldene Färbung bei tiefer Sonne, Himmelsfarben aus Rayleigh/Mie-Streuung (D-W2)
-- [ ] Mehrfach-Abprall / Lichtdurchlässigkeit von Blättern (Waldboden ist noch sehr dunkel)
+- [x] Lichtdurchlässige Blätter: Kronen leuchten im Gegenlicht (D-R36); der dunkle Waldboden bleibt so, Wunsch des Nutzers
 - [x] Licht von emissiven Voxeln (Laternen, Kristalle, Lava): direkt abgetastet über eine Liste leuchtender Kästen,
       ein Schattenstrahl je Pixel (D-R2); nur Ebene 0 (bis ~41 m), dahinter weiter über den Abprall
 - [x] Leuchtende Voxel auch für gröbere Ebenen direkt abtasten (D-R8)

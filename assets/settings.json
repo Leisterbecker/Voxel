@@ -26,6 +26,8 @@
     "lightSampling": true,
     "lightBounce": true,
     "leafFall": true,
+    "//leafLight": "Licht durch Blaetter (D-R36): Laub leuchtet im Gegenlicht und laesst einen Teil des Lichts durch; 0 = undurchlaessig, 1 = Standard.",
+    "leafLight": 1.0,
     "//leafLitter": "Laub am Boden unter Laubkronen (D-R15), nur mit der Phaenologie je Ort (im Spiel, in Skripten mit renderer.phenology 2): strength 0 = aus, leafSize Blattgroesse in m, fullDepth Streutiefe in m fuer volle Bedeckung (Menge und Alter aus der Phaenologie).",
     "leafLitter": { "strength": 1.0, "leafSize": 0.05, "fullDepth": 0.015 },
     "lightThreshold": 0.1,

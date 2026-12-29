@@ -1,0 +1,10 @@
+{
+  "//": "Licht durch Blätter (D-R36): dichter Wald, Kronen gegen die Sonne, Herbstlaub. Vergleich mit renderer.leafLight 0. --settings scenes/headless.json --scene scenes/leaflight.json",
+  "size": [960, 540],
+  "shots": [
+    {"name": "schluchtwald", "pos": [-4040, 341.4, -1240], "look": [60, 1], "hour": 10, "commands": ["weather clear"]},
+    {"name": "hasengloeckchen", "pos": [2200, 328.6, 2990], "look": [320, -4], "hour": 10, "commands": ["weather clear"]},
+    {"name": "gegenlicht", "pos": [-220, 323.1, -240], "look": [120, 35], "hour": 10, "commands": ["weather clear"]},
+    {"name": "herbst", "pos": [-211, 320.5, -80], "look": [120, 20], "hour": 10, "commands": ["set renderer.phenology 2", "weather day 32", "weather clear"]}
+  ]
+}

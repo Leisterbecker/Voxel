@@ -746,3 +746,17 @@ Wunsch von underwater (D-U31), vom Nutzer gewählt.
 * `renderer.waterFx.trueDepth` (0 = altes Licht, Laterne nur wie an Land), Menge der Blasen weiter `renderer.waterFx.bubbles`.
 * Geprüft: Vulkan-Validierung an der Methanquelle ohne Meldung; blaue Löcher an Kante und Grund unverändert; Kaltwasserkorallen, Hang und Schlotfeld alt gegen neu, Leuchtwesen und Glut bleiben sichtbar.
 * Gemessen (lavapipe, 640 × 360, an der Methanquelle, Blasen abwechselnd aus/an, je 5 × 12 Bilder): Bildzeit 417–491 gegen 429–464 ms, also keine messbaren Mehrkosten. Echte GPU noch nicht gemessen.
+
+## D-R36 Licht durch Blätter
+
+Laub war für Licht undurchlässig: Kronen gegen die Sonne waren fast schwarz.
+
+* **Gegenlicht**: Liegt die Sonne hinter einem Laubvoxel, scheint sie durch ihn hindurch, gelblicher als das reflektierte Licht (`LEAF_GLOW`, `LEAF_GLOW_TONE`). Der Schattenstrahl der Fläche
+  startet dann auf der Rückseite des Voxels (`sunOnFace`); ein Aufruf bedient beide Seiten, denn jeder weitere vergrößert die Shader stark. Gilt auch am Abprallpunkt. Ein Drittel der indirekten
+  Strahlen einer Laubfläche startet ebenfalls auf der Rückseite.
+* **Durch die Krone**: Schatten- und Abprallstrahlen gehen mit 40 % durch einen Laubvoxel (Lücken und Blätter) und nehmen dabei seine Farbe an, je nach Jahreszeit (`leafLetsThrough`, `gLeafTint`).
+* Beides ist Zufall je Bild und gilt nur für Licht, das die History mittelt (`gLeafLight`), nicht für Spiegelungen, Wasser und Fernfeld.
+* `renderer.leafLight` (0 = aus). Szene `scenes/leaflight.json`.
+* Verworfen: Himmelslicht auch am Abprallpunkt. Es hellte den Waldboden kaum auf (18 → 20 von 255), hätte aber überall gewirkt. Der Nutzer will den Waldboden nicht heller.
+* Gemessen (lavapipe, 960 × 540, Schluchtwald, abwechselnd aus/an, je 4 × 12 Bilder): GPU 1087–1132 gegen 1085–1119 ms, also keine messbaren Mehrkosten. Echte GPU noch nicht gemessen.
+* Geprüft: Schluchtwald, Buchenwald, Nadelbäume gegen die Sonne und Herbstlaub (Laub golden im Gegenlicht); nachts unverändert dunkel; Vulkan-Validierung im Wald ohne Meldung.
