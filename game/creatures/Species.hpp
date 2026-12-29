@@ -163,6 +163,7 @@ struct SpeciesDef {
     bool pond = false;        // spawns at the banks of ponds/lakes
     bool sea = false;         // spawns in or at the sea (D-C30): schools in open water of `school.minDepth`, swimmers on the coast
     vec2 seaTemp{-100.0f, 100.0f}; // annual mean sea temperature (deg C) where it lives (mantas: warm seas, D-C33)
+    vec2 tempMean{-100.0f, 100.0f}; // annual mean air temperature (deg C) at the bank where pond species live (no trout in mangroves, D-C57)
     std::vector<std::string> seaCharacters; // sea floor characters (underwater.json sea.characters) where it lives; empty = any (D-C45)
     bool river = false;       // pond species: rivers and streams count too
     float cliff = 0.0f;       // m: coast birds (gannet colony, D-C51) settle only on ground this high above the sea nearby
