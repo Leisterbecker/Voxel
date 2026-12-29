@@ -1054,3 +1054,36 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
   dem Meer hinauf und hinunter und gleicht der frisch erzeugten, eine Grube und ein Bau des Spielers überstehen es. Bei normalem Meer sind 97 000 Chunks an 16 Orten in vier Ebenen gleich wie in `main`. „Quirin“ (Tag 33) hebt das
   Meer in der laufenden Simulation im Spiel um 2,8 m. Vulkan-Validierung ohne Meldungen (keine neuen Shader). Auf echter GPU offen.
 - **Offen**: Ebbe und Flut, Schäden an Bäumen und Hütten, Auf- und Ablaufen einzelner Wellen über das überspülte Land.
+
+## D-W56 – Ebbe und Flut: das Meer folgt dem Mond
+- **Anlass**: Seit der Sturmflut (D-W55) kann das Meer steigen. Ohne Sturm stand es trotzdem immer gleich.
+- **Zeit**: `Tides::at(Ort, Stunde, Mond)` ist eine reine Funktion. Zwei Flutberge laufen mit dem Mond, den man am Himmel sieht (D-W41): Hochwasser alle rund 13,7 Spielstunden (seit D-W57 13,5), bei Voll- und Neumond am stärksten (Springflut), bei
+  Halbmond halb so stark. Tidenhub 0,9 bis 2,2 m und Verzug hinter dem Mond wechseln weich von Küste zu Küste, ab 12 km im Land klingen sie aus.
+- **Lage**: Hochwasser liegt nur 0,3 bis 0,7 m über dem normalen Stand, Niedrigwasser bis 1,5 m darunter. So bleiben Landpflanzen trocken, und Riffe, Watt, Hafenstädte und Seegrotten fallen trocken.
+- **Wasser unter dem normalen Stand** (`WaterStage::ebb`): Das Meer sinkt überall gleich, Flüsse und Seen knapp darüber umso weniger, je höher sie liegen (bis zum Doppelten der Ebbe). Der neue Spiegel hängt nur vom alten ab, darum treffen sich
+  benachbarte Gewässer weiter ohne Stufe: Ein Strom sinkt in seine Rinne, ein Bach versickert im Strand. Verworfen: Flüsse stehen lassen (Wasserwand an der Mündung) und Gezeitentümpel mit eigenem Rand (die 8-m-Zellen kennen den
+  Rand nicht genau genug; Pfützen in Mulden malt der Shader).
+- **Pflanzen und Korallen**: Wasserpflanzen über dem Spiegel liegen 25 cm hoch auf dem Grund, Korallen und Muscheln ragen heraus.
+- **Nass**: Der freigelegte Grund glänzt dunkel mit Pfützen und trocknet von oben her fleckig ab (`A.tide`, `surfaceWeather`), solange das Wasser wegbleibt.
+- **Kosten**: Das Meer bewegt sich in Schritten von 10 cm, an der Küste im Mittel alle 20 Sekunden einer; neu gemacht werden nur Chunks an der Wasseroberfläche (rund 1 bis 3 ms je Chunk im Hintergrund). Auf der GPU zwei Vergleiche je Treffer.
+- `tide [<m> | auto | off]` nennt Stand und nächstes Hoch- und Niedrigwasser; `tide.strength 0` schaltet ab, `weather.json` → `tides`. In Skripten und Bildern steht das Meer normal, außer mit `tide`. Szene `scenes/tides.json`.
+- **Geprüft**: keine Wände aus Wasser an acht Küsten bei −0,5, −1,2 und −1,8 m (Palmenstrand, zwei Meereshöhlen, Flussmündung, Mangroven, Salzwiese, Hafenstadt, Riff); eine geladene Welt folgt dem Meer hinunter und zurück und gleicht der
+  frisch erzeugten. Bei normalem Stand sind 97 000 Chunks an 16 Orten in vier Ebenen gleich wie vor D-W55. Gezeitentafel über neun Tage, 29 000 Küstenstellen. Im Spiel folgt das Meer der Uhr (15 bis 20 Uhr: +0,3 auf −1,1 m) in kleinen Schritten.
+  Bilder in voller Weltgröße, Vulkan-Validierung ohne Meldungen. Auf echter GPU offen.
+- **Offen**: Gezeitenströmung in Buchten und Mündungen, Tiere am Watt (Vögel, Krabben), Karte und Fernsicht jenseits der Voxel (normaler Stand).
+
+## D-W57 – Sonnen- und Mondfinsternisse
+- **Anlass**: Der Mond zog bei jedem Neumond genau durch die Sonne, ohne dass etwas geschah, und bei Vollmond durch die Stelle, an der der Erdschatten steht.
+- **Kalender**: Die Mondbahn ist jetzt geneigt. In der Regel zieht der Mond 8° an Sonne und Schatten vorbei; bei gut jedem fünften Neu- und Vollmond geht er mittendurch (total), bei etwa jedem fünften streift er (teilweise). Welche das sind,
+  steht für immer fest (`eclipseAt`, Goldener Schnitt: gleichmäßig verteilt, nie lange keine): Mondfinsternis an Tag 22, Sonnenfinsternis an Tag 26, danach etwa eine totale von jeder Sorte je Spieljahr.
+- **Ein Mondumlauf dauert 9 statt 8 Tage.** Mit 8 Tagen fielen Neu- und Vollmond auf dieselbe Uhrzeit, eine der beiden Finsternisse wäre nie zu sehen gewesen. Jetzt liegt Neumond um 13 Uhr und Vollmond um 1 Uhr, jede Finsternis um bis zu 2,5
+  Stunden verschoben. Die Gezeiten (D-W56) folgen: Hochwasser alle 13,5 Stunden.
+- **Ablauf**: Der Mond verweilt, sonst wäre die totale Phase nach Sekunden vorbei: teilweise Phase rund 5 Spielstunden, total gut eine (eine Minute in echter Zeit).
+- **Sonne**: Das Licht sinkt mit der freien Fläche der Sonnenscheibe, die Schatten werden schärfer (`lightRay` tastet nur den freien Teil ab). Total: schwarze Scheibe, Strahlenkranz mit langen Strahlen am Sonnenäquator, roter Rand mit Flammen, davor und danach
+  der Diamantring, helle Sterne, Abendrot rundum am Horizont, weil dort die Sonne scheint. Die Augen gewöhnen sich nur halb an das Dunkel.
+- **Mond**: Der runde Erdschatten wandert über die Scheibe, darin glimmt sie kupferrot; das Mondlicht am Boden verschwindet, Sterne und Milchstraße treten hervor.
+- **Umgebung**: Tiere halten die Finsternis für den Abend, die Sonne wärmt den Körper im Überleben weniger. Laterne bleibt aus.
+- **Kosten**: ohne Finsternis ein Vergleich je Himmelsstrahl.
+- `eclipse` nennt die nächsten, `eclipse solar|lunar [stunden] [hold] | end` zeigt eine; `atmosphere.json` → `nightSky.eclipses` (`on: false` = keine). In Skripten steht der Mond fest und zieht vorbei. Szene `scenes/eclipse.json`.
+- **Geprüft**: Kalender über 22 Spieljahre (21 totale Sonnen-, 24 totale Mondfinsternisse); im Spiel am Tag 22, 26 und 53 zur vorhergesagten Stunde. Bilderserie, Vulkan-Validierung ohne Meldungen. Auf echter GPU offen.
+- **Offen**: Abkühlung und Wind während der totalen Phase, Reaktion der Klangkulisse, Lichtsicheln unter Bäumen (die Lücken im Voxellaub sind zu groß, man erkennt sie nicht).

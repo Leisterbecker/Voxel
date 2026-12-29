@@ -189,7 +189,7 @@ int main(int argc, char** argv) {
                     air += a == AIR, wet += mats.isWater(a), block += b == mats.id("stone");
                 }
     };
-    for (float stage : {0.0f, 0.4f, 1.2f, 1.3f, sea ? 3.0f : -0.6f, 0.0f}) {
+    for (float stage : {0.0f, 0.4f, 1.2f, 1.3f, sea ? 3.0f : -0.6f, sea ? -1.5f : -0.3f, 0.0f}) {
         for (WorldGenerator* g : {&gen, &other}) sea ? g->setSeaRise(stage) : g->setWaterStage(stage);
         const auto t0 = std::chrono::steady_clock::now();
         const u64 before = world.stats().chunksGenerated;

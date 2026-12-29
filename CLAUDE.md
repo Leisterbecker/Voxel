@@ -240,6 +240,9 @@ assets/          JSON-Daten (siehe README)
   `river_bar`; Klimavarianten über `planet.biomes.zones`), Pflanzen `RiverPlants.cpp`. Karte und Liste aller Ströme in Sekunden: `docs/history/worldgen/tools/rivermap.cpp`. Szene `scenes/rivers.json`.
 * **Moore** (D-G48, `engine/world/Bogs.cpp`, `worldgen.json` → `bogs`): Hochmoor, Strangmoor, Palsamoor, Niedermoor, Erlenbruch als Mikrobiome von `wetland` (Art nach Klima und
   Gegend, Form nach `Sample::ground`/`wetInside`), Deckenmoor als Klimabiom `blanket_bog` mit Torfrinnen. Fundorte: `docs/history/worldgen/tools/bogsites.cpp`, Szene `scenes/bogs.json`.
+* **Niedermoore** (D-G58, `engine/world/Fens.cpp`, `worldgen.json` → `fens`): Becken in drei Größen (0,3 ha–100 km²) am Ende von `landforms()` (`fenGround`), Nässe über `MarshFn` an die Hydrologie, Mosaik `fenBiome` aus Schilfmeer,
+  Seggen-, Schneid-, Braunmoosried, Pfeifengraswiese, Weiden, Sandinseln. Dichte Bestände auf allen Ebenen: `"thicket"` je Biom (`growThickets`). Karte `docs/history/worldgen/tools/fenmap.cpp`, Wasserdichtheit `tools/watertight.cpp`,
+  Rechenzeit je Ort `tools/quickbench.cpp`, Szene `scenes/fens.json`.
 * **Badlands, Kältewüste** (D-G49, `engine/world/DryLand.cpp`, `worldgen.json` → `dryLand`): Badlands je Gestein (`geology.types[].badlands`: Biom, Menge je Form), Rinnen nach dem
   Gefälle (`rainGullies`, reine Funktion, für jeden Hang brauchbar), eigene Schichten je Biom (`"beds"`), ebene Becken `dryBasin`, Mikrobiome nur auf ebenem Boden (`"flat"`).
   Pflanzen in `DryPlants.cpp`. Formen allein in Sekunden: `docs/history/worldgen/tools/formview.cpp`, Fundorte `tools/drysites.cpp`, Szene `scenes/dryland.json`.
@@ -422,7 +425,7 @@ assets/          JSON-Daten (siehe README)
   + `waterMirror`/`waterFresnel`. `waves [x z]`, `waves.strength|foam` (0 = aus). Test: `--pos 14900,5,9000 --look 90,-8 --hour 8.5 --fly`,
   `weather.windDir 60`, `weather.windSpeed 3|10|19`.
 * Nachthimmel (D-W41, `engine/world/NightSky.*`, `shaders/nightsky.glsl`, `atmosphere.json` → `nightSky`): Sterne, Milchstraße, Mondphase nach dem
-  Kalender (8 Tage; in Skripten fest), Sternschnuppen und Ströme, Sternenlicht am Boden. `night [meteor [hold]]`, `sky.moonPhase` (−1 = Kalender),
+  Kalender (9 Tage; in Skripten fest), Sternschnuppen und Ströme, Sternenlicht am Boden. `night [meteor [hold]]`, `sky.moonPhase` (−1 = Kalender),
   `sky.milkyWay|starlight|meteors`. Test: `--pos 14900,5,9000 --look 180,14 --hour 23.5 --fly`, `sky.moonPhase 0`, `weather.windSpeed 0.1`,
   `render.lanternAuto 0`.
 * Sandstürme (D-W42, `engine/world/SandStorm.*`, `shaders/sandstorm.glsl` = Medium, `sandwall.glsl` = Bild, `weather.json` → `sandstorm`): nur in
@@ -516,9 +519,15 @@ assets/          JSON-Daten (siehe README)
 * Hurrikane (D-W54, `engine/world/Hurricane.*`, `game/HurricaneGame.cpp`, `shaders/hurricane.glsl` = Wolken je Ort, `eyewall.glsl` = Wand um das Auge, `weather.json` → `hurricanes`): Zugbahnen als reine Funktion der Zeit über
   der Planetenkarte; `Hurricanes::shape` und `hurricaneShape` im Shader gemeinsam ändern. In der Simulation wirkt er über `WeatherSim::airHere`, bei anderem Wetter nur ein gesetzter. `hurricane [<km> [richtung] [staerke] [hold] | end | list]`,
   `hurricane.strength|push`. Test: `--pos 94000,11,496720 --look 42,3 --hour 15`, `weather clear`, `hurricane 23 90 1 hold` (Augenwand), `3 90 1 hold` (Auge); Szene `scenes/hurricane.json`, Bahnen `docs/history/weather/tools/hurricanes.cpp`.
-* Sturmflut (D-W55, `WaterStage.hpp` → `WaterState`, `Hydrology::buildSurge`, `Hurricanes::surge`, `weather.json` → `hurricanes.surge`): Das Meer steht um `WorldGenerator::seaRise()` höher (0–4,5 m, `seaNow()` = Spiegel
+* Sturmflut (D-W55, `WaterStage.hpp` → `WaterState`, `Hydrology::buildSurge`, `Hurricanes::surge`, `weather.json` → `hurricanes.surge`): Das Meer steht um `WorldGenerator::seaRise()` höher (bis 4,5 m, `seaNow()` = Spiegel
   von jetzt in Voxeln; `seaLevelVoxels()` bleibt der normale). Je Zelle steht in der Hydrologie, ab welcher Höhe das Meer sie über den niedrigsten Weg erreicht (Dünen halten es auf). Felder `weather.seaRise|seaMark` (m,
   Sand der letzten Flut), in Skripten 0; `World::waterMoved` erzeugt nur betroffene Chunks neu. Wer in Meereshöhlen Luft über dem Spiegel zeichnet, nimmt `seaNow()`. Prüfung `stagetest seacheck|seafollow`, Szene `scenes/surge.json`.
+* Ebbe und Flut (D-W56, `engine/world/Tide.*`, `game/TideGame.cpp`, `WaterStage::ebb`, `weather.json` → `tides`): `Tides::at(ort, stunde, mond)` in m, zweimal je Mondtag, Springflut bei Voll- und Neumond; addiert sich zur Sturmflut in
+  `seaRise()` (−1,8 … 4,5 m). Gewässer knapp über dem Meer sinken nach ihrer Höhe mit. Wer den Wasserspiegel einer Spalte braucht, nimmt `waterNow(col, ci)`. Freigelegter Grund ist nass (`A.tide`, `surfaceWeather`). In Skripten aus:
+  `tide [<m> | auto | off]`, `tide.strength 0` = keine. Prüfung `stagetest seacheck … -0.5 -1.8`, Gezeitentafel `docs/history/weather/tools/tides.cpp`, Szene `scenes/tides.json`.
+* Finsternisse (D-W57, `NightSkyParams::moon|eclipseAt`, `Sky::eclipse`, `nightsky.glsl` → `corona`, `eclipseDusk`, `atmosphere.json` → `nightSky.eclipses`): fester Kalender, etwa eine totale Sonnen- und Mondfinsternis je Spieljahr. `A.sunIlluminance` ist
+  dann schon abgedunkelt, `A.eclipse` trägt freien Anteil, Totalität, Erdschatten. Wer Tageslicht für Augen oder Tiere braucht, nimmt `SkyLight::day * seen`. `eclipse` listet die nächsten, `eclipse solar|lunar [stunden] [hold] | end` zeigt eine;
+  im Kalender prüfen: `renderer.phenology 2`, `weather day 26`, `time 12.5`. Szene `scenes/eclipse.json`.
 
 ### ECS
 

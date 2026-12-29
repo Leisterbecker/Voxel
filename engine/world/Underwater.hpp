@@ -59,6 +59,15 @@ struct UnderwaterDef {
         float scour = 0.0f, scourScale = 300.0f, scourWidth = 0.1f;
         // Lava fingers (D-U33): ridges running down the slope out to sea (direction from the planet map), voxels.
         float finger = 0.0f, fingerSpacing = 400.0f, fingerWidth = 0.35f, fingerShare = 0.5f, fingerScale = 6000.0f;
+        float fingerYouth = 0.0f; // fingers only where the volcanic land is young (volcanicYouth above this, D-U35); 0 = everywhere
+        // Current channels on the shelf (D-U34): tidal currents run along the coast and scour channels into the sand, with shell
+        // banks (Schillbaenke) on their rims, sand waves between them and current ripples across the flow. Voxels.
+        float chanDepth = 0.0f, chanSpacing = 1600.0f, chanWidth = 0.3f, chanStretch = 8.0f, chanFlat = 0.4f;
+        float waveHeight = 0.0f, waveLen = 160.0f, waveSkew = 0.75f; // sand waves between the channels (asymmetric)
+        float curRipple = 0.0f, curRippleLen = 8.0f;                 // current ripples, crests across the flow
+        float bankHeight = 0.0f, bankShare = 0.5f, bankLen = 600.0f;  // shell banks along the rims
+        MaterialId chanTop = AIR, chanAlt = AIR, bankTop = AIR, bankAlt = AIR;
+        float chanMix = 0.0f, bankMix = 0.0f;
         // Fringing reef (Saumriff): the bed shallower than `fringeEdge` is built up to a reef flat at `fringeCrest`
         // (a shallow moat behind the crest), dropping at `fringeWall` times the slope back to the old bed; grooves
         // (ridged noise) cut sand channels into the edge. Voxels.

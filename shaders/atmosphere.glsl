@@ -139,6 +139,8 @@ layout(std140, set = 0, binding = 15) uniform Atmosphere {
     // Hurricane (D-W54), see hurricane.glsl.
     vec4 hurricane;     // xy: its middle (world xz, m), z: m from there to the strongest wind, w: strength (0 = none)
     vec4 hurricaneLook; // x: 1 counterclockwise, -1 clockwise, y: turn of the rain bands (rad), z: reach of the clouds (m), w: how clear the eye is
+    vec4 tide;          // x: sea level now, y: so high the ebb has left it wet (m), z: 0..1 how wet (D-W56), w: unused
+    vec4 eclipse;       // x: share of the sun left free, y: 0..1 total (dusk, corona), z: share of the moon in the shadow (D-W57), w: disc of the sun over its dimmed light
 } A;
 const int FRONT_SIZE = 64; // FrontProfile::SIZE
 const int PHENO_BANDS = 8; // PhenologyProfile::SIZE
@@ -887,7 +889,9 @@ vec3 skyColor(vec3 rd, float sunDisk) {
         float sd = dot(rd, A.sunDir.xyz);
         float rad = A.sunDir.w;
         float disc = smoothstep(cos(rad), cos(rad * 0.8), sd);
+        if (A.eclipse.x < 1.0) disc *= A.eclipse.w * (1.0 - moonCovers(rd)); // D-W57
         col += A.sunIlluminance.rgb * tv * disc * 25.0;
+        if (A.eclipse.y > 0.0) col += corona(rd) * tv;
         if (night > 0.0) col += (starField(rd) * (A.storm.z * night * (1.0 - moonCovers(rd))) + moonDisc(rd) + shootingStar(rd) * night) * tv;
         else col += moonDisc(rd) * tv;
     } else if (night > 0.0 && rd.y > 0.0) {
@@ -896,6 +900,7 @@ vec3 skyColor(vec3 rd, float sunDisk) {
     if (night > 0.0 && A.aurora.y > 0.0)
         col += auroraLight(rd, sunDisk > 0.0 ? 18 : 5, sunDisk > 0.0 ? skyJitter : 0.5) * night * transmittanceToTop(cameraRadius(), max(rd.y, 0.0));
     if (sunDisk > 0.0) col += farStormLight(rd, camW);
+    if (A.eclipse.y > 0.0) col += eclipseDusk(rd);
     vec4 ci = cirrusLayer(rd, camW);
     col = mix(col, ci.rgb, ci.a);
     if (A.hurricaneLook.w > 0.0) { // inside the eye of a hurricane (D-W54)
@@ -919,6 +924,7 @@ vec3 skyAmbient() {
     vec3 toward = normalize(vec3(sh.x, 0.15, sh.y)), away = normalize(vec3(-sh.x, 0.15, -sh.y));
     vec3 clear = skyViewRadiance(vec3(0.0, 1.0, 0.0)) * 0.5 + (skyViewRadiance(toward) + skyViewRadiance(away)) * 0.25;
     clear += starlight() + A.airglow.rgb + A.moonIlluminance.rgb * A.moonDir.w * max(A.moonDir.y, 0.0) * 0.02;
+    if (A.eclipse.y > 0.0) clear += 0.3 * eclipseDusk(toward);
     float overcast = A.clouds.x * A.clouds.y;
     return mix(clear, cloudAmbient(), overcast * overcast) + LIGHTNING_COLOR * A.storm.y * 0.35;
 }

@@ -1027,6 +1027,13 @@
   { "structure": "uw_urchins_stars", "in": ["maerl"], "depth": [4, 40], "density": 0.05, "layer": "small" },
   { "structure": "uw_red_algae", "in": ["maerl"], "depth": [4, 30], "density": 0.05, "cluster": 8 },
   {
+   "//": "Strömungsrinnen (D-U34): Kammmuscheln auf dem Schill, Seesterne und Seeigel, verstreute Miesmuscheln, Steine im ausgeräumten Rinnenboden.",
+   "structure": "uw_scallops", "in": ["stroemungsrinne"], "depth": [8, 50], "density": 0.08, "layer": "small", "cluster": 12
+  },
+  { "structure": "uw_urchins_stars", "in": ["stroemungsrinne"], "depth": [8, 50], "density": 0.04, "layer": "small" },
+  { "structure": "uw_mussels", "in": ["stroemungsrinne"], "depth": [8, 40], "density": 0.03, "cluster": 10 },
+  { "structure": "uw_boulder", "in": ["stroemungsrinne"], "depth": [8, 50], "density": 0.01, "layer": "small" },
+  {
    "//": "Schwammgarten (D-U29): Kugelschwämme dicht in Feldern, große einzeln dazwischen, Glasschwämme, Seefedern, Asselspinnen, Dreifußfische.",
    "structure": "uw_ball_sponge", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.55, "cluster": 10, "clump": 0.55
   },
@@ -1229,7 +1236,7 @@
    "structure": "uw_cog_wreck",
    "in": [
     "sand",
-    "misch", "vulkangrund"],
+    "misch", "vulkangrund", "stroemungsrinne"],
    "depth": [
     5,
     60
@@ -1243,7 +1250,7 @@
    "in": [
     "sand",
     "misch",
-    "riff", "vulkangrund"],
+    "riff", "vulkangrund", "stroemungsrinne"],
    "depth": [
     3,
     40
@@ -3060,10 +3067,31 @@
                { "depth": 99999, "top": "sand_black", "alt": "basalt_grey", "mix": 0.2, "sub": "basalt" } ],
     "patches": [ { "material": "lava_black", "depth": [0, 99999], "share": 0.18, "scale": 5 },
                  { "material": "basalt_grey", "depth": [0, 99999], "share": 0.1, "scale": 9 } ],
-    "fingers": { "//": "Lavafinger (D-U33): Rücken hangabwärts ins Meer, Höhe und Abstand in m, Breite = Anteil des Abstands, nur in Flecken (share, scale m).", "height": 2.5, "spacing": 35, "width": 0.3, "share": 0.5, "scale": 500 },
+    "fingers": { "//": "Lavafinger (D-U33): Rücken hangabwärts ins Meer, Höhe und Abstand in m, Breite = Anteil des Abstands, nur in Flecken (share, scale m); youth = nur vor junger Lava (Jugend des Vulkanlands ab diesem Wert, D-U35).", "height": 2.5, "spacing": 35, "width": 0.3, "share": 0.5, "scale": 500, "youth": 0.45 },
     "steep": 1.2,
     "steepMaterial": "basalt",
     "temperature": [-10, 40]
+   },
+   {
+    "//": "Strömungsrinnen (D-U34): nie per Zufall gewählt (weight 0), nur als Auflage auf Sand- und Mischgrund 12–45 m (sea.overlays). Gezeitenströme laufen längs der Küste und räumen Rinnen aus; auf dem Rinnenboden bleiben Kies und Schill, an den Rändern Schillbänke, dazwischen Sandwellen und Strömungsrippeln quer zur Strömung (steile Seite stromab). Längen in m; width = Anteil des Rauschens (Rinnenbreite), stretch = so viel länger in Strömungsrichtung, flat = Anteil des flachen Bodens.",
+    "name": "stroemungsrinne",
+    "label": "Strömungsrinnen (Sand und Schill)",
+    "weight": 0,
+    "mottle": 0.15,
+    "mottleScale": 4,
+    "bands": [ { "depth": 30, "top": "sea_sand", "alt": "sea_sand_dark", "mix": 0.15 },
+               { "depth": 99999, "top": "sea_sand_dark", "alt": "sea_sand", "mix": 0.2 } ],
+    "channels": {
+     "depth": 3.0, "spacing": 140, "width": 0.3, "stretch": 8, "flat": 0.45,
+     "waves": { "height": 0.6, "length": 14, "skew": 0.78 },
+     "ripples": { "height": 0.12, "length": 0.9 },
+     "banks": { "height": 0.8, "share": 0.5, "length": 50 },
+     "floor": { "top": "shell_gravel", "alt": "gravel", "mix": 0.35 },
+     "bank": { "top": "shell_gravel", "alt": "shell_white", "mix": 0.3 }
+    },
+    "steep": 1.2,
+    "steepMaterial": "sea_rock",
+    "temperature": [2, 24]
    }
   ],
   "overlays": [
@@ -3115,6 +3143,16 @@
     "scale": 400,
     "maxDepth": 220,
     "depthFade": 40
+   },
+   {
+    "//": "Strömungsrinnen (D-U34): wo nach Seegraswiese und Maërl noch Sand- oder Mischgrund liegt, wird er 12–45 m tief fleckweise zum Feld der Strömungsrinnen.",
+    "character": "stroemungsrinne",
+    "replace": ["sand", "misch"],
+    "share": 0.35,
+    "scale": 2500,
+    "minDepth": 12,
+    "maxDepth": 45,
+    "depthFade": 4
    }
   ],
   "coralWalls": {

@@ -50,7 +50,8 @@ creatures::CreatureContext Game::creatureContext(float dt, double time) const {
     const auto& body = registry_.get<CharacterBody>(player_);
     const auto& pc = registry_.get<PlayerControl>(player_);
     const AtmosphereState& atm = weather_.state();
-    c.daylight = sky_.light(hour_, static_cast<float>(tr.position.y * voxelSize_), atm).day;
+    const SkyLight light = sky_.light(hour_, static_cast<float>(tr.position.y * voxelSize_), atm);
+    c.daylight = light.day * light.seen; // they take an eclipse for the evening (D-W57)
     c.rain = std::clamp(atm.rain + atm.snow, 0.0f, 1.0f);
     c.player = tr.position;
     c.playerVelocity = body.velocity;

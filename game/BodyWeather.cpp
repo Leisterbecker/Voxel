@@ -83,7 +83,7 @@ BodyClimate::Surroundings Game::bodySurroundings() {
     s.snow = w.snow * bodyShelter_.open;
     s.humidity = w.humidity;
     s.wind = glm::length(wind) * 0.7f * (0.08f + 0.92f * bodyShelter_.windward); // slower at body height than at 10 m
-    s.sun = bodyShelter_.sun * glm::smoothstep(0.0f, 0.6f, sun.y) * (1.0f - 0.85f * std::clamp(w.cloudCover * w.cloudDensity, 0.0f, 1.0f));
+    s.sun = sky_.eclipse(hour_).sun * bodyShelter_.sun * glm::smoothstep(0.0f, 0.6f, sun.y) * (1.0f - 0.85f * std::clamp(w.cloudCover * w.cloudDensity, 0.0f, 1.0f));
     s.air = w.temperature - w.lapseRate * (static_cast<float>(feet.y) - climateDatum_);
     // Below ground the air keeps the year's mean, deeper down it gets warmer, over the lava belt hot (D-H9).
     const float surface = generator_->surfaceAt(body.position.x, body.position.z).height * voxelSize_, depth = surface - static_cast<float>(feet.y);

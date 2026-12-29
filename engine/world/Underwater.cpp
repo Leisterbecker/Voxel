@@ -143,6 +143,35 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             c.fingerWidth = fj.value("width", 0.35f);
             c.fingerShare = fj.value("share", 0.5f);
             c.fingerScale = fj.value("scale", 600.0f) * toVox;
+            c.fingerYouth = fj.value("youth", 0.0f);
+        }
+        if (j.contains("channels")) { // D-U34, lengths in m
+            const auto& ch = j["channels"];
+            c.chanDepth = ch.value("depth", 3.0f) * toVox;
+            c.chanSpacing = ch.value("spacing", 160.0f) * toVox;
+            c.chanWidth = ch.value("width", 0.3f);
+            c.chanStretch = std::max(ch.value("stretch", 8.0f), 1.0f);
+            c.chanFlat = std::clamp(ch.value("flat", 0.4f), 0.0f, 0.9f);
+            const auto w = ch.value("waves", nlohmann::json::object());
+            c.waveHeight = w.value("height", 0.0f) * toVox;
+            c.waveLen = std::max(w.value("length", 16.0f) * toVox, 4.0f);
+            c.waveSkew = std::clamp(w.value("skew", 0.75f), 0.5f, 0.95f);
+            const auto r = ch.value("ripples", nlohmann::json::object());
+            c.curRipple = r.value("height", 0.0f) * toVox;
+            c.curRippleLen = std::max(r.value("length", 0.8f) * toVox, 4.0f);
+            const auto b = ch.value("banks", nlohmann::json::object());
+            c.bankHeight = b.value("height", 0.0f) * toVox;
+            c.bankShare = b.value("share", 0.5f);
+            c.bankLen = b.value("length", 60.0f) * toVox;
+            auto mat = [&](const char* k, MaterialId& top, MaterialId& alt, float& mix) {
+                if (!ch.contains(k)) return;
+                const auto& m = ch[k];
+                top = mats_.id(m.at("top").get<std::string>());
+                alt = m.contains("alt") ? mats_.id(m["alt"].get<std::string>()) : top;
+                mix = m.value("mix", 0.0f);
+            };
+            mat("floor", c.chanTop, c.chanAlt, c.chanMix);
+            mat("bank", c.bankTop, c.bankAlt, c.bankMix);
         }
         if (j.contains("fringe")) {
             const auto& f = j["fringe"];
@@ -634,6 +663,112 @@ float WorldGenerator::patchReef(const UnderwaterDef::Character& c, double x, dou
     return smooth01(c.patchThreshold, c.patchThreshold + 0.12f, n);
 }
 
+namespace {
+// Asymmetric wave profile at `f` in [0, 1): a long gentle stoss side up to the crest at `skew`, a short steep lee side;
+// rounded, 0..1.
+float skewedWave(double f, float skew) {
+    const float u = static_cast<float>(f - std::floor(f));
+    const float v = u < skew ? u / skew : (1.0f - u) / (1.0f - skew);
+    return v * v * (3.0f - 2.0f * v);
+}
+constexpr float kPi = 3.14159265f;
+// Directions are snapped to 2K orientations over [-pi, pi] (D-U34): a wave in world coordinates along a direction that
+// turns even slightly from column to column shifts its crests by the angle times the coordinate (10^5 voxels), which
+// leaves column noise instead of crests. The two orientations around `ang` and the blend between them.
+struct Snap {
+    int k0 = 0;
+    float t = 0.0f;
+};
+Snap snapAngle(float ang, int K) {
+    const float f = std::clamp((ang + kPi) / (kPi / K), 0.0f, 2.0f * K - 1e-3f);
+    Snap s;
+    s.k0 = static_cast<int>(f);
+    s.t = smooth01(0.3f, 0.7f, f - static_cast<float>(s.k0));
+    return s;
+}
+} // namespace
+
+float WorldGenerator::seaRipple(const UnderwaterDef::Character& c, double x, double z, float depth) const {
+    if (c.ripple <= 0.0f || depth >= c.rippleDepth) return 0.0f;
+    // Wave ripples (D-U5): long crests across a slowly turning direction, weaker towards the depth limit. Since D-U34 the
+    // direction snaps to 32 orientations, each a plain wave in world coordinates (before, the turn made column noise).
+    constexpr int K = 16;
+    const Snap sn = snapAngle(kPi * vnoise(x, z, 300.0f / voxelSize_, 0x41B1), K);
+    const float wob = 0.8f / 6.28318f * vnoise(x, z, c.rippleLen * 4.0f, 0x41B2);
+    auto wave = [&](int k) {
+        const double a = -3.14159265358979 + k * (3.14159265358979 / K);
+        const double along = (x * std::cos(a) + z * std::sin(a)) / c.rippleLen;
+        const double f = along - std::floor(along) + wob;
+        return 0.5f + 0.5f * std::sin(static_cast<float>(f * 6.28318530718));
+    };
+    const float r = (1.0f - sn.t) * wave(sn.k0) + sn.t * wave(sn.k0 + 1);
+    return c.ripple * r * (1.0f - smooth01(c.rippleDepth * 0.6f, c.rippleDepth, depth));
+}
+
+float WorldGenerator::seaChannels(const UnderwaterDef::Character& c, double x, double z, int* zone) const {
+    if (zone) *zone = 0;
+    if (c.chanDepth <= 0.0f) return 0.0f;
+    // Current channels (D-U34): tidal currents run along the coast, i.e. across the gradient of the coast distance (planet
+    // map, over 8 km so its 2-km cells leave no kinks), and swing a little. Without the planet map they run along x.
+    float ang = 0.0f;
+    if (planet_) {
+        const double o = 4000.0 / voxelSize_;
+        auto coast = [&](double ax, double az) { const dvec2 p = planetPosition(ax, az); return planet_->coastDistanceKm(p.x, p.y); };
+        const float gx = coast(x + o, z) - coast(x - o, z), gz = coast(x, z + o) - coast(x, z - o);
+        if (gx * gx + gz * gz > 1e-6f) ang = std::atan2(gx, -gz); // flow (-gz, gx): the coast on its left
+    }
+    ang += 0.35f * vnoise(x, z, c.chanSpacing * 25.0f, c.seed ^ 0xC4A0);
+    if (ang > kPi) ang -= 2.0f * kPi;
+    if (ang < -kPi) ang += 2.0f * kPi;
+    constexpr int K = 16;
+    const Snap sn = snapAngle(ang, K);
+    struct Out {
+        float relief = 0.0f, chan = 0.0f, bank = 0.0f;
+    };
+    auto one = [&](int k) {
+        const double a = -3.14159265358979 + k * (3.14159265358979 / K);
+        const double ca = std::cos(a), sa = std::sin(a);
+        const double along = x * ca + z * sa, across = -x * sa + z * ca;
+        // Channels: zero lines of a noise stretched along the flow; flat floor, sloping sides up to the rim.
+        const double la = along / c.chanStretch;
+        const float n = vnoise(la, across, c.chanSpacing, c.seed ^ 0xC4A1) + 0.25f * vnoise(la, across, c.chanSpacing * 0.35f, c.seed ^ 0xC4A2);
+        const float t = std::abs(n);
+        const float w = c.chanWidth * (0.75f + 0.25f * vnoise(la * 0.5, across, c.chanSpacing * 3.0f, c.seed ^ 0xC4A3));
+        Out o;
+        o.chan = 1.0f - smooth01(w * c.chanFlat, w, t);
+        const float deep = 0.75f + 0.25f * vnoise(la, across, c.chanSpacing * 1.5f, c.seed ^ 0xC4A8);
+        o.relief = -c.chanDepth * o.chan * deep;
+        // Shell banks: low lenses along the rims, long in the flow.
+        if (c.bankHeight > 0.0f) {
+            const float rim = smooth01(w * 0.85f, w * 1.15f, t) * (1.0f - smooth01(w * 1.5f, w * 2.1f, t));
+            const float v = 0.5f + 0.5f * vnoise(along, across * 4.0, c.bankLen, c.seed ^ 0xC4A4);
+            o.bank = rim * smooth01(1.0f - c.bankShare, 1.0f - c.bankShare + 0.12f, v);
+            o.relief += c.bankHeight * o.bank;
+        }
+        const float sand = smooth01(w, w * 1.6f, t);
+        // Sand waves between the channels, crests across the flow, steep side downstream.
+        if (c.waveHeight > 0.0f) {
+            const double f = along / c.waveLen + 0.3 * vnoise(x, z, c.waveLen * 5.0f, c.seed ^ 0xC4A5);
+            o.relief += c.waveHeight * sand * (1.0f - o.bank) * skewedWave(f, c.waveSkew) *
+                        (0.6f + 0.4f * vnoise(x, z, c.chanSpacing, c.seed ^ 0xC4A6));
+        }
+        // Current ripples everywhere, weaker in the coarse channel floor and on the shells.
+        if (c.curRipple > 0.0f) {
+            const double f = along / c.curRippleLen + 0.5 * vnoise(x, z, c.curRippleLen * 6.0f, c.seed ^ 0xC4A7);
+            o.relief += c.curRipple * (0.4f + 0.6f * sand) * (1.0f - 0.7f * o.bank) * skewedWave(f, 0.7f);
+        }
+        return o;
+    };
+    const Out o0 = one(sn.k0);
+    Out o{o0.relief, o0.chan, o0.bank};
+    if (sn.t > 0.0f) {
+        const Out o1 = one(sn.k0 + 1);
+        o.relief += sn.t * (o1.relief - o0.relief), o.chan += sn.t * (o1.chan - o0.chan), o.bank += sn.t * (o1.bank - o0.bank);
+    }
+    if (zone) *zone = o.chan > 0.5f ? 1 : (o.bank > 0.4f ? 2 : 0);
+    return o.relief;
+}
+
 float WorldGenerator::shapeSea(float h, double x, double z) const {
     const UnderwaterDef& d = uw_;
     const float depth = seaLevel_ - h;
@@ -659,13 +794,8 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         return c.mottle > 0.0f ? c.mottle * inside * (vnoise(x, z, c.mottleScale, c.seed ^ 0x307E) + 0.5f * vnoise(x, z, c.mottleScale * 0.37f, c.seed ^ 0x307F)) : 0.0f;
     };
     add += mottle();
-    if (c.ripple > 0.0f && depth < c.rippleDepth) {
-        // Wave ripples: long crests across a slowly turning direction, weaker towards the depth limit.
-        const float a = 3.14159f * vnoise(x, z, 300.0f / voxelSize_, 0x41B1);
-        const double along = x * std::cos(a) + z * std::sin(a);
-        const float phase = static_cast<float>(along / c.rippleLen) * 6.28318f + 0.8f * vnoise(x, z, c.rippleLen * 4.0f, 0x41B2);
-        add += c.ripple * inside * (0.5f + 0.5f * std::sin(phase)) * (1.0f - smooth01(c.rippleDepth * 0.6f, c.rippleDepth, depth));
-    }
+    add += seaRipple(c, x, z, depth) * inside;
+    if (c.chanDepth > 0.0f) add += seaChannels(c, x, z) * inside; // current channels (D-U34)
     if (c.scour > 0.0f) {
         // Iceberg furrows (D-U12): ridged noise stretched along a slowly turning direction, a groove where it peaks.
         const float a = 3.14159f * vnoise(x, z, c.scourScale * 20.0f, c.seed ^ 0x5C0);
@@ -678,8 +808,15 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         // Lava fingers (D-U33): where lava ran into the sea it left ridges down the slope. The slope comes from the planet
         // map (2 km cells, sampled 1.5 km apart), so it turns slowly; across it a wobbling comb of crests, along it the
         // crests break into lobes; only in patches (`fingerShare`).
-        const float mask = smooth01(0.5f - c.fingerShare * 0.5f, 0.6f - c.fingerShare * 0.5f,
-                                    0.5f + 0.5f * vnoise(x, z, c.fingerScale, c.seed ^ 0xF16A));
+        float mask = smooth01(0.5f - c.fingerShare * 0.5f, 0.6f - c.fingerShare * 0.5f,
+                              0.5f + 0.5f * vnoise(x, z, c.fingerScale, c.seed ^ 0xF16A));
+        if (mask > 0.0f && c.fingerYouth > 0.0f && rockMap_) {
+            // Only off young lava (D-U35): the land's youth (D-G49) is a field of km-sized noise over the volcanic provinces, so its
+            // value here at sea is the one of the coast nearby; old, green volcanic land has no fresh flows running into the sea.
+            Raw r{};
+            r.rock = rockRelief(rockMix(x, z));
+            mask *= smooth01(0.6f * c.fingerYouth, c.fingerYouth, volcanicYouth(r, x, z));
+        }
         if (mask > 0.0f) {
             // The direction must not turn from column to column: times the large world coordinates even a tiny turn
             // would shift the crests by metres. Each corner of a 400-m grid keeps one direction and its own origin; the
@@ -905,12 +1042,7 @@ float WorldGenerator::shapeSea(float h, double x, double z) const {
         float small = 0.0f;
         if (c.dune > 0.0f) small += c.dune * inside * vnoise(x * 0.7, z * 1.3, c.duneLen, 0xD0E5);
         small += mottle();
-        if (c.ripple > 0.0f && at < c.rippleDepth) {
-            const float a = 3.14159f * vnoise(x, z, 300.0f / voxelSize_, 0x41B1);
-            const double along = x * std::cos(a) + z * std::sin(a);
-            const float phase = static_cast<float>(along / c.rippleLen) * 6.28318f + 0.8f * vnoise(x, z, c.rippleLen * 4.0f, 0x41B2);
-            small += c.ripple * inside * (0.5f + 0.5f * std::sin(phase)) * (1.0f - smooth01(c.rippleDepth * 0.6f, c.rippleDepth, at));
-        }
+        small += seaRipple(c, x, z, at) * inside;
         if (c.patchHeight > 0.0f) {
             const float m = patchReef(c, x, z);
             if (m > 0.0f) small += c.patchHeight * inside * m * (0.75f + 0.25f * vnoise(x, z, c.patchScale * 0.15f, c.seed ^ 0xC0A3));
@@ -1067,8 +1199,21 @@ void WorldGenerator::bedMaterials(u8 waterKind, float depth, float slope, float 
             top = sub = fallback;
             return;
         }
-        const int si = seaCharacter(x, z, slope, depth);
+        float inside = 1.0f;
+        const int si = seaCharacter(x, z, slope, depth, &inside);
         if (si >= 0) c = &d.sea[si];
+        if (c && c->chanDepth > 0.0f && inside > 0.5f && slope <= c->steep) { // channel floors and shell banks (D-U34)
+            int zone = 0;
+            seaChannels(*c, x, z, &zone);
+            const bool floor = zone == 1 && c->chanTop != AIR, bank = zone == 2 && c->bankTop != AIR;
+            if (floor || bank) {
+                top = sub = floor ? c->chanTop : c->bankTop;
+                const float mix = floor ? c->chanMix : c->bankMix;
+                if (mix > 0.0f && hashToFloat(hash2(static_cast<i64>(std::floor(x)), static_cast<i64>(std::floor(z)), 0xC4B)) < mix)
+                    top = floor ? c->chanAlt : c->bankAlt;
+                return;
+            }
+        }
     }
     if (!c) {
         top = sub = waterKind == 1 ? riverbedMat_ : (waterKind == 2 ? lakebedMat_ : fallback);

@@ -319,7 +319,8 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             return any;
         };
     hydro_ = std::make_unique<Hydrology>(hydroDef, voxelSize, seaLevel_, baseFn(false),
-                                         planet_ ? Hydrology::BaseFn(baseFn(true)) : Hydrology::BaseFn(), waterStyle, riverLevel);
+                                         planet_ ? Hydrology::BaseFn(baseFn(true)) : Hydrology::BaseFn(), waterStyle, riverLevel,
+                                         planet_ && wg.contains("fens") ? MarshFn([this](float* out, const float* h, i64 x0, i64 z0, int n, int step) { return fenMarsh(out, h, x0, z0, n, step); }) : MarshFn());
     if (wg.contains("ground")) {
         const auto& g = wg["ground"];
         grassKinks_ = g.value("grassKinks", grassKinks_);
@@ -516,6 +517,17 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             s.grassTallHeight = static_cast<int>(std::lround(g.value("tallHeight", 0.0f) * toVox));
             if (g.contains("seed")) s.grassSeed = mats_.id(g["seed"].get<std::string>());
         }
+        if (b.contains("thicket")) {
+            const auto& t = b["thicket"];
+            s.thicket.materials = matList(t, "materials");
+            if (t.contains("head")) s.thicket.head = mats_.id(t["head"].get<std::string>());
+            s.thicket.height = vec2(t.at("height")[0].get<float>(), t.at("height")[1].get<float>()) * toVox;
+            s.thicket.density = t.value("density", 0.3f);
+            s.thicket.share = t.value("share", 1.0f);
+            s.thicket.scale = t.value("scale", 10.0f) * toVox;
+            s.thicket.wade = t.value("wade", 0.0f) * toVox;
+            s.thicket.fromLevel = t.value("fromLevel", 0);
+        }
         if (b.contains("flowers")) {
             const auto& f = b["flowers"];
             s.flowerDensity = f.value("density", 0.0f);
@@ -703,6 +715,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
         if (pb.contains("zones")) loadClimateZones(pb["zones"], biomeIndex);
         if (wg.contains("coldLand")) loadColdLand(wg["coldLand"], biomeIndex);
         if (wg.contains("bogs")) loadBogs(wg["bogs"], biomeIndex);
+        if (wg.contains("fens") && bogs_.enabled) loadFens(wg["fens"]);
         if (wg.contains("dryLand")) loadDryLand(wg["dryLand"], biomeIndex);
         if (wg.contains("volcanic")) loadVolcanic(wg["volcanic"], biomeIndex);
         if (wg.contains("inselbergs")) loadInselbergs(wg["inselbergs"], biomeIndex);
@@ -1547,6 +1560,8 @@ WorldGenerator::Composed WorldGenerator::compose(const Raw& r, double x, double 
                 if (dry_.yardang >= 0 && c.biome == dry_.yardang) h += yardangs(c.biome, x, z, r.land); // D-G49
             }
         }
+        if (fens_.enabled && bogs_.island >= 0 && along < 0 && c.wet <= 0.45f && !c.waterKind && river <= 0.0f && !c.crag) // sandy rises in the large fens (D-G58)
+            if (FenSite fen; fenAt(x, z, fen) && fen.island > 0.25f && zoneSwap(wetlandBiome_, r, h, r.detail * 0.03f) == wetlandBiome_) c.biome = bogs_.island;
         // Dunes behind the beach (D-G34).
         if (dunesBiome_ >= 0 && along < 0 && coast_.enabled && water <= -1e29f && r.rock.dunes > 0.0f && r.coast > -3.0f && h > seaLevel_ + 0.6f / voxelSize_ &&
             h < seaLevel_ + 19.0f / voxelSize_) {
@@ -2741,6 +2756,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->extra[o] = extra;
             col->minHeight = std::min(col->minHeight, col->height[o]);
             col->maxHeight = std::max(col->maxHeight, h);
+            if (const auto& t = surface_[col->biome[o]].thicket; !t.materials.empty() && level >= t.fromLevel) col->growth = std::max(col->growth, 1.2f * t.height.y + t.wade);
         }
 
     if (dunes) {
@@ -2749,13 +2765,16 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             if (still[o] > 1e29f) col->still[o] = col->height[o];
     }
     col->openSea = col->maxHeight < seaLevel_ && col->maxWater <= seaLevel_ && std::none_of(stages.begin(), stages.end(), [](const WaterStage& s) { return s.base > -1e29f; }); // D-W55
-    if (!col->openSea && (col->minHeight < seaLevel_ || std::any_of(stages.begin(), stages.end(), [](const WaterStage& s) { return (s.base > -1e29f && s.gain + s.low > 0.01f) || s.seaSill < WaterStage::SURGE + 1.0f; }))) { // D-W51
+    bool nearSea = col->minHeight < seaLevel_; // water that falls with the tide (D-W56)
+    for (int o = 0; o < N * N && !nearSea; ++o) nearSea = col->water[o] > col->height[o] && col->water[o] < seaLevel_ - 2.0f * WaterStage::EBB / voxelSize_;
+    if (!col->openSea && (nearSea || std::any_of(stages.begin(), stages.end(), [](const WaterStage& s) { return (s.base > -1e29f && s.gain + s.low > 0.01f) || s.seaSill < WaterStage::SURGE + 1.0f; }))) { // D-W51
         for (int o = 0; o < N * N; ++o) {
             const WaterStage& s = stages[o];
-            const float high = s.surface(col->water[o], col->height[o], WaterState{WaterStage::HIGH, 0.0f, WaterStage::SURGE, 0.0f}, seaLevel_, voxelSize_), low = s.surface(col->water[o], col->height[o], WaterStage::LOW, voxelSize_);
+            const float high = s.surface(col->water[o], col->height[o], WaterState{WaterStage::HIGH, 0.0f, WaterStage::SURGE, 0.0f}, seaLevel_, voxelSize_), dry = s.surface(col->water[o], col->height[o], WaterStage::LOW, voxelSize_);
+            const float low = s.surface(col->water[o], col->height[o], WaterState{WaterStage::LOW, 0.0f, WaterStage::EBB, 0.0f}, seaLevel_, voxelSize_);
             if (high == col->water[o] && low == col->water[o]) continue;
             if (high <= col->height[o]) continue; // a bank that stays dry
-            col->surge |= high > s.surface(col->water[o], col->height[o], WaterStage::HIGH, voxelSize_);
+            col->surge |= low < dry || high > s.surface(col->water[o], col->height[o], WaterStage::HIGH, voxelSize_);
             col->stageLow = std::min(col->stageLow, std::max(std::min(low, col->water[o]), col->height[o])), col->stageHigh = std::max(col->stageHigh, high);
         }
         if (col->stageHigh > col->stageLow) {
@@ -3105,6 +3124,8 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
     // Ivy amount (D-G9) from the site moisture at the anchor: once per stamp, only for structures with a cover.
     // Submerged aquatic flora (D-U4) stays below the surface: it only replaces water, never air.
     const bool submerged = static_cast<size_t>(p.structure) < uw_.submerged.size() && uw_.submerged[p.structure];
+    const bool ebbing = submerged && seaRise_ < 0.0f;
+    const i64 ebbTop = anchorL.y - originL.y + static_cast<i64>(0.25f / voxelSize_) / (static_cast<i64>(1) << level);
     // Loose stones and crags consist of the local rock (D-G32).
     const RockType* rock = nullptr;
     if (s.localRock && rockMap_)
@@ -3134,7 +3155,7 @@ void WorldGenerator::stamp(MaterialId* ws, int level, i64vec3 originL, const Pla
                 if (turf != AIR && mat == turfOf_) mat = turf;
                 MaterialId& dst = ws[voxelIndex(x, y, z)];
                 if (!(s.replaceSolid || dst == AIR || mats_.isPlant(dst) || mats_.isLiquid(dst))) continue;
-                if (submerged && dst == AIR) continue;
+                if (submerged && dst == AIR && !(ebbing && (y <= ebbTop || !mats_.isPlant(mat)))) continue; // at low tide what is left of it lies on the bed (D-W56)
                 dst = mat;
                 // Ivy (D-G9): on side faces open in the model, strands from the ground up, thinning with height.
                 if (coverAmount > 0.0f) {
@@ -3282,10 +3303,10 @@ WorldGenerator::Result WorldGenerator::generate(int level, i64vec3 cc) const {
     }
     if (col) { // D-W55
         const double size = static_cast<double>(static_cast<i64>(CHUNK_SIZE) << level), y0 = static_cast<double>(cc.y) * size;
-        if (y0 + size >= seaLevel_ - 4.0f && y0 <= seaLevel_ + WaterStage::SURGE / voxelSize_ + 8.0f) {
+        if (y0 + size >= seaLevel_ + WaterStage::EBB / voxelSize_ - 4.0f && y0 <= seaLevel_ + WaterStage::SURGE / voxelSize_ + 8.0f) {
             r.seaMoves |= col->openSea;
             if (!r.seaMoves && level <= caveMaxLevel_) { // caves of the sea fill with it
-                for (const CaveEntrance* e : col->entrances) r.seaMoves |= e->type == CaveEntrance::Type::SeaCave;
+                for (const CaveEntrance* e : col->entrances) r.seaMoves |= e->type == CaveEntrance::Type::SeaCave || static_cast<double>(e->lo.y) < seaLevel_ - 2.0f * WaterStage::EBB / voxelSize_;
                 if (!r.seaMoves && seaCaves_.cell > 0) {
                     thread_local std::vector<const SeaCaveSite*> near;
                     near.clear();
@@ -3363,11 +3384,12 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     std::vector<std::unique_ptr<Placement>> floats; // lily pads and the like where the water carries them now
     for (const Placement& still : col->placements) {
         const Placement* at = &still;
-        if (still.afloat > 0.0f && ((stage != 0.0f && still.stage.base > -1e29f) || now.sea > 0.0f)) {
+        if (still.afloat > 0.0f && ((stage != 0.0f && still.stage.base > -1e29f) || now.sea != 0.0f)) {
             // On the surface as the columns see it, never below the bed.
             const float usual = static_cast<float>(still.anchor.y);
             float level = still.stage.base > -1e29f ? still.stage.base + std::max(still.stage.moves(stage), -still.afloat) / voxelSize_ : usual;
             if (now.sea > 0.0f) level = std::max(level, still.stage.surface(usual, usual - still.afloat / voxelSize_, WaterState{0.0f, 0.0f, now.sea, 0.0f}, seaLevel_, voxelSize_)); // D-W55
+            if (now.sea < 0.0f) level = std::max(WaterStage::ebb(level, seaLevel_, now.sea, voxelSize_), usual - still.afloat / voxelSize_); // D-W56
             const int dy = static_cast<int>(static_cast<i64>(std::ceil(level - 0.5f)) - still.anchor.y);
             if (dy != 0) {
                 floats.push_back(std::make_unique<Placement>(still));
@@ -3388,7 +3410,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     bool entranceHere = false;
     for (const CaveEntrance* e : col->entrances)
         if (e->hi.y >= yMin && e->lo.y < yMax) entranceHere = true;
-    const float top = std::max({col->maxHeight, col->maxWater, stage > 0.0f || now.sea > 0.0f ? col->stageHigh : -1e30f, col->openSea ? seaLevel_ + now.sea / voxelSize_ : -1e30f}) + static_cast<float>(8 * step);
+    const float top = std::max({col->maxHeight, col->maxWater, stage > 0.0f || now.sea > 0.0f ? col->stageHigh : -1e30f, col->openSea ? seaLevel_ + now.sea / voxelSize_ : -1e30f}) + static_cast<float>(8 * step) + col->growth;
     if (yMin >= top && placements.empty()) {
         // Where the ground dips below the chasm's rim, its path still needs rock to stand on (D-H11).
         const Chasms::Site* site = hole == Chasms::Fill::Wall ? chasms_.near(static_cast<double>(origin.x), static_cast<double>(origin.z), 4.0 * N * step) : nullptr;
@@ -3447,7 +3469,8 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
                                : col->stage ? (*col->stage)[ci].surface(col->water[ci], h, now, seaLevel_, voxelSize_) : col->water[ci]; // D-W51
             bool crack = false;
             if (surf <= h && col->stage && !cliff) {
-                if (h < col->water[ci] - 1.0f) { // the water has gone; it leaves mud on level ground, much of it in a lake
+                if (h < col->water[ci] - 1.0f && now.sea < 0.0f && col->waterKind[ci] == 0) {} // the bed of the sea stays as it is at low tide (D-W56)
+                else if (h < col->water[ci] - 1.0f) { // the water has gone; it leaves mud on level ground, much of it in a lake
                     const double wx = static_cast<double>(origin.x + x * step), wz = static_cast<double>(origin.z + z * step);
                     const bool mud = col->slope[ci] < 0.3f && vnoise(wx, wz, 7.0f / voxelSize_, 0xC7AD) + 0.3f * vnoise(wx, wz, 0.9f / voxelSize_, 0xC7AE) > (col->waterKind[ci] == 2 ? -0.15f : 0.4f);
                     surfaceMat = dryBed(surfaceMat, mud, wx, wz, step, crack);
@@ -3682,6 +3705,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
             }
     }
 
+    if (col->growth > 0.0f && yMax > col->minHeight) growThickets(ws, level, origin, *col);
     for (const Placement* p : placements) stamp(ws, level, originL, *p);
     if (entranceHere) carveEntrances(ws, *col, level, origin);
     if (minePoi_ >= 0 && level <= caveMaxLevel_) drawMines(ws, level, origin, *col);

@@ -18,6 +18,7 @@ struct WaterState {
 struct WaterStage {
     static constexpr float LOW = -0.9f, HIGH = 2.0f; // m: the stage never leaves this range
     static constexpr float SURGE = 4.5f;             // m: the highest storm surge (D-W55)
+    static constexpr float EBB = -1.8f;              // m: the lowest tide (D-W56)
     static constexpr float SURGE_REACH = 650.0f;     // m: so far it runs into level land at most
 
     float base = -1e30f; // voxels: level of the water this place belongs to, without a stage; -inf = none near
@@ -45,9 +46,14 @@ struct WaterStage {
     float seaSurface(float sea, float rise, float voxelSize) const {
         return sea + (rise - seaLoss - 2.0f * std::max(seaSill - rise, 0.0f)) / voxelSize; // dives into the ground at its edge
     }
+    // Low tide (D-W56): the sea falls by -`rise` m, and all water near its level with it, less and less further up. A function of
+    // the level alone, so waters that meet still meet; a river sinks into its channel, a brook seeps away on the beach.
+    static float ebb(float level, float sea, float rise, float voxelSize) {
+        return rise < 0.0f ? level + rise / voxelSize * std::clamp(1.0f + (level - sea) * voxelSize / (2.0f * rise), 0.0f, 1.0f) : level;
+    }
     float surface(float water, float ground, const WaterState& now, float sea, float voxelSize) const {
         const float s = surface(water, ground, now.stage, voxelSize);
-        if (now.sea <= 0.0f) return s;
+        if (now.sea <= 0.0f) return ebb(s, sea, now.sea, voxelSize);
         if (water <= sea && ground < sea) return std::max(s, sea + now.sea / voxelSize); // the sea itself, up to the foot of a cliff
         if (seaSill > SURGE + 1.0f) return s;
         const float in = seaSurface(sea, now.sea, voxelSize);

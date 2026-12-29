@@ -211,7 +211,7 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
     // Snow cover: the weather's, and above the snow line of the last days the ground keeps snow (D-W9).
     float cover = max(A.weather.w, smoothstep(A.climate.x, A.climate.x + A.climate.y, worldM.y) * A.climate.z);
     float frost = frostAt(worldM.y).z;
-    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover + U.treeSnow.x + frost + U.portalPos.w + A.after.z < 1e-3) return s;
+    if ((U.flags.x & FEATURE_WEATHER) == 0u || wetness + cover + U.treeSnow.x + frost + U.portalPos.w + A.after.z + A.tide.z < 1e-3) return s;
     if ((flags & (MAT_LIQUID | MAT_EMISSIVE)) != 0u || n.y < -0.5) return s;
     bool up = n.y > 0.5;
     // Side faces sample the map just in front of the face (the column above them is their own voxel).
@@ -260,10 +260,17 @@ SurfaceWeather surfaceWeather(vec3 worldM, vec3 n, uint flags, float voxelM) {
     }
     s.wet = amount * e * (up ? 1.0 : 0.75);
     if (A.after.z > 0.0 && e < 1.0) s.wet = max(s.wet, 0.75 * A.after.z * crownShare(probe + vec3(0.0, 0.02, 0.0)) * (up ? 1.0 : 0.5));
+    // The ebb has left it (D-W56): wet sand and rock, dry again from the top in uneven patches, water in the hollows.
+    float ebb = 0.0;
+    if (A.tide.z > 0.0 && worldM.y < A.tide.y + 0.15 && worldM.y > A.tide.x - 0.3) {
+        ebb = A.tide.z * smoothstep(0.12, -0.12, worldM.y - A.tide.y + 0.25 * (puddleNoise(worldM.xz * 0.6 + 31.0) - 0.5));
+        s.wet = max(s.wet, ebb);
+    }
     s.wet *= (1.0 - s.snow) * (1.0 - s.frost);
     if (up && (flags & MAT_PLANT) == 0u && A.surfaceWet.y > 0.0) {
         float n1 = puddleNoise(worldM.xz);
         s.puddle = smoothstep(0.62, 0.72, n1 + 0.25 * (wetness - 1.0)) * A.surfaceWet.y * amount * e * (1.0 - s.snow) * (1.0 - s.frost); // not under crowns: no sky to mirror there
+        if (ebb > 0.0) s.puddle = max(s.puddle, 0.8 * smoothstep(0.5, 0.62, n1) * ebb * e * (1.0 - s.snow) * (1.0 - s.frost));
     }
     return s;
 }

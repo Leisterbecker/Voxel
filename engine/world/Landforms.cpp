@@ -121,11 +121,13 @@ thread_local LastRiver lastRiver; // of landforms(): compose() asks for the same
 float WorldGenerator::landforms(double x, double z, float h, const Raw& r, bool rivers) const {
     if (!rockMap_) return h;
     h = singleForms(x, z, h, r);
-    if (!rivers || !greatRivers_) return h;
+    if (!rivers || !greatRivers_) return rivers && fens_.enabled ? fenGround(x, z, h, r, 0.0f) : h;
     GreatRivers::Site s; // valleys and channels of the great rivers cut through everything (D-G47)
     const bool near = greatRiverAt(x, z, h, s);
+    if (near) h = s.ground / voxelSize_ + seaLevel_;
+    if (fens_.enabled) h = fenGround(x, z, h, r, near ? s.plain : 0.0f); // level basins full of peat beside them (D-G58)
     lastRiver = {this, x, z, near, s};
-    return near ? s.ground / voxelSize_ + seaLevel_ : h;
+    return h;
 }
 
 bool WorldGenerator::lastGreatRiver(double x, double z, GreatRivers::Site& s) const {

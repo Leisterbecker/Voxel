@@ -347,10 +347,16 @@ void WorldGenerator::carveWaterEntrance(MaterialId* ws, const Column& col, int l
     const ivec3 v0 = glm::clamp(ivec3(glm::floor((boxLo - lo) / static_cast<float>(step))), ivec3(0), ivec3(N - 1));
     const ivec3 v1 = glm::clamp(ivec3(glm::floor((boxHi - lo) / static_cast<float>(step))), ivec3(0), ivec3(N - 1));
 
+    // A cave at the sea falls with the tide (D-W56).
+    const auto lowered = [&, rise = seaRise()](float level) {
+        if (rise >= 0.0f) return level;
+        return WaterStage::ebb(level + static_cast<float>(e.origin.y), seaLevel_, rise, voxelSize_) - static_cast<float>(e.origin.y);
+    };
     for (int z = v0.z; z <= v1.z; ++z)
         for (int x = v0.x; x <= v1.x; ++x) {
             const int ci = x + z * N;
             const bool openWater = col.height[ci] < col.water[ci]; // in the stream or lake outside
+            const float waterTop = waterNow(col, ci); // D-W56
             for (int y = v0.y; y <= v1.y; ++y) {
                 const vec3 p = lo + (vec3(x, y, z) + 0.5f) * static_cast<float>(step);
                 const float wy = static_cast<float>(origin.y) + (y + 0.5f) * step;
@@ -376,14 +382,14 @@ void WorldGenerator::carveWaterEntrance(MaterialId* ws, const Column& col, int l
                     if (d < 0.0f) {
                         done = true;
                         // Next to the stream or lake its own surface counts, so both meet without a step.
-                        const float surface = bi == 0 && openWater ? col.water[ci] - static_cast<float>(e.origin.y) : b.level;
+                        const float surface = bi == 0 && openWater ? waterTop - static_cast<float>(e.origin.y) : lowered(b.level);
                         // The open water keeps its kind (freezes, D-W25), the cave's own water does not freeze.
                         dst = p.y >= surface ? AIR : mats_.isLiquid(dst) ? dst : waterWarm_;
                         if (bi == 0 || !e.basins[bi - 1].lip || fallMat_ == AIR) break;
                         const Basin& up = e.basins[bi - 1];
                         const vec2 q = vec2(p.x, p.z) - up.lipPos;
                         const float along = glm::dot(q, up.lipDir), side = std::abs(q.x * up.lipDir.y - q.y * up.lipDir.x);
-                        if (dst == AIR && p.y < up.level && along >= 0.0f && along < curtain && side < up.lipHalf * wobble + 1.5f * step) {
+                        if (dst == AIR && p.y < lowered(up.level) && along >= 0.0f && along < curtain && side < up.lipHalf * wobble + 1.5f * step) {
                             // Falling water in vertical strands, like the falls outside (D-G13).
                             const i64 w = std::max(step, 2);
                             const u64 hs = hash2((origin.x + x * step) / w, (origin.z + z * step) / w, 0xFA11);
@@ -403,7 +409,7 @@ void WorldGenerator::carveWaterEntrance(MaterialId* ws, const Column& col, int l
                 }
                 if (done || rim > shell || dst == AIR || mats_.isLiquid(dst)) continue;
                 // Around the opening the turf gives way to rock; deeper down the cave biome's walls stay.
-                if (mats_.isPlant(dst)) dst = (wy < col.water[ci] && wy > col.height[ci]) ? waterOf(col, ci) : AIR; // plants under water (D-U4) leave water, not an air pocket
+                if (mats_.isPlant(dst)) dst = (wy < waterTop && wy > col.height[ci]) ? waterOf(col, ci) : AIR; // plants under water (D-U4) leave water, not an air pocket
                 else if (wy > col.height[ci] - 5.0f * m)
                     dst = (hash3(static_cast<i64>(p.x), static_cast<i64>(p.y), static_cast<i64>(p.z), e.seed) & 3) == 0 ? mossMat_ : rimMat_;
             }

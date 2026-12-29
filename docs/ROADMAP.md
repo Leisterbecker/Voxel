@@ -127,7 +127,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Meereis: Zufrieren, Pfannkucheneis, Schollen im Frühjahr, begehbar (D-W45), in natürlichen Formen und Größen (D-W46), Eisbrocken statt fester Schollen (D-W47).
       Schneeverwehungen hinter Hindernissen, Windrippeln, blanke Kuppen (D-W48).
       Schnee auf Ästen, herabrutschende Schneewolken (D-W49).
-      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54). Sturmflut an den Küsten (D-W55).
+      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54). Sturmflut an den Küsten (D-W55). Ebbe und Flut mit dem Mond (D-W56). Sonnen- und Mondfinsternisse (D-W57).
 - [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
@@ -293,6 +293,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
     - [x] Grenzwall mit Graben, Wehrgang, Wachtürmen und Toren (D-G41)
     - [x] Kastelle und Kleinkastelle am Grenzwall (D-G55)
     - [x] Versunkene Hafenstädte mit Stadtmauer (D-G56); Brandung prallt an Mauern und Klippen auf (D-G57)
+    - [x] Niedermoore als eigene Landschaft, 0,3 ha bis 100 km², sieben neue Biome (D-G58)
     - [x] Inselberge: Granitkuppeln, Sandsteinmonolithe, Blockburgen, Walrücken in den Ebenen warmer Länder (D-G54)
     - [ ] Dampf und Ausbrüche der Geysire (Rendering)
   - [ ] Meer und Küste
@@ -522,6 +523,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Methanquellen mit Bakterienmatten, Röhrenwürmern und Muscheln (D-U30); Gasaustritte `seepVentsNear` für die Blasen (D-U31), Blasen selbst: D-R35
 - [x] Vulkangrund an Basaltküsten: schwarzer Sand, Kissenlava, Lavabrocken, Säulenstümpfe (D-U32)
 - [x] Lavafinger: Rücken hangabwärts im Vulkangrund (D-U33)
+- [x] Strömungsrinnen mit Schillbänken, Sandwellen und Strömungsrippeln auf dem Schelf; Rippeln ohne Spaltenrauschen (D-U34)
+- [x] Lavafinger nur vor junger Lava (D-U35)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

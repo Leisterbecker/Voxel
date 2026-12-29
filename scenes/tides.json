@@ -1,0 +1,110 @@
+{
+ "//": "Ebbe und Flut (D-W56): Riff am Palmenstrand, versunkene Hafenstadt und Marschland bei normalem Stand und bei Ebbe (tide -1.5).",
+ "shots": [
+  {
+   "name": "gezeiten_riff_normal",
+   "pos": [
+    93960,
+    30,
+    496760
+   ],
+   "look": [
+    42,
+    -25
+   ],
+   "hour": 15,
+   "commands": [
+    "weather clear",
+    "tide off",
+    "waitframes 20"
+   ]
+  },
+  {
+   "name": "gezeiten_riff_ebbe",
+   "pos": [
+    93960,
+    30,
+    496760
+   ],
+   "look": [
+    42,
+    -25
+   ],
+   "hour": 15,
+   "commands": [
+    "tide -1.5",
+    "waitframes 30"
+   ]
+  },
+  {
+   "name": "gezeiten_hafenstadt_normal",
+   "pos": [
+    49417.8,
+    8.0,
+    -43480.9
+   ],
+   "look": [
+    160,
+    -8
+   ],
+   "hour": 15,
+   "commands": [
+    "weather clear",
+    "tide off",
+    "waitframes 20"
+   ]
+  },
+  {
+   "name": "gezeiten_hafenstadt_ebbe",
+   "pos": [
+    49417.8,
+    8.0,
+    -43480.9
+   ],
+   "look": [
+    160,
+    -8
+   ],
+   "hour": 15,
+   "commands": [
+    "tide -1.5",
+    "waitframes 30"
+   ]
+  },
+  {
+   "name": "gezeiten_marsch_normal",
+   "pos": [
+    5400,
+    12,
+    22600
+   ],
+   "look": [
+    270,
+    -10
+   ],
+   "hour": 15,
+   "commands": [
+    "weather clear",
+    "tide off",
+    "waitframes 20"
+   ]
+  },
+  {
+   "name": "gezeiten_marsch_ebbe",
+   "pos": [
+    5400,
+    12,
+    22600
+   ],
+   "look": [
+    270,
+    -10
+   ],
+   "hour": 15,
+   "commands": [
+    "tide -1.5",
+    "waitframes 30"
+   ]
+  }
+ ]
+}

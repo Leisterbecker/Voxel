@@ -111,8 +111,8 @@ void hydro::priorityFlood(const std::vector<float>& h, int n, float sea, std::ve
 }
 
 Hydrology::Hydrology(const nlohmann::json& cfg, float voxelSize, float seaLevelVox, BaseFn base, BaseFn regionalBase,
-                     WaterStyleFn style, RiverLevelFn rivers)
-    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)), rivers_(std::move(rivers)) {
+                     WaterStyleFn style, RiverLevelFn rivers, MarshFn marsh)
+    : voxelSize_(voxelSize), sea_(seaLevelVox), base_(std::move(base)), style_(std::move(style)), marsh_(std::move(marsh)), rivers_(std::move(rivers)) {
     if (regionalBase && cfg.contains("regional") && cfg["regional"].value("enabled", false) && cfg.value("enabled", false))
         regional_ = std::make_unique<RegionalWater>(cfg["regional"], voxelSize, seaLevelVox, std::move(regionalBase), style_, rivers_);
     static std::atomic<u64> instances{0};
@@ -384,6 +384,13 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
         if (marsh.empty()) marsh.assign(N, 0);
         marsh[k] = std::max(marsh[k], static_cast<u8>(std::clamp(v, 0.0f, 1.0f) * 255.0f));
     };
+    std::vector<float> fen; // 0..1, empty = none in reach
+    if (marsh_) {
+        fen.resize(N);
+        if (!marsh_(fen.data(), h0.data(), t->x0, t->z0, n, cellVox_)) fen.clear();
+        for (size_t k = 0; k < fen.size(); ++k)
+            if (fen[k] > 0.0f) addMarsh(static_cast<int>(k), fen[k]);
+    }
     // Mean height over bogRadius_: two box blurs, rows and columns.
     auto blurred = [&](const std::vector<float>& src) {
         std::vector<float> mean = src, tmp(N);
@@ -583,6 +590,10 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
             const float v = valueNoise(static_cast<double>(t->x0 / cellVox_ + k % n), static_cast<double>(t->z0 / cellVox_ + k / n), 7.0, 0x7A15);
             sideK[k] = s.talus * (0.55f + 0.9f * v);
         }
+    }
+    if (!fen.empty()) { // peat grows as fast as the slow water could cut (D-G58)
+        if (hardK.empty()) hardK.assign(N, 1.0f), sideK.assign(N, 1.0f);
+        for (size_t k = 0; k < N; ++k) hardK[k] *= 1.0f - 0.95f * std::min(fen[k], 1.0f);
     }
     // A stream never cuts deeper than maxCut (times the rock's erosion factor, D-G32): the outflow of a lake high above a
     // valley would saw a crater into the hillside, and a neighbouring tile that does not know the lake would not.
