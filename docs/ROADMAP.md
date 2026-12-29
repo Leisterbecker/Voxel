@@ -529,6 +529,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Lavafinger: Rücken hangabwärts im Vulkangrund (D-U33)
 - [x] Strömungsrinnen mit Schillbänken, Sandwellen und Strömungsrippeln auf dem Schelf; Rippeln ohne Spaltenrauschen (D-U34)
 - [x] Lavafinger nur vor junger Lava (D-U35)
+- [x] Strömungsrinnen vor Flussmündungen verstärkt (D-U36)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

@@ -570,3 +570,22 @@ Basaltland, aus dem längst keine Lava mehr ins Meer läuft.
   - Küste bei (26 km, −10 km) mit Aschenebenen (`ash_plain`, junges Land ohne offene Ströme): ein Teil bleibt (134 statt 511 Spalten).
 - Unter Wasser sieht man die Rücken am steilen Inselhang kaum (trüb, steil); geprüft mit Höhenkarte (Rücken ≈ 1 m, alle ≈ 35 m hangab) statt Bild.
 Testszene `scenes/volcanic_sea.json` (neue Aufnahme `lavafinger` an der Lavaküste ≈ 250 km NW).
+
+## D-U36 – Strömungsrinnen vor Flussmündungen
+Idee aus der Übergabe vom 29.12., vom Nutzer gewählt. Vor der Mündung eines größeren Flusses läuft der Gezeitenstrom stärker; dort sollen die
+Strömungsrinnen (D-U34) häufiger, tiefer und auf die Mündung ausgerichtet sein.
+- **Mündungsstrom** `WorldGenerator::mouthCurrent(c, x, z, &richtung)`: 0–1 aus denselben Mündungen wie die Brackwasserfahne (D-U23,
+  `Hydrology::mouthsNear`), nur `reach`-mal so weit (2,5 × Fahne, höchstens 2,2 km) und runder (1,2 statt 1,8 hinaus). Nur Flüsse ab `minRiver` m Breite
+  (10 m, voll ab 14 m): Die Bäche und kleinen Flüsse münden so dicht, dass sonst die ganze Küste Rinnenfeld würde. Mehrere Mündungen addieren sich, die
+  Richtungen werden nach Stärke gemittelt.
+- Wirkung (`channels.mouths` in `underwater.json`): Das Rinnenfeld nimmt bis `share` (0,55) mehr vom Sand- und Mischgrund und reicht bis `minDepth` (5 m) hinauf
+  statt ab 12 m; die Rinnen sind bis `depth` (+80 %) tiefer und `width` (+50 %) breiter und drehen sich zu `turn` (70 %) in die Fließrichtung des Flusses.
+  Die Drehung geschieht vor dem Einrasten auf die 32 Ausrichtungen (D-U34), es springt also nichts von Spalte zu Spalte (geprüft mit `chanmap`).
+- **Rechenzeit:** Der Suchkasten ist nie größer als der der Fahnen. Ein größerer hätte Hydrologie-Kacheln weit draußen gebaut und den Kachel-Cache
+  (48 Kacheln) ständig neu gefüllt: Der erste Versuch mit 4,5 km brauchte für eine 9-km-Karte über 25 Minuten. Weit draußen (Küstenabstand der
+  Planetenkarte) wird gar nicht gesucht.
+- Gemeinsame Datei: eine Deklaration in `WorldGenerator.hpp`.
+- Prüfung: `docs/history/underwater/tools/mouthmap.cpp` (Charakterkarte um eine Mündung mit und ohne `mouths`). Vor dem 12 m breiten Fluss bei (12,2 km, 3,2 km)
+  wächst das Rinnenfeld von 9 auf 16 % der Meereszellen, vor einer Mündung bei (27 km, −12 km) von 0 auf 9 %. Die Brackwasserszene (11-m-Fluss) bleibt gleich.
+- Die Aufnahmen `meer_sand`/`meer_sand_unter` (`scenes/sea.json`) lagen wieder im Rinnenfeld und liegen jetzt bei (13,84 km, 3,4 km), 10 m tief.
+  Neue Aufnahmen in `scenes/channels.json`: `rinne_muendung_*`.
