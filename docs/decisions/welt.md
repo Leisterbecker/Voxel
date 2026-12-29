@@ -1264,3 +1264,21 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
 - Geschützte Fjorde und Lagunen bleiben ruhig, dort kommt keine Dünung an. `waves.walls` (0 = aus) schaltet Mauern und Klippen zusammen, `waves.splash` (0 = aus) nur das hochschießende Wasser. Grenze wie bisher: keine zurücklaufenden Wellen.
 - Gemessen (lavapipe, 640 × 360, bildfüllend vor der Klippe bei 14 m/s Wind, 5 × 15 Bilder abwechselnd aus/an): 803 gegen 828 ms je Bild, etwa 3 % mehr. Echte GPU noch nicht gemessen. Szene `brandung_klippe` in
   `scenes/surf.json`, Bookmark `klippenbrandung`.
+
+## D-G58 – Niedermoore als eigene Landschaft
+- **Anlass** (Wunsch des Nutzers): Niedermoore sollen in sehr verschiedenen Größen vorkommen wie in der echten Geografie und im Kleinen abwechslungsreich sein. Gemessen vorher: Nennenswerte Niedermoore gab es nur im
+  Landschaftsraum Moor- und Bruchland, die größten 230–245 ha, der Median 0,05 ha, anderswo höchstens 0,7 ha. Grund: Nässe entstand nur als schmaler Saum an Gewässern, und das Land war dafür zu hügelig.
+- **Becken im Grundgelände** (`engine/world/Fens.cpp`, `worldgen.json` → `fens`): Drei Raster, höchstens ein Moor je Zelle. 1,6 km: Kesselmoore und Quellmoore am Hangfuß (0,3–20 ha), 9 km: verlandete Seen und Talmoore
+  (20–700 ha), 40 km: Niederungen (1000–10 000 ha). Je Zelle werden mehrere Stellen verglichen, die ebenste und tiefste gewinnt; ist es überall zu bewegt, zu trocken oder zu kalt, bleibt die Zelle leer. Das Becken folgt der
+  Neigung des Tals, sein Umriss ist ausgefranst, kleine Moore weichen größeren.
+- **Reihenfolge**: `fenGround` kommt in `landforms()` zuletzt, nach den großen Strömen. Die Hydrologie bekommt die Nässe über einen Rückruf (`MarshFn`) und misst sie am unveränderten Grundgelände, weil die regionale
+  Wasserkarte ganze Becken anhebt; im Moor trägt sie kaum ab.
+- **Mosaik** (`fenBiome`): am trockeneren Rand Pfeifengraswiese und Weidengebüsch, innen Schilfmeer, Großseggenried, offenes Niedermoor, Erlenbruch, bei kalkreichem Gestein (`geology.types[].lime`) Schneidried und
+  Braunmoosried. Die Flecken wachsen mit dem Moor. Hochmoor nur im Herzen großer Moore. Schwertlilienmeer und Orchideenried (D-G53) sind hier fester Teil des Mosaiks. Trockene Sandinseln mit Eichen und Birken.
+- **Sieben neue Biome mit je 6 bis 7 eigenen Kleinstellen** (46 zusammen), 13 neue Pflanzen, 10 Materialien.
+- **Dickicht** (`"thicket"` je Biom, `growThickets`): Pflanzen der Bodenschicht gibt es nur in den zwei feinsten Ebenen, ein Schilfmeer endete deshalb nach gut 100 m. Ein Dickicht setzt Halme je Voxelspalte aus demselben Rauschen auf
+  allen Ebenen, so bleibt der Umriss bis zum Horizont. Brauchbar für jeden dichten Bestand (`height`, `density`, `share`, `scale`, `wade`, `fromLevel`).
+- **Blänken**: Kein Biom darf entscheiden, wo Wasser endet, sonst schneidet seine Grenze den Tümpel auf (D-G3); die Ufer bekommen Schilf oder Seggen.
+- **Gemessen** (600 × 600 km um den Start): 19 große Moore mit 459 km² und 475 mittlere mit 540 km², zusammen rund 1 % des dafür geeigneten Landes. Ohne Planetenkarte bitgleich; mit Karte ändern sich nur Chunks, die ein neues
+  Moor berühren (näher als 6 km am Start nichts, `startFree`).
+- Werkzeuge: `docs/history/worldgen/tools/fensites.cpp` (Größen), `fenmap.cpp` (Karte, Anteile, breiteste Stelle je Biom), `watertight.cpp` (Wasser neben tieferem trockenem Boden), `quickbench.cpp`. Szene `scenes/fens.json`.

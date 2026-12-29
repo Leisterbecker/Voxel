@@ -289,4 +289,44 @@ int WorldGenerator::fenBiome(double x, double z, const FenSite& s, float inside,
     return b.fen;
 }
 
+// Stems of closed stands. Every level asks the same noise for gaps and heights, so the outline stays when a level takes over;
+// coarse voxels are filled more often, as one of them covers many stems.
+void WorldGenerator::growThickets(MaterialId* ws, int level, const i64vec3& origin, const Column& col) const {
+    constexpr int N = CHUNK_SIZE;
+    const int step = 1 << level;
+    const float yMin = static_cast<float>(origin.y);
+    for (int z = 0; z < N; ++z)
+        for (int x = 0; x < N; ++x) {
+            const int ci = x + z * N;
+            const SurfaceBiome& biome = surface_[col.biome[ci]];
+            const SurfaceBiome::Thicket& t = biome.thicket;
+            if (t.materials.empty() || level < t.fromLevel || (col.flags[ci] & (COL_PATH | COL_RIVERBED | COL_COBBLE))) continue;
+            const float h = col.height[ci], water = col.water[ci];
+            if (water - h > t.wade || col.slope[ci] > biome.cliffSlope) continue;
+            const i64 wx = origin.x + x * step, wz = origin.z + z * step;
+            const u64 hs = hash2(wx, wz, static_cast<u64>(seed_) ^ 0x7C1C);
+            const float fill = 1.0f - std::pow(1.0f - t.density, static_cast<float>(1 << std::min(level, 3)));
+            if (hashToFloat(hs) > fill) continue;
+            const double x0 = static_cast<double>(wx), z0 = static_cast<double>(wz);
+            const float gap = vnoise(x0, z0, t.scale, 0x7C1D) + 0.35f * vnoise(x0, z0, 0.3f * t.scale, 0x7C1E);
+            float in = smoothstep(-0.18f, 0.18f, gap + 1.5f * t.share - 0.75f);
+            if (const u16 spot = col.spot[ci]) in *= std::min(spotKinds_[spot - 1].grass, 1.0f);
+            if ((col.flags[ci] & COL_TRAIL) || in < 0.05f || hashToFloat(hashCombine(hs, 1)) > in) continue;
+            const float wave = std::clamp(0.5f + 0.7f * vnoise(x0, z0, 2.6f * t.scale, 0x7C1F), 0.0f, 1.0f);
+            const float tall = glm::mix(t.height.x, t.height.y, wave) * (0.55f + 0.45f * in) * (0.8f + 0.4f * hashToFloat(hashCombine(hs, 2)));
+            const float base = std::max(h, water);
+            const int first = static_cast<int>(std::ceil((h - yMin) / static_cast<float>(step) - 0.5f));
+            const int end = static_cast<int>(std::ceil((base + tall - yMin) / static_cast<float>(step) - 0.5f));
+            if (end <= 0 || first >= N || (first > 0 && ws[voxelIndex(x, first - 1, z)] == AIR)) continue; // cave opening
+            const u64 clump = hash2(floorDiv(wx, static_cast<i64>(9)), floorDiv(wz, static_cast<i64>(9)), 0x7C20);
+            const MaterialId stem = t.materials[(hashToFloat(hashCombine(hs, 3)) < 0.6f ? clump >> 8 : hs >> 20) % t.materials.size()];
+            const bool head = t.head != AIR && level <= 1 && hashToFloat(hashCombine(hs, 4)) < 0.35f;
+            for (int y = std::max(first, 0); y < std::min(end, N); ++y) {
+                MaterialId& m = ws[voxelIndex(x, y, z)];
+                const bool dry = yMin + (static_cast<float>(y) + 0.5f) * static_cast<float>(step) >= water;
+                if (dry ? m == AIR || y < first + 3 : level == 0) m = head && y >= end - (level ? 1 : 2) ? t.head : stem;
+            }
+        }
+}
+
 } // namespace vox

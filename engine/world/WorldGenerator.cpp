@@ -517,6 +517,17 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             s.grassTallHeight = static_cast<int>(std::lround(g.value("tallHeight", 0.0f) * toVox));
             if (g.contains("seed")) s.grassSeed = mats_.id(g["seed"].get<std::string>());
         }
+        if (b.contains("thicket")) {
+            const auto& t = b["thicket"];
+            s.thicket.materials = matList(t, "materials");
+            if (t.contains("head")) s.thicket.head = mats_.id(t["head"].get<std::string>());
+            s.thicket.height = vec2(t.at("height")[0].get<float>(), t.at("height")[1].get<float>()) * toVox;
+            s.thicket.density = t.value("density", 0.3f);
+            s.thicket.share = t.value("share", 1.0f);
+            s.thicket.scale = t.value("scale", 10.0f) * toVox;
+            s.thicket.wade = t.value("wade", 0.0f) * toVox;
+            s.thicket.fromLevel = t.value("fromLevel", 0);
+        }
         if (b.contains("flowers")) {
             const auto& f = b["flowers"];
             s.flowerDensity = f.value("density", 0.0f);
@@ -2745,6 +2756,7 @@ std::shared_ptr<WorldGenerator::Column> WorldGenerator::buildColumn(int level, i
             col->extra[o] = extra;
             col->minHeight = std::min(col->minHeight, col->height[o]);
             col->maxHeight = std::max(col->maxHeight, h);
+            if (const auto& t = surface_[col->biome[o]].thicket; !t.materials.empty() && level >= t.fromLevel) col->growth = std::max(col->growth, 1.2f * t.height.y + t.wade);
         }
 
     if (dunes) {
@@ -3398,7 +3410,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
     bool entranceHere = false;
     for (const CaveEntrance* e : col->entrances)
         if (e->hi.y >= yMin && e->lo.y < yMax) entranceHere = true;
-    const float top = std::max({col->maxHeight, col->maxWater, stage > 0.0f || now.sea > 0.0f ? col->stageHigh : -1e30f, col->openSea ? seaLevel_ + now.sea / voxelSize_ : -1e30f}) + static_cast<float>(8 * step);
+    const float top = std::max({col->maxHeight, col->maxWater, stage > 0.0f || now.sea > 0.0f ? col->stageHigh : -1e30f, col->openSea ? seaLevel_ + now.sea / voxelSize_ : -1e30f}) + static_cast<float>(8 * step) + col->growth;
     if (yMin >= top && placements.empty()) {
         // Where the ground dips below the chasm's rim, its path still needs rock to stand on (D-H11).
         const Chasms::Site* site = hole == Chasms::Fill::Wall ? chasms_.near(static_cast<double>(origin.x), static_cast<double>(origin.z), 4.0 * N * step) : nullptr;
@@ -3693,6 +3705,7 @@ WorldGenerator::Result WorldGenerator::makeChunk(int level, i64vec3 cc, std::sha
             }
     }
 
+    if (col->growth > 0.0f && yMax > col->minHeight) growThickets(ws, level, origin, *col);
     for (const Placement* p : placements) stamp(ws, level, originL, *p);
     if (entranceHere) carveEntrances(ws, *col, level, origin);
     if (minePoi_ >= 0 && level <= caveMaxLevel_) drawMines(ws, level, origin, *col);

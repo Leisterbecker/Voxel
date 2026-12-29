@@ -73,6 +73,18 @@ struct SurfaceBiome {
     int grassTallHeight = 0;     // voxels, tallest blade inside such a patch
     MaterialId grassSeed = AIR;  // optional seed-head tip on tall blades
     std::vector<MaterialId> grass;
+    // A closed stand of reed, saw sedge or willows (D-G58): stems per voxel column with one outline on every level of
+    // detail. Structures of the floor layer end after two levels, a sea of reed must reach the horizon.
+    struct Thicket {
+        std::vector<MaterialId> materials;
+        MaterialId head = AIR;    // panicles, near levels only
+        vec2 height{0.0f};        // voxels
+        float density = 0.0f;     // share of the columns with a stem on level 0
+        float share = 1.0f;       // rough share of the ground inside the stand, the rest are gaps
+        float scale = 100.0f;     // of the gaps, voxels
+        float wade = 0.0f;        // deepest water it stands in, voxels
+        int fromLevel = 0;
+    } thicket;
     float flowerDensity = 0.0f;
     std::vector<MaterialId> flowers;
     MaterialId flowerStem = AIR;
@@ -1025,6 +1037,7 @@ private:
         u8 foam[CHUNK_SIZE * CHUNK_SIZE];        // foam on the plunge pool * 255 (D-G13)
         u8 spring[CHUNK_SIZE * CHUNK_SIZE];      // karst spring pot and rim * 255 (D-G14)
         float minHeight, maxHeight, maxWater;
+        float growth = 0.0f; // tallest thicket here (D-G58)
         MaterialId spotMat[CHUNK_SIZE * CHUNK_SIZE]; // ground of a small spot (D-G44), AIR = the biome's
         u16 spot[CHUNK_SIZE * CHUNK_SIZE];        // kind of the spot + 1, 0 = none
         std::vector<Placement> placements;
@@ -2104,6 +2117,7 @@ private:
     Fen makeFen(int grid, i64 cx, i64 cz, u64 key) const;
     bool fenAt(double x, double z, FenSite& out) const;
     bool findFen(double x, double z, FenSite& out) const;
+    void growThickets(MaterialId* ws, int level, const i64vec3& origin, const Column& col) const;
     float fenGround(double x, double z, float h, const Raw& r, float plain) const; // plain: flood plain of a great river, it stays
     bool fenMarsh(float* out, const float* h, i64 x0, i64 z0, int n, int step) const;
     int fenBiome(double x, double z, const FenSite& s, float inside, float* reedy = nullptr) const; // reedy: noise, high where it is wettest
