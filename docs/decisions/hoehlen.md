@@ -669,6 +669,6 @@ eine Entstehung haben.
 **Prüfung:** `docs/history/caves/tools/rhythmcheck.cpp` geht mit einem Körper von 0,6 × 1,8 m durch die fertigen Voxel und misst die Sicht der
 Fenster (bis 24 Stellen je Art). Am Start (440 × 440 m: 521 Engstellen, 149 Räume, 12 Ausblicke): 0 Engstellen, 1 Raum und 1 Ausblick mit
 Hindernis; Frost 0/0/1, Wüste 2/0/0 (dort keine Ausblicke), Tropen (170/47/4, geprüft 16/16/4) 1/4/1.
-In den Räumen ist es immer Bewuchs, ohne ihn (`bare`) sind alle frei.
+In den Räumen der Tropen steht Bewuchs im Weg, ohne ihn (`bare`) sind alle 16 frei; Engstellen und Ausblick bleiben auch dann versperrt.
 `cavenet` am Start (Probegebiet): größtes Stück zu Fuß 73,5 statt 67,5 %; `cavebench` unverändert. Von 613 Kameraplätzen der Szenen und Bookmarks
 lagen 8 danach im Fels (Einsiedelei, Windwurf, Eisenbergwerk werden neu geplant, wenn sich die Gänge ändern) und sind ersetzt.
