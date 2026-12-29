@@ -145,7 +145,7 @@ struct FrameUniforms {
     ivec4 glowPrev{0};      // the same in the last frame, w: 1 = there was one
     vec4 glowInfo{0.0f};     // x: edge of a cell (voxels, 0 = off), y: share walls throw back, z: loss per cell, w: strength
     vec4 caveAir{0.0f};      // rgb: tint of the haze in the cave, w: its density (1/m)
-    vec4 caveAirLook{0.0f};  // x: share in banks, y: their drift (m), z: their size (m)
+    vec4 caveAirLook{0.0f};  // x: share in banks, y: their drift (m), z: their size (m), w: limit of the light
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -307,7 +307,8 @@ public:
     const SandPlumes* sandPlumes = nullptr; // sand on the crests of dunes (D-G52), owned by the game
     const RiverFlow* riverFlow = nullptr;   // current of the rivers (D-W52), owned by the game
     vec4 caveAir{0.0f}, caveAirLook{0.0f}; // haze in caves (D-H39, see FrameUniforms), w of the first 0 = none
-    float caveGlow = 1.0f;                  // strength of the light in it
+    float caveGlow = 24.0f;                 // strength of the light in it
+    float caveGlowLimit = 0.3f;             // where it levels off
     int caveGlowSteps = 4;                  // rounds per frame
     bool sandPlumesHidden = false;          // the camera is under ground
     float windSpeed = 0.0f;       // mean wind (m/s), for the flutter of the foliage

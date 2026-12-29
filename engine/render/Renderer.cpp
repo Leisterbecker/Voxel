@@ -1107,7 +1107,7 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
         u.glowPrev = historyValid_ && prev_.glowInfo.x > 0.0f ? ivec4(ivec3(prev_.glowMin), 1) : ivec4(0);
         u.glowInfo = vec4(CaveGlow::CELL, 0.45f, 0.015f, caveGlow);
         u.caveAir = caveAir;
-        u.caveAirLook = caveAirLook;
+        u.caveAirLook = vec4(vec3(caveAirLook), std::max(caveGlowLimit, 1e-3f));
     }
     // Surf (D-R33): likewise.
     {

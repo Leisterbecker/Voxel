@@ -3,7 +3,7 @@
 // U.glowInfo.x: edge of a cell (level-0 voxels, 0 = off), y: share a wall throws back, z: share lost per cell of air,
 // w: strength. U.glowMin.xyz / U.glowPrev.xyz: lowest cell of the window (absolute) now and in the last frame,
 // U.glowPrev.w: 1 = there was one. U.caveAir: rgb: tint, w: density (1/m). U.caveAirLook: x: share of the density in drifting
-// banks, y: time of the drift (m), z: size of the banks (m).
+// banks, y: time of the drift (m), z: size of the banks (m), w: brightness where strong light levels off.
 const ivec3 GLOW_SIZE = ivec3(80, 40, 80); // must match CaveGlow
 
 layout(std430, set = 0, binding = 41) buffer GlowBuffer { uvec2 glowCells[]; }; // half floats: light rg | b, open air 0..1
@@ -41,7 +41,10 @@ vec3 airGlow(vec3 p) {
         ws += w;
     }
     vec3 rim = min(vec3(at), vec3(GLOW_SIZE - 2 - at)); // the grid ends softly
-    return sum / ws * smoothstep(0.0, 6.0, min(rim.x, min(rim.y, rim.z)));
+    // Faint light is raised for the eye, strong light levels off (U.caveAirLook.w): both a few fungi and a lake of lava show.
+    vec3 l = sum / ws * U.glowInfo.w;
+    l /= 1.0 + max(l.r, max(l.g, l.b)) / U.caveAirLook.w;
+    return l * smoothstep(0.0, 6.0, min(rim.x, min(rim.y, rim.z)));
 }
 // Density of the haze at p (m, relative to the camera), thicker in slow banks.
 float caveHaze(vec3 p) {

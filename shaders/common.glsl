@@ -107,7 +107,7 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     ivec4 glowPrev;      // the same in the last frame, w: 1 = there was one
     vec4 glowInfo;     // x: edge of a cell (voxels, 0 = off), y: share walls throw back, z: loss per cell, w: strength
     vec4 caveAir;      // rgb: tint of the haze in the cave, w: its density (1/m)
-    vec4 caveAirLook;  // x: share in banks, y: their drift (m), z: their size (m)
+    vec4 caveAirLook;  // x: share in banks, y: their drift (m), z: their size (m), w: limit of the light
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };

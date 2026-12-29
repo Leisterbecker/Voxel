@@ -201,6 +201,12 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     sunSoftnessDeg_ = rs.value("sunSoftnessDeg", sunSoftnessDeg_);
     indirectStrength_ = rs.value("indirectStrength", indirectStrength_);
     historyFrames_ = rs.value("historyFrames", historyFrames_);
+    if (const auto air = rs.find("caveAir"); air != rs.end()) { // D-H39
+        caveHaze_ = air->value("haze", caveHaze_);
+        renderer_.caveGlow = air->value("glow", renderer_.caveGlow);
+        renderer_.caveGlowLimit = air->value("limit", renderer_.caveGlowLimit);
+        renderer_.caveGlowSteps = air->value("steps", renderer_.caveGlowSteps);
+    }
     accumulateFrames_ = rs.value("screenshotAccumulateFrames", accumulateFrames_);
     lodRegions_ = rs.value("lodRegions", lodRegions_);
     renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);

@@ -104,7 +104,7 @@ void main() {
         if (lit) vis = sunShadowMapVisibility(pW);
         if (hole) vis *= chasmSun(rd * t);
         vec3 src = sH * (light * vis * pH + (hole ? skyAmb * chasmDay(rd * t) : amb)) * A.hazeTint.rgb + sF * (light * vis * pF + amb) * A.fogTint.rgb;
-        if (sC > 0.0) src += airGlow(U.camPos.xyz + rd * (t / vs)) * U.caveAir.rgb * (sC * U.glowInfo.w);
+        if (sC > 0.0) src += airGlow(U.camPos.xyz + rd * (t / vs)) * U.caveAir.rgb * sC;
         float stepT = exp(-sigma * dt);
         S += T * src * (1.0 - stepT) / sigma;
         T *= stepT;
