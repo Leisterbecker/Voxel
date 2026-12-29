@@ -510,6 +510,9 @@ void Sky::update(float dt, float hour, const AtmosphereState& w) {
 namespace {
 // Direction of a body with declination `dec` at hour angle `ha` (0 = due south, rising in the east) seen from
 // latitude `lat`: x east, y up, -z north.
+constexpr float EARTH_SHADOW = 2.7f;    // radius of the planet's shadow at the moon, in radii of the moon (D-W57; nightsky.glsl)
+constexpr float CORONA_LIGHT = 0.004f;  // of the sun, on the ground in a total eclipse
+constexpr float SKY_IN_ECLIPSE = 0.012f; // light left in the sky then
 vec3 celestialDir(float lat, float dec, float ha) {
     const float east = -std::cos(dec) * std::sin(ha);
     const float north = std::cos(lat) * std::sin(dec) - std::sin(lat) * std::cos(dec) * std::cos(ha);
@@ -535,10 +538,36 @@ vec3 Sky::moonDirection(float hour) const {
     // further around the year: the full moon stands high in winter and low in summer.
     if (!seasonalSun_) return orbitDir((hour - 6.0f) / 12.0f * PI - moonPhase * 2.0f * PI);
     const float dec = -axialTilt_ * std::cos((yearPhase_ + moonPhase) * 2.0f * PI);
-    return celestialDir(latitude_, dec, (hour - 12.0f) / 12.0f * PI - moonPhase * 2.0f * PI);
+    return celestialDir(latitude_, dec + moonLatitude_, (hour - 12.0f) / 12.0f * PI - moonPhase * 2.0f * PI);
 }
 
-float Sky::nightDarkness(float hour) const { return smoothstep(0.02f, -0.18f, sunDirection(hour).y); }
+float Sky::nightDarkness(float hour) const {
+    return std::max(smoothstep(0.02f, -0.18f, sunDirection(hour).y), 0.5f * eclipse(hour).total); // the brightest stars come out in an eclipse
+}
+
+Sky::EclipseLight Sky::eclipse(float hour) const {
+    EclipseLight e;
+    const float away = std::min(moonPhase, 1.0f - moonPhase), full = std::abs(moonPhase - 0.5f);
+    if (away > 0.03f && full > 0.03f) return e;
+    const vec3 sun = sunDirection(hour), moon = moonDirection(hour);
+    if (full < 0.1f) {
+        // Share of the moon in the shadow of the planet, which is EARTH_SHADOW times as wide as the moon.
+        const float d = glm::length(moon + sun) / moonRadius_;
+        e.moon = 1.0f - smoothstep(EARTH_SHADOW - 1.0f, EARTH_SHADOW + 1.0f, d);
+        return e;
+    }
+    // Two discs: the part of the sun behind the moon.
+    const float d = glm::length(moon - sun), a = sunRadius_, b = moonRadius_;
+    if (d >= a + b) return e;
+    float hidden = 1.0f;
+    if (d > std::abs(b - a)) {
+        const float x = (d * d + a * a - b * b) / (2.0f * d), y = std::sqrt(std::max(a * a - x * x, 0.0f));
+        hidden = (a * a * std::atan2(y, x) - x * y + b * b * std::atan2(y, d - x) - (d - x) * y) / (PI * a * a);
+    } else if (b < a) hidden = b * b / (a * a);
+    e.sun = std::clamp(1.0f - hidden, 0.0f, 1.0f);
+    e.total = 1.0f - smoothstep(0.0f, 0.07f, e.sun);
+    return e;
+}
 
 vec3 Sky::starPole() const { return glm::normalize(vec3(0.0f, std::sin(poleElevation_), -std::cos(poleElevation_))); }
 
@@ -564,13 +593,15 @@ SkyLight Sky::light(float hour, float cameraAltitude, const AtmosphereState& w) 
         if (visible <= 0.0f) return vec3(0.0f);
         return transmittance(h, std::max(dir.y, horizonMu + 1e-4f), turb) * visible;
     };
-    const vec3 sun = sunIlluminance_ * bodyLight(l.sunDir, sunRadius_);
-    const float moonLit = 0.5f - 0.5f * std::cos(moonPhase * 2.0f * PI);
-    const vec3 moon = moonIlluminance_ * moonLit * bodyLight(l.moonDir, moonRadius_);
+    const EclipseLight e = eclipse(hour); // D-W57
+    const vec3 sun = sunIlluminance_ * (e.sun + CORONA_LIGHT * e.total) * bodyLight(l.sunDir, sunRadius_);
+    const float moonLit = (0.5f - 0.5f * std::cos(moonPhase * 2.0f * PI)) * (1.0f - 0.97f * e.moon);
+    const vec3 moon = moonIlluminance_ * moonLit * glm::mix(vec3(1.0f), vec3(1.4f, 0.55f, 0.3f), e.moon) * bodyLight(l.moonDir, moonRadius_);
     l.moonIsLight = luminance(moon) > luminance(sun);
     l.lightDir = l.moonIsLight ? l.moonDir : l.sunDir;
     l.lightColor = l.moonIsLight ? moon : sun;
     l.day = std::clamp(l.sunDir.y * 4.0f + 0.2f, 0.0f, 1.0f);
+    l.seen = e.day();
     return l;
 }
 
@@ -579,8 +610,11 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     const SkyLight l = light(hour, cameraAltitude, w);
     AtmosphereUniforms a{};
     a.sunDir = vec4(l.sunDir, sunRadius_);
-    a.sunIlluminance = vec4(sunIlluminance_, skyScale_);
-    const float moonLit = 0.5f - 0.5f * std::cos(moonPhase * 2.0f * PI);
+    const EclipseLight ecl = eclipse(hour); // D-W57: the air far away still gets sun, so the sky never goes as dark as at night
+    const float skySun = ecl.sun >= 1.0f ? 1.0f : SKY_IN_ECLIPSE + (1.0f - SKY_IN_ECLIPSE) * ecl.sun;
+    a.sunIlluminance = vec4(sunIlluminance_ * skySun, skyScale_);
+    a.eclipse = vec4(ecl.sun, ecl.total, ecl.moon, 1.0f / skySun);
+    const float moonLit = (0.5f - 0.5f * std::cos(moonPhase * 2.0f * PI)) * (1.0f - 0.97f * ecl.moon);
     a.moonDir = vec4(l.moonDir, moonLit);
     a.moonIlluminance = vec4(moonIlluminance_, moonRadius_);
     const float turb = turbidity(w);
@@ -611,7 +645,7 @@ AtmosphereUniforms Sky::uniforms(float hour, float cameraAltitude, float fogBase
     a.starAxis = vec4(starPole(), starTurn(hour));
     // Moonless nights: the eye gets used to the dark, the stars light the ground a little; clouds take most of it.
     const float moonHere = moonLit * smoothstep(-0.03f, 0.25f, l.moonDir.y);
-    a.nightLook = vec4(nightSky.milkyWay, nightSky.starlight * night * (1.0f - 0.7f * moonHere) * (1.0f - 0.6f * std::clamp(w.cloudCover * w.cloudDensity, 0.0f, 1.0f)),
+    a.nightLook = vec4(nightSky.milkyWay * (1.0f - ecl.total), nightSky.starlight * night * (1.0f - 0.7f * moonHere) * (1.0f - 0.6f * std::clamp(w.cloudCover * w.cloudDensity, 0.0f, 1.0f)),
                        1.0f - 0.8f * moonHere, 0.0f);
     const Meteors::Trail& m = meteors_.trail();
     a.meteorFrom = vec4(m.from, m.progress);

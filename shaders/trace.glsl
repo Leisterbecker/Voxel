@@ -944,11 +944,24 @@ float landShadow(vec3 pos, vec3 dir) {
 }
 
 // Visibility of the main light: voxel shadow times the drifting cloud shadow (atmosphere.glsl).
+// Direction to a point of the light's disc. In an eclipse (D-W57) only the part of the sun the moon leaves free shines: the spots of
+// light under a tree become crescents.
+vec3 lightRay(vec2 u) {
+    vec3 d = coneDir(U.sunDir.xyz, u, U.lighting.x);
+    if (A.eclipse.x >= 1.0 || A.eclipse.x <= 0.0) return d;
+    for (int i = 0; i < 8; ++i) {
+        vec3 at = A.sunDir.xyz + (d - A.sunDir.xyz) * (A.sunDir.w / max(U.lighting.x, 1e-4));
+        if (length(at - A.moonDir.xyz) > A.moonIlluminance.w) break;
+        u = fract(u + vec2(0.7548777, 0.5698403));
+        d = coneDir(U.sunDir.xyz, u, U.lighting.x);
+    }
+    return d;
+}
 float sunShadow(vec3 pos, int level, vec2 u) {
     float clouds = cloudShadow((pos + vec3(U.origin.xyz)) * U.camPos.w);
     if (withinChasm() && U.chasm.y > 500.0) clouds *= chasmSun((pos - U.camPos.xyz) * U.camPos.w); // the voxels end below its rim (D-H11)
     if ((U.flags.x & FEATURE_SHADOWS) == 0u || clouds <= 0.0) return clouds;
-    vec3 dir = coneDir(U.sunDir.xyz, u, U.lighting.x);
+    vec3 dir = lightRay(u);
     Hit sh = traceRay(pos, dir, 0.0, 1e6, level, MAT_LIQUID);
     return sh.hit ? 0.0 : clouds * landShadow(pos, dir);
 }

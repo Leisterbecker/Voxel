@@ -28,7 +28,33 @@ struct NightSkyParams {
     std::vector<Stream> streams;
     void load(const nlohmann::json& j);
 
-    float moonPhase(float start, double hours) const; // 0 new, 0.5 full, for game time in hours
+    float moonPhase(float start, double hours) const { return moon(start, hours).phase; } // 0 new, 0.5 full, for game time in hours
+
+    // Eclipses (D-W57). The moon's path is tilted: as a rule it passes above or below the sun at new moon and above or below the
+    // shadow of the planet at full moon. At some it runs straight through, and lingers there. When is fixed for all time.
+    struct Eclipses {
+        bool on = true;
+        vec2 solar{0.21f, 0.22f}, lunar{0.24f, 0.16f}; // share of the new and full moons with a total, a partial one
+        float shiftHours = 2.5f;                       // around the calendar's hour of the new or full moon
+        float tilt = 8.0f;                             // degrees the moon keeps away from sun and shadow otherwise
+    } eclipses;
+    enum class Eclipse : u8 { None, Partial, Total };
+    struct Moon {
+        float phase = 0.0f;
+        float latitude = 0.0f; // degrees above the path of the sun
+    };
+    Moon moon(float start, double hours) const;
+    // A fixed phase (scripts, the slider): no eclipse, the moon passes aside.
+    Moon aside(float phase) const;
+    // `half`: counts new (even) and full (odd) moons.
+    Eclipse eclipseAt(int half) const;
+    double eclipseTime(float start, int half) const; // game time (h) of its middle
+    int halfMoon(float start, double hours) const;   // the nearest of them
+    // Degrees between sun and moon (moon and shadow) `hours` from the middle.
+    static float eclipseWay(float hours) { // slow in the middle, at the usual pace from 3.5 hours on
+        const float h = hours < -3.5f ? -3.5f : hours > 3.5f ? 3.5f : hours;
+        return 0.7f * h + 0.05f * h * h * h + 1.67f * (hours - h);
+    }
     static const char* moonName(float phase);         // German, for the console
     // The stream active at a time of the year (null = none) and its rate now.
     const Stream* stream(float yearPhase, float* rate = nullptr) const;
