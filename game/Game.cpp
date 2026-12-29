@@ -286,6 +286,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         sky_.sandStorm = &sandStorm_;
         if (wj.contains("hurricanes")) hurricanes_.params.load(wj.at("hurricanes")); // D-W54
         if (wj.contains("tides")) tides_.params.load(wj.at("tides")); // D-W56
+        if (wj.contains("stormDamage")) stormWatch_.params.load(wj.at("stormDamage")); // D-W58
         if (wj.contains("mountainClouds")) mountainClouds_.params.load(wj.at("mountainClouds"));
         // Weather simulation (D-W9): the game's default source; scripts and screenshots keep the day schedule
         // (stable regression images) unless --weather sim asks for it.
@@ -1432,6 +1433,7 @@ int Game::run() {
         updateDunes(dt);
         updateTide(timeRuns_ ? dt / 60.0f * timeSpeed_ : 0.0f);
         updateWaterStage();
+        updateStormDamage(dt); // D-W58
         updateRiver(eye, dt);
         world_->update(eye);
         updateEditing(input, eye, fwd);

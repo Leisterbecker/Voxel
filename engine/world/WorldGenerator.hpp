@@ -28,6 +28,7 @@
 #include "world/Noise.hpp"
 #include "world/Planet.hpp"
 #include "world/Underwater.hpp"
+#include "world/Windthrow.hpp"
 #include "world/Site.hpp"
 #include "world/Structures.hpp"
 
@@ -474,6 +475,7 @@ public:
         WaterState water;        // it was made with (D-W51)
         bool waterMoves = false; // it shows a river or lake, or ground a flood can reach
         bool seaMoves = false;   // the same for the sea (D-W55)
+        u32 storm = 0;           // version of the storm damage it shows (D-W58)
     };
     Result generate(int level, i64vec3 chunkCoord) const;
 
@@ -497,6 +499,26 @@ public:
     float seaRise() const { return seaRise_.load(); }
     float seaMark() const { return seaMark_.load(); }
     WaterState waterState() const { return {waterStage_, waterMark_, seaRise_, seaMark_}; }
+    // Storm damage (D-W58, Windthrow.hpp): thread-safe; World::remake() refreshes the chunks stormChanges() names.
+    std::shared_ptr<const StormDamage> storm() const {
+        std::lock_guard lock(stormMutex_);
+        return storm_;
+    }
+    void setStorm(std::shared_ptr<const StormDamage> s) {
+        std::lock_guard lock(stormMutex_);
+        storm_ = std::move(s);
+    }
+    static constexpr int STORM_LEVELS = 4; // levels that show it; further away all trees stand
+    // Chunks per level that differ between two states, within `reach` voxels of each level around a place. Slow (seconds): from a job.
+    std::array<std::vector<i64vec3>, STORM_LEVELS> stormChanges(const StormDamage& from, const StormDamage& to, dvec2 center, const std::array<double, STORM_LEVELS>& reach) const;
+    struct StormWreck {
+        dvec3 at{0.0};     // voxels, on the ground
+        int structure = -1; // of the tree, or the driftwood
+        const char* kind = "";
+        float length = 0;  // m
+        dvec3 top{0.0};    // where the far end lies
+    };
+    std::vector<StormWreck> stormWrecksNear(dvec3 center, double radiusVoxels) const; // tests, console
     float seaNow() const { return seaLevel_ + seaRise_ / voxelSize_; } // voxels
     WaterStage waterStageAt(double x, double z) const;
     // Current of rivers and brooks (D-W52): m/s towards x/z at a place (voxels) with the water as high as it stands now. Says
@@ -1017,6 +1039,7 @@ private:
         u8 rock = 255;
     };
     struct TownColumn;
+    struct StormColumn;
     struct WallColumn {
         float top[CHUNK_SIZE * CHUNK_SIZE], along[CHUNK_SIZE * CHUNK_SIZE], across[CHUNK_SIZE * CHUNK_SIZE];
         u8 rock[CHUNK_SIZE * CHUNK_SIZE];
@@ -1048,6 +1071,8 @@ private:
         u16 spot[CHUNK_SIZE * CHUNK_SIZE];        // kind of the spot + 1, 0 = none
         std::vector<Placement> placements;
         std::vector<const CaveEntrance*> entrances;
+        mutable std::mutex stormMutex;
+        mutable std::shared_ptr<const StormColumn> storm; // what the storms left here, worked out when asked for (D-W58)
         std::unique_ptr<WallColumn> wall;        // border wall in this column (D-G41)
         std::unique_ptr<TownColumn> town;        // drowned town (D-G56)
         bool dunes = false;                      // sand that wanders (D-G51) ...
@@ -1275,6 +1300,10 @@ private:
         PlantCell cell;
     };
     static constexpr size_t PLANT_CELLS = 1 << 16;
+    // Everything that grows in a box, after what is built nearby has had its say: sink(placement, cell, structure).
+    // `role` >= 0: only layers of this role, and only what is rooted in the box.
+    template <class Sink>
+    void collectPlants(const std::vector<const CaveEntrance*>& entrances, int level, i64 x0, i64 z0, i64 extent, int role, Sink&& sink) const;
     PlantCell growPlant(int layer, i64 cx, i64 cz) const;
     PlantCell plantCell(int layer, i64 cx, i64 cz) const;
 
@@ -1889,7 +1918,46 @@ private:
     CaveEntrance buildWaterEntrance(i64 cellX, i64 cellZ) const;
     void waterEntrancesNear(double x0, double z0, double x1, double z1, std::vector<const CaveEntrance*>& out) const;
     void carveWaterEntrance(MaterialId* ws, const Column& col, int level, i64vec3 origin, const CaveEntrance& e) const;
-    void stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p) const;
+    // `cut`: a tree the storm broke, only what still stands of it (D-W58).
+    struct Windfall;
+    void stamp(MaterialId* ws, int level, i64vec3 originL, const Placement& p, const Windfall* cut = nullptr) const;
+
+    // ---- Storm damage (Windthrow.cpp, D-W58, worldgen.json "windthrow")
+    struct Timber { // measures of a tree model, voxels
+        float weak = 0.0f;   // how easily it falls (0 = never)
+        float height = 0.0f, trunk = 0.0f, crown = 0.0f, crownBase = 0.0f;
+    };
+    struct WindthrowDef {
+        bool on = false;
+        float share = 0.3f, torn = 1.2f, snapped = 0.45f;
+        float rootPlate = 5.0f;  // radius / radius of the trunk
+        float driftwood = 0.3f;  // pieces per cell on the wrack line at full force
+        double driftCell = 26.0; // voxels
+        MaterialId withered = AIR, soil = AIR, root = AIR, wood = AIR;
+        std::vector<std::pair<float, int>> wrack; // weight, structure
+        std::vector<std::vector<Timber>> timber;  // per structure and variant
+        double reach = 0.0;      // voxels: the farthest a fallen tree lies from where it stood
+    } windthrow_;
+    struct StormTile;
+    struct StormPlant { // a tree that could fall
+        Placement at;
+        float exposure = 1.0f;
+    };
+    static constexpr i64 STORM_TILE = 480; // voxels
+    void loadWindthrow(const nlohmann::json& j);
+    std::shared_ptr<const std::vector<StormPlant>> stormTrees(i64 tx, i64 tz) const; // all trees of a tile, whatever the weather
+    std::shared_ptr<const StormTile> stormTile(const std::shared_ptr<const StormDamage>& s, i64 tx, i64 tz) const;
+    std::shared_ptr<const StormTile> buildStormTile(const StormDamage& s, i64 tx, i64 tz) const;
+    bool fell(const StormDamage& s, const StormPlant& t, Windfall& out) const;
+    void layDown(Windfall& f) const;
+    void stormWrack(const StormDamage& s, i64 tx, i64 tz, std::vector<Windfall>& out) const;
+    std::shared_ptr<const StormColumn> stormColumn(const Column& col, int level, i64 x0, i64 z0) const;
+    void stampWindfall(MaterialId* ws, int level, i64vec3 originL, const Windfall& f) const;
+    void digRootPit(MaterialId* ws, int level, i64vec3 origin, const Column& col, const Windfall& f) const;
+    mutable std::mutex stormMutex_, stormTileMutex_;
+    std::shared_ptr<const StormDamage> storm_;
+    mutable std::unordered_map<u64, std::shared_ptr<const std::vector<StormPlant>>> stormTrees_;
+    mutable std::unordered_map<u64, std::pair<u32, std::shared_ptr<const StormTile>>> stormTiles_;
 
     const MaterialRegistry& mats_;
     const StructureLibrary& structures_;

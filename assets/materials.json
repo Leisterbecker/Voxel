@@ -837,6 +837,7 @@
     {"name": "brown_moss_dark", "color": "#574a24", "variation": 0.16, "tint": 0.2, "acoustic": "mud"},
     {"name": "reed_litter", "color": "#8f8154", "variation": 0.18, "tint": 0.15, "acoustic": "foliage"},
     {"name": "myrtle_leaves", "color": "#6c8a55", "variation": 0.12, "tint": 0.2, "season": "shrub", "acoustic": "foliage"},
-    {"name": "myrtle_leaves_dark", "color": "#4f6a40", "variation": 0.12, "tint": 0.2, "season": "shrub", "acoustic": "foliage"}
+    {"name": "myrtle_leaves_dark", "color": "#4f6a40", "variation": 0.12, "tint": 0.2, "season": "shrub", "acoustic": "foliage"},
+    {"name": "leaves_withered", "color": "#7d5c38", "variation": 0.16, "tint": 0.14, "acoustic": "foliage"}
   ]
 }

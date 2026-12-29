@@ -77,6 +77,7 @@ public:
     vec2 frontAxis() const;                    // unit vector (x, z) the fronts move along
     float frontSpeed() const { return frontSpeed_; } // m/s
     const AtmosphereState& state() const { return state_; }
+    float gustAt(double t) { const AtmosphereState a = airHere(t); return a.windSpeed * (1.0f + a.windGust); } // m/s at the observer (D-W58)
 
     // Vegetation over the year (D-W17) at `altitude` (m): climate of the season plus the drought memory.
     // Climate of the place (D-W20): mean and annual range from setClimate, season half a year later in the south.
