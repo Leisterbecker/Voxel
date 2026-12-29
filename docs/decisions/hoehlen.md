@@ -646,4 +646,6 @@ Wunsch des Nutzers: Höhlen sollen allgemein glaubwürdiger wirken, nicht nur je
 - **Gemessen** (500 × 500 m um den Start, `genesischeck`): 824 Gänge, 46–52 % ihrer Länge waagerecht auf einer Etage, Gefälle höchstens 1:2, höchstens 1 % der Prüfpunkte auf dem Weg versperrt.
   48 Bäche: 0,01 % der Wasservoxel mit Luft daneben, keiner mit Luft darunter. Begehbarkeit (`cavenet`) und Chunknähte (`seamcheck`) wie vorher.
   Rechenzeit (`cavebench`, dreimal abwechselnd): 6,5–7,8 s mit, 7,9–8,8 s ohne, also nicht langsamer.
+- **Weltweit geprüft** (neu gegen alt): Wunder, Bergwerke, Katakomben, Kammern, Schreine und Spurenketten bleiben erreichbar und dicht; Gangnetz zu Fuß in Normalland, Wüste und Tropen gleich gut
+  (größter Teil 76/72/80 %), im Frost 52 statt 58 %. Bäche in Tropen und Wüste 0,01 % offene Voxel. Rund 2 von 30 Wendelrampen werden von einem Quergang angeschnitten. Bäche enden vor Wunderhallen und an Flüssen und Lava.
 - **Offen**: Treibholz ist selten (12 Stellen auf 320 × 320 m); Bäche stehen still und klingen noch nicht; Wendelgänge und Rauschhöhlen haben noch keine eigene Ursache.
