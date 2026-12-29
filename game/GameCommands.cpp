@@ -727,6 +727,9 @@ void Game::registerCommands() {
     c.bindFloat("renderer.season", "Jahreszeit der Farben (0 Mittwinter, 0.25 Fruehling, 0.5 Sommer, 0.75 Herbst; -1 = Kalender)",
                 seasonOverride_, -1.0f, 1.0f);
     c.bindFloat("renderer.leafLight", "Licht durch Blaetter (0 = aus, D-R36)", renderer_.leafLight, 0.0f, 2.0f);
+    c.bindFloat("renderer.bloom.strength", "Lichtschein um sehr helle Stellen (0 = aus, D-R37)", renderer_.bloom, 0.0f, 2.0f);
+    c.bindFloat("renderer.bloom.threshold", "Lichtschein: Helligkeit, ab der eine Stelle strahlt", renderer_.bloomThreshold, 0.0f, 7.0f);
+    c.bindFloat("renderer.bloom.spread", "Lichtschein: Anteil der weiten Ringe", renderer_.bloomSpread, 0.1f, 1.5f);
     c.bindBool("renderer.leafFall", "Laubfall: Laubbaeume verlieren ausserhalb ihrer Belaubungszeit die Blaetter",
                renderer_.leafFall);
     c.bindFloat("renderer.leafLitter.strength", "Laub am Boden unter Laubbaeumen (0 = aus; nur mit renderer.phenology)",

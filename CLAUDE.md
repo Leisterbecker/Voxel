@@ -104,7 +104,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
                  Befehle `health`/`wear`/`campfire`, D-P10)
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
-                 raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, canopy_map (.comp) + common.glsl,
+                 raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, bloom, canopy_map (.comp) + common.glsl,
                  trace.glsl, atmosphere.glsl, weather.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
                  seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, surf.glsl, surfspray.glsl, nightsky.glsl,
                  sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl, riverflow.glsl, farstorm.glsl, hurricane.glsl, eyewall.glsl
@@ -364,6 +364,8 @@ assets/          JSON-Daten (siehe README)
   Phänologie, Farbe aus der Herbstfarbe der Krone; nur mit Phänologie, `renderer.leafLitter.*`.
 * Licht durch Blätter (D-R36): Laub (`MAT_FOLIAGE`) lässt Lichtstrahlen zufällig durch (`leafLetsThrough`, Farbe danach in `gLeafTint`) und leuchtet im Gegenlicht (`sunOnFace`); nur wo `gLeafLight`
   gesetzt ist, weil es rauscht und die Licht-History braucht. `renderer.leafLight 0` = aus, Szene `scenes/leaflight.json`. Neue Strahlaufrufe in `trace.glsl` vermeiden, sie stecken in jedem Shader mehrfach.
+* Lichtschein (D-R37, `shaders/bloom.comp`, letzter Pass, auf dem fertigen Bild nach dem TAA): alles, was heller als `renderer.bloom.threshold` ins Bild kommt, strahlt aus; neue helle Dinge
+  brauchen nichts weiter. Kein eigenes HDR-Bild, `unAces` kehrt die Tonkurve um – wer `aces()` ändert, ändert sie mit. `renderer.bloom.strength 0` = aus, Szene `scenes/bloom.json`.
 * Höhlenlicht (D-R16): Unter Tage steigt die Grenze der Augenanpassung mit dem Bildanteil, den mehr als die Laterne
   beleuchtet (`E.litShare` aus `exposure.comp`, `renderer.autoExposure.litShare`/`darkMax`); leuchtende Flüssigkeiten (Lava) sind
   optisch fest (`opticalFlags`). `stats` zeigt die Werte, `fill x y z r material` setzt Testlicht.

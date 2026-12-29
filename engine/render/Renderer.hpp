@@ -140,7 +140,7 @@ struct FrameUniforms {
     vec4 treeSnow{0.0f};   // snow on branches (D-W49, treesnow.glsl): x: load 0..1, y: load above the snow line, z: share of the places that let go of some in calm air, w: more in gusts
     vec4 snowDrifts{0.0f}; // snowdrifts (D-W48, snowdrifts.glsl): xy: wind that carried the snow (x, z), length 0..1, z: 1 = the map is in use
     vec4 shaft{0.0f};          // blue hole near the camera (water.glsl, D-R34): xz: its middle, y: its rim (relative level-0 units), w: radius (m, 0 = none)
-    vec4 shaftLook{0.0f};      // x: how much its walls take of the daylight 0..1
+    vec4 shaftLook{0.0f};      // x: how much its walls take of the daylight 0..1, yzw: glow around bright spots (bloom.comp, D-R37): strength, threshold, share handed on to the next wider level
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -244,6 +244,9 @@ public:
     // Colors over the year (D-R11): year phase 0..1 (0 = midwinter), set by the game each frame.
     float yearPhase = 0.5f;
     float leafLight = 1.0f; // light through foliage (D-R36), 0 = leaves are opaque
+    // Glow around very bright spots (D-R37, shaders/bloom.comp): strength (0 = off), the light from which on a pixel glows
+    // (1 = about white paper in the sun), share of the light each wider ring gets compared with the next narrower one.
+    float bloom = 0.4f, bloomThreshold = 1.3f, bloomSpread = 0.8f;
     bool leafFall = true; // deciduous leaves thin out outside their foliage window (D-R12)
     bool phenologyPhase = false; // deciduous materials take their phase from the phenology per altitude (D-R13)
     // Leaf litter under deciduous crowns (D-R15, shaders/litter.glsl): strength (0 = off), size of a leaf (m), depth
@@ -282,12 +285,12 @@ public:
     bool screenshotPending() const { return !screenshotPath_.empty(); }
     double gpuFrameMs() const { return gpuMs_; }
     // Smoothed GPU time per pass (see PASS_NAMES).
-    static constexpr int PASS_COUNT = 10;
+    static constexpr int PASS_COUNT = 11;
     static constexpr const char* PASS_NAMES[PASS_COUNT] = {"sky",      "clouds",   "raymarch", "farfield", "indirect",  "temporal",
-                                                          "volumetric", "exposure", "composite", "taa"};
+                                                          "volumetric", "exposure", "composite", "taa", "bloom"};
     static constexpr const char* PASS_LABELS[PASS_COUNT] = {"Himmel",      "Wolken",      "Raymarching", "Fernfeld", "Indirektes Licht",
                                                             "Licht (temporal)", "Volumetrik", "Belichtung",
-                                                            "Composite",   "TAA"}; // profiler (German UI)
+                                                            "Composite",   "TAA", "Lichtschein"}; // profiler (German UI)
     double passMs(int pass) const { return passMs_[pass]; }
     std::string passTimings() const;
     // Eye adaptation state from the GPU (one frame or so behind).
@@ -361,6 +364,7 @@ private:
     Image gAlbedo_, gDirect_, gLight_;
     std::array<Image, 2> history_{};
     Image gColor_;                        // tone-mapped color before TAA
+    Image bloomLevels_;                   // glow (D-R37): half resolution and smaller, side by side
     Image gIndirect_;                     // indirect light, half resolution
     std::array<Image, 2> colorHistory_{}; // TAA history (ping-pong)
     std::array<Image, 2> volume_{};       // volumetric light, half resolution (ping-pong)
@@ -407,6 +411,7 @@ private:
     VkPipeline compositePipeline_ = VK_NULL_HANDLE;
     VkPipeline exposurePipeline_ = VK_NULL_HANDLE;
     VkPipeline taaPipeline_ = VK_NULL_HANDLE;
+    VkPipeline bloomPipeline_ = VK_NULL_HANDLE;
     VkPipeline indirectPipeline_ = VK_NULL_HANDLE;
     VkPipeline skyTransmittancePipeline_ = VK_NULL_HANDLE;
     VkPipeline skyViewPipeline_ = VK_NULL_HANDLE;

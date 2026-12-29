@@ -206,6 +206,12 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);
     renderer_.lightBounce = rs.value("lightBounce", renderer_.lightBounce);
     renderer_.leafLight = std::clamp(rs.value("leafLight", renderer_.leafLight), 0.0f, 2.0f);
+    if (rs.contains("bloom")) {
+        const auto& b = rs["bloom"];
+        renderer_.bloom = std::clamp(b.value("strength", renderer_.bloom), 0.0f, 2.0f);
+        renderer_.bloomThreshold = std::clamp(b.value("threshold", renderer_.bloomThreshold), 0.0f, 7.0f);
+        renderer_.bloomSpread = std::clamp(b.value("spread", renderer_.bloomSpread), 0.1f, 1.5f);
+    }
     renderer_.leafFall = rs.value("leafFall", renderer_.leafFall);
     if (const auto ll = rs.find("leafLitter"); ll != rs.end() && ll->is_object()) {
         renderer_.leafLitter = ll->value("strength", renderer_.leafLitter);
