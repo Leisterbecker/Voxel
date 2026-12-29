@@ -237,7 +237,7 @@ bool Game::reloadAssets(bool forceRebuild) {
     surf_.reset();
     orography_.reset();               // waits for its job that reads the old generator
     treeWind_.reset(); // like the orography: waits for its job
-    const vec2 waterStage(generator_->waterStage(), generator_->waterMark());
+    const WaterState water = generator_->waterState();
     generator_ = std::move(a.generator);
     shaft_ = {}; // its blue holes (D-R34)
     structures_ = std::move(a.structures);
@@ -257,7 +257,8 @@ bool Game::reloadAssets(bool forceRebuild) {
     worldSettings_ = a.world;
     if (const auto& d = a.json.worldgen; d.contains("dunes") && d["dunes"].contains("motion")) duneMotion_.load(d["dunes"]["motion"]);
     generator_->setSandShift(duneMotion_.shift()); // D-G51
-    generator_->setWaterStage(waterStage.x, waterStage.y); // D-W51
+    generator_->setWaterStage(water.stage, water.mark); // D-W51
+    generator_->setSeaRise(water.sea, water.seaMark);  // D-W55
     gpuWorld_.shutdown();
     initGpuWorld(a.json.settings);
     renderer_.rebindWorld();

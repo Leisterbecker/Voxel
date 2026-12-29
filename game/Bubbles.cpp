@@ -15,7 +15,7 @@ void Bubbles::breathe(const Frame& f, float start) {
     for (const float side : {-1.0f, 1.0f}) {
         Column c;
         c.at = f.mouth + dvec3(f.forward * 0.34f + right * (side * 0.17f) - vec3(0, 0.2f, 0)) / static_cast<double>(voxel_);
-        c.height = static_cast<float>((f.surface - c.at.y) * voxel_);
+        c.height = std::min(static_cast<float>((f.surface - c.at.y) * voxel_), 40.0f); // farther up nobody sees them
         c.start = start + (side > 0 ? 0.15f : 0.0f);
         c.end = c.start + 0.9f;
         c.rate = 9.0f;
@@ -32,7 +32,7 @@ void Bubbles::plunge(const Frame& f, float start, float length) {
     ++seed_;
     Column c;
     c.at = f.mouth + dvec3(f.forward * 0.6f - vec3(0, 0.5f, 0)) / static_cast<double>(voxel_);
-    c.height = static_cast<float>((f.surface - c.at.y) * voxel_);
+    c.height = std::min(static_cast<float>((f.surface - c.at.y) * voxel_), 40.0f); // farther up nobody sees them
     c.start = start;
     c.end = start + length;
     c.rate = 70.0f;
@@ -74,7 +74,8 @@ void Bubbles::collect(const Frame& f) {
     const i64 n = static_cast<i64>(std::ceil(range / cell));
     const auto here = f.generator->waterAt(f.eye.x, f.eye.z);
     const float murky = std::clamp((here.medium.absorb.b - 0.1f) / 0.6f, 0.0f, 1.0f);
-    const float share = density * glm::mix(0.05f, 0.3f, murky);
+    // Nothing rots like that in the deep sea.
+    const float share = (here.water - here.height) * voxel_ > 100.0f ? 0.0f : density * glm::mix(0.05f, 0.3f, murky);
     for (i64 dz = -n; dz <= n; ++dz)
         for (i64 dx = -n; dx <= n; ++dx) {
             const u64 h = hashCombine(hashCombine(0xb0bb1e5ull, static_cast<u64>(cx + dx)), static_cast<u64>(cz + dz));
@@ -88,6 +89,17 @@ void Bubbles::collect(const Frame& f) {
             const double a = 2.1 * i, r = 0.35 * s.radius;
             add(s.center.x + r * std::cos(a), s.center.z + r * std::sin(a), 6.0f, 0.12f, 0.0065f, Column::Steady, 17u * static_cast<u64>(i) + 5u);
         }
+    // Methane seeps (D-U31): the gas dissolves in the water and never reaches the surface from the deep.
+    std::vector<WorldGenerator::SeepVent> vents;
+    f.generator->seepVentsNear(dvec2(f.eye.x, f.eye.z), range, vents);
+    for (const auto& v : vents) {
+        const size_t before = fixed_.size();
+        add(v.at.x, v.at.z, 0.5f * v.rate * density, 0.03f + 0.02f * v.rate, 0.009f, Column::Gas, v.seed);
+        if (fixed_.size() == before) continue;
+        Column& c = fixed_.back();
+        c.skin = 0.8f * glm::smoothstep(250.0f, 400.0f, c.height); // cold and pressure coat the gas in white hydrate
+        c.height = std::min(c.height, 12.0f + 8.0f * v.rate);
+    }
     // White water: the fall drags air down into its pool.
     for (const auto& w : f.falls) {
         if (glm::length(w.lip - f.eye) > 2.0 * range) continue;
@@ -150,7 +162,7 @@ std::string Bubbles::describe() const {
     std::string s = std::format("Blasen: {} Quellen, {} Schuebe{}", fixed_.size(), bursts_.size(), diving_ ? "" : " (Kamera nicht im Wasser)");
     for (const Column& c : fixed_)
         s += std::format("\n  {:.1f} {:.1f} {:.1f} m, {:.1f} m hoch, {:.0f}/s{}", c.at.x * voxel_, c.at.y * voxel_, c.at.z * voxel_, c.height,
-                         4.0f * c.rate, c.kind == Column::Chains ? ", Kette" : (c.kind == Column::White ? ", Weisswasser" : ""));
+                         4.0f * c.rate, c.kind == Column::Chains ? ", Kette" : (c.kind == Column::White ? ", Weisswasser" : (c.kind == Column::Gas ? ", Gas" : "")));
     return s;
 }
 
@@ -171,7 +183,7 @@ void Bubbles::write(FrameUniforms& u, i64vec3 origin) const {
         if (c->height <= 0.0f) continue;
         u.bubbles[3 * n] = vec4(vec3(c->at - dvec3(origin)), c->height);
         u.bubbles[3 * n + 1] = vec4(c->start, c->end, c->rate, c->spread);
-        u.bubbles[3 * n + 2] = vec4(c->radius, c->rise, c->seed, static_cast<float>(c->kind));
+        u.bubbles[3 * n + 2] = vec4(c->radius, c->rise, c->seed, static_cast<float>(c->kind) + c->skin);
         ++n;
     }
     u.bubbleInfo.x = static_cast<float>(n);

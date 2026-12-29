@@ -453,8 +453,9 @@ public:
         // Wandering dunes (D-G51): how far (voxels) the dunes had moved when the chunk was made, and how far above or below
         // their surface it lies; < 0 = no dunes here, the chunk never changes.
         float sandShift = 0.0f, sandGap = -1.0f;
-        float waterStage = 0.0f, waterMark = 0.0f; // stage and flood mark (m) it was made with (D-W51)
-        bool waterMoves = false; // it shows water, or ground a flood can reach
+        WaterState water;        // it was made with (D-W51)
+        bool waterMoves = false; // it shows a river or lake, or ground a flood can reach
+        bool seaMoves = false;   // the same for the sea (D-W55)
     };
     Result generate(int level, i64vec3 chunkCoord) const;
 
@@ -471,6 +472,14 @@ public:
     }
     float waterStage() const { return waterStage_.load(); }
     float waterMark() const { return waterMark_.load(); }
+    // Storm surge (D-W55): m the sea stands above its level, and how high the last one reached; refreshed by World::waterMoved().
+    void setSeaRise(float meters, float mark = 0.0f) {
+        seaRise_ = std::clamp(meters, 0.0f, WaterStage::SURGE), seaMark_ = std::clamp(mark, 0.0f, WaterStage::SURGE);
+    }
+    float seaRise() const { return seaRise_.load(); }
+    float seaMark() const { return seaMark_.load(); }
+    WaterState waterState() const { return {waterStage_, waterMark_, seaRise_, seaMark_}; }
+    float seaNow() const { return seaLevel_ + seaRise_ / voxelSize_; } // voxels
     WaterStage waterStageAt(double x, double z) const;
     // Current of rivers and brooks (D-W52): m/s towards x/z at a place (voxels) with the water as high as it stands now. Says
     // nothing about whether water is there. Pure otherwise, thread-safe, a few microseconds.
@@ -1010,6 +1019,8 @@ private:
         // Water stage (D-W51): null where no river or lake is near. `stageLow` .. `stageHigh`: heights (voxels) it can change.
         std::unique_ptr<std::array<WaterStage, CHUNK_SIZE * CHUNK_SIZE>> stage;
         float stageLow = 1e30f, stageHigh = -1e30f;
+        // The sea (D-W55): all of it open sea (`stage` can be null), or some of `stage` is ground a storm surge can reach.
+        bool openSea = false, surge = false;
         float curtain[CHUNK_SIZE * CHUNK_SIZE];  // waterfall curtain up to this height (voxels), -inf if none (D-G13)
         u8 foam[CHUNK_SIZE * CHUNK_SIZE];        // foam on the plunge pool * 255 (D-G13)
         u8 spring[CHUNK_SIZE * CHUNK_SIZE];      // karst spring pot and rim * 255 (D-G14)
@@ -2161,6 +2172,7 @@ private:
     float sandFree(double x, double z) const; // 0 at places, 1 where the dunes move freely
     std::atomic<float> sandShift_{0.0f}; // voxels
     std::atomic<float> waterStage_{0.0f}, waterMark_{0.0f}; // m (D-W51)
+    std::atomic<float> seaRise_{0.0f}, seaMark_{0.0f};      // m (D-W55)
     MaterialId dryBed(MaterialId bed, bool mud, double x, double z, int step, bool& crack) const; // bed of a lake or brook that fell dry
     float sandDrift(int biome, i64 x, i64 z) const; // voxels of sand against a place there, 0 outside the desert
     // Sand on dry ground: thins out towards streams and lakes (waterDist in voxels).
@@ -2172,7 +2184,7 @@ private:
     }
     // `still`: the height where the dunes began.
     float dunesNow(double x, double z, float sea, float* still) const;
-    Result makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col, vec2& made) const; // `made`: stage and mark of the water in it (D-W51)
+    Result makeChunk(int level, i64vec3 cc, std::shared_ptr<const Column>& col, WaterState& made) const; // `made`: the water it was made with (D-W51, D-W55)
     float sinkholes(double x, double z, float amount) const;
     float rockCity(double x, double z, float amount) const;
     float vegetationFactor(const SurfaceBiome::Vegetation& v, double x, double z) const;
@@ -2357,6 +2369,7 @@ private:
     // Same look, different ice (D-W25): rivers and the sea freeze late, springs and caves never.
     MaterialId waterFlow_, waterWarm_;
     MaterialId floodSilt_ = AIR, mudDry_ = AIR, mudDryLight_ = AIR; // D-W51
+    MaterialId surgeSand_ = AIR; // D-W55 // D-W51
     std::vector<u8> muddy_; // per material: a bed that cracks when it dries
     MaterialId waterOf(const Column& c, int ci) const {
         return c.spring[ci] > 90 ? waterWarm_ : c.waterKind[ci] == 2 ? water_ : waterFlow_;

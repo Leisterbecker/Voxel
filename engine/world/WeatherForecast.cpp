@@ -20,7 +20,7 @@ float smoothstepf(float e0, float e1, float x) {
 }
 constexpr double STEP = 0.25;      // h between the looks ahead
 constexpr double LOOK_BACK = 4.0;  // h: thunderstorms that have passed still flicker on the horizon
-constexpr float RAIN = 0.12f, SNOW = 0.12f, STORM = 0.3f, FOG = 0.012f, FLOOD = 0.35f;
+constexpr float RAIN = 0.12f, SNOW = 0.12f, STORM = 0.3f, FOG = 0.012f, FLOOD = 0.35f, SURGE = 0.8f;
 
 float after(float hours, float gone) { return hours < 0.0f ? hours : hours - gone > -0.5f ? std::max(hours - gone, 0.0f) : -1.0f; }
 
@@ -44,7 +44,7 @@ std::string when(float in, float hour) {
 WeatherOutlook WeatherOutlook::later(double time) const {
     WeatherOutlook o = *this;
     const float gone = static_cast<float>(time - at);
-    for (float* v : {&o.rainIn, &o.snowIn, &o.stormIn, &o.galeIn, &o.frostIn, &o.fogIn, &o.floodIn, &o.hurricaneIn, &o.eyeIn}) *v = after(*v, gone);
+    for (float* v : {&o.rainIn, &o.snowIn, &o.stormIn, &o.galeIn, &o.frostIn, &o.fogIn, &o.floodIn, &o.surgeIn, &o.hurricaneIn, &o.eyeIn}) *v = after(*v, gone);
     if (o.stormGone >= 0.0f) o.stormGone += gone;
     o.at = time;
     return o;
@@ -83,6 +83,7 @@ void WeatherSim::updateOutlook(double t) {
     o.trend = o.pressure - pressureAt(t - 3.0);
     // The rivers of the coming day (D-W51), from the stores as they are now.
     float quick = quick_, slow = slow_, depth = depth_;
+    float sea = seaRise_; // D-W55
     const float usual = usualWater(), dt = static_cast<float>(STEP);
     bool raining = false, rained = false;
     o.coldest = 1e3f;
@@ -111,6 +112,9 @@ void WeatherSim::updateOutlook(double t) {
                 first(o.eyeIn, x.eye > 0.5f);
             }
         o.coldest = std::min(o.coldest, temp);
+        if (hurricanes_) sea += (surgeTo(a, t + k) - sea) * (1.0f - std::exp(-dt / hurricanes_->params.surge.lagHours));
+        first(o.surgeIn, sea > SURGE);
+        o.surge = std::max(o.surge, sea);
         const float fresh = a.snow * snowDepthRate_ * dt * (temp < 1.5f ? 1.0f : 0.3f);
         const float melt = temp > 0.0f ? std::min((meltDepthRate_ * temp + 0.01f * a.rain) * dt, depth + fresh) : 0.0f;
         o.snowfall += fresh;
@@ -141,6 +145,7 @@ std::vector<std::string> outlookText(const WeatherOutlook& o, float hour) {
     const bool big = o.hurricaneIn >= 0.0f;
     if (big) out.push_back(std::format("Hurrikan {} {}", o.hurricane, when(o.hurricaneIn, hour)));
     if (big && o.eyeIn >= 0.0f) say("Das stille Auge", o.eyeIn);
+    if (o.surgeIn >= 0.0f) out.push_back(std::format("Sturmflut an der Küste {}, bis {:.0f} m", when(o.surgeIn, hour), std::max(o.surge, 1.0f))); // D-W55
     if (o.stormIn >= 0.0f && !(big && o.stormIn > o.hurricaneIn - 6.0f)) say("Gewitter", o.stormIn);
     if (o.floodIn >= 0.0f) say(o.flood > 1.2f ? "Schweres Hochwasser" : "Hochwasser", o.floodIn);
     if (o.snowIn >= 0.0f) say(o.snowfall > 0.15f ? "Viel Schnee" : "Schnee", o.snowIn);

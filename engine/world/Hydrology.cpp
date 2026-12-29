@@ -821,6 +821,7 @@ std::shared_ptr<Hydrology::Tile> Hydrology::buildTile(i64 tx, i64 tz) const {
 
     std::vector<float> stageGain, stageLow; // D-W51
     buildStage(*t, h, filled, area, recv, isRiver, outlet, great, stageGain, stageLow);
+    buildSurge(*t, h, filled, isRiver); // D-W55
 
     // Site context (D-G5): drainage index, coarse gradient and distance to water, per grid cell.
     {
@@ -1580,6 +1581,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     vec2 grad(0.0f);
     float ground = 0.0f, groundW = 0.0f; // D-G48
     float stage = 0.0f, stageW = 0.0f, stageLo = 1e30f, stageHi = -1e30f, share = 1.0f; // D-W51
+    float sill = 255.0f, loss = 0.0f, reached = 0.0f; // D-W55
     for (int c = 0; c < count; ++c) {
         const Tile& t = *tiles[c];
         const float tw = weights[c];
@@ -1605,6 +1607,10 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
             if (t.lakeLevel[ks[q]] != NONE) lw += bw[q], ls += bw[q] * t.lakeLevel[ks[q]];
         }
         if (lw > 0.0f) levelSum += tw * ls / lw, levelW += tw;
+        if (!t.seaSill.empty()) // D-W55: the lowest way in counts (a cliff next to the beach holds nothing back)
+            for (int q = 0; q < 4; ++q)
+                if (const float w = tw * bw[q], from = static_cast<float>(t.seaSill[ks[q]]); w > 0.0f && from < 255.0f)
+                    sill = std::min(sill, from), loss += w * static_cast<float>(t.seaLoss[ks[q]]), reached += w;
         if (!t.stage.empty()) { // D-W51
             float sw = 0.0f, ss = 0.0f;
             for (int q = 0; q < 4; ++q) {
@@ -1653,6 +1659,7 @@ Hydrology::Sample Hydrology::sample(double x, double z, float h) const {
     // raised to the rim of nearby water bodies, so water never ends in a vertical face above lower dry ground.
     out.water = shore.water;
     if (!(shore.water > out.height)) out.height = std::max(out.height, shore.rim);
+    if (reached > 0.0f) out.stage.seaSill = sill * 0.025f, out.stage.seaLoss = loss / reached * 0.025f;
     // Water stage (D-W51): close to the water its own level counts, further out the one of the cells. A river is known for at
     // least bankWidth + a cell beyond its zone (addSegment).
     const float m = 1.0f / voxelSize_, away = std::max(shore.edge, 0.0f);

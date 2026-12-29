@@ -54,7 +54,7 @@ struct SeaHideout {
     }
     // Jetty, boat and goods; `door`: direction of the passage as seen from the hall (across per along).
     void furnish(Rng& rng, float doorSlope);
-    void draw(MaterialId* ws, vec3 base, float step, const HideoutMaterials& m, const MaterialId* rock, const MaterialRegistry& mats) const;
+    void draw(MaterialId* ws, vec3 base, float step, const HideoutMaterials& m, const MaterialId* rock, const MaterialRegistry& mats, float flood, MaterialId water) const;
 };
 
 } // namespace vox

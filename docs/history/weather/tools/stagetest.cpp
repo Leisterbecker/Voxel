@@ -4,6 +4,7 @@
 //                                          air at its side or below (must stay what it is at stage 0), flooded ground, time per chunk
 //   stagetest follow x z                 : a loaded world follows the stage up, down and back; its chunks against freshly made ones,
 //                                          and a pit and a block of the player must outlast it
+//   seafind | seacheck | seafollow      : the same with a storm surge (D-W55): the numbers are m the sea stands above its level
 // Exit code 1 if something is wrong. Build with docs/history/worldgen/tools/build.sh.
 #include "core/JobSystem.hpp"
 #include "core/Paths.hpp"
@@ -55,7 +56,10 @@ int main(int argc, char** argv) {
         if (b >> px >> pz) places.push_back({px * 10, pz * 10});
         for (float v; b >> v;) list.push_back(v);
     }
-    const std::string mode = argv[1];
+    std::string mode = argv[1];
+    const bool sea = mode.rfind("sea", 0) == 0;
+    if (sea) mode = mode.substr(3);
+    const auto state = [&](float v) { return sea ? WaterState{0.0f, 0.0f, v, 0.0f} : WaterState{v, 0.0f, 0.0f, 0.0f}; };
     const double x = places.back().x, z = places.back().y;
     auto load = [](const char* n) { return nlohmann::json::parse(paths::readText(paths::asset(n)), nullptr, true, true); };
     MaterialRegistry mats;
@@ -72,7 +76,7 @@ int main(int argc, char** argv) {
             const double px = x - r + (k % n) * step, pz = z - r + (k / n) * step;
             const auto c = gen.climateAt(px, pz);
             const WaterStage s = gen.waterStageAt(px, pz);
-            const float up = s.surface(c.water, c.height, 1.5f, 0.1f);
+            const float up = s.surface(c.water, c.height, state(1.5f), gen.seaLevelVoxels(), 0.1f);
             wet[k] = c.water <= c.height && up > c.height;
             info[k] = vec4(c.height * 0.1f, c.water * 0.1f, s.gain, c.waterKind);
         });
@@ -83,7 +87,7 @@ int main(int argc, char** argv) {
                 bool river = false;
                 for (int b = -4; b <= 4; ++b)
                     for (int a = -4; a <= 4; ++a) sum += wet[i + a + (j + b) * n], river |= info[i + a + (j + b) * n].w == 1.0f;
-                if (river && sum > 6) best.push_back({sum, i + static_cast<size_t>(j) * n});
+                if ((river || sea) && sum > 6) best.push_back({sum, i + static_cast<size_t>(j) * n});
             }
         std::sort(best.rbegin(), best.rend());
         std::vector<dvec2> shown;
@@ -102,7 +106,7 @@ int main(int argc, char** argv) {
     if (mode == "check") {
         int wrong = 0;
         for (const dvec2 place : places) {
-        const i64vec3 mid(static_cast<i64>(std::floor(place.x / 32)), static_cast<i64>(std::floor(gen.climateAt(place.x, place.y).height / 32)), static_cast<i64>(std::floor(place.y / 32)));
+        const i64vec3 mid(static_cast<i64>(std::floor(place.x / 32)), static_cast<i64>(std::floor((sea ? gen.seaLevelVoxels() + 20.0f : gen.climateAt(place.x, place.y).height) / 32)), static_cast<i64>(std::floor(place.y / 32)));
         printf("PLACE %.0f %.0f\n", place.x * 0.1, place.y * 0.1);
         constexpr int R = 9, H = 3;
         const int side = 2 * R + 1, high = 2 * H + 1;
@@ -110,7 +114,7 @@ int main(int argc, char** argv) {
         stages.insert(stages.end(), list.begin(), list.end());
         size_t normal = 0, normalWater = 0;
         for (float stage : stages) {
-            gen.setWaterStage(stage);
+            sea ? gen.setSeaRise(stage) : gen.setWaterStage(stage);
             std::vector<WorldGenerator::Result> r(static_cast<size_t>(side) * side * high);
             const auto t0 = std::chrono::steady_clock::now();
             parallel(r.size(), [&](size_t k) { r[k] = gen.generate(0, mid + i64vec3(static_cast<int>(k % side) - R, static_cast<int>(k / side / side) - H, static_cast<int>(k / side % side) - R)); });
@@ -137,7 +141,7 @@ int main(int argc, char** argv) {
                         }
                     }
             size_t moves = 0;
-            for (const auto& c : r) moves += c.waterMoves;
+            for (const auto& c : r) moves += c.waterMoves || c.seaMoves;
             if (stage == 0.0f) normal = open, normalWater = water;
             const bool bad = open > normal + 60; // where two waters of different height meet in a flood a few steps are left
             wrong += bad;
@@ -147,7 +151,7 @@ int main(int argc, char** argv) {
                 for (ivec3 v : shown) {
                     const i64vec3 p = (mid - i64vec3(R, H, R)) * i64(32) + i64vec3(v);
                     const WaterStage s = gen.waterStageAt(static_cast<double>(p.x), static_cast<double>(p.z));
-                    printf("   at %.1f %.1f %.1f: level %.1f gain %.2f dip %.2f %s\n", p.x * 0.1, p.y * 0.1, p.z * 0.1, s.base * 0.1f, s.gain, s.dip, s.own ? "bed" : "land");
+                    printf("   at %.1f %.1f %.1f: level %.1f gain %.2f dip %.2f %s, sea from %.2f m, less %.2f m\n", p.x * 0.1, p.y * 0.1, p.z * 0.1, s.base * 0.1f, s.gain, s.dip, s.own ? "bed" : "land", s.seaSill, s.seaLoss);
                 }
         }
         }
@@ -171,7 +175,7 @@ int main(int argc, char** argv) {
             const double px = x + std::cos(a) * r, pz = z + std::sin(a) * r;
             const auto c = gen.climateAt(px, pz);
             if (c.water > c.height || gen.climateAt(px + 25, pz).water > c.height + 25) continue;
-            if (const float up = gen.waterStageAt(px, pz).surface(c.water, c.height, 1.2f, 0.1f); up > c.height + 4) pit = {px, c.height, pz};
+            if (const float up = gen.waterStageAt(px, pz).surface(c.water, c.height, state(1.2f), gen.seaLevelVoxels(), 0.1f); up > c.height + 4) pit = {px, c.height, pz};
         }
     std::vector<i64vec3> touched;
     size_t pitVoxels = 0, blockVoxels = 0;
@@ -185,8 +189,8 @@ int main(int argc, char** argv) {
                     air += a == AIR, wet += mats.isWater(a), block += b == mats.id("stone");
                 }
     };
-    for (float stage : {0.0f, 0.4f, 1.2f, 1.3f, -0.6f, 0.0f}) {
-        gen.setWaterStage(stage), other.setWaterStage(stage);
+    for (float stage : {0.0f, 0.4f, 1.2f, 1.3f, sea ? 3.0f : -0.6f, 0.0f}) {
+        for (WorldGenerator* g : {&gen, &other}) sea ? g->setSeaRise(stage) : g->setWaterStage(stage);
         const auto t0 = std::chrono::steady_clock::now();
         const u64 before = world.stats().chunksGenerated;
         world.waterMoved();

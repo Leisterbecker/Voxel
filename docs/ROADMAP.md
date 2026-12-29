@@ -74,6 +74,7 @@
 - [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
 - [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
 - [x] Licht im Schacht blauer Löcher nach dem Öffnungswinkel der Mündung (D-R34)
+- [x] Gasblasen über Methanquellen, dunkle Tiefsee mit Laterne (D-R35)
 - [x] Brandung an Riffen und Stränden: Dünung biegt sich zum Flachen, bricht, rollt als Walze weiter; Gischt, Sturm (D-R33)
 - [ ] Brandung: Klang (sound), Wellen heben und schieben Schwimmer (player)
 - [x] Büsche: durchlaufen, Blätter weichen aus und federn nach; Wind auch für Brombeere, Ginster, Palmen, Bambus … (D-R32)
@@ -126,7 +127,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Meereis: Zufrieren, Pfannkucheneis, Schollen im Frühjahr, begehbar (D-W45), in natürlichen Formen und Größen (D-W46), Eisbrocken statt fester Schollen (D-W47).
       Schneeverwehungen hinter Hindernissen, Windrippeln, blanke Kuppen (D-W48).
       Schnee auf Ästen, herabrutschende Schneewolken (D-W49).
-      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54).
+      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54). Sturmflut an den Küsten (D-W55).
 - [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
@@ -518,7 +519,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Seegraswiesen als eigener Charakter auf Sand- und Mischgrund, Zostera und Neptungras (D-U27)
 - [x] Maërl-Grund (Rotalgenkies) als zweite Auflage auf Sand- und Mischgrund (D-U28)
 - [x] Schwammgärten am Kontinentalhang (D-U29)
-- [x] Methanquellen mit Bakterienmatten, Röhrenwürmern und Muscheln (D-U30); Gasaustritte `seepVentsNear` für die Blasen (D-U31), Blasen selbst: rendering
+- [x] Methanquellen mit Bakterienmatten, Röhrenwürmern und Muscheln (D-U30); Gasaustritte `seepVentsNear` für die Blasen (D-U31), Blasen selbst: D-R35
 - [x] Vulkangrund an Basaltküsten: schwarzer Sand, Kissenlava, Lavabrocken, Säulenstümpfe (D-U32)
 - [x] Lavafinger: Rücken hangabwärts im Vulkangrund (D-U33)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)

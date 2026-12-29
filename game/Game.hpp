@@ -252,6 +252,7 @@ private:
     void updateDunes(float dt);
     void updateWaterStage(); // D-W51
     bool waterStageKnown_ = false;
+    float surfRise_ = 0.0f; // m the surge had when the breakers were made (D-W55)
     // Current of the rivers (D-W52, RiverGame.cpp).
     RiverFlow riverFlow_;
     RiverDrift riverDrift_;
@@ -349,6 +350,7 @@ private:
         dvec3 at{1e18};
         std::vector<WorldGenerator::BlueHole> near;
     } shaft_;
+    bool trueDepth_ = true; // deep sea (D-R35): daylight by the real depth, lantern in the dark
     float shaftShade_ = 1.0f; // how much the walls of a blue hole darken the water in it (D-R34), 0 = off
     void writeShaft(FrameUniforms& u, i64vec3 origin, const dvec3& eye);
     Bubbles bubbles_; // air bubbles under water (D-R23)

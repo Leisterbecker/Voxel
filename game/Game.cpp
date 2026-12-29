@@ -238,6 +238,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         bubbles_.density = wf->value("bubbles", bubbles_.density);
         caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
         shaftShade_ = wf->value("shaftShade", shaftShade_);
+        trueDepth_ = wf->value("trueDepth", trueDepth_);
     }
     if (const auto sr = rs.find("snowRelief"); sr != rs.end() && sr->is_object()) {
         renderer_.snowRelief = sr->value("strength", renderer_.snowRelief);
@@ -523,7 +524,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     w.light = cave ? 0.0f : 1.0f;
     const bool open = !cave && eye.y < static_cast<double>(w.column.water);
     w.mode = 0.0f;
-    if (open ? wet(v) : materials_->isWater(world_->voxel(v))) { // in lava one sees nothing but lava (D-H10)
+    if (open ? world_->voxel(v) != AIR : materials_->isWater(world_->voxel(v))) { // in lava one sees nothing but lava (D-H10)
         if (open) {
             // Topmost voxel of the water in this column (the level is a fraction of a voxel).
             i64vec3 p(v.x, static_cast<i64>(std::floor(w.column.water)) + 2, v.z);
@@ -534,6 +535,14 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
             };
             while (p.y > v.y && !filled(p)) --p.y;
             w.top = static_cast<double>(p.y + 1);
+            // In the deep the surface lies above the loaded chunks: their upper edge is not where the light comes in.
+            bool loaded = true;
+            world_->voxel(p + i64vec3(0, 1, 0), &loaded);
+            // Fades in from 150 m on: the water nearer to the surface is tuned to look bright, blue holes with it.
+            if (!loaded && trueDepth_ && w.column.water > w.top) {
+                const double deep = (w.column.water - eye.y) * voxelSize_;
+                w.top = glm::mix(w.top, static_cast<double>(w.column.water), glm::smoothstep(150.0, 400.0, deep));
+            }
             if (p.y == v.y) w.top = std::max(w.top, static_cast<double>(w.column.water)); // not loaded or plants up to the top
         } else {
             i64vec3 p = v;
@@ -598,6 +607,8 @@ Bubbles::Frame Game::bubbleFrame(const dvec3& eye, float time) const {
     if (fromHead < 0.6) f.mouth = eye; // first person: the camera moves with the head
     f.forward = view_.forward;
     f.surface = waterView_.top;
+    // In the deep the surface lies above the loaded chunks, and `top` is only their upper edge.
+    if (const double level = waterView_.column.water; waterView_.light > 0.0f && level > f.surface + 2.0 / voxelSize_) f.surface = level;
     f.diving = waterView_.mode > 0.0f;
     f.breathing = f.diving && f.mouth.y < waterView_.top - 0.1 / voxelSize_ &&
                   (fromHead < 0.6 || materials_->isLiquid(world_->voxel(floorToVoxel(f.mouth))));
@@ -684,7 +695,12 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
                                                        3.0f / voxelSize_;
     // Lantern switches on at night, when the sky is far away (caves) and where hardly any daylight gets in (adits and
     // cave mouths with little ground above them, D-H16).
-    if (lanternAuto_ && (day < 0.5f || underground || daylight_.dark(*world_, *materials_, eye, voxelSize_, lanternDaylight_)))
+    // In the deep sea, where next to nothing of the day arrives.
+    updateWaterView(eye, ImGui::GetIO().DeltaTime);
+    const vec3 fade = 1.15f * (waterView_.medium.absorb + 0.25f * waterView_.medium.scatter); // waterDownK in water.glsl
+    const float deep = static_cast<float>(waterView_.top - eye.y) * voxelSize_;
+    const bool blackWater = trueDepth_ && waterView_.mode > 0.0f && deep > 100.0f && std::exp(-std::min({fade.r, fade.g, fade.b}) * deep) < 0.02f;
+    if (lanternAuto_ && (day < 0.5f || underground || blackWater || daylight_.dark(*world_, *materials_, eye, voxelSize_, lanternDaylight_)))
         features |= FEATURE_LANTERN;
     sky_.underground = underground;
     u.flags = uvec4(features, static_cast<u32>(debugView_), 0, 0);
@@ -711,7 +727,6 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         const float ry = std::max(static_cast<float>(ws.grid.y) * 0.5f - marginChunks, 1.0f) * CHUNK_SIZE;
         u.lod = vec4(rxz, rxz / ry, lodRegions_ ? 1.0f : 0.0f, taa_ ? lodBand_ : 0.0f);
     }
-    updateWaterView(eye, ImGui::GetIO().DeltaTime);
     u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
                    (features & FEATURE_WATER) ? waterView_.mode : 0.0f, waterView_.light, waterShafts_);
     u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);
@@ -1221,7 +1236,7 @@ int Game::run() {
         }
         {
             const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
-            frost.sea.seaLevel = generator_->seaLevelVoxels() * voxelSize_;
+            frost.sea.seaLevel = generator_->seaNow() * voxelSize_; // with the storm surge (D-W55)
             frost.seaHere = frost.sea.thickness(dvec2(p.x, p.z)) * (1.0f - glm::smoothstep(0.05f, 0.8f, frost.sea.openAt(dvec2(p.x, p.z))));
         }
         sky_.setFrost(frost);
@@ -1571,9 +1586,21 @@ void Game::updateWaterStage() {
     else if (waterStageKnown_ && weather_.source() == WeatherController::Source::Simulation && std::abs(stage - now) < 0.45f) stage = now + (stage > now ? 0.1f : -0.1f);
     float silt = std::ceil(a.waterMark * 5.0f - 0.25f) * 0.2f; // in steps of 20 cm
     if (silt <= stage + 0.05f) silt = 0.0f;
+    // The sea in a storm surge (D-W55): the same way.
+    const float sea = generator_->seaRise(), sand = generator_->seaMark();
+    float rise = std::round(a.seaRise * 10.0f) * 0.1f;
+    if (std::abs(a.seaRise - sea) < 0.08f && (rise > 0.0f || sea == 0.0f)) rise = sea;
+    else if (waterStageKnown_ && weather_.source() == WeatherController::Source::Simulation && std::abs(rise - sea) < 0.75f) rise = sea + (rise > sea ? 0.1f : -0.1f);
+    rise = std::max(rise, 0.0f);
+    if (rise < 0.05f) rise = 0.0f;
+    float line = std::ceil(a.seaMark * 4.0f - 0.25f) * 0.25f;
+    if (line <= rise + 0.05f) line = 0.0f;
     waterStageKnown_ = true; // at the start, and after a jump in time or place, at once
-    if (std::abs(stage - now) < 0.01f && std::abs(silt - mark) < 0.01f) return;
+    const bool seaMoved = std::abs(rise - sea) >= 0.01f || std::abs(line - sand) >= 0.01f;
+    if (std::abs(stage - now) < 0.01f && std::abs(silt - mark) < 0.01f && !seaMoved) return;
     generator_->setWaterStage(stage, silt);
+    generator_->setSeaRise(rise, line);
+    if (std::abs(rise - surfRise_) >= 0.4f || (rise == 0.0f && surfRise_ > 0.0f)) surfRise_ = rise, surf_.reset(); // new breakers
     waterView_.at.x += 1.0 / voxelSize_; // its colour changes, too
     world_->waterMoved();
 }
@@ -1678,6 +1705,8 @@ void Game::updatePlaceMood(dvec2 p, float dt) {
     surf_.update(p, std::max(glm::length(sky_.wind().mean()), hurricaneShape_.swell), // the swell runs ahead of a hurricane (D-W54)
                  [gen, vs](float* out, dvec2 corner, int n, float spacing) {
                      gen->seaDepths(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));
+                     if (const float rise = gen->seaRise(); rise > 0.0f) // the breakers run up with the surge (D-W55)
+                         for (int k = 0; k < n * n; ++k) out[k] += rise;
                  },
                  [gen, vs](u8* out, dvec2 corner, int n, float spacing) {
                      gen->seaWalls(out, std::llround(corner.x / vs), std::llround(corner.y / vs), n, static_cast<int>(std::lround(spacing / vs)));

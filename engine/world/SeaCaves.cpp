@@ -1097,7 +1097,7 @@ void WorldGenerator::drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, con
         const float reach = 1.5f * site->hole.radius + SHELL;
         const bool shaft = c.kind == Kind::Hole && base.y < -site->hole.rimDepth && base.y + size > -site->hole.floorDepth - SHELL && base.x < reach && base.x + size > -reach && base.z < reach && base.z + size > -reach;
         if (parts.empty() && !shaft) continue;
-        const float sea = static_cast<float>(static_cast<double>(seaLevel_) - c.origin.y);
+        const float sea = static_cast<float>(static_cast<double>(seaNow()) - c.origin.y); // rises in a storm surge (D-W55)
         bool open = false;
         std::array<float, static_cast<size_t>(N * N)> walls;
         if (notch || shaft)
@@ -1179,7 +1179,7 @@ void WorldGenerator::drawSeaCaves(MaterialId* ws, int level, i64vec3 origin, con
             MaterialId rock[3] = {stone_, stoneDark_, stone_};
             if (c.hideout->rock >= 0)
                 for (int i = 0; i < 3; ++i) rock[i] = rocks_[static_cast<size_t>(c.hideout->rock)].stones[i];
-            c.hideout->draw(ws, base, step, seaCaves_.hideout.m, rock, mats_);
+            c.hideout->draw(ws, base, step, seaCaves_.hideout.m, rock, mats_, seaRise_ > 0.0f ? sea : -1e9f, waterWarm_); // a storm surge floods it (D-W55)
         }
         if (!open) continue;
         auto touches = [&](vec3 a, float r) { return glm::all(glm::lessThan(a - r, base + size)) && glm::all(glm::greaterThan(a + r, base)); };

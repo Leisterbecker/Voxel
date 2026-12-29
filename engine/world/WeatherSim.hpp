@@ -182,6 +182,8 @@ private:
     vec2 driftWind_{4.5f, 11.0f}; // m/s with gusts: loose snow begins to move, all of it
     float driftHours_ = 5.0f, driftBury_ = 0.12f; // time to shape it, calm fresh snow (m) that buries the shapes
     // Rivers (D-W51): two stores fed by rain and melt water, one runs off within hours, one within days; the springs run dry in a drought. 1 = as usual here.
+    float surgeTo(const AtmosphereState& a, double t);       // m, the sea in this wind if it lasted (D-W55)
+    float seaRise_ = 0.0f, seaMark_ = 0.0f;
     float quick_ = 1.0f, slow_ = 1.0f, springs_ = 1.0f, mark_ = 0.0f, usualWater_ = -1.0f; // usual: rain and snow per hour, mean of the year (< 0: to be found)
     float quickHours_ = 9.0f, slowHours_ = 80.0f, springHours_ = 60.0f, markDays_ = 4.0f;
     vec2 floodFlow_{1.6f, 4.5f}, lowFlow_{0.36f, 0.05f}; // flow at which a flood begins and is highest; low water begins and is lowest

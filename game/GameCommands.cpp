@@ -402,6 +402,7 @@ void Game::registerCommands() {
                                w.cloudCover, w.fogDensity);
                      log::info("  Pegel (D-W51): {:+.2f} m, letzte Flut bis {:.2f} m; die Fluesse hier stehen bei {:+.1f} m, Chunks im Rueckstand {}", w.waterStage, w.waterMark,
                                generator_->waterStage(), world_->stats().staleChunks);
+                     log::info("  Sturmflut (D-W55): {:.2f} m, letzte bis {:.2f} m; das Meer hier steht {:.1f} m ueber normal", w.seaRise, w.seaMark, generator_->seaRise());
                      // Sun path (D-W14): sunrise, sunset and noon elevation of this day.
                      float rise = -1.0f, set = -1.0f;
                      for (float h = 0.0f; h < 24.0f; h += 1.0f / 60.0f) {
@@ -720,6 +721,7 @@ void Game::registerCommands() {
     c.bindFloat("renderer.portalWarp", "Verzerrung der Portalreise festhalten (Tests; -1 = nach der Reise)", portalView_.warpTest, -1.0f, 1.0f);
     c.bindFloat("renderer.waterFx.bubbles", "Luftblasen unter Wasser: Haeufigkeit der Ketten vom Grund (0 = keine Blasen)", bubbles_.density, 0.0f, 3.0f);
     c.bindFloat("renderer.waterFx.glimmer", "Schimmer des Wassers in Hoehlen (0 = aus)", caveGlimmer_, 0.0f, 5.0f);
+    c.bindBool("renderer.waterFx.trueDepth", "Tiefsee (ab 150 m allmaehlich): Tageslicht nach der wahren Tiefe, Laterne im Dunkeln", trueDepth_);
     c.bindFloat("renderer.waterFx.shaftShade", "Blaue Loecher: Verdunkelung des Wassers im Schacht (0 = aus)", shaftShade_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.specks", "Schwebeteilchen unter Wasser: Anteil der 0,5-m-Zellen (0 = aus)", waterSpecks_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,

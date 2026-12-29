@@ -47,9 +47,9 @@ int main(int argc, char** argv) {
             const auto& s = sim.state();
             const auto o = sim.outlook();
             const auto e = h.at(at, t);
-            std::printf("Tag %3d %2d h  %-9s %4.0f km Staerke %.2f | %6.1f hPa %+6.1f  Wind %4.1f nach %3.0f, Boeen %.2f  Wolken %.2f Zirren %.2f  Regen %.2f Gewitter %.2f  Pegel %+.2f |", static_cast<int>(t / 24.0),
+            std::printf("Tag %3d %2d h  %-9s %4.0f km Staerke %.2f | %6.1f hPa %+6.1f  Wind %4.1f nach %3.0f, Boeen %.2f  Wolken %.2f Zirren %.2f  Regen %.2f Gewitter %.2f  Pegel %+.2f Meer %.2f (Sand %.2f) |", static_cast<int>(t / 24.0),
                         static_cast<int>(t) % 24, e ? e.name->c_str() : "-", e.distance / 1000.0f, e.strength, s.pressure, s.pressureTrend, s.windSpeed, s.windDir, s.windGust, s.cloudCover, s.cloudCirrus, s.rain,
-                        s.storm, s.waterStage);
+                        s.storm, s.waterStage, s.seaRise, s.seaMark);
             for (const auto& l : outlookText(o, static_cast<float>(std::fmod(t, 24.0)))) std::printf(" %s;", l.c_str());
             std::printf("\n");
         }
