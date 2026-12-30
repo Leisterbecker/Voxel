@@ -1106,7 +1106,7 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Geprüft**: Ohne Sturm sind 97 000 Chunks an 16 Orten in vier Ebenen gleich wie in `main`. Alle Chunks, die ein Sturm ändert, stehen auf der Liste des Jobs (`stormview check`, vier Ebenen, 0 vergessen). Eine geladene Welt folgt Sturm, Welken, zweitem
   Sturm und Aufräumen und gleicht der frisch erzeugten; Bauten des Spielers bleiben (`stormfollow`, Nadel- und Eichenwald). Drei Spieljahre Wetter in der Startregion und an der Hurrikanküste (`stormdays`). Bilderserie im Spiel, Vulkan-Validierung ohne Meldungen (keine neuen Shader). Bei Böen von 54 m/s fallen im Spiel ohne Befehl im Umkreis von 150 m 52 Bäume, 61 verlieren einen Ast.
   Auf echter GPU offen.
-- **Offen**: Schneise eines Wirbelsturms (D-W43), Schäden an Hütten, Totholz als Fundort für Tiere und Werkstoffe.
+- **Offen**: Schäden an Hütten, Totholz als Fundort für Tiere und Werkstoffe.
 
 ## D-W59 – Bäume stürzen vor den Augen um
 - **Anlass**: Nach D-W58 fallen Bäume nur dort, wo niemand hinsieht. Im schweren Sturm soll man es auch erleben.
@@ -1120,3 +1120,14 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Klänge** (`tree.creak|crack|roots|crash|limb|rustle`): Knarren, Brechen oder reißende Wurzeln, Aufschlag; sie kommen mit der Schallgeschwindigkeit an.
 - **Im Überleben** verletzt ein stürzender Stamm (bis 60 LP) oder Ast (bis 14 LP). Das Knarren warnt vorher. Steht jemand im Holz, wird der Baum erst fest, wenn er wieder heraus ist.
 - **Wie oft?** Einer nach dem anderen, je nach Sturm alle 14 bis 45 s; `weather.json` → `stormDamage.topple`, `stormdamage.topple` (0 = nie). Befehl `stormdamage topple [hold <s>]`, `stormdamage fall`; in Skripten nur damit.
+
+## D-W60 – Wirbelstürme reißen Schneisen in den Wald
+- **Anlass**: Seit D-W43 zogen Tornados spurlos durch den Wald. Jetzt bleibt hinter ihnen eine Schneise liegender Bäume.
+- **Die Bahn ist ein Schlag wie jeder andere** (`StormBlow::track`, D-W58): Knoten alle paar Meter mit Ort, Radius und Kraft. `pullAt` macht daraus Kraft und Windrichtung an jedem Ort. Innerhalb des Trichters fällt fast alles, auch starke Bäume,
+  bis zum 2,2-fachen Radius immer weniger (Breite rund 60 bis 200 m).
+- **Fallrichtung** aus dem Wind kurz bevor der Trichter am nächsten ist: Drehung, Einströmen, Zug. Auf der einen Seite liegen die Bäume in Zugrichtung, auf der anderen dagegen, beide schräg nach innen; daran erkennt man einen Wirbelsturm.
+- **Sie wächst mit** (`StormWatch::whirl`): Alle 2,5 s erfährt die Welt vom neuen Stück, die Staubwolke am Fuß verdeckt den Wechsel. 22 m um den Spieler bleiben die Bäume stehen, Bauten und Orte ebenso wie bei D-W58. Wasserhosen richten nichts an.
+- **Nur das Neue wird gerechnet** (`StormDamage::sameNear`): Kacheln, an denen sich nichts geändert hat, behalten ihre Antwort. Das macht auch D-W58 und D-W59 billiger.
+- **Danach** welkt und verschwindet sie wie andere Sturmschäden. Es kracht im Wald, solange der Trichter darin steht (Klänge aus D-W59).
+- **Bedienung**: `tornado.lane 0` = aus, `weather.json` → `stormDamage.lane*`; Befehl `stormdamage lane [entfernung_m [richtung_grad]]` zieht eine fertige Schneise (auch in Skripten). Szene `scenes/tornado_lane.json`, Prüfung `docs/history/weather/tools/lanefollow.cpp`.
+- **Offen**: aufgerissener Boden und Trümmer in der Luft, Schäden an Hütten.

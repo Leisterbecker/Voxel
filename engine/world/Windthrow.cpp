@@ -30,6 +30,70 @@ glm::mat3 turnMatrix(int r) {
 }
 } // namespace
 
+namespace {
+// Nearest point of piece i of a lane: 0..1 along it. A lane of one knot is a single piece.
+size_t pieces(const std::vector<StormBlow::Knot>& t) { return t.size() < 2 ? t.size() : t.size() - 1; }
+double alongPiece(const std::vector<StormBlow::Knot>& t, size_t i, dvec2 p) {
+    if (t.size() < 2) return 0.0;
+    const dvec2 d = t[i + 1].at - t[i].at;
+    return std::clamp(glm::dot(p - t[i].at, d) / std::max(glm::dot(d, d), 1e-6), 0.0, 1.0);
+}
+bool pieceTouches(const std::vector<StormBlow::Knot>& t, size_t i, dvec2 mid, double r) {
+    const size_t j = std::min(i + 1, t.size() - 1);
+    const dvec2 q = glm::mix(t[i].at, t[j].at, alongPiece(t, i, mid));
+    return glm::length(mid - q) < r + static_cast<double>(StormBlow::LANE * std::max(t[i].radius, t[j].radius));
+}
+} // namespace
+
+StormBlow::Pull StormBlow::pullAt(dvec2 p) const {
+    if (!track) return {forceAt(p), angle, spares(p)};
+    Pull out;
+    for (size_t i = 0; i < pieces(*track); ++i) {
+        const Knot &a = (*track)[i], &b = (*track)[std::min(i + 1, track->size() - 1)];
+        const double k = alongPiece(*track, i, p);
+        const float radius = std::max(glm::mix(a.radius, b.radius, static_cast<float>(k)), 1.0f);
+        const vec2 d(p - glm::mix(a.at, b.at, k));
+        const float x = glm::length(d) / radius;
+        if (x >= LANE) continue;
+        const float f = glm::mix(a.force, b.force, static_cast<float>(k)) * (1.0f - glm::smoothstep(0.9f, LANE, x));
+        if (f <= out.force) continue;
+        // The tree gives way shortly before the funnel is closest: the wind turns around it, flows in and moves on with it.
+        const vec2 way(b.at - a.at), on = glm::length(way) > 1e-3f ? glm::normalize(way) : vec2(0.0f);
+        const vec2 e = d + on * (0.5f * radius), n = e / std::max(glm::length(e), 1.0f);
+        const vec2 wind = vec2(n.y, -n.x) * turns - n * 0.6f + on * 0.45f;
+        out = {f, std::atan2(wind.y, wind.x), glm::length(p - (k < 0.5 ? a : b).eye) < static_cast<double>(spare)};
+    }
+    return out;
+}
+
+bool StormBlow::touches(dvec2 mid, double r) const {
+    if (glm::length(mid - center) >= static_cast<double>(reach) + r) return false;
+    if (!track) return true;
+    for (size_t i = 0; i < pieces(*track); ++i) if (pieceTouches(*track, i, mid, r)) return true;
+    return false;
+}
+
+bool StormBlow::sameNear(const StormBlow& o, dvec2 mid, double r) const {
+    if (storm != o.storm || age != o.age || spare != o.spare || guards != o.guards || loose != o.loose || !track != !o.track) return false;
+    if (!track) return center == o.center && reach == o.reach && force == o.force && angle == o.angle && eye == o.eye && viewReach == o.viewReach && view == o.view && viewCos == o.viewCos && wrack == o.wrack;
+    if (track == o.track) return true;
+    const size_t both = std::min(track->size(), o.track->size());
+    for (size_t i = 0; i < both; ++i) if (!((*track)[i] == (*o.track)[i])) return false;
+    const auto& longer = track->size() > o.track->size() ? *track : *o.track; // a lane only grows at its end
+    for (size_t i = both > 0 ? both - 1 : 0; i < pieces(longer); ++i) if (pieceTouches(longer, i, mid, r)) return false;
+    return true;
+}
+
+bool StormDamage::sameNear(const StormDamage& o, dvec2 mid, double r) const {
+    size_t i = 0, k = 0;
+    while (true) {
+        while (i < blows.size() && !blows[i].touches(mid, r)) ++i;
+        while (k < o.blows.size() && !o.blows[k].touches(mid, r)) ++k;
+        if (i == blows.size() || k == o.blows.size()) return i == blows.size() && k == o.blows.size();
+        if (!blows[i++].sameNear(o.blows[k++], mid, r)) return false;
+    }
+}
+
 void WorldGenerator::loadWindthrow(const nlohmann::json& j) {
     windthrow_ = {};
     if (!j.value("enabled", true) || !planet_) return;
@@ -181,18 +245,20 @@ bool WorldGenerator::fell(const StormDamage& s, const StormPlant& plant, Windfal
     const Structure& st = structures_.get(p.structure);
     bool found = false;
     for (const StormBlow& b : s.blows) {
-        const float force = b.forceAt(foot);
+        const StormBlow::Pull pull = b.pullAt(foot);
+        const float force = pull.force;
+        const bool funnel = b.track != nullptr; // the lane of a tornado takes nearly all, strong trees and weak ones (D-W60)
         if (force <= 0.0f) continue;
         const u64 h = hash3(p.anchor.x, p.anchor.z, b.storm, 0x57D0);
         const float u = hashToFloat(h), open = 1.8f;
-        float chance = windthrow_.share * force * plant.exposure;
+        float chance = funnel ? force * std::pow(plant.exposure, 0.25f) : windthrow_.share * force * plant.exposure;
         if (u >= open * chance * (1.0f + windthrow_.torn)) continue;
         const StormBlow::Phase loose = b.looseAt(p.anchor);
-        if (loose == StormBlow::Spared && b.spares(foot)) continue;
+        if (loose == StormBlow::Spared && pull.spared) continue;
         // The first rows behind open land take the full wind.
-        const dvec2 wind(std::cos(b.angle), std::sin(b.angle)), up = foot - wind * (22.0 / voxelSize_);
-        if (!surface_[surfaceAt(up.x, up.y, false).biome].canopy) chance *= open;
-        chance = std::min(chance, 0.9f);
+        const dvec2 wind(std::cos(pull.angle), std::sin(pull.angle)), up = foot - wind * (22.0 / voxelSize_);
+        if (!funnel && !surface_[surfaceAt(up.x, up.y, false).biome].canopy) chance *= open;
+        chance = std::min(chance, funnel ? 0.96f : 0.9f);
         const bool down = u < chance;
         if (u >= chance * (1.0f + windthrow_.torn) || (found && !down)) continue;
 
@@ -222,11 +288,11 @@ bool WorldGenerator::fell(const StormDamage& s, const StormPlant& plant, Windfal
         if (down) {
             const float base = static_cast<float>(st.sink);
             // Soft ground lets go of the roots; on firm ground the trunk breaks, thin trunks more often.
-            f.kind = rnd(1) < windthrow_.snapped ? Windfall::Snapped : Windfall::Uprooted;
+            f.kind = rnd(1) < (funnel ? 1.4f : 1.0f) * windthrow_.snapped ? Windfall::Snapped : Windfall::Uprooted;
             if (f.kind == Windfall::Snapped) f.tear = base + t.height * (0.1f + 0.28f * rnd(2));
             else f.plate = std::clamp(windthrow_.rootPlate * t.trunk * (0.8f + 0.4f * rnd(3)), 0.5f / voxelSize_, 2.6f / voxelSize_);
             for (int k = 0; k < 4 && !lies; ++k) {
-                const float az = b.angle + (rnd(10 + k) - 0.5f) * (k < 2 ? 0.9f : 2.6f);
+                const float az = pull.angle + (rnd(10 + k) - 0.5f) * (k < 2 ? 0.9f : 2.6f);
                 f.along = vec3(std::cos(az), 0.0f, std::sin(az));
                 layDown(f);
                 lies = f.length > 0.0f && free();
@@ -302,7 +368,7 @@ void WorldGenerator::stormWrack(const StormDamage& s, i64 tx, i64 tz, std::vecto
 std::shared_ptr<const WorldGenerator::StormTile> WorldGenerator::buildStormTile(const StormDamage& s, i64 tx, i64 tz) const {
     auto tile = std::make_shared<StormTile>();
     const dvec2 mid((static_cast<double>(tx) + 0.5) * STORM_TILE, (static_cast<double>(tz) + 0.5) * STORM_TILE);
-    if (std::none_of(s.blows.begin(), s.blows.end(), [&](const StormBlow& b) { return glm::length(mid - b.center) < b.reach + STORM_TILE; })) return tile;
+    if (std::none_of(s.blows.begin(), s.blows.end(), [&](const StormBlow& b) { return b.touches(mid, STORM_TILE); })) return tile;
     const SandScope still(0.0f);
     Windfall f;
     for (const StormPlant& t : *stormTrees(tx, tz))
@@ -315,12 +381,17 @@ std::shared_ptr<const WorldGenerator::StormTile> WorldGenerator::stormTile(const
     const u64 key = StormBlow::guardKey(tx, tz);
     {
         std::lock_guard lock(stormTileMutex_);
-        if (const auto it = stormTiles_.find(key); it != stormTiles_.end() && it->second.first == s->version) return it->second.second;
+        if (const auto it = stormTiles_.find(key); it != stormTiles_.end()) {
+            auto& [made, kept] = it->second;
+            if (made->version == s->version) return kept;
+            const dvec2 mid((static_cast<double>(tx) + 0.5) * STORM_TILE, (static_cast<double>(tz) + 0.5) * STORM_TILE);
+            if (made->sameNear(*s, mid, STORM_TILE)) return made = s, kept; // the change is elsewhere
+        }
     }
     auto tile = buildStormTile(*s, tx, tz);
     std::lock_guard lock(stormTileMutex_);
     if (stormTiles_.size() > 3000) stormTiles_.clear();
-    stormTiles_[key] = {s->version, tile};
+    stormTiles_[key] = {s, tile};
     return tile;
 }
 
@@ -364,6 +435,7 @@ std::array<std::vector<i64vec3>, WorldGenerator::STORM_LEVELS> WorldGenerator::s
     const auto key = [](const Windfall& f) { return hashCombine(hash3(f.tree.anchor.x, f.tree.anchor.y, f.tree.anchor.z, 1), static_cast<u64>(f.tree.structure)); };
     for (i64 tz = tileOf(center.y - far); tz <= tileOf(center.y + far); ++tz)
         for (i64 tx = tileOf(center.x - far); tx <= tileOf(center.x + far); ++tx) {
+            if (from.sameNear(to, (dvec2(static_cast<double>(tx), static_cast<double>(tz)) + 0.5) * static_cast<double>(STORM_TILE), STORM_TILE)) continue;
             const auto was = buildStormTile(from, tx, tz), now = buildStormTile(to, tx, tz);
             std::unordered_map<u64, const Windfall*> old;
             for (const Windfall& f : was->falls) old[key(f)] = &f;
@@ -454,10 +526,12 @@ void WorldGenerator::stampWindfall(MaterialId* ws, int level, i64vec3 originL, c
 
 // The next tree to fall before the eyes of the player (D-W59).
 std::shared_ptr<TreeFall> WorldGenerator::nextTreeFall(const StormDamage& s, const TreeFallAsk& ask) const {
-    if (!windthrow_.on || s.blows.empty()) return nullptr;
+    const int gale = s.gale();
+    if (!windthrow_.on || gale < 0) return nullptr;
     const SandScope still(0.0f);
     StormDamage open = s;
-    StormBlow& last = open.blows.back();
+    const StormBlow& blow = s.blows[static_cast<size_t>(gale)];
+    StormBlow& last = open.blows[static_cast<size_t>(gale)];
     last.spare = last.viewReach = 0.0f, last.loose = nullptr;
     const dvec2 me(ask.player.x, ask.player.z);
     const auto guarded = [&](const Windfall& f) { // what the player has built since the blow
@@ -477,7 +551,7 @@ std::shared_ptr<TreeFall> WorldGenerator::nextTreeFall(const StormDamage& s, con
                 const dvec2 foot(static_cast<double>(t.at.anchor.x) + 0.5, static_cast<double>(t.at.anchor.z) + 0.5), way = foot - me;
                 const double r = glm::length(way);
                 if (r > ask.far || std::abs(static_cast<double>(t.at.anchor.y) - ask.player.y) > ask.far) continue;
-                if (!s.blows.back().spares(foot) || s.blows.back().looseAt(t.at.anchor) != StormBlow::Spared) continue;
+                if (!blow.spares(foot) || blow.looseAt(t.at.anchor) != StormBlow::Spared) continue;
                 if (fell(s, t, f) || !fell(open, t, f) || f.storm != last.storm) continue;
                 // It must not strike the player: the whole line it falls along keeps away.
                 const dvec2 lies = dvec2(f.at.x, f.at.z) + dvec2(f.along.x, f.along.z) * static_cast<double>(f.kind == Windfall::Torn ? 0.0f : f.length), line = lies - foot;

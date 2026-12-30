@@ -1,7 +1,7 @@
 #pragma once
 // Tornadoes and waterspouts (D-W43). In a severe thunderstorm a funnel very rarely comes down from the cloud, whirls up
-// dust and leaves and travels on; over the sea and large lakes thin, pale waterspouts hang below showers. They harm
-// nothing: the wind turns around them (WindField::vortex) and bends grass and trees. Drawn by shaders/tornado.glsl.
+// dust and leaves and travels on; over the sea and large lakes thin, pale waterspouts hang below showers. The wind
+// turns around them (WindField::vortex) and bends grass and trees; over land they fell the forest in a lane (StormWatch::whirl, D-W60). Drawn by shaders/tornado.glsl.
 #include "core/Hash.hpp"
 #include "core/Types.hpp"
 #include "world/Atmosphere.hpp"
