@@ -135,7 +135,8 @@ bool StormWatch::update(float dt, const Now& now, float vs, const Guards& guards
     // The forest recovers where nobody sees it: after a jump in time, or while the player is far away.
     for (size_t i = 0; i < blows_.size();) {
         const bool old = (now.hours - struck_[i]) / 24.0 > params.clearDays;
-        if (old && (jump || glm::length(now.at / static_cast<double>(vs) - blows_[i].center) * vs > params.reach)) {
+        const double gone = blows_[i].track ? blows_[i].reach * vs + 1500.0 : params.reach; // a lane is out of sight much sooner
+        if (old && (jump || glm::length(now.at / static_cast<double>(vs) - blows_[i].center) * vs > gone)) {
             blows_.erase(blows_.begin() + static_cast<std::ptrdiff_t>(i)), struck_.erase(struck_.begin() + static_cast<std::ptrdiff_t>(i)), changed = true;
         } else ++i;
     }
