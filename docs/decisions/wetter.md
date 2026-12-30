@@ -1129,5 +1129,6 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Sie wächst mit** (`StormWatch::whirl`): Alle 2,5 s erfährt die Welt vom neuen Stück, die Staubwolke am Fuß verdeckt den Wechsel. 22 m um den Spieler bleiben die Bäume stehen, Bauten und Orte ebenso wie bei D-W58. Wasserhosen richten nichts an.
 - **Nur das Neue wird gerechnet** (`StormDamage::sameNear`): Kacheln, an denen sich nichts geändert hat, behalten ihre Antwort. Das macht auch D-W58 und D-W59 billiger.
 - **Danach** welkt und verschwindet sie wie andere Sturmschäden. Es kracht im Wald, solange der Trichter darin steht (Klänge aus D-W59).
+- **Dabei gefunden** (Fehler aus D-W58): Stangenholz, Bäume der Waldbestände und hohe Bäume der Unterschicht (ab 7 m) blieben in jedem Sturm stehen, weil `loadWindthrow` vor den Beständen lief. Jetzt fallen auch sie.
 - **Bedienung**: `tornado.lane 0` = aus, `weather.json` → `stormDamage.lane*`; Befehl `stormdamage lane [entfernung_m [richtung_grad]]` zieht eine fertige Schneise (auch in Skripten). Szene `scenes/tornado_lane.json`, Prüfung `docs/history/weather/tools/lanefollow.cpp`.
 - **Offen**: aufgerissener Boden und Trümmer in der Luft, Schäden an Hütten.

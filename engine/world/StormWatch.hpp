@@ -56,7 +56,7 @@ public:
         float speed = 0.0f;  // m/s there, > 0: counterclockwise
     };
     bool whirl(float dt, const Funnel& f, const Now& now, float voxelSize, const Guards& guards);
-    size_t laneKnots() const { return knots_.size(); }
+    bool laneBegins() const { return laneSteps_ == 1; } // the last change was its first piece
     // A finished lane by hand: through `through` (m), on towards `dir` (radians, x/z), `length` m.
     void drawLane(dvec2 through, float dir, float length, float radius, const Now& now, float voxelSize, const Guards& guards);
     // A tree the newest blow spared falls after all (D-W59). False: its storm is forgotten.
@@ -85,6 +85,7 @@ private:
     u32 lanes_ = 0, lane_ = 0; // drawn so far; the one under way, 0 = none
     std::vector<StormBlow::Knot> knots_; // of the lane under way
     float shown_ = 0.0f;       // s since the world was told
+    int laneSteps_ = 0;
     bool grown_ = false;       // there are knots it does not know
 };
 

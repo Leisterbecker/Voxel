@@ -1,8 +1,8 @@
 {
- "//": "Schneise eines Wirbelsturms (D-W60): derselbe Wald von oben vorher und nachher, dann mitten in der Schneise. Befehl stormdamage lane <entfernung> <richtung>.",
+ "//": "Schneise eines Wirbelsturms (D-W60): derselbe Wald von oben vorher und nachher, Blick entlang der Schneise, dann mittendrin. Befehl stormdamage lane <entfernung> <richtung>.",
  "shots": [
-  { "name": "schneise_1_vorher", "pos": [-188, 362, -190], "look": [0, -27], "hour": 15, "commands": ["weather clear", "set player.mode creative"] },
-  { "name": "schneise_2_nachher", "pos": [-188, 362, -190], "look": [0, -27], "hour": 15.1, "commands": ["stormdamage lane 85 90", "waitframes 10"] },
-  { "name": "schneise_3_mittendrin", "pos": [-160, 322.5, -262], "look": [280, -5], "hour": 15.2, "commands": ["waitframes 10"] }
+  { "name": "schneise_1_vorher", "pos": [-290, 358, -275], "look": [90, -30], "hour": 15, "commands": ["weather clear", "set player.mode creative"] },
+  { "name": "schneise_2_nachher", "pos": [-290, 358, -275], "look": [90, -30], "hour": 15.1, "commands": ["stormdamage lane 100 90", "waitframes 10"] },
+  { "name": "schneise_3_mittendrin", "pos": [-222, 323, -262], "look": [95, -4], "hour": 15.2, "commands": ["waitframes 10"] }
  ]
 }

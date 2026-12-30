@@ -114,8 +114,8 @@ void WorldGenerator::loadWindthrow(const nlohmann::json& j) {
     const auto species = j.value("species", nlohmann::json::object());
     for (const auto& [name, weak] : species.items())
         if (structures_.index(name) < 0) throw std::runtime_error("windthrow: unknown structure '" + name + "'");
-    std::vector<char> grown(structures_.count(), 0); // canopy layers only: what the biomes and stands plant there
-    const auto note = [&](int layer, int s) { if (layer >= 0 && layers_[layer].role == 1) grown[s] = 1; };
+    std::vector<char> grown(structures_.count(), 0); // 1 = planted in a canopy layer, 2 = only in the understory
+    const auto note = [&](int layer, int s) { if (layer >= 0 && layers_[layer].role == 1) grown[s] = 1; else if (layer >= 0 && layers_[layer].role == 2 && !grown[s]) grown[s] = 2; };
     for (const SurfaceBiome& b : surface_) for (const auto& v : b.vegetation) note(v.layer, v.structure);
     for (const StandType& t : standTypes_) for (const auto& v : t.trees) note(v.layer, v.structure);
     for (const LandFx& f : landFx_) for (const auto& biome : f.add) for (const auto& v : biome) note(v.layer, v.structure);
@@ -152,7 +152,7 @@ void WorldGenerator::loadWindthrow(const nlohmann::json& j) {
             }
             if (t.bark == AIR) t.bark = d.root;
             t.trunk = std::max(1.0f, static_cast<float>(wide) * 0.25f);
-            t.weak = t.height * voxelSize_ < 3.0f || t.crown <= 0.0f ? 0.0f : weak;
+            t.weak = t.height * voxelSize_ < (grown[i] == 1 ? 3.0f : 7.0f) || t.crown <= 0.0f ? 0.0f : weak;
             if (t.weak > 0.0f) d.reach = std::max(d.reach, static_cast<double>(t.height + t.crown) + 8.0);
             d.timber[i].push_back(t);
         }

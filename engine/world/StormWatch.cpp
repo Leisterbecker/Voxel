@@ -40,7 +40,7 @@ void StormWatch::beginLane(const Now& now, float turns, float vs, const Guards& 
     b.guards = guards ? guards() : nullptr;
     b.track = std::make_shared<std::vector<StormBlow::Knot>>();
     blows_.push_back(std::move(b)), struck_.push_back(now.hours);
-    knots_.clear();
+    knots_.clear(), laneSteps_ = 0;
 }
 
 void StormWatch::enclose(StormBlow& b) {
@@ -66,7 +66,7 @@ bool StormWatch::whirl(float dt, const Funnel& f, const Now& now, float vs, cons
     if (grown_ && lane_ && (shown_ >= params.laneSeconds || over)) {
         for (StormBlow& b : blows_)
             if (b.storm == lane_) b.track = std::make_shared<std::vector<StormBlow::Knot>>(knots_), enclose(b), changed = true;
-        shown_ = 0.0f, grown_ = false;
+        shown_ = 0.0f, grown_ = false, ++laneSteps_;
         if (changed) publish();
     }
     if (over) lane_ = 0;

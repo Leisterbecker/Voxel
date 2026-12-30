@@ -739,7 +739,6 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
     if (wg.contains("shrines")) loadPortalShrines(wg["shrines"]);
     if (wg.contains("borderWall")) loadBorderWall(wg["borderWall"]);
     if (wg.contains("sunkenTowns")) loadSunkenTowns(wg["sunkenTowns"]);
-    if (wg.contains("windthrow")) loadWindthrow(wg["windthrow"]);
     u64 poiSalt = 0; // places without a seed of their own count up (D-G55)
     if (wg.contains("pointsOfInterest"))
         for (const auto& p : wg["pointsOfInterest"]) {
@@ -987,6 +986,7 @@ WorldGenerator::WorldGenerator(const nlohmann::json& wg, const nlohmann::json& b
             log::info("Landscape at the start: region {} ({})", m.region, mix);
         }
     }
+    if (wg.contains("windthrow")) loadWindthrow(wg["windthrow"]); // after the stands and landscapes: it needs all their trees
     if (planet_) placeChasms(); // before any hydrology tile is built: they shape the ground
     // A single village (worldgen.json villages.single = [x, z] in m, only with the planet map; the village is a
     // placeholder, elsewhere civilisation only shows as ruins): the valid village nearest to that point, found before
@@ -3088,14 +3088,15 @@ std::shared_ptr<const std::vector<WorldGenerator::StormPlant>> WorldGenerator::s
     const i64 x0 = tx * STORM_TILE, z0 = tz * STORM_TILE;
     std::vector<const CaveEntrance*> entrances;
     entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + STORM_TILE), static_cast<double>(z0 + STORM_TILE), entrances);
-    collectPlants(entrances, 0, x0, z0, STORM_TILE, 1, [&](const Placement& p, const PlantCell& cell, const Structure&) {
+    const auto add = [&](const Placement& p, const PlantCell& cell, const Structure&) {
         const float weak = windthrow_.timber[p.structure].empty() ? 0.0f : windthrow_.timber[p.structure][p.variant].weak;
         if (weak <= 0.0f || cell.sandy || p.anchor.x < x0 || p.anchor.z < z0 || p.anchor.x >= x0 + STORM_TILE || p.anchor.z >= z0 + STORM_TILE) return;
         // Crests catch the wind, hollows lie in the lee; wet, sandy and shallow ground gives no hold; old trees are heavy.
         const SiteInfo& s = cell.site;
         const float hold = 1.0f + 0.7f * smoothstep(0.6f, 0.95f, s.moisture) + 0.3f * s.sand + 0.5f * s.rock + 0.5f * s.peat;
         out->push_back({p, weak * hold * (1.0f + 0.8f * std::clamp(s.position, -0.8f, 1.0f)) * (0.7f + 0.6f * s.age)});
-    });
+    };
+    for (const int role : {1, 2}) collectPlants(entrances, 0, x0, z0, STORM_TILE, role, add); // 2: grown trees at the edges, no bushes
     std::lock_guard lock(stormTileMutex_);
     if (stormTrees_.size() > 1500) stormTrees_.clear();
     return stormTrees_.emplace(key, std::move(out)).first->second;
