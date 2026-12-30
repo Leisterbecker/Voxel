@@ -380,6 +380,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         if (b->hour && !options.hour) hour_ = *b->hour;
     }
     world_->prepareGround(tr.position);
+    ground_ = std::make_unique<GroundJobs>(*jobs_);
     if (options.showMap) map_->setFullscreen(true, tr.position);
     initAudio();
     log::info("Spawn at ({:.1f}, {:.1f}, {:.1f}) m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
@@ -410,6 +411,7 @@ Game::~Game() {
     playerAudio_.reset();
     audio_.reset();
     map_.reset();
+    ground_.reset();
     world_.reset();
     farField_.reset(); // likewise
     sandPlumes_.reset();
@@ -424,17 +426,8 @@ Game::~Game() {
     vk_.shutdown();
 }
 
-void Game::teleport(dvec3 voxelPos, double liftMeters) {
-    auto& tr = registry_.get<Transform>(player_);
-    auto& body = registry_.get<CharacterBody>(player_);
-    auto& pc = registry_.get<PlayerControl>(player_);
-    tr.position = voxelPos + dvec3(0, liftMeters / voxelSize_, 0);
-    world_->prepareGround(tr.position); // before anything asks for the ground there
-    log::info("Teleport to {:.1f}, {:.1f}, {:.1f} m", tr.position.x * voxelSize_, tr.position.y * voxelSize_,
-              tr.position.z * voxelSize_);
-    body.position = tr.position;
-    body.velocity = dvec3(0);
-    pc.flying = true;
+void Game::teleport(dvec3 voxelPos, double liftMeters, std::function<void()> then) {
+    jump(toPoint(voxelPos, liftMeters), std::move(then));
 }
 
 void Game::setMapOpen(bool open) {
@@ -901,12 +894,12 @@ void Game::drawUi(double fps, const dvec3& eye) {
     const MapView::Frame mapFrame{tr.position, players_->forward(tr), &pois_, &dev_->bookmarks()};
     if (auto a = map_->draw(mapFrame, showUi_)) {
         if (a->bookmark) {
-            setCamera(a->bookmark->camera);
-            if (a->bookmark->hour) hour_ = *a->bookmark->hour;
+            goToBookmark(*a->bookmark);
         } else {
-            teleport(a->target, a->lift);
+            jump(a->to);
         }
     }
+    drawJump();
     if (map_->fullscreen()) return;
 
     // Crosshair.
@@ -1101,7 +1094,8 @@ int Game::run() {
     bool screenshotRequested = false;
     int movedFrames = -1; // automated --move: frames moved so far, -1 = not started
     const bool automated = !options_.screenshot.empty();
-    if (!automated && !options_.hidden && !scripted_) window_->setMouseCaptured(true);
+    interactive_ = !automated && !scripted_;
+    if (interactive_ && !options_.hidden) window_->setMouseCaptured(true);
     for (const std::string& line : options_.exec) console_->execute(line); // --exec
     options_.exec.clear();
     if (!options_.script.empty()) console_->execute("exec " + options_.script.generic_string());
@@ -1369,6 +1363,7 @@ int Game::run() {
         }
 
         phase.emplace(PH_SIM);
+        updateJump(dt);
         auto& tr = registry_.get<Transform>(player_);
         auto& body = registry_.get<CharacterBody>(player_);
         auto& pc = registry_.get<PlayerControl>(player_);
@@ -1466,11 +1461,7 @@ int Game::run() {
             audio_->update(af);
         }
 
-        poiRefresh_ -= dt;
-        if (poiRefresh_ <= 0) {
-            pois_ = generator_->pointsOfInterest(tr.position, 3000.0 / voxelSize_);
-            poiRefresh_ = 2.0;
-        }
+        updatePois(tr.position, dt);
         // Personal settings (D-T8): written when they changed, checked once a second.
         userSettingsTimer_ -= dt;
         if (userSettingsTimer_ <= 0) {
@@ -1478,7 +1469,7 @@ int Game::run() {
             userSettingsTimer_ = 1.0;
         }
         // The map's search (D-T7) also runs while no UI is drawn (scripts, screenshots).
-        if (auto a = map_->updateSearch()) teleport(a->target, a->lift);
+        if (auto a = map_->updateSearch()) jump(a->to);
 
         phase.emplace(PH_UI);
         ImGui_ImplVulkan_NewFrame();
