@@ -75,6 +75,11 @@ int main(int argc, char** argv) {
     }
     printf("%d trees down, %d lost a limb within 250 m\n", fell, limbs);
     for (int s = 0; s < 2; ++s) { printf("  %s of the path: ahead %d, ahead-right %d, right %d, back-right %d, back %d, back-left %d, left %d, ahead-left %d\n", s ? "right" : "left", rose[s][0], rose[s][1], rose[s][2], rose[s][3], rose[s][4], rose[s][5], rose[s][6], rose[s][7]); }
+    // The forest closes it after a year, once the player is out of sight.
+    const auto wait = [&](double days, double away) { now.at = dvec2(x + away, z); now.gust = 0.0f; for (double h = 0; h < days * 24; h += 0.2) now.hours += 0.2, watch.update(0.1f, now, 0.1f, nullptr); return watch.state()->blows.size(); };
+    const size_t early = wait(30, 5000), near = wait(11, 900), gone = wait(0.1, 5000);
+    const bool heals = early == 1 && near == 1 && gone == 0; wrong += !heals;
+    printf("lanes left: %zu after 30 days, %zu after 41 days nearby, %zu once the player is away: %s\n", early, near, gone, heals ? "ok" : "WRONG");
     printf("%d steps, list at most %.0f ms, %zu chunks WRONG\n", steps, worst, wrong);
     return wrong != 0;
 }
