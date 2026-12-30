@@ -196,11 +196,14 @@ void Game::registerCommands() {
                      const float age = a.size() > 2 ? std::stof(a[2]) : 1.0f;
                      bubbles_.test(bubbleFrame(view_.eye, static_cast<float>(ImGui::GetTime())), age, a.size() > 1 && a[1] == "plunge");
                  });
-    c.addCommand("wetlens", "wetlens [alter_s] [hold] | off", "Wasser auf der Linse wie nach dem Auftauchen (D-R38); hold: Zeit anhalten",
+    c.addCommand("wetlens", "wetlens [<alter_s> [hold] | off]", "Wasser auf der Linse wie nach dem Auftauchen (D-R38); hold: Zeit anhalten; ohne Angabe: Zustand",
                  [this](const Args& a) {
+                     if (a.size() < 2)
+                         return log::info("Linse: {}, Menge {:.2f}, {}-mal aufgetaucht, zuletzt nach {:.2f} s unter Wasser",
+                                          lens_.age < 0.0f ? std::string("trocken") : std::format("seit {:.2f} s nass", lens_.age), lens_.much, lens_.times, lens_.last);
                      lens_.hold = a.size() > 2 && a[2] == "hold";
                      lens_.much = 1.0f;
-                     lens_.age = a.size() > 1 && a[1] == "off" ? -1.0f : a.size() > 1 ? std::stof(a[1]) : 0.0f;
+                     lens_.age = a[1] == "off" ? -1.0f : std::stof(a[1]);
                  });
     c.addCommand("lift", "lift [x z]", "Auftrieb der Luft ueber dem Gelaende (D-W23): > 0 Stau, < 0 Foehn, und seine Wirkung am Ort",
                  [this](const Args& a) {

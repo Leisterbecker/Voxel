@@ -361,6 +361,7 @@ private:
     std::unique_ptr<WorldGenerator> generator_;
     // Water around the camera as a medium (D-R19): the nearest water, looked up when the camera has moved.
     void updateWaterView(const dvec3& eye, float dt);
+    void updateWetLens(const dvec3& eye, bool under, bool out, float dt); // D-R38
     struct WaterView {
         WorldGenerator::WaterMedium medium, target;
         dvec3 at{1e18};
@@ -385,8 +386,9 @@ private:
     float caveGlimmer_ = 1.0f; // faint light of the water in caves (D-H14), 0 = off
     static constexpr float LENS_DRY = 9.0f; // s after surfacing until the last drop is gone
     struct LensWater { // drops on the lens after surfacing (D-R38)
-        float age = -1.0f, much = 1.0f, dived = 0.0f, strength = 1.0f;
-        int seed = 0;
+        float age = -1.0f, much = 1.0f, dived = 0.0f, strength = 1.0f, last = 0.0f; // last: how long the last dive was (s)
+        dvec3 eye{1e18};
+        int seed = 0, times = 0;
         bool hold = false;
     } lens_;
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
