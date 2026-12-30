@@ -550,3 +550,11 @@ Arten an Teich, See und Fluss (nicht Meer): die Meerestemperatur der Planetenkar
 dieselbe Größe wie bei `seaTemp` (D-C33), nur auf der Höhe des Ufers. Kein eigenes Biom- oder Gewässermerkmal: Wärme ist der Grund, warum die Arten fehlen.
 Fenster: Bachforelle −4–15 (kaltes, sauerstoffreiches Wasser), Rotauge −2–21, Teichfrosch 2–22, Biber −6–15, Fischotter −4–22, Stockente −4–24, Graureiher 0–26.
 Tropische Süßwassertiere fehlen damit vorerst ganz.
+
+## D-C58 – Tropische Süßwasserfische
+Seit D-C57 lebten in tropischen Flüssen und Seen keine Fische mehr. Vom Nutzer gewählt: Buntbarsch (Nil-Tilapia), Piranha (Roter Sägesalmler), Raubwels
+(Rotflossen-Antennenwels, 1,3 m) und Schützenfisch. Alle vier sind Formen des Fischkörpers (`appearance.form`: `cichlid`, `piranha`, `catfish`, `archer`), kein
+neuer Körper: Unterschiede liegen in Umriss, Kopf (Unterkiefer mit Zähnen, Barteln, Maul nach oben), Flossen und Zeichnung. Der Wels braucht wegen seiner Länge
+2,5-cm-Modellvoxel (`modelVoxel` 0,025), der Buntbarsch 7 mm (Teilgrenze 64 Voxel). Buntbarsch, Piranha und Wels siedeln wie Rotauge an Süßwasser mit
+`habitat.tempMean` (D-C57), der Wels erst ab 1,2 m Tiefe und mit Nachtjagd; der Schützenfisch lebt wie die Mangroven-Jungfische (D-C56) im Wasser der
+Mangroven (`biomes`, `seaTemp`). Sein Wasserstrahl auf Insekten fehlt noch: Er bräuchte Tropfen als Voxel-Instanzen und ein Ziel an den Wurzeln.
