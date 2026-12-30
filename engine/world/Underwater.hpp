@@ -270,6 +270,7 @@ struct UnderwaterDef {
         int reef = 0;                  // D-U7: +1 only on patch reefs, -1 only beside them (sand), 0 anywhere
         float tempMax = 1e30f;         // D-U13: only where the sea temperature is at most this (deg C), e.g. drift ice
         float tempMin = -1e30f;        // D-U27: only where the sea temperature is at least this (deg C)
+        u8 zones = 0;                  // D-U37: current channels (D-U34) only: bit 0 sand, 1 channel floor, 2 shell bank; 0 = anywhere
         u64 seed = 0;
     };
     std::vector<Flora> flora;

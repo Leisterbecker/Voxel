@@ -531,6 +531,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Strömungsrinnen mit Schillbänken, Sandwellen und Strömungsrippeln auf dem Schelf; Rippeln ohne Spaltenrauschen (D-U34)
 - [x] Lavafinger nur vor junger Lava (D-U35)
 - [x] Strömungsrinnen vor Flussmündungen verstärkt (D-U36)
+- [x] Farbiger Schill: Schillstreu mit Herzmuscheln, Wellhorn, Schwertmuscheln (D-U37)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

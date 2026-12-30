@@ -700,6 +700,67 @@ VoxelModel scallops(Ctx& c) {
     return b.build();
 }
 
+// Shell drift (Schillstreu, D-U37): a patch of empty shells that the current swept together on the floor and banks of the
+// channels. White and grey fragments everywhere, and between them what gives the colour: cockle valves (cream, ochre,
+// brown), whelk shells (ochre with a pale salmon mouth, the spire on top), razor shells (olive lines along the current),
+// pink tellins, blue-black mussel halves and now and then a pale yellow clump of whelk eggs.
+VoxelModel shellDrift(Ctx& c) {
+    Rng& rng = c.rng;
+    const MaterialId white = c.mat("white", "shell_white"), grey = c.mat("grey", "shell_gravel");
+    const MaterialId cockles[3] = {c.mat("cockle", "cockle"), c.mat("cockleAlt", "cockle_ochre"), c.mat("cockleDark", "cockle_brown")};
+    const MaterialId whelk = c.mat("whelk", "whelk"), mouth = c.mat("whelkMouth", "whelk_mouth"), razor = c.mat("razor", "razor_shell");
+    const MaterialId tellin = c.mat("tellin", "shell_pink"), mussel = c.mat("mussel", "mussel_blue"), eggs = c.mat("eggs", "whelk_eggs");
+    const float spread = c.lenRange("radius", 8.0f, 22.0f);
+    const int ext = static_cast<int>(spread) + 4;
+    ModelBuilder b({-ext, -1, -ext}, {ext + 1, 4, ext + 1}, c.scale);
+    const u64 seed = rng.next();
+    // Litter: denser towards the middle, in streaks along x (swept by the current; the stamp turns them in 90-degree steps).
+    for (int z = -ext; z <= ext; ++z)
+        for (int x = -ext; x <= ext; ++x) {
+            const float r = glm::length(vec2(static_cast<float>(x), static_cast<float>(z) * 1.6f)) / spread;
+            if (r > 1.0f) continue;
+            const float streak = 0.5f + 0.5f * valueNoise3(vec3(x * 0.12f, 0.0f, z * 0.7f), seed);
+            const float h = hashToFloat(hash3(x, 0, z, seed));
+            if (h < (1.0f - r) * (0.25f + 0.45f * streak)) b.setIfAir(ivec3(x, 0, z), h < 0.12f ? grey : white);
+        }
+    auto spot = [&](float s) {
+        for (int k = 0; k < 6; ++k) {
+            const vec2 q(rng.range(-s, s), rng.range(-s, s) * 0.65f);
+            if (glm::length(q) <= s) return ivec3(static_cast<int>(std::floor(q.x)), 0, static_cast<int>(std::floor(q.y)));
+        }
+        return ivec3(0);
+    };
+    const float n = spread * spread / 100.0f; // pieces scale with the area
+    for (int i = static_cast<int>(rng.range(5.0f, 9.0f) * n); i > 0; --i) { // cockle valves, some upturned in pairs
+        const ivec3 p = spot(spread);
+        const MaterialId m = cockles[rng.chance(0.5f) ? 0 : rng.chance(0.6f) ? 1 : 2];
+        b.set(p, m);
+        if (rng.chance(0.35f)) b.set(p + ivec3(rng.chance(0.5f) ? 1 : 0, 0, 1), m);
+    }
+    for (int i = static_cast<int>(rng.range(1.0f, 3.0f) * n); i > 0; --i) { // whelks: body along the flow, mouth at one end
+        const ivec3 p = spot(spread * 0.9f);
+        const int dir = rng.chance(0.5f) ? 1 : -1;
+        b.set(p, whelk), b.set(p + ivec3(dir, 0, 0), whelk), b.set(p + ivec3(-dir, 0, 0), mouth);
+        if (rng.chance(0.6f)) b.set(p + ivec3(dir, 1, 0), whelk); // the spire stands up
+    }
+    for (int i = static_cast<int>(rng.range(1.0f, 4.0f) * n); i > 0; --i) { // razor shells: thin lines along the current
+        const ivec3 p = spot(spread);
+        const int len = rng.rangeInt(3, 5), dz = rng.chance(0.25f) ? 1 : 0;
+        for (int k = 0; k < len; ++k) b.set(p + ivec3(k, 0, dz * (k / 2)), razor);
+    }
+    for (int i = static_cast<int>(rng.range(2.0f, 5.0f) * n); i > 0; --i) b.set(spot(spread), tellin);
+    for (int i = static_cast<int>(rng.range(1.0f, 4.0f) * n); i > 0; --i) b.set(spot(spread), mussel);
+    if (rng.chance(c.num("eggChance", 0.35f))) { // a clump of whelk eggs: pale yellow capsules heaped up
+        const ivec3 p = spot(spread * 0.6f);
+        const int r = rng.rangeInt(1, 2);
+        for (int y = 0; y <= r; ++y)
+            for (int z = -r; z <= r; ++z)
+                for (int x = -r; x <= r; ++x)
+                    if (x * x + z * z + y * y * 2 <= r * r + 1 && rng.chance(0.85f)) b.set(p + ivec3(x, y, z), eggs);
+    }
+    return b.build();
+}
+
 // Sea pens (Seefedern): pale feathery stalks standing in the mud of deeper water.
 VoxelModel seapens(Ctx& c) {
     Rng& rng = c.rng;
@@ -897,7 +958,7 @@ const std::unordered_map<std::string, GenFn>& registry() {
         {"uw_nixhair", nixhair},       {"uw_relic", relic},         {"uw_water_lily", waterLily},
         {"uw_seagrass", seagrass},     {"uw_kelp", kelp}, {"uw_kelp_forest", kelpForest},           {"uw_wrack", wrack},
         {"uw_red_algae", redAlgae},    {"uw_anemones", anemones},   {"uw_sponges", sponges},
-        {"uw_urchins_stars", urchinsStars}, {"uw_mussel_bed", musselBed}, {"uw_scallops", scallops},
+        {"uw_urchins_stars", urchinsStars}, {"uw_mussel_bed", musselBed}, {"uw_scallops", scallops}, {"uw_shell_drift", shellDrift},
         {"uw_seapens", seapens},       {"uw_pearl_oyster", pearlOyster}, {"uw_maerl", maerl}, {"uw_ball_sponge", ballSponge}, {"uw_seep_tubeworms", seepTubeworms}, {"uw_pillow_lava", pillowLava},
     };
     return r;
