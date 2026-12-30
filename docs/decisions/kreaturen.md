@@ -558,3 +558,12 @@ neuer Körper: Unterschiede liegen in Umriss, Kopf (Unterkiefer mit Zähnen, Bar
 2,5-cm-Modellvoxel (`modelVoxel` 0,025), der Buntbarsch 7 mm (Teilgrenze 64 Voxel). Buntbarsch, Piranha und Wels siedeln wie Rotauge an Süßwasser mit
 `habitat.tempMean` (D-C57), der Wels erst ab 1,2 m Tiefe und mit Nachtjagd; der Schützenfisch lebt wie die Mangroven-Jungfische (D-C56) im Wasser der
 Mangroven (`biomes`, `seaTemp`). Sein Wasserstrahl auf Insekten fehlt noch: Er bräuchte Tropfen als Voxel-Instanzen und ein Ziel an den Wurzeln.
+
+## D-C59 – Wasserschwein und Schmuckschildkröte
+Vom Nutzer gewählt (große und kleine Tiere an tropischen Gewässern, „weniger fischmäßig“). Beide sind Schwimmer wie der Biber (D-C17): An Land gehen und liegen sie,
+im Wasser schwimmen sie an der Oberfläche, bei Gefahr fliehen sie ins Wasser und tauchen ab. Neue Körper, weil Bau und Haltung zu keinem vorhandenen passen:
+`capybara` (Rumpf, Kopf, vier Beine, kein Schwanz; Vorderbeine kürzer, Rumpf hinten hoch; Männchen mit Duftdrüse) und `slider` (Panzer, Kopf am Hals, der bei Gefahr
+in den Panzer gleitet, vier Schwimmfüße mit Krallen, Schwanz; die Süßwasserschildkröte geht an Land, die Meeresschildkröte `turtle` nicht). Ohne Heim: Der Ruheplatz ist
+das Ufer am Ansiedlungsort. Das Wasserschwein liegt mittags im Wasser (`rest` mit `water`), weidet in der Dämmerung; die Schildkröte sonnt sich tags an Land (`rest`
+ohne `water`) und schläft nachts im Wasser. Klima über `habitat.tempMean` (D-C57): Wasserschwein 19–30 °C, Schmuckschildkröte 16–30 °C. Klänge (Bellen und
+Pfeifen des Wasserschweins, Plumpsen der Schildkröte) fehlen noch, ebenso Jäger (Krokodil folgt).
