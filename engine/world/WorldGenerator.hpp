@@ -1985,7 +1985,7 @@ private:
     mutable std::mutex stormMutex_, stormTileMutex_;
     std::shared_ptr<const StormDamage> storm_;
     mutable std::unordered_map<u64, std::shared_ptr<const std::vector<StormPlant>>> stormTrees_;
-    mutable std::unordered_map<u64, std::pair<u32, std::shared_ptr<const StormTile>>> stormTiles_;
+    mutable std::unordered_map<u64, std::pair<std::shared_ptr<const StormDamage>, std::shared_ptr<const StormTile>>> stormTiles_;
 
     const MaterialRegistry& mats_;
     const StructureLibrary& structures_;
