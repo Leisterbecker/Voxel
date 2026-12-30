@@ -56,6 +56,7 @@ public:
         float speed = 0.0f;  // m/s there, > 0: counterclockwise
     };
     bool whirl(float dt, const Funnel& f, const Now& now, float voxelSize, const Guards& guards);
+    size_t laneKnots() const { return knots_.size(); }
     // A finished lane by hand: through `through` (m), on towards `dir` (radians, x/z), `length` m.
     void drawLane(dvec2 through, float dir, float length, float radius, const Now& now, float voxelSize, const Guards& guards);
     // A tree the newest blow spared falls after all (D-W59). False: its storm is forgotten.

@@ -49,7 +49,7 @@ void Game::updateStormDamage(float dt) {
         const WindField::Vortex v = tornado_.vortex();
         StormWatch::Funnel funnel;
         if (tornado_.alive() && tornado_.look().water < 0.5f) funnel = {v.center, v.radius, v.speed};
-        stormWatch_.whirl(dt, funnel, stormNow(), voxelSize_, guards);
+        if (stormWatch_.whirl(dt, funnel, stormNow(), voxelSize_, guards) && stormWatch_.laneKnots() < 4) log::info("Wirbelsturm: reisst eine Schneise ab {:.0f} {:.0f}", v.center.x, v.center.y);
         const double vs = voxelSize_;
         if (std::abs(funnel.speed) > stormWatch_.params.laneWind.x && stormWatch_.params.lane > 0.0f && treeFalls_.rng.uniform() < 1.6f * dt && tornadoGround(v.center).open < 0.5f) {
             const float az = treeFalls_.rng.range(0.0f, 6.28f), kind = treeFalls_.rng.uniform();
