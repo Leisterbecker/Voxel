@@ -85,16 +85,16 @@ vec3 wetLens(vec3 color, ivec2 px, ivec2 size) {
                 color = mix(color, lensPicture(q - vec2(e * abs(e) * 0.03, 0.0), size) * (1.0 - 0.12 * abs(e)), min(2.0 * a, 1.0));
             }
         }
-        float step = 0.031;
-        int b = int(floor(q.y / step));
-        float by = (float(b) + 0.35 + 0.3 * lensHash(ivec2(col, b), 40)) * step, behind = head - by;
+        float gap = 0.031;
+        int b = int(floor(q.y / gap));
+        float by = (float(b) + 0.35 + 0.3 * lensHash(ivec2(col, b), 40)) * gap, behind = head - by;
         if (behind > r && behind < 0.75 && lensHash(ivec2(col, b), 41) < 0.6) {
             float br = r * (0.22 + 0.25 * lensHash(ivec2(col, b), 42)) * (1.0 - behind / 0.75);
             vec4 d = lensDrop(q, vec2(runnerX(col, by), by), vec2(br, br * 1.15), size);
             color = mix(color, d.rgb, d.a);
         }
-        vec2 long = vec2(1.0, q.y < head ? 1.7 : 1.1); // drawn out upwards
-        vec4 d = lensDrop(q, vec2(runnerX(col, head), head), r * long, size);
+        vec2 shape = vec2(1.0, q.y < head ? 1.7 : 1.1); // drawn out upwards
+        vec4 d = lensDrop(q, vec2(runnerX(col, head), head), r * shape, size);
         color = mix(color, d.rgb, d.a);
     }
     return color;
