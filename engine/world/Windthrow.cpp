@@ -119,7 +119,10 @@ void WorldGenerator::loadWindthrow(const nlohmann::json& j) {
     for (const SurfaceBiome& b : surface_) for (const auto& v : b.vegetation) note(v.layer, v.structure);
     for (const StandType& t : standTypes_) for (const auto& v : t.trees) note(v.layer, v.structure);
     for (const LandFx& f : landFx_) for (const auto& biome : f.add) for (const auto& v : biome) note(v.layer, v.structure);
-    for (const SpotKind& k : spotKinds_) for (const auto& v : k.plants) note(v.layer, v.structure);
+    for (const SpotKind& k : spotKinds_) {
+        for (const auto& v : k.plants) note(v.layer, v.structure);
+        for (const auto& piece : k.pieces) for (const int t : piece.structures) if (!grown[t]) grown[t] = 2;
+    }
     d.timber.resize(structures_.count());
     for (size_t i = 0; i < structures_.count(); ++i) {
         const Structure& s = structures_.get(static_cast<int>(i));

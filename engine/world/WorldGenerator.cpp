@@ -3088,15 +3088,29 @@ std::shared_ptr<const std::vector<WorldGenerator::StormPlant>> WorldGenerator::s
     const i64 x0 = tx * STORM_TILE, z0 = tz * STORM_TILE;
     std::vector<const CaveEntrance*> entrances;
     entrancesNear(static_cast<double>(x0), static_cast<double>(z0), static_cast<double>(x0 + STORM_TILE), static_cast<double>(z0 + STORM_TILE), entrances);
-    const auto add = [&](const Placement& p, const PlantCell& cell, const Structure&) {
-        const float weak = windthrow_.timber[p.structure].empty() ? 0.0f : windthrow_.timber[p.structure][p.variant].weak;
-        if (weak <= 0.0f || cell.sandy || p.anchor.x < x0 || p.anchor.z < z0 || p.anchor.x >= x0 + STORM_TILE || p.anchor.z >= z0 + STORM_TILE) return;
-        // Crests catch the wind, hollows lie in the lee; wet, sandy and shallow ground gives no hold; old trees are heavy.
-        const SiteInfo& s = cell.site;
-        const float hold = 1.0f + 0.7f * smoothstep(0.6f, 0.95f, s.moisture) + 0.3f * s.sand + 0.5f * s.rock + 0.5f * s.peat;
-        out->push_back({p, weak * hold * (1.0f + 0.8f * std::clamp(s.position, -0.8f, 1.0f)) * (0.7f + 0.6f * s.age)});
+    const auto weakness = [&](const Placement& p) { // 0 = no tree a storm throws, or rooted elsewhere
+        if (p.anchor.x < x0 || p.anchor.z < z0 || p.anchor.x >= x0 + STORM_TILE || p.anchor.z >= z0 + STORM_TILE) return 0.0f;
+        const auto& timber = windthrow_.timber[p.structure];
+        return timber.empty() ? 0.0f : timber[p.variant].weak;
     };
-    for (const int role : {1, 2}) collectPlants(entrances, 0, x0, z0, STORM_TILE, role, add); // 2: grown trees at the edges, no bushes
+    const auto add = [&](const Placement& p, const SiteInfo& s) {
+        // Crests catch the wind, hollows lie in the lee; wet, sandy and shallow ground gives no hold; old trees are heavy.
+        const float hold = 1.0f + 0.7f * smoothstep(0.6f, 0.95f, s.moisture) + 0.3f * s.sand + 0.5f * s.rock + 0.5f * s.peat;
+        out->push_back({p, weakness(p) * hold * (1.0f + 0.8f * std::clamp(s.position, -0.8f, 1.0f)) * (0.7f + 0.6f * s.age)});
+    };
+    for (const int role : {1, 2}) // 2: grown trees at the edges, no bushes
+        collectPlants(entrances, 0, x0, z0, STORM_TILE, role, [&](const Placement& p, const PlantCell& cell, const Structure&) {
+            if (weakness(p) > 0.0f && !cell.sandy) add(p, cell.site);
+        });
+    const auto spots = std::make_unique<Column>(); // trees that belong to a small spot (D-G44)
+    collectSpotPieces(*spots, 0, x0, z0, STORM_TILE);
+    for (const Placement& p : spots->placements) {
+        if (weakness(p) <= 0.0f) continue;
+        const double x = static_cast<double>(p.anchor.x) + 0.5, z = static_cast<double>(p.anchor.z) + 0.5;
+        const Raw raw = sampleRaw(x, z);
+        const Composed c = compose(raw, x, z, false);
+        if (!c.dunes) add(p, site(raw, c, x, z));
+    }
     std::lock_guard lock(stormTileMutex_);
     if (stormTrees_.size() > 1500) stormTrees_.clear();
     return stormTrees_.emplace(key, std::move(out)).first->second;
