@@ -689,5 +689,8 @@ Kristallen und Lava aufnimmt, macht Tiefe sichtbar, und jedes Untergrundbiom bek
 * **Werte:** `caves.json` → `air`: Vorgabe und je Biom `density`, `tint`, `glow`, `banks`, `size`, `drift`. Neue Untergrundbiome bekommen hier ihre Luft.
   Live: `renderer.caveAir.haze|glow|limit` (`haze 0` = aus, dann läuft auch das Gitter nicht), `settings.json` → `renderer.caveAir`.
 
-**Prüfung:** läuft noch (Bilder, Rechenzeit, Bewegung, lichtlose Kammer).
+**Prüfung:** 16 Orte aller Tiefen mit und ohne Dunst im echten Renderer (`scenes/cave_air.json`). Bachschwinde bei Tag ohne sichtbaren Unterschied. Eine 8-m-Kammer im Fels neben der
+Leuchtgrotte bleibt schwarz (mittlere Helligkeit 0,42 mit, 0,43 ohne von 255), das Licht dringt nicht durch den Fels. Kamerafahrt durch die Kristallhalle: Helligkeit nach dem Einschwingen
+75,7–77,2, kein Flackern. Kosten auf lavapipe (640 × 360): `volumetric` 53 statt 8 ms von rund 500 ms je Bild; auf echter GPU noch zu messen.
+Magma, Insektenbau und Leuchtgrotte bekamen nach den ersten Bildern halb so dichte Luft, weil der Schleier den Kontrast nahm.
 **Offen:** Dünne Wände unter etwa einer Zelle (1,6 m) können Licht durchlassen. Der Dunst ist über das ganze Bild der des Bioms am Auge.
