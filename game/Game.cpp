@@ -241,6 +241,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.caustics = wf->value("caustics", renderer_.caustics);
         renderer_.waterMirror = wf->value("mirror", renderer_.waterMirror);
         waterSpecks_ = wf->value("specks", waterSpecks_);
+        lens_.strength = std::clamp(wf->value("lens", lens_.strength), 0.0f, 1.0f);
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
         caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
@@ -576,6 +577,16 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     const double above = (eye.y - w.top) * voxelSize_;
     if (w.mode > 0.0f && std::abs(above) < WATERLINE_REACH) w.mode = 0.5f;
     else if (above > 0.0) w.mode = 0.0f;
+    // Coming out of the water leaves some of it on the lens (D-R38). A short dip only wets the drops still there again.
+    if (moved > 100.0) lens_.age = -1.0f, lens_.dived = 0.0f;
+    else if (w.mode > 0.0f && above < 0.0) lens_.dived += dt;
+    else if (lens_.dived > 0.0f) {
+        const bool again = lens_.age >= 0.0f && lens_.dived < 0.7f;
+        const float much = glm::clamp(lens_.dived / 0.7f, 0.3f, 1.0f);
+        lens_.much = again ? std::max(lens_.much, much) : much;
+        if (!again) lens_.seed = (lens_.seed + 1) % 64;
+        lens_.age = lens_.dived = 0.0f;
+    } else if (lens_.age >= 0.0f && !lens_.hold && (lens_.age += dt) > LENS_DRY) lens_.age = -1.0f;
     // Ice and snow on the water over the camera let less light in (D-R23).
     float through = 1.0f;
     if (w.mode > 0.0f) {
@@ -691,7 +702,6 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     const float intensity = std::max({light.lightColor.r, light.lightColor.g, light.lightColor.b, 1e-4f});
     u.sunDir = vec4(light.lightDir, intensity);
     u.sunColor = vec4(light.lightColor / intensity, 0.55f + 0.25f * (1.0f - day));
-    u.skyZenith = vec4(0.0f);
     u.skyHorizon = vec4(0.0f, 0.0f, 0.0f, 1.0f); // w: exposure
     // Fireflies around the eye (D-W32).
     const dvec3 eyeM = eye * static_cast<double>(voxelSize_);
@@ -743,6 +753,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
                    (features & FEATURE_WATER) ? waterView_.mode : 0.0f, waterView_.light, waterShafts_);
+    u.lensWater = vec4((features & FEATURE_WATER) ? lens_.age : -1.0f, lens_.much * lens_.strength, static_cast<float>(lens_.seed), 0.0f);
     u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);
     u.waterScatter = vec4(waterView_.medium.scatter, waterSpecks_ * std::clamp(waterView_.medium.scatter.g / 0.18f, 0.5f, 1.6f));
     if (generator_) {

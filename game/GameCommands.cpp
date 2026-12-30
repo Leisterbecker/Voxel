@@ -196,6 +196,12 @@ void Game::registerCommands() {
                      const float age = a.size() > 2 ? std::stof(a[2]) : 1.0f;
                      bubbles_.test(bubbleFrame(view_.eye, static_cast<float>(ImGui::GetTime())), age, a.size() > 1 && a[1] == "plunge");
                  });
+    c.addCommand("wetlens", "wetlens [alter_s] [hold] | off", "Wasser auf der Linse wie nach dem Auftauchen (D-R38); hold: Zeit anhalten",
+                 [this](const Args& a) {
+                     lens_.hold = a.size() > 2 && a[2] == "hold";
+                     lens_.much = 1.0f;
+                     lens_.age = a.size() > 1 && a[1] == "off" ? -1.0f : a.size() > 1 ? std::stof(a[1]) : 0.0f;
+                 });
     c.addCommand("lift", "lift [x z]", "Auftrieb der Luft ueber dem Gelaende (D-W23): > 0 Stau, < 0 Foehn, und seine Wirkung am Ort",
                  [this](const Args& a) {
                      dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
@@ -755,6 +761,7 @@ void Game::registerCommands() {
     c.bindBool("renderer.waterFx.trueDepth", "Tiefsee (ab 150 m allmaehlich): Tageslicht nach der wahren Tiefe, Laterne im Dunkeln", trueDepth_);
     c.bindFloat("renderer.waterFx.shaftShade", "Blaue Loecher: Verdunkelung des Wassers im Schacht (0 = aus)", shaftShade_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.specks", "Schwebeteilchen unter Wasser: Anteil der 0,5-m-Zellen (0 = aus)", waterSpecks_, 0.0f, 1.0f);
+    c.bindFloat("renderer.waterFx.lens", "Wassertropfen auf der Linse nach dem Auftauchen (0 = aus, D-R38)", lens_.strength, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,
                 0.0f, 5.0f);
     c.bindFloat("renderer.snowRelief.shadowRange", "Schnee-Hoehenfeld: Reichweite seiner Schatten in m (0 = aus)",

@@ -383,6 +383,12 @@ private:
     Bubbles::Frame bubbleFrame(const dvec3& eye, float time) const;
     float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off
     float caveGlimmer_ = 1.0f; // faint light of the water in caves (D-H14), 0 = off
+    static constexpr float LENS_DRY = 9.0f; // s after surfacing until the last drop is gone
+    struct LensWater { // drops on the lens after surfacing (D-R38)
+        float age = -1.0f, much = 1.0f, dived = 0.0f, strength = 1.0f;
+        int seed = 0;
+        bool hold = false;
+    } lens_;
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
     std::unique_ptr<JobSystem> jobs_;

@@ -50,7 +50,7 @@ struct FrameUniforms {
     vec4 camUp;      // w: time (s)
     vec4 sunDir;     // xyz: direction towards the main light (sun, or the moon at night), w: its intensity
     vec4 sunColor;   // rgb: its color after the atmosphere, w: ambient strength
-    vec4 skyZenith;  // unused (sky and fog come from AtmosphereUniforms)
+    vec4 lensWater;  // water on the lens after surfacing (D-R38)
     vec4 skyHorizon; // rgb: unused, w: exposure
     ivec4 grid;      // xyz: chunks per level, w: level count
     ivec4 origin;    // xyz: render origin (low 32 bits, level-0 voxels), w: frame index
