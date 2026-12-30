@@ -133,6 +133,7 @@ assets/          JSON-Daten (siehe README)
   jede Spalte hat einen eigenen Wasserspiegel (`Column::water`). Sonderbiome `shore`/`wetland` kommen aus der Hydrologie.
   `--map … --pos x,0,z` loggt Boden- und Wasserhöhe an der Position.
   Eine Kachel kostet rund 1 s; `World::prepareGround(ort)` baut sie parallel und voraus (D-G60). Vor Fragen des Haupt-Threads nach einem fernen Ort aufrufen.
+  Teleport (D-G61, `game/Journey.*`): `Game::jump(ziel)`/`teleport` rechnen das Ziel im Hintergrund aus und versetzen erst dann; was danach zu tun ist, gehört in `then`, nicht hinter den Aufruf. In Skripten sofort (`teleport.background 1` erzwingt den Weg des Spiels).
   Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
   einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
   diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.

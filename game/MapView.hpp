@@ -4,6 +4,7 @@
 // Map tiles (128 px, see world/WorldMap) are rendered by worker jobs and cached in one GPU atlas texture
 // that ImGui draws from. Tiles are addressed by (layer params, zoom, tile x, tile z); zoom z means 2^z
 // level-0 voxels per tile pixel. Missing tiles are drawn from a cached coarser tile until they arrive.
+#include "Journey.hpp"
 #include "DevData.hpp"
 #include "WorldSearch.hpp"
 #include "core/JobSystem.hpp"
@@ -41,8 +42,7 @@ public:
         const std::vector<Bookmark>* bookmarks = nullptr;
     };
     struct Action {
-        dvec3 target; // level-0 voxels
-        double lift;  // meters above target (2 m on the surface, 0 for cave spots)
+        Destination to; // worked out in a job (D-G61)
         std::optional<Bookmark> bookmark; // set: go to this bookmark (camera and hour)
     };
 
@@ -54,7 +54,7 @@ public:
     void setFullscreen(bool open, const dvec3& player);
     bool minimapVisible() const { return minimap_; }
     // Visible tiles that are not ready yet, plus a running search (automated screenshots wait for 0).
-    int missingTiles() const { return missingVisible_ + (search_.running() ? 1 : 0); }
+    int missingTiles() const { return missingVisible_ + (search_.running() ? 1 : 0) + (poiQuery_ ? 1 : 0); }
     // Advances the search panel's search (D-T7); call once per frame, also without UI. Returns the teleport of
     // "Hinbringen" once the search found its target.
     std::optional<Action> updateSearch();
@@ -159,6 +159,8 @@ private:
     bool dragging_ = false;
     ImVec2 dragStart_{};
 
+    GroundJobs ground_; // questions about land that may have to be worked out first run in jobs (D-G61)
+
     // Search for the nearest biome, micro-biome or place (D-T7).
     WorldSearch search_;
     std::vector<SearchTarget> targets_;
@@ -171,6 +173,14 @@ private:
     std::vector<PointOfInterest> viewPois_;
     dvec2 poiCenter_{1e30};
     double poiRadius_ = 0;
+    GroundJobs::Ref<std::vector<PointOfInterest>> poiQuery_;
+    struct Hover {
+        dvec2 at{1e30};
+        MapLayerParams params;
+        MapProbe probe;
+    };
+    Hover hover_; // the last answer
+    GroundJobs::Ref<Hover> hoverQuery_;
 };
 
 } // namespace game

@@ -208,9 +208,10 @@ void Game::initShrines() {
                     log::error("Unbekannter Schrein {}", arg);
                     return;
                 }
-                teleport(s->site.exit, 0.0);
-                tr.yaw = s->site.yaw;
-                registry_.get<PlayerControl>(player_).flying = false;
+                teleport(s->site.exit, 0.0, [this, yaw = s->site.yaw] {
+                    registry_.get<Transform>(player_).yaw = yaw;
+                    registry_.get<PlayerControl>(player_).flying = false;
+                });
             } else if (cmd == "compass") {
                 for (const auto& st : registry_.get<player::Inventory>(player_).slots)
                     if (st.id == player::ShrineNetwork::STONE_ITEM)
@@ -404,6 +405,7 @@ void Game::openShrineMenu(const std::string& name) {
 
 bool Game::travelTo(const std::string& from, const std::string& to) {
     if (transit_.phase != 0 || !shrines_.canTravel(from, to) || (!shrines_.find(to) && !generator_->isPortalShrine(to))) return false;
+    cancelJump();
     transit_ = {};
     transit_.phase = 1;
     transit_.from = from;
@@ -432,6 +434,10 @@ void Game::updateShrines(float dt) {
         if (!dst) {
             transit_.phase = 3, transit_.t = 0.0f;
             return;
+        }
+        if (!jumpsWait()) { // the picture goes on behind the veil until the land there is known (D-G61)
+            if (!transit_.landing) transit_.landing = ground_->land(*generator_, toPoint(dst->site.exit, 0.0));
+            if (!transit_.landing->done && transit_.t < maxHold) return;
         }
         player::PortalTravel ev{transit_.from, transit_.to, src ? src->site.pos : tr.position, dst->site.exit};
         auto& body = registry_.get<CharacterBody>(player_);
