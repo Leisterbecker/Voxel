@@ -36,6 +36,30 @@
       { "name": "under", "label": "Unterreich", "top": 460, "threshold": -0.12, "tunnel": 1.3, "large": 0.75 }
     ]
   },
+  "air": {
+    "//": "Luft der Hoehlen (D-H39): Dunst, sichtbar nur im Licht dessen, was unten leuchtet. density 1/m, tint Farbe, glow Helligkeit, banks Anteil in ziehenden Schwaden, size deren Groesse (m), drift m/s. Oben die Vorgabe, je Untergrundbiom in biomes.",
+    "density": 0.012, "glow": 1.0, "banks": 0.4, "size": 14, "drift": 0.15,
+    "biomes": {
+      "stone_caves": { "density": 0.010 },
+      "root_caves": { "density": 0.014, "tint": "#f2e6cc" },
+      "mossy_caves": { "density": 0.018, "tint": "#d8f0d0", "banks": 0.55 },
+      "frozen_caves": { "density": 0.005, "tint": "#cfe6ff", "banks": 0.2 },
+      "dripstone_caves": { "density": 0.014, "banks": 0.5 },
+      "crystal_caves": { "density": 0.007, "banks": 0.2 },
+      "mushroom_forest": { "density": 0.020, "tint": "#ece0f4", "banks": 0.6, "size": 9 },
+      "glow_grotto": { "density": 0.009, "glow": 0.6, "banks": 0.55 },
+      "basalt_halls": { "density": 0.012, "glow": 1.8, "tint": "#ffe2cc" },
+      "magma_depths": { "density": 0.009, "glow": 0.5, "tint": "#ffd2b0", "banks": 0.6, "size": 20, "drift": 0.4 },
+      "sand_caves": { "density": 0.014, "tint": "#ffe6bc", "banks": 0.3 },
+      "gypsum_caves": { "density": 0.006, "banks": 0.2 },
+      "insect_hive": { "density": 0.007, "glow": 0.6, "tint": "#ffdc9c" },
+      "jungle_caves": { "density": 0.022, "tint": "#dcf4d2", "banks": 0.6 },
+      "sulfur_caves": { "density": 0.028, "tint": "#f4f0a0", "banks": 0.7, "size": 10, "drift": 0.3 },
+      "ash_caves": { "density": 0.026, "tint": "#d8d2cc", "banks": 0.5, "drift": 0.25 },
+      "obsidian_fields": { "density": 0.014, "glow": 1.8, "tint": "#ffc8ac" },
+      "frost_basalt": { "density": 0.006, "tint": "#d2e4ff", "banks": 0.2 }
+    }
+  },
   "chasm": {
     "//": "Der Schlund (D-H11): gigantische Loecher in der Oberflaeche, count auf dem ganzen Planeten, zufaellig verteilt. Laengen in m: radius am Rand, sea = Tiefe des Meeresspiegels, path = Breite des Wendelpfads, pathPitch = Tiefe je Umlauf, lift/liftWidth = sanfter Wall, der Fluesse abweist, belt = Tiefe und Dicke des Lavaguertels ringsum. zones: Tiefenzonen von oben nach unten (to = Unterkante; radius = Faktor; ledge = groesste Simsbreite, every = Abstand der Simse; layers = Gesteinsbaender je thickness; hanging = Lianen, Moos, Leuchtfaeden unter Wurzeln, Bruecken, Terrassen, Pilzhueten; pieces = Inhalt je Zone).",
     "count": 2, "names": ["Der Schlund", "Der Ohnegrund"], "radius": [430, 560], "mist": 0.0045, "sea": 3930, "path": 4.5, "pathPitch": 320, "pathMaterial": "gravel", "water": "water", "lift": 14, "liftWidth": 300, "belt": [520, 300],
