@@ -1,5 +1,6 @@
 #include "world/StormWatch.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <nlohmann/json.hpp>
 
@@ -13,6 +14,8 @@ void StormWatchParams::load(const nlohmann::json& j) {
     everySeconds = j.value("everySeconds", everySeconds), again = j.value("again", again);
     spare = j.value("spare", spare), viewReach = j.value("viewReach", viewReach), viewAngle = j.value("viewAngle", viewAngle);
     reach = j.value("reach", reach), clearDays = j.value("clearDays", clearDays), most = std::max(j.value("most", most), 1);
+    lane = j.value("lane", lane), laneSeconds = j.value("laneSeconds", laneSeconds), laneSpare = j.value("laneSpare", laneSpare);
+    pair("laneWind", laneWind);
 }
 
 float StormWatchParams::force(float g) const {
@@ -26,6 +29,65 @@ void StormWatch::publish() {
     state_ = std::move(s);
 }
 
+void StormWatch::room() {
+    while (static_cast<int>(blows_.size()) >= params.most) blows_.erase(blows_.begin()), struck_.erase(struck_.begin());
+}
+
+void StormWatch::beginLane(const Now& now, float turns, float vs, const Guards& guards) {
+    room();
+    StormBlow b;
+    b.storm = lane_ = LANES + ++lanes_, b.turns = turns < 0.0f ? -1.0f : 1.0f, b.spare = params.laneSpare / vs;
+    b.guards = guards ? guards() : nullptr;
+    b.track = std::make_shared<std::vector<StormBlow::Knot>>();
+    blows_.push_back(std::move(b)), struck_.push_back(now.hours);
+    knots_.clear(), laneSteps_ = 0;
+}
+
+void StormWatch::enclose(StormBlow& b) {
+    dvec2 lo(1e18), hi(-1e18);
+    for (const StormBlow::Knot& k : *b.track) lo = glm::min(lo, k.at - static_cast<double>(StormBlow::LANE * k.radius)), hi = glm::max(hi, k.at + static_cast<double>(StormBlow::LANE * k.radius));
+    if (b.track->empty()) lo = hi = dvec2(0.0);
+    b.center = 0.5 * (lo + hi), b.reach = static_cast<float>(0.5 * glm::length(hi - lo));
+}
+
+bool StormWatch::whirl(float dt, const Funnel& f, const Now& now, float vs, const Guards& guards) {
+    shown_ += dt;
+    const float force = std::clamp(params.lane * (std::abs(f.speed) - params.laneWind.x) / std::max(params.laneWind.y - params.laneWind.x, 0.1f), 0.0f, 1.0f);
+    if (force > 0.02f) {
+        const dvec2 at = f.at / static_cast<double>(vs);
+        // Another one, or this one was moved by hand.
+        if (lane_ && !knots_.empty() && glm::length(at - knots_.back().at) * vs > 60.0 + 4.0 * f.radius) lane_ = 0;
+        if (!lane_) beginLane(now, f.speed, vs, guards);
+        if (knots_.empty() || glm::length(at - knots_.back().at) * vs > 0.4 * f.radius)
+            knots_.push_back({at, f.radius / vs, force, now.at / static_cast<double>(vs)}), grown_ = true;
+    }
+    const bool over = force <= 0.02f;
+    bool changed = false;
+    if (grown_ && lane_ && (shown_ >= params.laneSeconds || over)) {
+        for (StormBlow& b : blows_)
+            if (b.storm == lane_) b.track = std::make_shared<std::vector<StormBlow::Knot>>(knots_), enclose(b), changed = true;
+        shown_ = 0.0f, grown_ = false, ++laneSteps_;
+        if (changed) publish();
+    }
+    if (over) lane_ = 0;
+    return changed;
+}
+
+void StormWatch::drawLane(dvec2 through, float dir, float length, float radius, const Now& now, float vs, const Guards& guards) {
+    beginLane(now, 1.0f, vs, guards);
+    const dvec2 on(std::cos(dir), std::sin(dir)), side(-on.y, on.x);
+    const int n = std::max(static_cast<int>(length / (0.5f * radius)), 2);
+    for (int i = 0; i <= n; ++i) {
+        const double u = static_cast<double>(i) / n, s = (u - 0.5) * length; // it wavers, but passes through the point
+        const float ends = static_cast<float>(std::clamp(8.0 * std::min(u, 1.0 - u), 0.0, 1.0));
+        const dvec2 at = through + on * s + side * (1.6 * radius * std::sin(s / (6.0 * radius)));
+        knots_.push_back({at / static_cast<double>(vs), radius * (0.9f + 0.1f * std::sin(static_cast<float>(s) / 70.0f)) / vs, ends, now.at / static_cast<double>(vs)});
+    }
+    blows_.back().track = std::make_shared<std::vector<StormBlow::Knot>>(knots_), enclose(blows_.back());
+    lane_ = 0, grown_ = false;
+    publish();
+}
+
 void StormWatch::blow(float force, const Now& now, float vs, const Guards& guards, bool sparing) {
     StormBlow b;
     b.storm = storm_, b.center = now.at / static_cast<double>(vs), b.reach = params.reach / vs, b.force = force;
@@ -35,8 +97,7 @@ void StormWatch::blow(float force, const Now& now, float vs, const Guards& guard
     if (sparing) b.spare = params.spare / vs, b.viewReach = params.viewReach / vs, b.viewCos = std::cos(glm::radians(params.viewAngle));
     b.wrack = std::max(glm::mix(params.wrack.x, params.wrack.y, force), now.seaRise > 0.3f ? now.seaRise + 0.4f : 0.0f);
     b.guards = guards ? guards() : nullptr;
-    // The oldest storm makes room, all of it.
-    while (static_cast<int>(blows_.size()) >= params.most) blows_.erase(blows_.begin()), struck_.erase(struck_.begin());
+    room();
     blows_.push_back(std::move(b)), struck_.push_back(now.hours);
     peak_ = std::max(peak_, force), since_ = 0.0f;
 }
@@ -55,9 +116,9 @@ bool StormWatch::update(float dt, const Now& now, float vs, const Guards& guards
         gale_ = now.hours;
         if (missed > peak_ + 0.5f * params.step) blow(missed, now, vs, guards, false), changed = true; // nobody was looking
         else if ((force > peak_ + params.step || peak_ == 0.0f) && since_ > params.everySeconds) blow(force, now, vs, guards, true), changed = true;
-        else if (since_ > params.again && force > 0.8f * peak_ && peak_ > 0.0f && !blows_.empty()) {
+        else if (const auto gale = std::find_if(blows_.rbegin(), blows_.rend(), [](const StormBlow& b) { return !b.track; }); since_ > params.again && force > 0.8f * peak_ && peak_ > 0.0f && gale != blows_.rend()) {
             // Trees that stood in view or too near get their turn once the player has moved on.
-            const StormBlow& b = blows_.back();
+            const StormBlow& b = *gale;
             const dvec2 here = now.at / static_cast<double>(vs);
             if (glm::length(here - b.eye) * vs > 0.8 * params.spare || glm::dot(b.view, now.view) < 0.3f) blow(peak_, now, vs, guards, true), changed = true;
             else since_ = params.again - 5.0f;
@@ -74,7 +135,8 @@ bool StormWatch::update(float dt, const Now& now, float vs, const Guards& guards
     // The forest recovers where nobody sees it: after a jump in time, or while the player is far away.
     for (size_t i = 0; i < blows_.size();) {
         const bool old = (now.hours - struck_[i]) / 24.0 > params.clearDays;
-        if (old && (jump || glm::length(now.at / static_cast<double>(vs) - blows_[i].center) * vs > params.reach)) {
+        const double gone = blows_[i].track ? blows_[i].reach * vs + 1500.0 : params.reach; // a lane is out of sight much sooner
+        if (old && (jump || glm::length(now.at / static_cast<double>(vs) - blows_[i].center) * vs > gone)) {
             blows_.erase(blows_.begin() + static_cast<std::ptrdiff_t>(i)), struck_.erase(struck_.begin() + static_cast<std::ptrdiff_t>(i)), changed = true;
         } else ++i;
     }
@@ -102,7 +164,7 @@ bool StormWatch::loosen(u32 storm, const i64vec3& tree, StormBlow::Phase phase) 
 }
 
 void StormWatch::clear() {
-    blows_.clear(), struck_.clear(), peak_ = 0.0f, fixed_ = false, storm_ = 0; // the same command throws the same trees again
+    blows_.clear(), struck_.clear(), peak_ = 0.0f, fixed_ = false, storm_ = 0, lanes_ = lane_ = 0, grown_ = false; // the same command throws the same trees again
     publish();
 }
 

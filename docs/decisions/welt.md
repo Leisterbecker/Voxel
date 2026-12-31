@@ -1310,3 +1310,18 @@ Wunsch des Nutzers: Die Wüste soll leben. Bisher lagen die Dünen fest.
   Haupt-Thread 3,6 → 1,3 s und 7,0 → 3,4 s an, bis er die Bodenhöhe kennt. Flug mit 30 m/s über neues Land (`scenes/headless.json`): langsamster Chunk 2,5 → 0,5 s, Laden 18,5 → 11,7 s. Auf echter Hardware nicht gemessen.
 - **Geprüft**: Prüfsummen von Chunks an 7 Orten auf 6 Ebenen gleich, auch wenn alle Kacheln vorher parallel und in umgekehrter Reihenfolge entstehen, mit gewanderten Dünen und ohne Planetenkarte; 6112 Orte an 28 Stellen gleich.
   Werkzeuge: `docs/history/worldgen/tools/chunkhash.cpp` (mit `PREP=1`), `poilist.cpp`.
+
+## D-G61 – Teleport ohne Standbild
+- **Anlass**: Auch nach D-G60 stand das Bild beim Sprung in eine unbekannte Gegend. Der Haupt-Thread fragt dort nicht nur nach der Bodenhöhe, sondern im ersten Bild auch nach Wasser in Sicht, Nebelbasis, Wasserfällen und Orten; das sind
+  rund 12 Hydrologie-Kacheln (2,5 km im Umkreis), jede etwa eine Sekunde.
+- **Entscheidung**: `Game::jump(ziel, danach)` rechnet das Ziel im Hintergrund aus, das Spiel läuft am alten Ort weiter (Hinweis „Reiseziel wird vorbereitet ...“). Versetzt wird erst, wenn bekannt ist, was die ersten Bilder dort fragen.
+  Ein neuer Sprung, ein Bookmark, eine Portalreise oder das Aufwachen verwirft den alten.
+- **Eigener Thread fürs Ziel**, dazu Jobs für die Kacheln: Die Arbeiter können in langen Jobs des alten Ortes stecken; so kommt der Sprung trotzdem voran.
+- **Wer springt**, gibt an, was danach zu tun ist (`then`), statt es hinter den Aufruf zu schreiben. Die Portalreise wartet ebenso hinter ihrem Schleier.
+- **Skripte, Szenen, Bildserien** springen weiter sofort. `teleport.background 1|0|-1` erzwingt den einen oder anderen Weg.
+- **Mit in den Hintergrund**: Orte um den Spieler (alle 2 s), Orte und Zeigerinfo der Vollbildkarte, `goto` (Suche der Karte), das Grobgelände für das Wetter (`Orography::offer`). `tp <ort>` sucht in Kreisen von innen nach außen und
+  lässt sich abbrechen. `find` in der Konsole hält das Spiel weiterhin an.
+- **Prüfung**: `teleport.background 1`, `tp …`, `profile trace 10 t.json`: kein Abschnitt des Haupt-Threads darf deutlich länger sein als ein gewöhnliches Bild.
+- **Kachelspeicher** 48 → 80 (rund 320 MB): Alter Ort und Ziel zusammen brauchen mehr als 48 Kacheln und verdrängten sich sonst gegenseitig; ein Sprung zurück ins bekannte Dorf dauerte dadurch über 5 s, jetzt 0,3 s.
+- **Gemessen** (lavapipe, 4 Kerne, `scenes/headless.json`, 160 × 90; Grafik und Weltaufbau teilen sich die Kerne): Wer sofort springt, hält das Bild bis zu 10,7 s an (Moor); im Hintergrund dauert das längste Bild 0,3–0,5 s wie sonst auch, die
+  Ankunft in der Wüste 7–9 s, an der fernen Küste 16 s, auf bekanntem Land 0,2–0,4 s. Auf echter Hardware nicht gemessen.

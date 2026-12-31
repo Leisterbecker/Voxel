@@ -21,7 +21,7 @@ void OrographyParams::load(const nlohmann::json& j) {
     foehnWarming = j.value("foehnWarming", foehnWarming);
 }
 
-Orography::Heights Orography::readHeights(dvec2 observer, const HeightFn& heights) {
+Orography::Heights Orography::read(dvec2 observer, const HeightFn& heights) {
     Heights r;
     // Cells on whole kilometers: the same ground gives the same weather from everywhere.
     r.corner = (glm::floor(observer / static_cast<double>(CELL)) - dvec2(SIZE / 2 - 1)) * static_cast<double>(CELL);
@@ -47,6 +47,14 @@ void Orography::reset() {
     valid_ = false;
 }
 
+void Orography::offer(Heights h) {
+    corner_ = h.corner;
+    heights_ = std::move(h.h);
+    windDir_ = 1e4f; // the lift is computed anew
+    stale_ = pending_.valid();
+    valid_ = true;
+}
+
 void Orography::update(dvec2 observer, float windDir, const HeightFn& heights, const SubmitFn& submit) {
     if (!params.enabled) return;
     const dvec2 off = glm::abs(observer - (corner_ + dvec2(0.5 * (SIZE - 1) * CELL)));
@@ -58,20 +66,24 @@ void Orography::update(dvec2 observer, float windDir, const HeightFn& heights, c
         dirty = true;
     };
     if (!valid_ || away > 0.4 * SIZE * CELL) {
-        if (pending_.valid()) pending_.wait(), pending_ = {};
-        take(readHeights(observer, heights));
+        if (pending_.valid()) pending_.wait(), pending_ = {}, stale_ = false;
+        take(read(observer, heights));
     } else if (pending_.valid()) {
-        if (pending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) take(pending_.get());
+        if (pending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            Heights r = pending_.get();
+            if (!stale_) take(std::move(r));
+            stale_ = false;
+        }
     } else if (away > 6.0 * CELL) {
         if (submit) {
-            auto task = std::make_shared<std::packaged_task<Heights()>>([observer, heights] { return readHeights(observer, heights); });
+            auto task = std::make_shared<std::packaged_task<Heights()>>([observer, heights] { return read(observer, heights); });
             pending_ = task->get_future();
             submit([task] { (*task)(); });
         } else {
-            take(readHeights(observer, heights));
+            take(read(observer, heights));
         }
     }
-    if (dirty || std::abs(std::remainder(windDir - windDir_, 360.0f)) > 3.0f) {
+    if (dirty || windDir_ > 999.0f || std::abs(std::remainder(windDir - windDir_, 360.0f)) > 3.0f) {
         windDir_ = windDir;
         computeLift();
     }

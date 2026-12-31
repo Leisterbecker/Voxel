@@ -838,6 +838,13 @@
     {"name": "reed_litter", "color": "#8f8154", "variation": 0.18, "tint": 0.15, "acoustic": "foliage"},
     {"name": "myrtle_leaves", "color": "#6c8a55", "variation": 0.12, "tint": 0.2, "season": "shrub", "acoustic": "foliage"},
     {"name": "myrtle_leaves_dark", "color": "#4f6a40", "variation": 0.12, "tint": 0.2, "season": "shrub", "acoustic": "foliage"},
-    {"name": "leaves_withered", "color": "#7d5c38", "variation": 0.16, "tint": 0.14, "acoustic": "foliage"}
+    {"name": "leaves_withered", "color": "#7d5c38", "variation": 0.16, "tint": 0.14, "acoustic": "foliage"},
+    { "name": "cockle", "color": "#dcc9a0", "variation": 0.08, "type": "plant", "acoustic": "gravel" },
+    { "name": "cockle_ochre", "color": "#c79c5a", "variation": 0.08, "type": "plant", "acoustic": "gravel" },
+    { "name": "cockle_brown", "color": "#8c6a48", "variation": 0.08, "type": "plant", "acoustic": "gravel" },
+    { "name": "whelk", "color": "#a9845a", "variation": 0.1, "type": "plant", "acoustic": "gravel" },
+    { "name": "whelk_mouth", "color": "#ecc4a4", "variation": 0.06, "type": "plant", "acoustic": "gravel" },
+    { "name": "razor_shell", "color": "#7e7350", "variation": 0.08, "type": "plant", "acoustic": "gravel" },
+    { "name": "whelk_eggs", "color": "#e6d894", "variation": 0.07, "type": "plant", "acoustic": "foliage" }
   ]
 }

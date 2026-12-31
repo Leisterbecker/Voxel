@@ -1,4 +1,5 @@
 #pragma once
+#include "Journey.hpp"
 #include "Barometer.hpp"
 #include "Bubbles.hpp"
 #include "AssetWatcher.hpp"
@@ -152,7 +153,14 @@ private:
     // `time`: real seconds (the renderer derives the frame time from it, e.g. for eye adaptation);
     // `skyTime`: animation time of sky and clouds (fixed in automated runs for reproducible images).
     FrameUniforms buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime);
-    void teleport(dvec3 voxelPos, double liftMeters = 2.0);
+    void teleport(dvec3 voxelPos, double liftMeters = 2.0, std::function<void()> then = {});
+    void jump(Destination to, std::function<void()> then = {}); // `then` runs after arriving
+    void cancelJump(); // the player is somewhere else by other means now
+    void arrive(const Landing& l);
+    bool jumpsWait() const;
+    void updateJump(float dt);
+    void drawJump() const;
+    void updatePois(dvec3 at, float dt);
     void setMapOpen(bool open);
     void drawWeatherUi();
     void updateFogBase(const dvec3& eye, float dt);
@@ -205,6 +213,7 @@ private:
     void registerToolCommands();
     CameraKey camera() const;
     void setCamera(const CameraKey& k);
+    void goToBookmark(const Bookmark& b);
     void updateSettled();   // after rendering: counts frames in which nothing is left to load
     void updatePlayback(float dt);
     void prepareScene();    // before loading assets: scene settings, patches, window size
@@ -437,6 +446,7 @@ private:
         int phase = 0; // 0 none, 1 fade out, 2 moved: wait for the target, 3 fade in
         float t = 0.0f;
         std::string from, to;
+        GroundJobs::Ref<Landing> landing; // the land at the target being worked out (D-G61)
     } transit_;
     // Places of far shrines on land (D-G39) are worked out in jobs: the first look at a place takes seconds.
     std::unordered_map<std::string, std::shared_future<std::optional<player::ShrineSite>>> shrineLookups_;
@@ -605,6 +615,20 @@ private:
 
     std::vector<PointOfInterest> pois_;
     double poiRefresh_ = 0.0;
+    dvec3 poiAt_{1e30};
+    bool poisWide_ = false; // the full circle around the present place is known
+    bool poiFresh_ = false; // the query under way is the small first one
+    GroundJobs::Ref<std::vector<PointOfInterest>> poiQuery_;
+
+    // Jumps (Journey.cpp, D-G61).
+    std::unique_ptr<GroundJobs> ground_;
+    struct Jump {
+        GroundJobs::Ref<Landing> landing; // null = none under way
+        std::function<void()> then;       // after arriving
+        float waited = 0.0f;
+    } jump_;
+    int jumpMode_ = -1;        // teleport.background: 1 = go on until the place is known, 0 = wait, -1 = by the kind of session
+    bool interactive_ = false; // a person plays: no script, no automated pictures
 };
 
 } // namespace game

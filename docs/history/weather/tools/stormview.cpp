@@ -1,5 +1,6 @@
 // stormview outdir : storm damage (D-W58) without a GPU: pictures from the CPU, lists and a check. Reads commands from stdin:
 //   storm x z force direction age wrack   a storm over x/z (m; force 0..1, direction = degrees the wind blows to, as windDir, age 0..2, wrack m above the sea); force 0 = none
+//   lane x z direction radius age         the lane of a tornado through x/z (m), direction as windDir (D-W60)
 //   near x z radius                       what it left there: number per kind, the nearest ones with a place to look at them from
 //   check x z radius                      are all chunks that change on World::remake's list? time it takes, share that changes
 //   m x y z yaw pitch length               materials along a line
@@ -8,6 +9,7 @@
 #include "core/Paths.hpp"
 #include "world/Chunk.hpp"
 #include "world/Materials.hpp"
+#include "world/StormWatch.hpp"
 #include "world/Structures.hpp"
 #include "world/WorldGenerator.hpp"
 #include <nlohmann/json.hpp>
@@ -53,6 +55,12 @@ int main(int argc, char** argv) {
             auto d = std::make_shared<StormDamage>(); static u32 version = 0; d->version = ++version;
             if (force > 0) { StormBlow b; b.storm = 1; b.center = dvec2(x, z) * 10.0; b.reach = 1e6f; b.force = force; const float r = dir * 0.0174533f; b.angle = std::atan2(-std::cos(r), std::sin(r)); b.age = age; b.wrack = wrack; d->blows.push_back(b); }
             gen.setStorm(d); continue;
+        }
+        if (cmd == "lane") {
+            float dir, radius; int age; in >> x >> z >> dir >> radius >> age;
+            static StormWatch watch; StormWatch::Now now; now.at = dvec2(x + 500, z + 500); const float r = dir * 0.0174533f;
+            watch.clear(); watch.drawLane(dvec2(x, z), std::atan2(-std::cos(r), std::sin(r)), 2400, radius, now, 0.1f, nullptr);
+            auto d = std::make_shared<StormDamage>(*watch.state()); d->blows.back().age = age; static u32 v = 1000; d->version = ++v; gen.setStorm(d); continue;
         }
         if (cmd == "m") { // materials along a line of 0.1 m steps
             double yaw, pitch, len; in >> x >> y >> z >> yaw >> pitch >> len; const double a = yaw * 0.0174533, b = pitch * 0.0174533; std::string last;

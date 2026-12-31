@@ -46,24 +46,11 @@ void Game::registerCommands() {
                 teleport(dvec3(coord(a[1], m.x), coord(a[2], m.y), coord(a[3], m.z)) / vs, 0.0);
             } else if (a.size() == 3) {
                 const dvec2 p(coord(a[1], m.x) / vs, coord(a[2], m.z) / vs);
-                world_->prepareGround(dvec3(p.x, 0.0, p.y));
-                const auto s = generator_->surfaceAt(p.x, p.y);
-                teleport(dvec3(p.x, std::max(s.height, generator_->seaLevelVoxels()), p.y));
+                jump(toGround(p));
             } else if (a.size() == 2 && a[1] == "spawn") {
-                teleport(generator_->findSpawn(), 0.0);
+                jump({[](const WorldGenerator& g, const std::atomic<bool>&) { return Landing{g.findSpawn(), 0.0}; }});
             } else if (a.size() == 2) {
-                const std::string q = lower(a[1]);
-                for (const auto& p : generator_->pointsOfInterest(tr.position, 20000.0 / vs))
-                    if (lower(p.name).find(q) != std::string::npos || lower(p.kind) == q) {
-                        // Next to the place, not inside its well or tower.
-                        const dvec2 xz(p.position.x, p.position.z + 6.0 / vs);
-                        world_->prepareGround(p.position);
-                        const auto s = generator_->surfaceAt(xz.x, xz.y);
-                        teleport(dvec3(xz.x, std::max(s.height, generator_->seaLevelVoxels()), xz.y));
-                        log::info("Teleport zu {} ({})", p.name, p.kind);
-                        return;
-                    }
-                throw std::runtime_error("Kein Ort '" + a[1] + "' im Umkreis von 20 km");
+                jump(toPlace(a[1], tr.position));
             } else {
                 throw std::runtime_error("tp <x> <y> <z> | tp <x> <z> | tp <ort> | tp spawn");
             }
@@ -130,6 +117,11 @@ void Game::registerCommands() {
     c.addCommand(
         "goto", "goto <ziel> [km]", "Zum naechsten Vorkommen eines Bioms, Mikrobioms oder Orts teleportieren (wie find)",
         [this, searchQuery](const Args& a) {
+            if (a.size() > 1 && !jumpsWait()) { // the map's search, in the background (D-G61)
+                if (!map_->startSearch(a[1], registry_.get<Transform>(player_).position, a.size() > 2 ? std::stof(a[2]) : 5.0f, true))
+                    throw std::runtime_error("Unbekanntes Ziel '" + a[1] + "' (ohne Argument: Liste)");
+                return;
+            }
             if (const auto r = searchQuery(a, "goto <ziel> [km], Ziele:")) teleport(r->position);
         },
         searchCompletion);
@@ -686,6 +678,12 @@ void Game::registerCommands() {
     c.bindBool("time.run", "Zeit laeuft", timeRuns_);
     c.bindFloat("time.speed", "Spielstunden pro echte Minute", timeSpeed_, 0.0f, 600.0f);
     c.bindFloat("renderer.fov", "Sichtfeld (Grad)", fovDeg_, 30.0f, 120.0f);
+    c.addVar(
+        "teleport.background", "Teleport: 1 = das Bild laeuft weiter, bis das Ziel bekannt ist, 0 = warten, -1 = nur in Skripten warten", [this] { return std::to_string(jumpMode_); },
+        [this](const std::string& s) {
+            jumpMode_ = std::stoi(s);
+            return true;
+        });
     c.addVar(
         "renderer.renderScale", "Render-Skalierung (0.25 .. 2)", [this] { return std::format("{:g}", renderer_.renderScale()); },
         [this](const std::string& s) {

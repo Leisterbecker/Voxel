@@ -212,6 +212,8 @@ bool Game::reloadAssets(bool forceRebuild) {
     audio_.reset();
     map_->setGenerator(*a.generator); // stops jobs that use the old generator
     structureBrowser_->reset();       // its search uses the old generator
+    ground_->stop();                  // likewise; a jump under way is given up
+    jump_ = {}, poiQuery_ = {}, poiAt_ = dvec3(1e30);
     world_.reset();                   // waits for its generation jobs
     valleyFog_.reset();
     mountainClouds_.reset();

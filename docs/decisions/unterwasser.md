@@ -589,3 +589,15 @@ Strömungsrinnen (D-U34) häufiger, tiefer und auf die Mündung ausgerichtet sei
   wächst das Rinnenfeld von 9 auf 16 % der Meereszellen, vor einer Mündung bei (27 km, −12 km) von 0 auf 9 %. Die Brackwasserszene (11-m-Fluss) bleibt gleich.
 - Die Aufnahmen `meer_sand`/`meer_sand_unter` (`scenes/sea.json`) lagen wieder im Rinnenfeld und liegen jetzt bei (13,84 km, 3,4 km), 10 m tief.
   Neue Aufnahmen in `scenes/channels.json`: `rinne_muendung_*`.
+
+## D-U37 – Schillstreu: farbiger Schill in den Strömungsrinnen
+Idee aus der Übergabe vom 28.12. („Schill farbiger, Herzmuscheln, Wellhorn als Struktur“), vom Nutzer gewählt. Der Schill der Strömungsrinnen
+(D-U34) war nur Material (`shell_gravel`, `shell_white`): aus der Nähe eine graubeige Fläche.
+- **Neue Struktur `uw_shell_drift`** (Generator in `UnderwaterFlora.cpp`): ein Fleck von 0,8–2,2 m, den der Strom zusammengetragen hat. Weiße und graue
+  Bruchstücke in Streifen, dazwischen die Farben: Herzmuschel-Klappen (creme, ocker, braun), Wellhornschnecken (ocker mit lachsfarbenem Mund, die Spitze steht
+  auf), Schwertmuscheln (olivbraune Striche), rosa Plattmuscheln, blauschwarze Miesmuschelhälften, in jedem dritten Fleck ein blassgelber Wellhorn-Laichballen.
+  Sieben neue Materialien am Ende von `materials.json` (`cockle`, `cockle_ochre`, `cockle_brown`, `whelk`, `whelk_mouth`, `razor_shell`, `whelk_eggs`).
+- **Flora nach Zone der Rinnen:** Neues Feld `zones` (`sand`, `floor`, `bank`) je Flora-Eintrag, nur für Strömungsrinnen; die Zone kommt aus derselben Funktion wie
+  Relief und Material (`seaChannels`). Schillstreu dicht auf den Schillbänken (0,35), locker im Rinnenboden (0,12), selten auf dem Sand dazwischen und im Mischgrund.
+- Gemeinsame Dateien: `structures.json` (neue Struktur am Ende), `materials.json` (Materialien am Ende).
+Testszene `scenes/channels.json` (`rinne_schill` schaut auf eine Schillbank).

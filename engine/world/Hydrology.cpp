@@ -268,8 +268,9 @@ std::shared_ptr<const Hydrology::Tile> Hydrology::tile(i64 tx, i64 tz) const {
             lru_.push_back(key);
             build = true;
             // Keep memory bounded (~4 MB per tile). The coarsest level alone can touch 5 x 5 tiles plus their
-            // neighbours for trails; fewer than that and every pass over the world builds them again.
-            while (lru_.size() > 48) {
+            // neighbours for trails; fewer than that and every pass over the world builds them again. Twice as many since jumps
+            // work out the target while the place one leaves goes on (D-G61): with 48 both kept pushing each other out.
+            while (lru_.size() > 80) {
                 tiles_.erase(lru_.front());
                 lru_.pop_front();
             }

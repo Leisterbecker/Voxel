@@ -129,7 +129,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Meereis: Zufrieren, Pfannkucheneis, Schollen im Frühjahr, begehbar (D-W45), in natürlichen Formen und Größen (D-W46), Eisbrocken statt fester Schollen (D-W47).
       Schneeverwehungen hinter Hindernissen, Windrippeln, blanke Kuppen (D-W48).
       Schnee auf Ästen, herabrutschende Schneewolken (D-W49).
-      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54). Sturmflut an den Küsten (D-W55). Ebbe und Flut mit dem Mond (D-W56). Sonnen- und Mondfinsternisse (D-W57). Sturmschäden: gestürzte Bäume, Äste, Treibholz (D-W58). Bäume stürzen im Sturm sichtbar um (D-W59).
+      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54). Sturmflut an den Küsten (D-W55). Ebbe und Flut mit dem Mond (D-W56). Sonnen- und Mondfinsternisse (D-W57). Sturmschäden: gestürzte Bäume, Äste, Treibholz (D-W58). Bäume stürzen im Sturm sichtbar um (D-W59). Wirbelstürme reißen Schneisen in den Wald (D-W60).
 - [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
@@ -218,6 +218,7 @@ Weiter offen: feinere Schneespuren (mit weather), fließendes Wasser in Flüssen
 - [ ] Generator beschleunigen (Erstladen ~16 s mit 3 Threads)
    - [x] Pflanzenzellen merken: feinste Ebene etwa dreimal so schnell (D-G59)
    - [x] Hydrologie-Kacheln parallel und voraus bauen: kein Stocken in neuen Gegenden (D-G60)
+   - [x] Teleport ohne Standbild: das Bild läuft weiter, bis das Ziel bekannt ist (D-G61)
 - [ ] Brick-Kompression (Palette 4/8 bit) – Bedarf mit Standardeinstellungen ≈ 1,2 GB
 - [x] GPU-Zeiten pro Pass (F1, Log), `--features-off` zum Aufschlüsseln
 - [x] Traversierung beschleunigt, indirektes Licht in halber Auflösung (D-R1)
@@ -532,6 +533,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Strömungsrinnen mit Schillbänken, Sandwellen und Strömungsrippeln auf dem Schelf; Rippeln ohne Spaltenrauschen (D-U34)
 - [x] Lavafinger nur vor junger Lava (D-U35)
 - [x] Strömungsrinnen vor Flussmündungen verstärkt (D-U36)
+- [x] Farbiger Schill: Schillstreu mit Herzmuscheln, Wellhorn, Schwertmuscheln (D-U37)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

@@ -460,6 +460,13 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
         fl.steepMin = f.value("steepMin", -1.0f);
         fl.tempMax = f.value("temperatureMax", 1e30f);
         fl.tempMin = f.value("temperatureMin", -1e30f);
+        for (const auto& z : f.value("zones", nlohmann::json::array())) { // D-U37
+            const std::string s = z.get<std::string>();
+            if (s == "sand") fl.zones |= 1;
+            else if (s == "floor") fl.zones |= 2;
+            else if (s == "bank") fl.zones |= 4;
+            else throw std::runtime_error("underwater.json: flora " + id + ": zone must be sand, floor or bank");
+        }
         if (f.contains("reef")) {
             const std::string r = f["reef"].get<std::string>();
             if (r != "on" && r != "off") throw std::runtime_error("underwater.json: flora " + id + ": reef must be on or off");
@@ -1341,6 +1348,7 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
     }
     int onReef = 0; // patch reef under this candidate: computed when a flora entry asks (D-U7)
     float seaTemp = 1e30f; // sea temperature, computed when a flora entry asks (D-U13)
+    int zone = -1;         // zone of the current channels, computed when a flora entry asks (D-U37)
     float acc = 0.0f;
     for (const auto& f : d.flora) {
         if (f.layer != layer || !(f.where & where) || depth < f.depth.x || depth > f.depth.y || slope > f.steepMax || slope < f.steepMin) continue;
@@ -1353,6 +1361,13 @@ int WorldGenerator::chooseAquatic(int layer, const Composed& c, double x, double
             if (seaTemp > 1e29f) seaTemp = seaTemperature(x, z);
             tempFade = smooth01(f.tempMin - 1.0f, f.tempMin + 1.0f, seaTemp);
             if (tempFade <= 0.0f) continue;
+        }
+        if (f.zones) {
+            if (zone < 0) {
+                zone = 0;
+                if (sea && sea->chanDepth > 0.0f) seaChannels(*sea, x, z, &zone);
+            }
+            if (!(f.zones >> zone & 1)) continue;
         }
         if (f.reef != 0) {
             if (!onReef) onReef = sea && patchReef(*sea, x, z) > 0.3f ? 1 : -1;

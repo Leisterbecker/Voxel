@@ -306,6 +306,7 @@ void Game::updateDying(float dt) {
     v.t += dt;
     if (v.phase == 1 && v.t >= survival_.deathFade) {
         // Behind the veil: wake up at the last fire, or at the start.
+        cancelJump();
         tr.position = v.hasWake ? v.wakeAt : spawnPos_;
         if (v.hasWake) tr.yaw = v.wakeYaw;
         tr.pitch = 0.0f;
