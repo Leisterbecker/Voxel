@@ -672,3 +672,25 @@ Hindernis; Frost 0/0/1, Wüste 2/0/0 (dort keine Ausblicke), Tropen (170/47/4, g
 In den Räumen der Tropen steht Bewuchs im Weg, ohne ihn (`bare`) sind alle 16 frei; Engstellen und Ausblick bleiben auch dann versperrt.
 `cavenet` am Start (Probegebiet): größtes Stück zu Fuß 73,5 statt 67,5 %; `cavebench` unverändert. Von 613 Kameraplätzen der Szenen und Bookmarks
 lagen 8 danach im Fels (Einsiedelei, Windwurf, Eisenbergwerk werden neu geplant, wenn sich die Gänge ändern) und sind ersetzt.
+
+## D-H39: Licht und Dunst in den Höhlen – Luft je Untergrundbiom
+
+**Ziel:** Von den Ausblicken (D-H38) sahen viele Hallen wie schwarze Flächen mit leuchtenden Punkten aus. Dunst, der das Licht von Pilzen,
+Kristallen und Lava aufnimmt, macht Tiefe sichtbar, und jedes Untergrundbiom bekommt seine eigene Luft.
+
+**Lösung:**
+* **Lichtgitter** (`engine/render/CaveGlow.*`, `shaders/glow.comp`): 80 × 40 × 80 Zellen zu 1,6 m um die Kamera, Index umlaufend über die absolute Zelle.
+  Die CPU gießt alle leuchtenden Kästen (`GpuWorld::lights`, nicht nur die 32 der direkten Abtastung) in die Zellen, aber nur wenn sich Lichter oder
+  Fenster ändern. Je Bild gleicht der Shader viermal jede offene Zelle an ihre sechs Nachbarn an. Geschlossene Zellen geben nichts weiter, deshalb
+  hält Fels das Licht auf. Wie offen eine Zelle ist, sagen acht Proben in den Voxeln, je Bild für 1/16 der Zellen neu.
+* **Dunst** (`shaders/caveair.glsl`, gelesen in `volumetric.comp`): Dichte und Farbe vom Biom am Auge (`Game::updateCaveAir`, in gut 2 s überblendet), dazu
+  langsam ziehende Schwaden. Schwaches Licht wird angehoben, starkes flacht bei `limit` ab, sonst sieht man entweder die Pilze nicht oder die Lava füllt das Bild.
+* **Dunkel bleibt dunkel** (D-R16): Der Dunst zeigt nur Licht, das unten entsteht. Die Laterne beleuchtet ihn nicht.
+* **Werte:** `caves.json` → `air`: Vorgabe und je Biom `density`, `tint`, `glow`, `banks`, `size`, `drift`. Neue Untergrundbiome bekommen hier ihre Luft.
+  Live: `renderer.caveAir.haze|glow|limit` (`haze 0` = aus, dann läuft auch das Gitter nicht), `settings.json` → `renderer.caveAir`.
+
+**Prüfung:** 16 Orte aller Tiefen mit und ohne Dunst im echten Renderer (`scenes/cave_air.json`). Bachschwinde bei Tag ohne sichtbaren Unterschied. Eine 8-m-Kammer im Fels neben der
+Leuchtgrotte bleibt schwarz (mittlere Helligkeit 0,42 mit, 0,43 ohne von 255), das Licht dringt nicht durch den Fels. Kamerafahrt durch die Kristallhalle: Helligkeit nach dem Einschwingen
+75,7–77,2, kein Flackern. Kosten auf lavapipe (640 × 360): `volumetric` 53 statt 8 ms von rund 500 ms je Bild; auf echter GPU noch zu messen.
+Magma, Insektenbau und Leuchtgrotte bekamen nach den ersten Bildern halb so dichte Luft, weil der Schleier den Kontrast nahm.
+**Offen:** Dünne Wände unter etwa einer Zelle (1,6 m) können Licht durchlassen. Der Dunst ist über das ganze Bild der des Bioms am Auge.

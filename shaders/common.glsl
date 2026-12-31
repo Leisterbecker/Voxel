@@ -103,6 +103,11 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 snowDrifts;     // snowdrifts (D-W48, snowdrifts.glsl): xy: wind that carried the snow (x, z), length 0..1, z: 1 = the map is in use
     vec4 shaft;          // blue hole near the camera (water.glsl, D-R34): xz: its middle, y: its rim (relative level-0 units), w: radius (m, 0 = none)
     vec4 shaftLook;      // x: how much its walls take of the daylight 0..1, yzw: glow around bright spots (bloom.comp, D-R37): strength, threshold, share handed on to the next wider level
+    ivec4 glowMin;       // light in the air of caves (D-H39, caveair.glsl): xyz: lowest cell of its window (absolute)
+    ivec4 glowPrev;      // the same in the last frame, w: 1 = there was one
+    vec4 glowInfo;     // x: edge of a cell (voxels, 0 = off), y: share walls throw back, z: loss per cell, w: strength
+    vec4 caveAir;      // rgb: tint of the haze in the cave, w: its density (1/m)
+    vec4 caveAirLook;  // x: share in banks, y: their drift (m), z: their size (m), w: limit of the light
 } U;
 
 layout(std430, set = 0, binding = 2) readonly buffer GridBuffer { uint gridSlots[]; };

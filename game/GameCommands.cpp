@@ -749,6 +749,9 @@ void Game::registerCommands() {
     c.bindFloat("renderer.portalCold", "Reif und Schneetreiben an Portalen in die Kaelte (0 = aus)", portalView_.cold, 0.0f, 1.0f);
     c.bindFloat("renderer.portalWarp", "Verzerrung der Portalreise festhalten (Tests; -1 = nach der Reise)", portalView_.warpTest, -1.0f, 1.0f);
     c.bindFloat("renderer.waterFx.bubbles", "Luftblasen unter Wasser: Haeufigkeit der Ketten vom Grund (0 = keine Blasen)", bubbles_.density, 0.0f, 3.0f);
+    c.bindFloat("renderer.caveAir.haze", "Dunst in Hoehlen (0 = aus)", caveHaze_, 0.0f, 10.0f);
+    c.bindFloat("renderer.caveAir.glow", "Licht im Dunst der Hoehlen (0 = aus)", renderer_.caveGlow, 0.0f, 200.0f);
+    c.bindFloat("renderer.caveAir.limit", "Hoechste Helligkeit des Lichts im Dunst der Hoehlen", renderer_.caveGlowLimit, 0.01f, 5.0f);
     c.bindFloat("renderer.waterFx.glimmer", "Schimmer des Wassers in Hoehlen (0 = aus)", caveGlimmer_, 0.0f, 5.0f);
     c.bindBool("renderer.waterFx.trueDepth", "Tiefsee (ab 150 m allmaehlich): Tageslicht nach der wahren Tiefe, Laterne im Dunkeln", trueDepth_);
     c.bindFloat("renderer.waterFx.shaftShade", "Blaue Loecher: Verdunkelung des Wassers im Schacht (0 = aus)", shaftShade_, 0.0f, 1.0f);
