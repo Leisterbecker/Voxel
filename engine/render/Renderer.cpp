@@ -713,7 +713,8 @@ void Renderer::prepareInstances(FrameUniforms& u, Frame& f) {
             hi = glm::max(hi, w);
         }
         g.boxMin = vec4(lo, static_cast<float>(in.model));
-        g.boxMax = vec4(hi, static_cast<float>(in.id & 0xFFFFFFu));
+        const float id = static_cast<float>(in.id & 0xFFFFFFu); // exact in a float, also as -1 - id
+        g.boxMax = vec4(hi, in.weathered ? -1.0f - id : id);
         out[instanceCount_++] = g;
         const size_t gi = i / INSTANCE_GROUP;
         if (i % INSTANCE_GROUP == 0) groups[2 * gi] = vec4(lo, 0.0f), groups[2 * gi + 1] = vec4(hi, 0.0f);

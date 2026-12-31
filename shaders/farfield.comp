@@ -127,7 +127,7 @@ vec3 mirrorShade(Hit v, vec3 rel, float sun) {
 
 // Animals and people in the mirror image (D-R31), lit as in raymarch.comp but without the lantern and occlusion.
 vec3 mirrorInstance(InstanceHit ih, vec3 rel) {
-    uint id = uint(voxelInstances[ih.index].boxMax.w + 0.5);
+    uint id = instanceId(ih.index);
     vec3 n = ih.normal, off = rel + n * 0.05;
     vec3 albedo = materialAlbedo(ih.mat, ih.voxel + ivec3(int(id * 7919u % 100003u), int(id * 104729u % 100019u), 0), ih.modelPos * U.camPos.w);
     float ndl = max(dot(n, U.sunDir.xyz), 0.0);

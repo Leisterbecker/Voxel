@@ -20,6 +20,7 @@ struct VoxelInstance {
     glm::quat rot{1, 0, 0, 0}; // rotation around the anchor
     float scale = 1.0f;     // level-0 voxels per model voxel (models built at the world's voxel size: 1)
     u32 id = 0;             // stable across frames (reprojection of moving parts); unique per instance
+    bool weathered = false; // a piece of the world in motion (falling tree, D-W61): wet like it, seasons of its altitude
 };
 
 // GPU layout (std430), must match `VoxelInstanceGpu` in shaders/instances.glsl.
@@ -28,7 +29,7 @@ struct VoxelInstanceGpu {
     vec4 modelToWorld[3];  // rows of the inverse
     vec4 prevModelToWorld[3]; // last frame's model -> world, in this frame's render-origin space
     vec4 boxMin;           // xyz: world-space bounds (relative), w: model id
-    vec4 boxMax;           // xyz, w: instance id (hash input for per-voxel color variation)
+    vec4 boxMax;           // xyz, w: instance id (hash input for per-voxel color variation), -1 - id = weathered
 };
 
 // Instances are written in spatial order; every INSTANCE_GROUP consecutive ones share a bounding box (2 vec4 after

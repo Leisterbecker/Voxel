@@ -1144,4 +1144,5 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Rechenzeit**: `StormBlow::sameNear` vergleicht die fallenden Bäume nach ihrem Ort, sonst würde jeder Wechsel die ganze Schneise neu rechnen. `World::stormSettled(kasten)` sagt, ob die Welt an einer Stelle nachgekommen ist.
 - **Bedienung**: `weather.json` → `stormDamage.topple.lane` (Zahl je Schritt, 0 = aus) und `laneFar`; `stormdamage.topple 0` schaltet alles sichtbare Kippen ab. Prüfung `docs/history/weather/tools/lanefollow.cpp` (jeder gekippte Baum liegt, wo sein Fall endete).
 - **Dabei gefunden** (Fehler aus D-W59): Bei fest eingestelltem Wetter fielen kahle Laubbäume mit vollem Laub. Jetzt gilt für sie derselbe Kalender wie für die Bäume der Welt.
+- **Nässe**: Stehende Bäume sind im Regen dunkel, die kippenden Voxel-Instanzen sprangen auf ihre trockene Farbe. `VoxelInstance::weathered` kennzeichnet bewegte Stücke der Welt: Sie werden nass und bereift wie sie und folgen der Jahreszeit ihrer Höhe. Tiere und Figuren bleiben, wie sie waren.
 - **Offen**: Bäume und Äste, die der Wirbel mitreißt.
