@@ -1283,7 +1283,7 @@ void CreatureSystem::animate(entt::registry& reg, const CreatureContext& ctx, en
     case Motion::Mode::Water:
     case Motion::Mode::Hidden: pose = (m.speed > 0.03f || m.mode == Motion::Mode::Hidden) ? PoseKind::Swim : (at == ActionType::Call ? PoseKind::Call : PoseKind::Stand);
         if (sp.swims && pose != PoseKind::Swim) {
-            if (sp.locomotor == Locomotor::Swimmer) pose = PoseKind::Swim;
+            if (sp.locomotor == Locomotor::Swimmer) pose = at == ActionType::Call ? PoseKind::Call : PoseKind::Swim; // calls afloat: hippo yawn, beaver whine
             else if (at == ActionType::Rest) pose = PoseKind::Rest;
             else if (at == ActionType::Forage) pose = PoseKind::Dabble;
             else if (at == ActionType::Alert) pose = PoseKind::Alert;

@@ -1124,6 +1124,101 @@
           "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] }
       ]
     },
+
+    {
+      "id": "hippopotamus", "label": "Flusspferd",
+      "//": "Flusspferd (D-C60, Hippopotamus amphibius): 3,5-4,5 m, 1,5-3 t, Fass auf kurzen Saeulenbeinen, fast nackte grau-violette Haut, rosa um Augen, Ohren und Maul. Riesiger Kopf, Nasenloecher, Augen und Ohren oben. Liegt tags in Gruppen im Wasser, gaehnt mit weit offenem Maul (Hauer), geht nachts weit an Land und weidet Gras, flieht ins Wasser. Kaelber bleiben dicht bei der Mutter.",
+      "body": "hippo", "locomotion": "swimmer",
+      "modelVoxel": 0.055,
+      "collider": { "width": 1.3, "height": 1.6 },
+      "speeds": { "walk": 1.0, "run": 4.0, "swim": 0.8, "turn": 1.2 },
+      "swim": { "//": "draft: Fuesse bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 1.35, "depth": 1.4 },
+      "habitat": { "tempMean": [20, 30], "pond": true, "river": true, "waterDistance": 15, "spawnSites": [1, 1], "siteChance": 0.08 },
+      "density": 0,
+      "group": [3, 8],
+      "homeRadius": 80,
+      "senses": { "alert": 30, "flee": 12, "hearing": 1.0, "nightVision": 0.8, "groupAlarm": 0.8, "heardAlarm": 0.4, "habituate": 40 },
+      "needs": { "hungerPerMinute": 0.08, "fatiguePerMinute": 0.03 },
+      "sexes": [
+        { "id": "male", "label": "Bulle", "share": 0.35 },
+        { "id": "female", "label": "Kuh", "share": 0.65 }
+      ],
+      "ages": { "baby": { "label": "Kalb", "scale": 0.28, "chance": 0.35, "count": [1, 1], "follows": true },
+                "juvenile": { "label": "Jungtier", "scale": 0.6, "chance": 0.35, "count": [1, 2], "follows": true } },
+      "variants": 6,
+      "appearance": {
+        "//": "Haut grau-violett bis braungrau, rosa an Augen, Ohren, Maul und in den Falten; Maul innen rosa, Hauer elfenbeinfarben; Bullen groesser",
+        "scale": [0.92, 1.08],
+        "skin": ["#5a4e56", "#64565c", "#4e464c", "#5e5450"], "pink": ["#b8807a", "#c08a80"], "mouth": "#c87a7e", "tusk": "#e6dcc2"
+      },
+      "sounds": {},
+      "actions": [
+        { "id": "soak", "type": "rest", "weight": 1.3, "duration": [120, 400], "water": true,
+          "considerations": [["daylight", [[0.2, 0.15], [0.5, 1]]], ["random", [[0, 0.5], [1, 1]]]] },
+        { "id": "graze", "type": "forage", "weight": 1.1, "duration": [60, 200], "gait": "walk", "radius": 30,
+          "considerations": [["hunger", [[0, 0.2], [0.6, 0.8], [1, 1.6]]], ["daylight", [[0, 1], [0.3, 0.5], [0.6, 0.08]]]] },
+        { "id": "roam", "type": "wander", "weight": 0.4, "duration": [30, 90], "gait": "walk", "radius": 40,
+          "considerations": [["random", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.4, 0.1]]]] },
+        { "id": "yawn", "type": "call", "from": "juvenile", "weight": 0.3, "duration": [4, 9], "water": true,
+          "considerations": [["random", [[0, 0.2], [1, 1]]], ["alarm", [[0, 1], [0.2, 0.3]]]] },
+        { "id": "swim", "type": "wander", "weight": 0.4, "duration": [20, 60], "gait": "swim", "radius": 15, "water": true,
+          "considerations": [["random", [[0, 0.3], [1, 1]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.3, "duration": [2, 6],
+          "considerations": [["alarm", [[0.1, 0], [0.3, 0.7], [0.6, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [15, 40], "gait": "swim", "distance": 25,
+          "considerations": [["threat", [[0, 0], [0.5, 0.1], [0.7, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.5, "duration": [3, 8], "gait": "walk",
+          "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0.3], [1, 1.2]]]] }
+      ]
+    },
+
+    {
+      "id": "nile_crocodile", "label": "Nilkrokodil",
+      "//": "Nilkrokodil (D-C60, Crocodylus niloticus): 3,5-5 m, niedriger gepanzerter Rumpf mit Reihen erhabener Hornschilde, langer flacher Schwanz mit Kamm, lange flache Schnauze, Augen und Nasenloecher oben. Oliv bis graubraun mit dunklen Baendern, Bauch cremefarben; Schluepflinge gelblich mit schwarzen Baendern. Sonnt sich tags mit offenem Maul am Ufer, lauert im Wasser, jagt Tiere am und im Wasser (Wasserschwein, Schildkroete, Fische), taucht bei Gefahr ab.",
+      "body": "crocodile", "locomotion": "swimmer",
+      "modelVoxel": 0.035,
+      "collider": { "width": 0.6, "height": 0.45 },
+      "speeds": { "walk": 0.5, "run": 2.5, "swim": 1.0, "turn": 1.5 },
+      "swim": { "//": "draft: Fuesse bis Wasserlinie (m), depth: noetige Wassertiefe (m)", "draft": 0.48, "depth": 0.6 },
+      "habitat": { "tempMean": [21, 32], "pond": true, "river": true, "waterDistance": 6, "spawnSites": [1, 1], "siteChance": 0.08 },
+      "density": 0,
+      "group": [1, 3],
+      "homeRadius": 60,
+      "senses": { "alert": 22, "flee": 6, "hearing": 1.0, "nightVision": 1.0, "groupAlarm": 0.3, "heardAlarm": 0.2, "habituate": 60 },
+      "needs": { "hungerPerMinute": 0.03, "fatiguePerMinute": 0.02 },
+      "sexes": [
+        { "id": "male", "label": "Maennchen", "share": 0.45 },
+        { "id": "female", "label": "Weibchen", "share": 0.55 }
+      ],
+      "ages": { "baby": { "label": "Schluepfling", "scale": 0.1, "chance": 0.15, "count": [3, 6], "follows": true },
+                "juvenile": { "label": "Jungtier", "scale": 0.4, "chance": 0.3, "count": [1, 2] } },
+      "variants": 6,
+      "appearance": {
+        "//": "Ruecken oliv bis graubraun mit dunklen Querbaendern, Hornschilde dunkler, Bauch creme; Maul innen hell gelblich, Zaehne weiss, Augen gelbgruen; Maennchen groesser",
+        "scale": [0.9, 1.1],
+        "back": ["#4a4c30", "#545238", "#3e4430", "#56503a"], "band": "#2a2c1e", "belly": ["#c8c08a", "#d0c898"],
+        "mouth": "#d8b890", "tooth": "#ece6cc", "eye": "#a89a3a", "hatchling": "#8a8a3a"
+      },
+      "sounds": {},
+      "diet": { "prey": { "capybara": 1.0, "slider": 0.5, "nile_tilapia": 0.8, "red_bellied_piranha": 0.4 },
+                "huntRange": 25, "pounce": 6, "catch": 0.8, "rushTime": 6, "eat": 60, "satiety": 0.8, "stealth": 0.3, "dive": 2.0 },
+      "actions": [
+        { "id": "bask", "type": "rest", "weight": 1.1, "duration": [200, 600],
+          "considerations": [["daylight", [[0.3, 0], [0.6, 1]]], ["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "lurk", "type": "rest", "weight": 1.0, "duration": [100, 400], "water": true,
+          "considerations": [["random", [[0, 0.4], [1, 1]]]] },
+        { "id": "hunt", "type": "hunt", "from": "juvenile", "weight": 1.6, "duration": [15, 40],
+          "considerations": [["prey", [[0, 0], [0.2, 0.6], [0.6, 1]]], ["hunger", [[0, 0.1], [0.5, 0.8], [1, 1]]]] },
+        { "id": "cruise", "type": "wander", "weight": 0.5, "duration": [30, 90], "gait": "swim", "radius": 20, "water": true,
+          "considerations": [["random", [[0, 0.3], [1, 1]]], ["daylight", [[0, 1], [0.6, 0.4]]]] },
+        { "id": "alert", "type": "alert", "weight": 1.0, "duration": [2, 6],
+          "considerations": [["alarm", [[0.1, 0], [0.4, 0.7], [0.7, 1]]]] },
+        { "id": "flee", "type": "flee", "weight": 3.0, "duration": [10, 30], "gait": "swim", "distance": 15,
+          "considerations": [["threat", [[0, 0], [0.6, 0.1], [0.8, 1]]]] },
+        { "id": "follow", "type": "follow", "weight": 1.2, "duration": [3, 8], "gait": "swim",
+          "considerations": [["groupDistance", [[0.1, 0], [0.35, 0.5], [0.8, 1]]], ["young", [[0, 0], [1, 1.2]]]] }
+      ]
+    },
     {
       "id": "roach", "label": "Rotauge",
       "//": "Schwarmfisch (D-C25): ein Tier = ein Schwarm. Seen, Weiher, Altarme und langsame Fluesse; Beute von Otter und Reiher.",

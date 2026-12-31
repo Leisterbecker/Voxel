@@ -567,3 +567,13 @@ in den Panzer gleitet, vier Schwimmfüße mit Krallen, Schwanz; die Süßwassers
 das Ufer am Ansiedlungsort. Das Wasserschwein liegt mittags im Wasser (`rest` mit `water`), weidet in der Dämmerung; die Schildkröte sonnt sich tags an Land (`rest`
 ohne `water`) und schläft nachts im Wasser. Klima über `habitat.tempMean` (D-C57): Wasserschwein 19–30 °C, Schmuckschildkröte 16–30 °C. Klänge (Bellen und
 Pfeifen des Wasserschweins, Plumpsen der Schildkröte) fehlen noch, ebenso Jäger (Krokodil folgt).
+
+## D-C60 – Flusspferd und Nilkrokodil
+Vom Nutzer gewählt, große Tiere an tropischen Gewässern. Beide sind Schwimmer wie Biber und Wasserschwein (D-C17, D-C59), jeweils mit eigenem Körper:
+`hippo` (Rumpf, riesiger Kopf, Unterkiefer `jaw` mit Hauern als eigener Teil, vier Säulenbeine, Schwanz) und `crocodile` (flacher Rumpf mit Hornschilden, Kopf mit
+beweglichem Unterkiefer `jaw`, Schwanz in zwei Teilen `tail`/`tail2` für die Schwimmwelle, gespreizte Beine). Modellvoxel 5,5 cm bzw. 3,5 cm (Teilgrenze 64 Voxel);
+Schlüpflinge des Krokodils sind damit nur grobe Klötzchen.
+Rufen im Wasser zeigt jetzt die Ruf-Pose statt der Schwimm-Pose (Gähnen des Flusspferds, auch Wimmern des Bibers und Pfeifen des Otters).
+Flusspferd: tags im Wasser (`rest` mit `water`), nachts weit an Land weiden, gähnen (`call` mit `water`). Krokodil: sonnt sich tags an Land mit offenem Maul (`rest`),
+lauert im Wasser, jagt als Schwimmer (`diet`: Wasserschwein, Schmuckschildkröte, Buntbarsch, Piranha; `stealth` 0,3). Klima über `habitat.tempMean` (D-C57):
+Flusspferd 20–30 °C, Krokodil 21–32 °C. Offen: Angriffe des Flusspferds auf den Spieler und andere Tiere, Krokodile an Kadavern, Klänge.
