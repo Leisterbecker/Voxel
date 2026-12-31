@@ -4,6 +4,7 @@
 #include "core/Hash.hpp"
 #include "render/VoxelInstances.hpp"
 #include "world/TreeFall.hpp"
+#include "world/Windthrow.hpp"
 
 #include <nlohmann/json_fwd.hpp>
 #include <algorithm>
@@ -65,7 +66,7 @@ struct TreeFalls {
     float wait = 8.0f;           // s until the next one of a gale
     bool forced = false;         // by command, also in scripts
     std::optional<float> hold;   // s at which act 0 stands still, for pictures
-    u32 laneAsked = 0;           // version of the storm damage whose lane was looked through last
+    std::shared_ptr<const std::vector<StormBlow::Knot>> laneAsked; // the lane as it was looked through last
     float pending = 0.0f;        // HP it does to the player in the next step
     std::vector<Chip> chips;
     std::vector<Noise> noises;

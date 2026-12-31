@@ -126,9 +126,9 @@ bool Game::seekLaneFalls(const std::shared_ptr<const StormDamage>& have, const s
     TreeFalls& f = treeFalls_;
     using Phase = TreeFalls::Phase;
     for (size_t i = 1; i < f.acts.size(); ++i) if (f.acts[i].phase == Phase::Seeking) return true;
-    if (f.params.strength <= 0.0f || f.params.lane <= 0 || want->blows.empty() || f.laneAsked == want->version) return false;
+    if (f.params.strength <= 0.0f || f.params.lane <= 0 || want->blows.empty()) return false;
     const StormBlow& lane = want->blows.back();
-    if (!lane.track) return false;
+    if (!lane.track || f.laneAsked == lane.track) return false;
     const StormBlow* old = nullptr;
     if (have) for (const StormBlow& b : have->blows) if (b.storm == lane.storm) old = &b;
     // Only where the funnel is, not a lane by hand; and not when nothing but its trees changed.
@@ -141,7 +141,7 @@ bool Game::seekLaneFalls(const std::shared_ptr<const StormDamage>& have, const s
             static const StormDamage NONE;
             return gen->laneTreeFalls(have ? *have : NONE, *want, ask, most);
         });
-        act.seeking = task->get_future(), act.phase = Phase::Seeking, f.laneAsked = want->version;
+        act.seeking = task->get_future(), act.phase = Phase::Seeking, f.laneAsked = lane.track;
         jobs_->submit(250.0f, [task] { (*task)(); }, "Baumsturz");
         return true;
     }
