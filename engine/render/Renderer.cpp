@@ -191,7 +191,7 @@ void Renderer::shutdown() {
     vk_->destroyBuffer(farBuffer_);
     vk_->destroyBuffer(seasonBuffer_);
     vk_->destroyBuffer(modelBuffer_);
-    if (modelStaging_.buffer) vk_->destroyBuffer(modelStaging_);
+    for (ModelBank& b : modelBanks_) vk_->destroyBuffer(b.staging);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
     vkDestroyDescriptorPool(vk_->device, descriptorPool_, nullptr);
     vkDestroyDescriptorSetLayout(vk_->device, setLayout_, nullptr);
@@ -561,39 +561,43 @@ u32 Renderer::registerVoxelModel(const VoxelModel& model) {
 }
 
 u32 Renderer::reserveVoxelModels(u32 slots, size_t words) {
-    if (reservedSlots_) throw std::runtime_error("reserveVoxelModels: only once");
     if (modelInfos_.size() + slots > MAX_INSTANCE_MODELS) throw std::runtime_error("reserveVoxelModels: too many models");
-    reservedFirst_ = static_cast<u32>(modelInfos_.size()), reservedSlots_ = slots, reservedWords_ = words;
-    reservedOffset_ = static_cast<u32>(modelWords_.size());
+    ModelBank b;
+    b.first = static_cast<u32>(modelInfos_.size()), b.slots = slots, b.words = words;
+    b.offset = static_cast<u32>(modelWords_.size());
     modelWords_.resize(modelWords_.size() + words, 0u);
-    modelInfos_.resize(modelInfos_.size() + slots, {uvec4(1, 1, 1, reservedOffset_)});
+    modelInfos_.resize(modelInfos_.size() + slots, {uvec4(1, 1, 1, b.offset)});
     modelAnchors_.resize(modelInfos_.size(), ivec3(0));
-    modelStaging_ = vk_->createBuffer(sizeof(VoxelModelInfoGpu) * slots + words * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "instances.staging");
+    b.staging = vk_->createBuffer(sizeof(VoxelModelInfoGpu) * slots + words * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "instances.staging");
+    modelBanks_.push_back(b);
     modelsDirty_ = true;
-    return reservedFirst_;
+    return b.first;
 }
 
-bool Renderer::setReservedModels(std::span<const PackedModel> models) {
+bool Renderer::setReservedModels(u32 bank, std::span<const PackedModel> models) {
+    const auto it = std::find_if(modelBanks_.begin(), modelBanks_.end(), [&](const ModelBank& b) { return b.first == bank; });
+    if (it == modelBanks_.end()) return false;
+    ModelBank& b = *it;
     size_t words = 0;
     for (const PackedModel& m : models) words += m.words.size();
-    if (models.size() > reservedSlots_ || words > reservedWords_ || reservedDirty_ || frameCounter_ < reservedFree_) return false;
-    u32 offset = reservedOffset_;
+    if (models.size() > b.slots || words > b.words || b.dirty || frameCounter_ < b.free) return false;
+    u32 offset = b.offset;
     for (size_t i = 0; i < models.size(); ++i) {
         std::copy(models[i].words.begin(), models[i].words.end(), modelWords_.begin() + offset);
-        modelInfos_[reservedFirst_ + i] = {uvec4(uvec3(models[i].size), offset)};
-        modelAnchors_[reservedFirst_ + i] = models[i].anchor;
+        modelInfos_[b.first + i] = {uvec4(uvec3(models[i].size), offset)};
+        modelAnchors_[b.first + i] = models[i].anchor;
         offset += static_cast<u32>(models[i].words.size());
     }
-    const size_t header = sizeof(VoxelModelInfoGpu) * reservedSlots_;
-    std::memcpy(modelStaging_.mapped, &modelInfos_[reservedFirst_], header);
-    std::memcpy(static_cast<u8*>(modelStaging_.mapped) + header, &modelWords_[reservedOffset_], words * 4);
-    reservedUsed_ = words, reservedDirty_ = true;
+    const size_t header = sizeof(VoxelModelInfoGpu) * b.slots;
+    std::memcpy(b.staging.mapped, &modelInfos_[b.first], header);
+    std::memcpy(static_cast<u8*>(b.staging.mapped) + header, &modelWords_[b.offset], words * 4);
+    b.used = words, b.dirty = true;
     return true;
 }
 
 // Copies the reserved models at the start of a frame; nothing draws the old ones any more, but a barrier orders the frames.
 void Renderer::recordReservedModels(VkCommandBuffer cmd) {
-    if (!reservedDirty_) return;
+    if (std::none_of(modelBanks_.begin(), modelBanks_.end(), [](const ModelBank& b) { return b.dirty; })) return;
     const auto barrier = [&](VkPipelineStageFlags2 from, VkAccessFlags2 wrote, VkPipelineStageFlags2 to, VkAccessFlags2 reads) {
         VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
         b.srcStageMask = from, b.srcAccessMask = wrote, b.dstStageMask = to, b.dstAccessMask = reads;
@@ -602,13 +606,15 @@ void Renderer::recordReservedModels(VkCommandBuffer cmd) {
         vkCmdPipelineBarrier2(cmd, &d);
     };
     barrier(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    const size_t header = sizeof(VoxelModelInfoGpu) * reservedSlots_;
-    const VkBufferCopy c[2] = {{0, sizeof(VoxelModelInfoGpu) * reservedFirst_, header},
-                               {header, sizeof(VoxelModelInfoGpu) * MAX_INSTANCE_MODELS + size_t(reservedOffset_) * 4, std::max<size_t>(reservedUsed_, 1) * 4}};
-    vkCmdCopyBuffer(cmd, modelStaging_.buffer, modelBuffer_.buffer, 2, c);
+    for (ModelBank& b : modelBanks_) {
+        if (!b.dirty) continue;
+        const size_t header = sizeof(VoxelModelInfoGpu) * b.slots;
+        const VkBufferCopy c[2] = {{0, sizeof(VoxelModelInfoGpu) * b.first, header},
+                                   {header, sizeof(VoxelModelInfoGpu) * MAX_INSTANCE_MODELS + size_t(b.offset) * 4, std::max<size_t>(b.used, 1) * 4}};
+        vkCmdCopyBuffer(cmd, b.staging.buffer, modelBuffer_.buffer, 2, c);
+        b.dirty = false, b.free = frameCounter_ + 4;
+    }
     barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
-    reservedDirty_ = false;
-    reservedFree_ = frameCounter_ + 4;
 }
 
 // Model buffer: MAX_INSTANCE_MODELS headers, then the voxel words of all models.

@@ -34,9 +34,11 @@ struct TreeFall {
     float height = 0.0f, trunk = 0.0f, crown = 0.0f; // of the piece; radii of the trunk and the crown
     i64vec3 probe{0};             // a voxel of the standing tree and what it is made of: gone once the world shows the gap
     MaterialId probed = AIR;
+    i64vec3 stand0{0}, stand1{0}, lie0{0}, lie1{0}; // boxes around it, standing and lying
 
     // Works out the motion. `sway`: how far the wind holds the top out at the start (m, x/z).
-    void prepare(float voxelSize, vec2 sway);
+    // `push` 0..1: a tornado throws it over instead of working it loose (D-W61).
+    void prepare(float voxelSize, vec2 sway, float push = 0.0f);
     float creak() const { return creak_; }    // until it breaks or the roots let go
     float landing() const { return landing_; } // it strikes the ground
     float still() const { return landing_ + 1.6f; }

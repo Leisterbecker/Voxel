@@ -241,9 +241,13 @@ bool Game::reloadAssets(bool forceRebuild) {
     treeWind_.reset(); // like the orography: waits for its job
     if (stormPending_.valid()) stormPending_.wait(); // likewise
     stormPending_ = {}, stormComing_ = nullptr;
-    if (treeFalls_.seeking.valid()) treeFalls_.seeking.wait(); // D-W59: a tree on its way down lies in the new world
-    if (const TreeFalls& f = treeFalls_; f.tree && f.phase > TreeFalls::Phase::Seeking) stormWatch_.loosen(f.tree->storm, f.tree->tree, StormBlow::Fallen);
-    treeFalls_.seeking = {}, treeFalls_.phase = TreeFalls::Phase::Idle, treeFalls_.tree = nullptr, treeFalls_.models.clear(), treeFalls_.chips.clear();
+    for (TreeFalls::Act& act : treeFalls_.acts) { // D-W59: a tree on its way down lies in the new world
+        if (act.seeking.valid()) act.seeking.wait();
+        if (act.phase > TreeFalls::Phase::Seeking)
+            for (const TreeFalls::Item& i : act.items) stormWatch_.loosen(i.tree->storm, i.tree->tree, StormBlow::Fallen);
+        act.seeking = {}, act.phase = TreeFalls::Phase::Idle, act.items.clear(), act.models.clear();
+    }
+    treeFalls_.chips.clear();
     const WaterState water = generator_->waterState();
     generator_ = std::move(a.generator);
     shaft_ = {}; // its blue holes (D-R34)

@@ -71,6 +71,7 @@ void Game::updateStormDamage(float dt) {
     }
     const std::shared_ptr<const StormDamage> want = stormWatch_.state(), have = generator_->storm();
     if (stormPending_.valid() || !want || (have && have->version == want->version) || !world_->sandSettled()) return;
+    if (seekLaneFalls(have, want)) return; // D-W61: first those that fall before the eyes
     stormComing_ = want;
     const dvec3 p = registry_.get<Transform>(player_).position;
     std::array<double, WorldGenerator::STORM_LEVELS> reach;

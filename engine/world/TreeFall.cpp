@@ -13,7 +13,7 @@ glm::quat leaning(vec2 v) {
 }
 } // namespace
 
-void TreeFall::prepare(float vs, vec2 sway) {
+void TreeFall::prepare(float vs, vec2 sway, float push) {
     voxelSize_ = vs;
     const float tall = std::max(height * vs, 1.0f);
     angles_.clear();
@@ -30,15 +30,15 @@ void TreeFall::prepare(float vs, vec2 sway) {
         landing_ = creak_ + static_cast<float>(angles_.size() - 1) / RATE;
         return;
     }
-    creak_ = kind == Uprooted ? 1.6f + 0.05f * std::min(tall, 30.0f) : 1.3f;
+    creak_ = glm::mix(kind == Uprooted ? 1.6f + 0.05f * std::min(tall, 30.0f) : 1.3f, 0.5f, push);
     sway_ = sway / tall;
     if (glm::length(sway_) > 0.25f) sway_ *= 0.25f / glm::length(sway_);
     start_ = std::clamp(glm::dot(sway_, vec2(dir.x, dir.z)) + 0.05f, 0.07f, std::max(0.5f * angle, 0.071f));
     // A rod that topples over its lower end; the crown catches the air.
-    float a = start_, w = 0.06f;
+    float a = start_, w = 0.06f + 0.25f * push;
     for (int i = 0; a < angle && i < 60 * 20; ++i) {
         angles_.push_back(a);
-        w += (1.5f * 9.81f / tall * std::sin(a) * 0.85f - 0.55f * w * w) / RATE;
+        w += (1.5f * 9.81f / tall * std::sin(a) * 0.85f + 0.8f * push * std::cos(a) - 0.55f * w * w) / RATE;
         a += w / RATE;
     }
     angles_.push_back(angle);

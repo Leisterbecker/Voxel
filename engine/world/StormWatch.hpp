@@ -59,8 +59,9 @@ public:
     bool laneBegins() const { return laneSteps_ == 1; } // the last change was its first piece
     // A finished lane by hand: through `through` (m), on towards `dir` (radians, x/z), `length` m.
     void drawLane(dvec2 through, float dir, float length, float radius, const Now& now, float voxelSize, const Guards& guards);
-    // A tree the newest blow spared falls after all (D-W59). False: its storm is forgotten.
-    bool loosen(u32 storm, const i64vec3& tree, StormBlow::Phase phase);
+    // Trees of a storm fall before the eyes of the player (D-W59, D-W61). False: the storm is forgotten.
+    bool loosen(u32 storm, const std::vector<i64vec3>& trees, StormBlow::Phase phase);
+    bool loosen(u32 storm, const i64vec3& tree, StormBlow::Phase phase) { return loosen(storm, std::vector<i64vec3>{tree}, phase); }
     void clear(); // the forest as if there had never been a storm
 
     std::shared_ptr<const StormDamage> state() const { return state_; }
@@ -72,6 +73,7 @@ private:
     void publish();
     void room(); // the oldest makes way for a new one
     void beginLane(const Now& now, float turns, float voxelSize, const Guards& guards);
+    void endLane(); // the one under way is complete
     static void enclose(StormBlow& b);
 
     std::vector<StormBlow> blows_;
