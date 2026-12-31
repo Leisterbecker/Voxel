@@ -32,3 +32,4 @@ Becken bis −600 m). Umsetzung bei worldgen.
 - `estuarytime.cpp x z sizeM`: Kosten von `seaCharacter` mit und ohne Mündungen, Anzahl Brackwasserspalten.
 - `wallfind.cpp x z sizeKm stepM`: steiler Grund in 200–1200 m Tiefe je Charakter, Korallenwände mit Blickrichtung zur Wand (D-U24).
 - `mouthmap.cpp x z sizeM cellM`: Charakterkarte um eine Flussmündung mit und ohne Mündungsstrom (D-U36), Anteil des Rinnenfelds.
+- `handoff-2026-12-31.md`: neunte Sitzung (D-U36, D-U37).
