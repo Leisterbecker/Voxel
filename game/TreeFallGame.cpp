@@ -115,7 +115,7 @@ WorldGenerator::TreeFallAsk Game::treeFallAsk(const TreeFalls::Act& act, float f
     WorldGenerator::TreeFallAsk ask;
     ask.player = registry_.get<Transform>(player_).position, ask.view = stormNow().view, ask.near = f.params.near / vs, ask.far = far / vs, ask.seed = static_cast<u64>(++f.count);
     ask.mostWords = act.words - 256, ask.mostParts = TREE_SLOTS, ask.guards = stormGuards(); // the rest is for the chips
-    if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded() && renderer_.leafFall && weather_.source() == WeatherController::Source::Simulation)
+    if (const WeatherSim* sim = weather_.simulation(); sim && sim->loaded() && renderer_.leafFall && renderer_.phenologyPhase) // as the world shows its leaves
         ask.foliage = sim->phenology(sim->time(), static_cast<float>(ask.player.y * vs) - climateDatum_).leafCover;
     return ask;
 }
