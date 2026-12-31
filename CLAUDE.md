@@ -387,7 +387,7 @@ assets/          JSON-Daten (siehe README)
 * Licht und Himmelsfarben werden **nicht** im Zustand gespeichert, sondern aus Tageszeit + Atmosphäre berechnet
   (render/Sky, `assets/atmosphere.json`): Sonnen-/Mondlicht = Beleuchtungsstärke × Transmission (CPU, gleiche
   Formel wie die LUT), Himmel aus Transmittance- und Sky-View-LUT (Hillaire 2020). Keine festen Himmels- oder
-  Nebelfarben im Renderer; `Frame.skyZenith/skyHorizon.rgb` sind unbenutzt (Layout bleibt).
+  Nebelfarben im Renderer; `Frame.skyHorizon.rgb` ist unbenutzt (Layout bleibt).
 * Sonnenbahn (D-W14): Sonne/Mond nach Breitengrad (`atmosphere.json` → `sunPath`), Jahresphase aus dem Kalender der
   Wettersimulation und Uhrzeit (`Sky::sunDirection`); `weather` druckt Auf-/Untergang und Mittagshöhe.
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten
