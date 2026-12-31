@@ -32,6 +32,26 @@ struct StormBlow {
     // Trees spared by `eye` that fell all the same, before the eyes of the player (D-W59): on their way down, or lying.
     enum Phase : u8 { Spared, Falling, Fallen };
     std::shared_ptr<const std::unordered_map<u64, Phase>> loose;
+    // The lane of a tornado (D-W60) instead of a gust that is the same everywhere: where its foot went, one knot every few metres,
+    // only ever added to at the end. `center` and `reach` then enclose it, `force`, `angle` and `eye` do not count.
+    struct Knot {
+        dvec2 at{0.0};         // voxels
+        float radius = 0.0f;   // voxels: fastest wind; nearly all falls within it, nothing beyond LANE times that
+        float force = 0.0f;    // 0..1
+        dvec2 eye{0.0};        // the player at that time: `spare` voxels around stay as they are
+        bool operator==(const Knot&) const = default;
+    };
+    static constexpr float LANE = 2.2f;
+    std::shared_ptr<const std::vector<Knot>> track;
+    float turns = 1.0f;        // > 0: counterclockwise seen from above
+    struct Pull {
+        float force = 0.0f, angle = 0.0f;
+        bool spared = false;
+    };
+    Pull pullAt(dvec2 p) const;                        // force and direction of the wind there
+    bool touches(dvec2 mid, double r) const;           // anything within r?
+    bool sameNear(const StormBlow& o, dvec2 mid, double r) const; // the same trees fall within r
+
     static u64 looseKey(const i64vec3& tree) { return guardKey(tree.x, tree.z); }
     Phase looseAt(const i64vec3& tree) const {
         if (!loose) return Spared;
@@ -54,6 +74,11 @@ struct StormBlow {
 struct StormDamage {
     u32 version = 0; // counts up with every change
     std::vector<StormBlow> blows; // oldest first
+    int gale() const { // the newest blow of a gale, -1 = none
+        for (int i = static_cast<int>(blows.size()) - 1; i >= 0; --i) if (!blows[static_cast<size_t>(i)].track) return i;
+        return -1;
+    }
+    bool sameNear(const StormDamage& o, dvec2 mid, double r) const;
 };
 
 } // namespace vox

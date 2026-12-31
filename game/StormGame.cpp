@@ -45,6 +45,18 @@ void Game::updateStormDamage(float dt) {
         if (stormWatch_.update(dt, now, voxelSize_, guards))
             log::info("Sturm: {:.0f} m/s in den Boeen, {} Schlaege gemerkt", std::max(now.gust, now.slept), stormWatch_.state()->blows.size());
     }
+    if (animTime_ < 0.0f && !scripted_) { // a tornado draws its lane, also while the clock stands still (D-W60)
+        const WindField::Vortex v = tornado_.vortex();
+        StormWatch::Funnel funnel;
+        if (tornado_.alive() && tornado_.look().water < 0.5f) funnel = {v.center, v.radius, v.speed};
+        if (stormWatch_.whirl(dt, funnel, stormNow(), voxelSize_, guards) && stormWatch_.laneBegins()) log::info("Wirbelsturm: reisst eine Schneise ab {:.0f} {:.0f}", v.center.x, v.center.y);
+        const double vs = voxelSize_;
+        if (std::abs(funnel.speed) > stormWatch_.params.laneWind.x && stormWatch_.params.lane > 0.0f && treeFalls_.rng.uniform() < 1.6f * dt && tornadoGround(v.center).open < 0.5f) {
+            const float az = treeFalls_.rng.range(0.0f, 6.28f), kind = treeFalls_.rng.uniform();
+            treeNoise(kind < 0.5f ? "tree.crack" : kind < 0.8f ? "tree.crash" : "tree.roots", dvec3(v.center.x + std::cos(az) * v.radius, tornado_.look().foot.y + 3.0, v.center.y + std::sin(az) * v.radius) / vs,
+                      treeFalls_.rng.range(0.5f, 1.0f), treeFalls_.rng.range(0.8f, 1.15f));
+        }
+    }
     if (stormPending_.valid() && stormPending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const auto lists = stormPending_.get();
         const dvec3 now = registry_.get<Transform>(player_).position;
@@ -77,19 +89,26 @@ void Game::updateStormDamage(float dt) {
 
 void Game::registerStormCommands() {
     Console& c = *console_;
-    c.addCommand("stormdamage", "stormdamage [<staerke 0..1> [windrichtung] [alter 0..2] | clear | topple [hold <s>] | fall]",
-                 "Sturmschaeden (D-W58): was hier liegt; mit Staerke sofort einen Sturm hinterlassen (0.1 = Gewittersturm, 1 = Hurrikan; Richtung in Grad, in die der Wind weht; Alter 1 = welk, 2 = kahl); topple wirft jetzt einen Baum in der Naehe um (D-W59), hold haelt ihn nach s Sekunden an, fall laesst ihn weiterfallen",
+    c.addCommand("stormdamage", "stormdamage [<staerke 0..1> [windrichtung] [alter 0..2] | clear | topple [hold <s>] | fall | lane [entfernung_m [richtung_grad]]]",
+                 "Sturmschaeden (D-W58): was hier liegt; mit Staerke sofort einen Sturm hinterlassen (0.1 = Gewittersturm, 1 = Hurrikan; Richtung in Grad, in die der Wind weht; Alter 1 = welk, 2 = kahl); topple wirft jetzt einen Baum in der Naehe um (D-W59), hold haelt ihn nach s Sekunden an, fall laesst ihn weiterfallen; lane zieht die Schneise eines Wirbelsturms quer vor dem Spieler (D-W60)",
                  [this](const Console::Args& a) {
                      const auto guards = [this] { return stormGuards(); };
                      if (a.size() > 1 && a[1] == "clear") return stormWatch_.clear(), log::info("Sturmschaeden: weggeraeumt");
                      if (a.size() > 1 && a[1] == "fall") return treeFalls_.hold.reset();
+                     if (a.size() > 1 && a[1] == "lane") {
+                         const StormWatch::Now now = stormNow();
+                         const double away = a.size() > 2 ? std::stod(a[2]) : 60.0;
+                         const float dir = a.size() > 3 ? glm::radians(std::stof(a[3])) : std::atan2(now.view.x, -now.view.y) + 1.5708f;
+                         stormWatch_.drawLane(now.at + dvec2(now.view) * away, std::atan2(-std::cos(dir), std::sin(dir)), 2400.0f, 1.3f * 0.5f * (tornado_.params.radius.x + tornado_.params.radius.y), now, voxelSize_, guards);
+                         return log::info("Sturmschaeden: Schneise {:.0f} m voraus gezogen, die Welt folgt", away);
+                     }
                      if (a.size() > 1 && a[1] == "topple") {
                          if (treeFalls_.busy() && a.size() > 3 && a[2] == "hold") { // the same one, further on
                              treeFalls_.hold = std::stof(a[3]);
                              return;
                          }
                          if (treeFalls_.busy()) return log::info("Baumsturz: einer faellt schon");
-                         if (!stormWatch_.state() || stormWatch_.state()->blows.empty()) stormWatch_.strike(0.6f, stormNow(), 0, voxelSize_, guards, true);
+                         if (!stormWatch_.state() || stormWatch_.state()->gale() < 0) stormWatch_.strike(0.6f, stormNow(), 0, voxelSize_, guards, true);
                          treeFalls_.forced = true, treeFalls_.hold.reset();
                          if (a.size() > 3 && a[2] == "hold") treeFalls_.hold = std::stof(a[3]);
                          return;
@@ -112,6 +131,7 @@ void Game::registerStormCommands() {
                      for (size_t i = 0; i < std::min<size_t>(all.size(), 5); ++i)
                          log::info("  {} {} ({:.0f} m) bei {:.0f} {:.0f} {:.0f}, {:.0f} m entfernt", structures_->get(all[i].structure).id, all[i].kind, all[i].length, all[i].at.x * vs, all[i].at.y * vs, all[i].at.z * vs, glm::length(all[i].at - p) * vs);
                  });
+    c.bindFloat("tornado.lane", "Wirbelstuerme reissen Schneisen in den Wald (0 = nein, D-W60)", stormWatch_.params.lane, 0.0f, 1.0f);
     c.bindFloat("stormdamage.topple", "Baeume stuerzen im Sturm sichtbar um: Haeufigkeit (0 = nie, D-W59)", treeFalls_.params.strength, 0.0f, 10.0f);
     c.bindFloat("stormdamage.strength", "Sturmschaeden: Staerke (0 = keine neuen, D-W58)", stormWatch_.params.strength, 0.0f, 2.0f);
 }

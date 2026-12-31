@@ -72,7 +72,7 @@ size_t MapView::KeyHash::operator()(const Key& k) const {
 }
 
 MapView::MapView(VulkanContext& vk, Renderer& renderer, JobSystem& jobs, const WorldGenerator& gen)
-    : vk_(vk), gen_(&gen), jobs_(jobs), shared_(std::make_shared<Shared>()), renderer_(renderer), search_(jobs),
+    : vk_(vk), gen_(&gen), jobs_(jobs), shared_(std::make_shared<Shared>()), renderer_(renderer), ground_(jobs), search_(jobs),
       targets_(searchTargets(gen)) {
     shared_->gen = &gen;
     // The overlay renders into an sRGB swapchain: use an sRGB texture so colors are not encoded twice.
@@ -107,6 +107,7 @@ MapView::MapView(VulkanContext& vk, Renderer& renderer, JobSystem& jobs, const W
 }
 
 void MapView::stopJobs() {
+    ground_.stop();
     shared_->alive = false; // queued jobs return immediately, running ones finish their tile
     while (shared_->inFlight.load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
 }
@@ -128,6 +129,7 @@ void MapView::setGenerator(const WorldGenerator& gen) {
     for (int i = SLOTS - 1; i >= 0; --i) freeSlots_.push_back(i);
     viewPois_.clear();
     poiCenter_ = dvec2(1e30);
+    poiQuery_ = {}, hoverQuery_ = {}, hover_ = {};
 }
 
 MapView::~MapView() {
@@ -324,11 +326,14 @@ void MapView::drawTiles(ImDrawList* dl, ImVec2 p0, ImVec2 p1, dvec2 center, doub
 // ------------------------------------------------------------------------------------------
 
 void MapView::refreshPois(dvec2 center, double radiusVox) {
-    const double maxRadius = 6000.0 / gen_->voxelSize(); // keep the (main thread) query cheap
+    if (poiQuery_) return; // see draw()
+    const double maxRadius = 6000.0 / gen_->voxelSize();
     radiusVox = std::min(radiusVox, maxRadius);
     if (glm::length(center - poiCenter_) < radiusVox * 0.25 && radiusVox < poiRadius_ * 1.5 && radiusVox > poiRadius_ / 1.5)
         return;
-    viewPois_ = gen_->pointsOfInterest(dvec3(center.x, 0.0, center.y), radiusVox * 1.2);
+    poiQuery_ = ground_.ask<std::vector<PointOfInterest>>(*gen_, -1.0f, [center, r = radiusVox * 1.2](const WorldGenerator& g, const std::atomic<bool>& alive) {
+        return placesAround(g, dvec3(center.x, 0.0, center.y), r, alive);
+    }, "Orte");
     poiCenter_ = center;
     poiRadius_ = radiusVox;
 }
@@ -516,7 +521,7 @@ std::optional<MapView::Action> MapView::drawPanel(const Frame& frame) {
         ImGui::Separator();
         ImGui::TextUnformatted("Bookmarks (bm add <name>)");
         for (const Bookmark& b : *frame.bookmarks) {
-            if (ImGui::SmallButton(b.name.c_str())) action = Action{b.camera.pos / static_cast<double>(vs), 0.0, b};
+            if (ImGui::SmallButton(b.name.c_str())) action = Action{{}, b};
             if (!b.note.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", b.note.c_str());
         }
     }
@@ -564,7 +569,7 @@ void MapView::drawSearch(const Frame& frame, std::optional<Action>& action) {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Naechstes Vorkommen suchen und dorthin teleportieren");
     if (found_) {
         ImGui::SameLine();
-        if (ImGui::Button("Teleport")) action = Action{found_->position, 2.0};
+        if (ImGui::Button("Teleport")) action = Action{toPoint(found_->position, 2.0), {}};
     }
     if (!searchMsg_.empty()) ImGui::TextWrapped("%s", searchMsg_.c_str());
 }
@@ -628,16 +633,18 @@ std::optional<MapView::Action> MapView::updateSearch() {
     if (!r.found) {
         found_.reset();
         searchMsg_ = std::format("{}: nichts im Umkreis von {:.0f} km", search_.target().label, search_.maxRadiusM() / 1000.0);
+        log::info("{}", searchMsg_);
         return std::nullopt;
     }
     found_ = r;
     const std::string dist = r.distanceM >= 1000.0 ? std::format("{:.1f} km", r.distanceM / 1000.0)
                                                    : std::format("{:.0f} m", r.distanceM);
     searchMsg_ = std::format("{}: {} entfernt (x {:.0f}, z {:.0f})", r.name, dist, r.position.x * vs, r.position.z * vs);
+    log::info("{}", searchMsg_);
     center_ = dvec2(r.position.x, r.position.z);
     follow_ = false;
     if (!searchTeleport_) return std::nullopt;
-    return Action{r.position, 2.0};
+    return Action{toPoint(r.position, 2.0), {}};
 }
 
 std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
@@ -685,15 +692,14 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
     if (ImGui::IsItemDeactivated() && hovered && io.MouseDragMaxDistanceSqr[0] < 9.0f && marker) {
         // Next to the place on the ground, like `tp <ort>`.
         const dvec2 xz(marker->position.x, marker->position.z + 6.0 / vs);
-        const auto s = gen_->surfaceAt(xz.x, xz.y);
-        action = Action{dvec3(xz.x, std::max<double>(s.height, gen_->seaLevelVoxels()), xz.y), 2.0};
+        action = Action{toGround(xz), {}};
     } else if (ImGui::IsItemDeactivated() && hovered && io.MouseDragMaxDistanceSqr[0] < 9.0f) {
         const dvec2 w = toWorld(io.MousePos);
-        const MapProbe probe = probeMap(*gen_, params_, w.x, w.y);
-        if (mapLayerUsesDepth(params_.layer) && probe.cave.state == CaveSample::AIR)
-            action = Action{dvec3(w.x, probe.sectionY, w.y), 0.0};
-        else
-            action = Action{dvec3(w.x, std::max(probe.surface.height, gen_->seaLevelVoxels()), w.y), 2.0};
+        action = Action{{[w, params = params_](const WorldGenerator& g, const std::atomic<bool>&) {
+            const MapProbe probe = probeMap(g, params, w.x, w.y);
+            if (mapLayerUsesDepth(params.layer) && probe.cave.state == CaveSample::AIR) return Landing{dvec3(w.x, probe.sectionY, w.y), 0.0};
+            return Landing{dvec3(w.x, std::max(probe.surface.height, g.seaLevelVoxels()), w.y), 2.0};
+        }, w}, {}};
     }
     if (hovered && io.MouseWheel != 0.0f) {
         const dvec2 anchor = toWorld(io.MousePos);
@@ -719,21 +725,28 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
 
     if (hovered && !ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f)) {
         const dvec2 w = toWorld(io.MousePos);
-        const MapProbe probe = probeMap(*gen_, params_, w.x, w.y);
+        if (hoverQuery_ && hoverQuery_->done) hover_ = hoverQuery_->value, hoverQuery_ = {};
+        if (!hoverQuery_ && (hover_.at != w || hover_.params.key() != params_.key()))
+            hoverQuery_ = ground_.ask<Hover>(*gen_, -2.0f, [w, params = params_](const WorldGenerator& g, const std::atomic<bool>&) { return Hover{w, params, probeMap(g, params, w.x, w.y)}; }, "Kartenzeiger");
+        const MapProbe& probe = hover_.probe; // a frame or two behind the pointer
         const MapSample& s = probe.surface;
         ImGui::BeginTooltip();
         ImGui::Text("x %.1f  z %.1f m", w.x * vs, w.y * vs);
-        ImGui::Text("Hoehe %.1f m%s", s.height * vs, s.height < gen_->seaLevelVoxels() ? " (unter Wasser)" : "");
-        ImGui::Text("Biom: %s%s%s", gen_->surfaceBiome(s.biome).label.c_str(), (s.flags & MapSample::VILLAGE) ? ", Dorf" : "",
-                    (s.flags & MapSample::PATH) ? ", Weg" : "");
-        ImGui::Text("Temperatur %.2f  Feuchte %.2f", s.temperature, s.humidity);
-        ImGui::Text("Chunk %lld, %lld", static_cast<long long>(std::floor(w.x / CHUNK_SIZE)),
-                    static_cast<long long>(std::floor(w.y / CHUNK_SIZE)));
-        if (mapLayerUsesDepth(params_.layer)) {
-            ImGui::Separator();
-            ImGui::Text("Schnitt bei y %.1f m: %s", probe.sectionY * vs, caveStateLabel(probe.cave.state));
-            if (probe.cave.state != CaveSample::OPEN_AIR && probe.cave.state != CaveSample::OPEN_WATER)
-                ImGui::Text("Untergrund: %s", gen_->undergroundBiomeInfo(probe.cave.underground).label.c_str());
+        if (glm::length(hover_.at - w) > 60.0 * vpp_ || hover_.params.key() != params_.key()) {
+            ImGui::TextDisabled("wird berechnet ...");
+        } else {
+            ImGui::Text("Hoehe %.1f m%s", s.height * vs, s.height < gen_->seaLevelVoxels() ? " (unter Wasser)" : "");
+            ImGui::Text("Biom: %s%s%s", gen_->surfaceBiome(s.biome).label.c_str(), (s.flags & MapSample::VILLAGE) ? ", Dorf" : "",
+                        (s.flags & MapSample::PATH) ? ", Weg" : "");
+            ImGui::Text("Temperatur %.2f  Feuchte %.2f", s.temperature, s.humidity);
+            ImGui::Text("Chunk %lld, %lld", static_cast<long long>(std::floor(w.x / CHUNK_SIZE)),
+                        static_cast<long long>(std::floor(w.y / CHUNK_SIZE)));
+            if (mapLayerUsesDepth(params_.layer)) {
+                ImGui::Separator();
+                ImGui::Text("Schnitt bei y %.1f m: %s", probe.sectionY * vs, caveStateLabel(probe.cave.state));
+                if (probe.cave.state != CaveSample::OPEN_AIR && probe.cave.state != CaveSample::OPEN_WATER)
+                    ImGui::Text("Untergrund: %s", gen_->undergroundBiomeInfo(probe.cave.underground).label.c_str());
+            }
         }
         if (marker) {
             ImGui::Separator();
@@ -758,6 +771,10 @@ std::optional<MapView::Action> MapView::drawFullscreen(const Frame& frame) {
 
 std::optional<MapView::Action> MapView::draw(const Frame& frame, bool minimap) {
     VOX_PROFILE_SCOPE("Karte");
+    if (poiQuery_ && poiQuery_->done) {
+        viewPois_ = std::move(poiQuery_->value);
+        poiQuery_ = {};
+    }
     frame_++;
     missingVisible_ = 0;
     collectResults();

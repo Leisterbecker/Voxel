@@ -47,6 +47,13 @@ public:
     // old map still covers the observer, at once after a jump or without `submit`. The lift follows heights and wind.
     void update(dvec2 observer, float windDir, const HeightFn& heights, const SubmitFn& submit = {});
     void reset(); // new terrain; waits for a running job (it reads the old one)
+    struct Heights {
+        dvec2 corner{0.0};
+        std::vector<float> h;
+    };
+    // Before a jump (D-G61): read the ground there in a job, hand it over on arrival; the next update takes the wind over it.
+    static Heights read(dvec2 observer, const HeightFn& heights);
+    void offer(Heights h);
     bool active() const { return params.enabled && valid_; }
 
     float strongest() const { return strongest_; } // largest |lift| on the map (m): plains have no effect
@@ -66,12 +73,8 @@ private:
     std::vector<float> heights_;
     std::array<float, SIZE * SIZE> lift_{};
     std::array<u32, SIZE * SIZE / 4> packed_{};
-    struct Heights {
-        dvec2 corner{0.0};
-        std::vector<float> h;
-    };
     std::future<Heights> pending_;
-    static Heights readHeights(dvec2 observer, const HeightFn& heights);
+    bool stale_ = false; // what is pending belongs to a place the observer has left
     void computeLift();
 };
 

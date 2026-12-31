@@ -133,6 +133,7 @@ assets/          JSON-Daten (siehe README)
   jede Spalte hat einen eigenen Wasserspiegel (`Column::water`). Sonderbiome `shore`/`wetland` kommen aus der Hydrologie.
   `--map … --pos x,0,z` loggt Boden- und Wasserhöhe an der Position.
   Eine Kachel kostet rund 1 s; `World::prepareGround(ort)` baut sie parallel und voraus (D-G60). Vor Fragen des Haupt-Threads nach einem fernen Ort aufrufen.
+  Teleport (D-G61, `game/Journey.*`): `Game::jump(ziel)`/`teleport` rechnen das Ziel im Hintergrund aus und versetzen erst dann; was danach zu tun ist, gehört in `then`, nicht hinter den Aufruf. In Skripten sofort (`teleport.background 1` erzwingt den Weg des Spiels).
   Große Seen (D-G25, `RegionalWater`, `hydrology.regional`): grobe Karte (32-km-Kacheln, 128 m) flutet Becken, behält
   einen Teil als See (ganz, ohne Kachelkanten), entwässert den Rest (Kerbe, Verlandung); für die feine Hydrologie sind
   diese Seen Auslässe, der Abfluss wird eingespeist. Nur mit Planetenkarte.
@@ -441,8 +442,8 @@ assets/          JSON-Daten (siehe README)
   enthalten ihren Schatten und ihr Licht, `WeatherController::setSandStorm` den Sturmwind. `sandstorm [m [hold]] | end`, `sandstorm.strength|perDay|drift`.
   Test: `--pos 44000,311.6,418000 --look 160,8 --hour 10`, `set weather.windDir 340`, `sandstorm 1800 hold` (Wand), `-900 hold` (mittendrin), `-5000 hold` (danach).
 * Wirbelstürme und Wasserhosen (D-W43, `engine/world/Tornado.*`, `shaders/tornado.glsl`, `weather.json` → `tornado`): sehr selten in schweren Gewittern über
-  Land, öfter als Wasserhose unter Schauern über Meer und großen Seen; der Wind dreht sich darum (`WindField::Vortex` = `twisterWind` in weather.glsl), nichts wird
-  zerstört. `tornado [m [richtung]] [hold] | end`, `tornado.strength|perStormHour|spoutsPerHour`. Test: `--weather storm --pos 650,362,-315 --look 100,6 --hour 15`,
+  Land, öfter als Wasserhose unter Schauern über Meer und großen Seen; der Wind dreht sich darum (`WindField::Vortex` = `twisterWind` in weather.glsl); Schneisen im Wald: D-W60.
+  `tornado [m [richtung]] [hold] | end`, `tornado.strength|perStormHour|spoutsPerHour`. Test: `--weather storm --pos 650,362,-315 --look 100,6 --hour 15`,
   `tornado 300 100 hold`; am Meer `--pos 14900,6,9000 --look 90,8`, `weather showers`, `tornado 600 90 hold`.
 * Wetter am Körper (D-W44, `engine/world/BodyClimate.*`, `game/BodyWeather.cpp`, `weather.json` → `body`): Wärmebilanz und Nässe des Spielers aus Luft, Wind, Regen,
   Sonne, Wasser, Lava und Schutz am Ort; misst nur im Überleben, die Folgen baut player (Plan `docs/ideas/ueberleben.md`). `body [reset | wet <0..1>]`,
@@ -541,6 +542,8 @@ assets/          JSON-Daten (siehe README)
   `stormdamage [<staerke> [windrichtung] [alter] | clear]`. Prüfung `docs/history/weather/tools/stormview.cpp` (`check`: 0 MISSED), `stormdays.cpp`, Szene `scenes/storm_damage.json`.
 * Bäume stürzen sichtbar um (D-W59, `engine/world/TreeFall.*`, `WorldGenerator::nextTreeFall`, `game/TreeFalls.hpp`, `TreeFallGame.cpp`, `weather.json` → `stormDamage.topple`): im schweren Sturm fällt ab und zu ein verschonter Baum in der Nähe als Voxel-Instanz,
   `StormBlow::loose` merkt „im Fallen“ und „gefallen“. Wechselnde Modelle: `Renderer::setReservedModels`. `stormdamage topple [hold <s>]`, `stormdamage fall`, `stormdamage.topple` (0 = nie). Prüfung `docs/history/weather/tools/treefall.cpp`, Szene `scenes/tree_fall.json`.
+* Schneisen der Wirbelstürme (D-W60, `StormBlow::track`, `StormWatch::whirl`, `weather.json` → `stormDamage.lane*`): Die Bahn wächst mit dem Tornado, `pullAt` gibt Kraft und Windrichtung je Baum; `StormDamage::sameNear` lässt unveränderte Kacheln in Ruhe. Der neueste Schlag
+  eines gewöhnlichen Sturms ist `StormDamage::gale()`, nicht `blows.back()`. `stormdamage lane [entfernung_m [richtung_grad]]`, `tornado.lane 0` = aus. Prüfung `docs/history/weather/tools/lanefollow.cpp`, Szene `scenes/tornado_lane.json`.
 
 ### ECS
 

@@ -36,6 +36,7 @@ CameraKey Game::camera() const {
 }
 
 void Game::setCamera(const CameraKey& k) {
+    cancelJump();
     auto& tr = registry_.get<Transform>(player_);
     auto& body = registry_.get<CharacterBody>(player_);
     tr.position = k.pos / static_cast<double>(voxelSize_);
@@ -46,6 +47,18 @@ void Game::setCamera(const CameraKey& k) {
     registry_.get<PlayerControl>(player_).flying = true;
 }
 
+void Game::goToBookmark(const Bookmark& b) {
+    if (jumpsWait()) {
+        setCamera(b.camera);
+        if (b.hour) hour_ = *b.hour;
+        return;
+    }
+    teleport(b.camera.pos / static_cast<double>(voxelSize_), 0.0, [this, b] {
+        setCamera(b.camera);
+        if (b.hour) hour_ = *b.hour;
+    });
+}
+
 void Game::updateSettled() {
     const World::Stats st = world_->stats();
     const auto gs = gpuWorld_.stats();
@@ -54,7 +67,7 @@ void Game::updateSettled() {
                       (st.waitingForGpu == 0 || gs.outOfMemory) &&
                       world_->isLoadedAround(registry_.get<Transform>(player_).position) && map_->missingTiles() == 0 && valleyFog_.settled() &&
                       mountainClouds_.settled() && (!generator_->movesDunes() || sandPlumes_.settled()) && placeMood_.settled() && surf_.settled() && !stormPending_.valid() && treeFalls_.settled() && !(treeFalls_.forced && treeFalls_.phase == TreeFalls::Phase::Idle) && (!stormWatch_.state() || (generator_->storm() && generator_->storm()->version == stormWatch_.state()->version)) && sky_.wind().terrain.settled() &&
-                      !portalView_.pending.valid() && (!portalView_.land || portalView_.open <= 0.0f || portalView_.open >= 1.0f) &&
+                      !jump_.landing && poisWide_ && !portalView_.pending.valid() && (!portalView_.land || portalView_.open <= 0.0f || portalView_.open >= 1.0f) &&
                       (!portalView_.scene || portalView_.scene->settled()) &&
                       farField_.complete() && renderer_.farFieldUploaded() &&
                       !sky_.cloudsRefreshing(); // teleport or jump of the sun: average light and clouds from here on (D-R22)
@@ -295,8 +308,7 @@ void Game::registerToolCommands() {
                 const std::string name = sub == "go" && a.size() > 2 ? a[2] : sub;
                 const Bookmark* b = dev_->findBookmark(name);
                 if (!b) throw std::runtime_error("Kein Bookmark " + name);
-                setCamera(b->camera);
-                if (b->hour) hour_ = *b->hour;
+                goToBookmark(*b);
                 log::info("Bookmark {}{}", b->name, b->note.empty() ? "" : ": " + b->note);
             }
         },
