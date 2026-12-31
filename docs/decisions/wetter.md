@@ -1139,7 +1139,8 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
   Erst danach erfährt die Welt vom neuen Stück; diese Bäume gelten dann als „im Fallen“ (`StormBlow::loose`, D-W59). Alle übrigen liegen sofort, wie bisher.
 - **Wann?** Ein Baum fällt erst, wenn der Trichter neben ihm ist (`StormBlow::growing`). Vorher fielen sie schon vor ihm, und ihre Richtung konnte sich mit dem nächsten Stück noch ändern.
 - **Wie?** Der Wirbel wirft sie schneller um als ein Sturm (`TreeFall::prepare(…, push)`), jeden zu seiner Zeit. Danach zeigt die Welt sie genau dort liegend.
-- **Platz**: vier getrennte Bereiche für wechselnde Modelle (`Renderer::reserveVoxelModels` mehrfach, `setReservedModels(bank, …)`): einer mit 12 MB für den Sturm, drei mit je 4 MB, die sich an der Schneise abwechseln. Sind alle belegt, wechselt ein Stück ohne Schau. Ferne Bäume werden gröber geschnitten.
+- **Platz**: vier getrennte Bereiche für wechselnde Modelle (`Renderer::reserveVoxelModels` mehrfach, `setReservedModels(bank, …)`): einer mit 12 MB für den Sturm, drei mit je 8 MB, die sich an der Schneise abwechseln. Sind alle belegt, wechselt ein Stück ohne Schau. Ferne Bäume werden gröber geschnitten,
+  aber höchstens eine Stufe gröber, als die Welt dort gezeichnet wird; keiner nimmt mehr als ein Drittel des Platzes. Was nicht passt, liegt sofort.
 - **Rechenzeit**: `StormBlow::sameNear` vergleicht die fallenden Bäume nach ihrem Ort, sonst würde jeder Wechsel die ganze Schneise neu rechnen. `World::stormSettled(kasten)` sagt, ob die Welt an einer Stelle nachgekommen ist.
 - **Bedienung**: `weather.json` → `stormDamage.topple.lane` (Zahl je Schritt, 0 = aus) und `laneFar`; `stormdamage.topple 0` schaltet alles sichtbare Kippen ab. Prüfung `docs/history/weather/tools/lanefollow.cpp` (jeder gekippte Baum liegt, wo sein Fall endete).
 - **Offen**: Bäume und Äste, die der Wirbel mitreißt.

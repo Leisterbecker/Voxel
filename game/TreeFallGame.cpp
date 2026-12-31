@@ -15,8 +15,8 @@ namespace game {
 
 using namespace vox;
 
-static constexpr u32 TREE_SLOTS = 48, CHIP_MODELS = 4;
-static constexpr size_t TREE_WORDS = 3u << 20, LANE_WORDS = 1u << 20; // 12 MB, 4 MB each
+static constexpr u32 TREE_SLOTS = 96, CHIP_MODELS = 4;
+static constexpr size_t TREE_WORDS = 3u << 20, LANE_WORDS = 2u << 20; // 12 MB, 8 MB each
 
 void TreeFallParams::load(const nlohmann::json& j) {
     strength = j.value("strength", strength);
@@ -338,13 +338,13 @@ void Game::appendTreeFall(std::vector<VoxelInstance>& out) const {
             const TreeFall::Pose p = item.tree->pose(std::max(item.t, 0.0f));
             for (size_t i = 0; i < item.tree->parts.size(); ++i) {
                 const u32 model = item.model + static_cast<u32>(i);
-                out.push_back({model, p.pos, p.rot, static_cast<float>(item.tree->step), 0x7EE000u + static_cast<u32>(k) * 64u + model - act.bank});
+                out.push_back({model, p.pos, p.rot, static_cast<float>(item.tree->step), 0x7EE000u + static_cast<u32>(k) * 128u + model - act.bank});
             }
         }
     }
     for (size_t i = 0; i < f.chips.size(); ++i) {
         const TreeFalls::Chip& c = f.chips[i];
-        out.push_back({c.model, c.pos, glm::angleAxis(c.turn, c.axis), (c.top < 5.0f ? 0.07f : 0.05f) / voxelSize_ * std::min(c.life, 1.0f), 0x7EE100u + static_cast<u32>(i)});
+        out.push_back({c.model, c.pos, glm::angleAxis(c.turn, c.axis), (c.top < 5.0f ? 0.07f : 0.05f) / voxelSize_ * std::min(c.life, 1.0f), 0x7EE400u + static_cast<u32>(i)});
     }
 }
 

@@ -1985,7 +1985,7 @@ private:
     MaterialId windfallVoxel(const Windfall& f, const VoxelModel& m, vec3 q, float step, bool whole) const;
     static double passes(const Windfall& f, dvec2 foot, dvec2 me);
     static bool guarded(const TreeFallAsk& ask, const Windfall& f);
-    std::shared_ptr<TreeFall> cutTreeFall(const Windfall& f, const TreeFallAsk& ask, int coarse = 0) const; // coarse: first level tried
+    std::shared_ptr<TreeFall> cutTreeFall(const Windfall& f, const TreeFallAsk& ask, int coarse = 0, int coarsest = 99) const; // levels tried
     void digRootPit(MaterialId* ws, int level, i64vec3 origin, const Column& col, const Windfall& f) const;
     mutable std::mutex stormMutex_, stormTileMutex_;
     std::shared_ptr<const StormDamage> storm_;

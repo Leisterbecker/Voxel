@@ -630,9 +630,14 @@ std::vector<std::shared_ptr<TreeFall>> WorldGenerator::laneTreeFalls(const Storm
         }
     std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) { return a.score > b.score; });
     if (static_cast<int>(found.size()) > most) found.resize(static_cast<size_t>(std::max(most, 0)));
+    const size_t words = ask.mostWords / 3, parts = ask.mostParts / 3; // no tree takes the room of all others
     for (const Found& k : found) {
+        // As fine as the world is drawn there or one step coarser; without room for that it falls without a show.
         const double m = k.away * voxelSize_;
-        auto tree = cutTreeFall(k.f, ask, m < 45.0 ? 0 : m < 110.0 ? 1 : 2);
+        const int level = m < 45.0 ? 0 : m < 110.0 ? 1 : 2;
+        TreeFallAsk one = ask;
+        one.mostWords = std::min(ask.mostWords, words), one.mostParts = std::min(ask.mostParts, parts);
+        auto tree = cutTreeFall(k.f, one, level, level + 1);
         if (!tree) continue;
         for (const PackedModel& p : tree->parts) ask.mostWords -= p.words.size();
         ask.mostParts -= tree->parts.size();
@@ -641,7 +646,7 @@ std::vector<std::shared_ptr<TreeFall>> WorldGenerator::laneTreeFalls(const Storm
     return out;
 }
 
-std::shared_ptr<TreeFall> WorldGenerator::cutTreeFall(const Windfall& f, const TreeFallAsk& ask, int coarse) const {
+std::shared_ptr<TreeFall> WorldGenerator::cutTreeFall(const Windfall& f, const TreeFallAsk& ask, int coarse, int coarsest) const {
     const Placement& p = f.tree;
     const Timber& timber = windthrow_.timber[p.structure][p.variant];
     const auto& mips = structures_.get(p.structure).variants[p.variant].mips;
@@ -667,7 +672,7 @@ std::shared_ptr<TreeFall> WorldGenerator::cutTreeFall(const Windfall& f, const T
     else b0 = glm::min(b0, vec3(-1.3f * f.plate, f.base - 0.6f / voxelSize_, -1.3f * f.plate)), b1 = glm::max(b1, vec3(1.3f * f.plate));
     constexpr int BLOCK = 64; // Renderer::MAX_MODEL_SIZE
     const vec3 near = f.kind == Windfall::Torn ? vec3(f.limb) : vec3(0.5f, f.pivot.y + 14.0f, 0.5f);
-    for (int level = std::min(coarse, static_cast<int>(mips.size()) - 1); level < static_cast<int>(mips.size()); ++level) {
+    for (int level = std::min(coarse, static_cast<int>(mips.size()) - 1); level < static_cast<int>(mips.size()) && level <= coarsest; ++level) {
         const int step = 1 << level;
         const float s = static_cast<float>(step);
         const VoxelModel& m = mips[level];
