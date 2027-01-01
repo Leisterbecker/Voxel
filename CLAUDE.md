@@ -105,7 +105,7 @@ game/            Game (Hauptschleife, UI, Editieren), Player (EnTT-Komponenten +
 scenes/          bookmarks.json, paths.json, Szenen für Screenshot-Serien (overview.json = Standard-Regressionsszene)
 shaders/         sky_transmittance, sky_view, precip_map, interaction, snow_surface, snow_max, clouds_advect, clouds,
                  raymarch, farfield, indirect, temporal, sun_shadow, volumetric, exposure, composite, taa, bloom, glow, canopy_map (.comp) + common.glsl,
-                 trace.glsl, atmosphere.glsl, weather.glsl, caveair.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
+                 trace.glsl, atmosphere.glsl, weather.glsl, caveair.glsl, instances.glsl, snow.glsl, waterfx.glsl, water.glsl, bubbles.glsl, ice.glsl, portal.glsl, portalwarp.glsl, wetlens.glsl, portalcold.glsl, portalscene.glsl, lava.glsl, litter.glsl, chasm.glsl, snowdrift.glsl, hail.glsl, farfield.glsl,
                  seasoncolor.glsl, leaves.glsl, springair.glsl, heat.glsl, afterrain.glsl, waves.glsl, surf.glsl, surfspray.glsl, nightsky.glsl,
                  sandstorm.glsl, sandwall.glsl, tornado.glsl, sandplume.glsl, avalanche.glsl, riverflow.glsl, farstorm.glsl, hurricane.glsl, eyewall.glsl
 assets/          JSON-Daten (siehe README)
@@ -367,6 +367,8 @@ assets/          JSON-Daten (siehe README)
   gesetzt ist, weil es rauscht und die Licht-History braucht. `renderer.leafLight 0` = aus, Szene `scenes/leaflight.json`. Neue Strahlaufrufe in `trace.glsl` vermeiden, sie stecken in jedem Shader mehrfach.
 * Lichtschein (D-R37, `shaders/bloom.comp`, letzter Pass, auf dem fertigen Bild nach dem TAA): alles, was heller als `renderer.bloom.threshold` ins Bild kommt, strahlt aus; neue helle Dinge
   brauchen nichts weiter. Kein eigenes HDR-Bild, `unAces` kehrt die Tonkurve um – wer `aces()` ändert, ändert sie mit. `renderer.bloom.strength 0` = aus, Szene `scenes/bloom.json`.
+* Wasser auf der Linse (D-R38, `shaders/wetlens.glsl` in `taa.comp`, `Game::updateWetLens`): nach dem Auftauchen läuft ein Film ab, Tropfen bleiben stehen oder laufen herunter; alles folgt aus den Sekunden seit
+  dem Auftauchen (`U.lensWater`), gezeigt wird das vorige Bild. `wetlens [<s> [hold] | off]`, `renderer.waterFx.lens 0` = aus, Szene `scenes/wetlens.json`.
 * Luft der Höhlen (D-H39, `engine/render/CaveGlow.*`, `glow.comp`, `caveair.glsl`, Bindungen 41/42): Lichtgitter 80 × 40 × 80 Zellen zu 1,6 m, darin breitet sich das Licht aller leuchtenden Kästen durch
   offene Luft aus; `volumetric.comp` zeigt es im Dunst. Dichte und Farbe je Untergrundbiom in `caves.json` → `air`. `renderer.caveAir.haze` (0 = aus), `glow`, `limit`; Szene `scenes/cave_air.json` mit `scenes/headless_mines.json`.
 * Höhlenlicht (D-R16): Unter Tage steigt die Grenze der Augenanpassung mit dem Bildanteil, den mehr als die Laterne
@@ -387,7 +389,7 @@ assets/          JSON-Daten (siehe README)
 * Licht und Himmelsfarben werden **nicht** im Zustand gespeichert, sondern aus Tageszeit + Atmosphäre berechnet
   (render/Sky, `assets/atmosphere.json`): Sonnen-/Mondlicht = Beleuchtungsstärke × Transmission (CPU, gleiche
   Formel wie die LUT), Himmel aus Transmittance- und Sky-View-LUT (Hillaire 2020). Keine festen Himmels- oder
-  Nebelfarben im Renderer; `Frame.skyZenith/skyHorizon.rgb` sind unbenutzt (Layout bleibt).
+  Nebelfarben im Renderer; `Frame.skyHorizon.rgb` ist unbenutzt (Layout bleibt).
 * Sonnenbahn (D-W14): Sonne/Mond nach Breitengrad (`atmosphere.json` → `sunPath`), Jahresphase aus dem Kalender der
   Wettersimulation und Uhrzeit (`Sky::sunDirection`); `weather` druckt Auf-/Untergang und Mittagshöhe.
 * `U.sunDir`/`U.sunColor` = Hauptlicht (Sonne, nachts der Mond), inklusive Transmission, ohne Wolken. Wolkenschatten

@@ -73,7 +73,8 @@
 - [x] Portalschreine: Reif, Schneeflocken und Bodennebel an Portalen in die Kälte (D-R25)
 - [x] Portalschreine: Live-Ansicht des Ziels als Voxel, auch in Höhlen (D-R26)
 - [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
-- [ ] Unterwassersicht weiter: Tropfen nach dem Auftauchen, Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
+- [x] Wasser auf der Linse nach dem Auftauchen: ablaufender Film, stehende und laufende Tropfen (D-R38)
+- [ ] Unterwassersicht weiter: Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
 - [x] Licht im Schacht blauer Löcher nach dem Öffnungswinkel der Mündung (D-R34)
 - [x] Gasblasen über Methanquellen, dunkle Tiefsee mit Laterne (D-R35)
 - [x] Brandung an Riffen und Stränden: Dünung biegt sich zum Flachen, bricht, rollt als Walze weiter; Gischt, Sturm (D-R33)

@@ -1,0 +1,13 @@
+{
+  "//": "Wasser auf der Linse nach dem Auftauchen (D-R38): Ablauf am See, nachts mit Laterne, Hoehlensee, Abend am Meer. Echtes Auftauchen: --pos 1998,304.8,-2536 --look 40,2 --move 0,1.2,0 --move-realtime --move-frames 40 --capture-every 4.",
+  "size": [960, 540],
+  "shots": [
+    {"name": "trocken", "pos": [1998, 307, -2536], "look": [40, 2], "hour": 12, "commands": ["weather clear", "wetlens off", "waitload"]},
+    {"name": "nach_0.25s", "pos": [1998, 307, -2536], "look": [40, 2], "hour": 12, "commands": ["wetlens 0.25 hold", "waitframes 3"]},
+    {"name": "nach_0.7s", "pos": [1998, 307, -2536], "look": [40, 2], "hour": 12, "commands": ["wetlens 0.7 hold", "waitframes 3"]},
+    {"name": "nach_3s", "pos": [1998, 307, -2536], "look": [40, 2], "hour": 12, "commands": ["wetlens 3 hold", "waitframes 3"]},
+    {"name": "nacht", "pos": [-628, 350.9, -1368], "look": [170, 4], "hour": 23, "commands": ["wetlens 1.5 hold", "waitframes 3"]},
+    {"name": "hoehlensee", "pos": [49.65, 44.1, -186.55], "look": [98, -11], "hour": 12, "commands": ["wetlens 0.7 hold", "waitframes 3"]},
+    {"name": "meer_abend", "pos": [14900, 5, 9000], "look": [-90, 2], "hour": 18.5, "commands": ["wetlens 1.5 hold", "waitframes 3"]}
+  ]
+}
