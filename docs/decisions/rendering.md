@@ -804,5 +804,5 @@ Nach D-R38 wurde die Linse nur beim Auftauchen nass; im Regen blieb sie trocken.
   Die CPU kennt die Kämme nur ungefähr (ohne das Rauschen entlang des Riffs).
 * `renderer.waterFx.rainLens` (0 = aus), Befehl `wetlens rain <0..1>|auto`, `wetlens` nennt die Anteile. Szene `scenes/rainlens.json`.
 * Gemessen (lavapipe, 960 × 540, abwechselnd aus/an, je 12 Werte): TAA-Pass im Median 277 gegen 289 ms von rund 1760 ms, weniger als die Streuung (45 ms). Echte GPU noch nicht gemessen.
-* Geprüft: See mit Wind im Rücken und von vorn, Dorf bei Nacht, Wasserfall (11 m nass, 17,5 m trocken), unter einem Dach trocken, Bildserie über 7 s; Vulkan-Validierung ohne Meldung.
+* Geprüft: See mit Wind im Rücken und von vorn, Dorf bei Nacht, Wasserfall (11 m nass, 17,5 m trocken), Brandung an der Klippe (im Takt der Kämme, 14 m darüber und 25 m davor trocken), unter einem Dach trocken, Bildserie über 7 s; Vulkan-Validierung ohne Meldung.
 * Grenzen: kein Schnee und kein Hagel auf der Linse.
