@@ -791,3 +791,18 @@ Nach dem Auftauchen war das Bild sofort trocken.
 * Grenzen: in der Dunkelheit kaum zu sehen.
 * Geprüft: See, Dorf bei Nacht, Höhlensee, Meer am Abend; Bildserie über 7 s; echtes Auftauchen; Schwimmen an der Oberfläche bleibt trocken; Vulkan-Validierung ohne Meldung.
 * Gemessen (lavapipe, 960 × 540, abwechselnd aus/an, je 4 Einzelwerte): TAA-Pass 8,5–19,2 gegen 18,8–22,2 ms von rund 1100 ms. Echte GPU noch nicht gemessen.
+
+## D-R39 Regen und Gischt auf der Linse
+
+Nach D-R38 wurde die Linse nur beim Auftauchen nass; im Regen blieb sie trocken.
+
+* **Tropfen** (`rainLens` in `wetlens.glsl`): drei Raster, jede Zelle mit eigenem Takt (3,5–8,5 s): Ein Tropfen schlägt auf, breitet sich aus, bleibt stehen, trocknet; in der nächsten Runde sitzt er woanders.
+  Bei weniger Regen nehmen weniger Zellen teil, ihre Tropfen schrumpfen. Ab und zu läuft einer herunter (gleiche Läufer wie D-R38). Alles folgt aus der Zeit der Pflanzen (`U.swayTime`, in Skripten fest).
+* **Wie nass** (`Game::updateRainLens` → `U.lensWater.w`, 0–1, träge: 1,2 s nass, 2,5 s trocken): Regenmenge × freier Himmel in Regenrichtung × wie sehr der Regen auf die Linse trifft
+  (Fallgeschwindigkeit + Wind − eigene Bewegung gegen die Blickrichtung). Mit dem Wind im Rücken fast nichts, gegen den Wind, beim Hochschauen und Rennen viel; unter einem Dach trocken, unter Laub wenig.
+* **Gischt**: nahe am Fuß von Wasserfällen (Reichweite nach Höhe und Breite, höchstens 22 m) und in der Brandung (`Surf::sprayAt`: Brecher und Aufprall an Klippen im Takt der Kämme, bis 14 m weit).
+  Die CPU kennt die Kämme nur ungefähr (ohne das Rauschen entlang des Riffs).
+* `renderer.waterFx.rainLens` (0 = aus), Befehl `wetlens rain <0..1>|auto`, `wetlens` nennt die Anteile. Szene `scenes/rainlens.json`.
+* Gemessen (lavapipe, 960 × 540, abwechselnd aus/an, je 12 Werte): TAA-Pass im Median 277 gegen 289 ms von rund 1760 ms, weniger als die Streuung (45 ms). Echte GPU noch nicht gemessen.
+* Geprüft: See mit Wind im Rücken und von vorn, Dorf bei Nacht, Wasserfall (11 m nass, 17,5 m trocken), unter einem Dach trocken, Bildserie über 7 s; Vulkan-Validierung ohne Meldung.
+* Grenzen: kein Schnee und kein Hagel auf der Linse.

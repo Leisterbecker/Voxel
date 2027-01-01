@@ -307,7 +307,7 @@ void Surf::update(dvec2 observer, float windSpeed, const DepthFn& depth, const W
 
 float Surf::sprayAt(dvec2 at, float over, double time) const {
     if (!map_ || map_->highest <= 0.0f || params.strength <= 0.0f || over < -1.0f) return 0.0f;
-    if (over > std::max(params.splash * map_->burst, map_->highest + 2.0f) * params.strength) return 0.0f;
+    if (over > std::max(1.2f * params.splash * map_->burst, 2.6f * map_->highest + 1.0f) * params.strength) return 0.0f;
     constexpr float REACH = 14.0f; // m
     const dvec2 in = (at - map_->corner) / static_cast<double>(CELL);
     const ivec2 mid(glm::floor(in));
@@ -323,9 +323,9 @@ float Surf::sprayAt(dvec2 at, float over, double time) const {
             const double phase = (time - map_->start - std::bit_cast<float>(first & ~15u)) / params.period;
             const float age = static_cast<float>((phase - std::floor(phase + 0.1)) * params.period);
             if (age < 0.0f) continue;
-            const float thrown = params.splash * high * burst, tumbling = 1.3f * high + 0.4f;
-            const float jet = glm::smoothstep(0.1f, 0.6f, burst) * glm::smoothstep(1.1f, 0.5f, over / std::max(thrown, 0.1f)) * std::exp(-0.6f * age);
-            const float foam = breaks * glm::smoothstep(1.3f, 0.5f, over / tumbling) * std::exp(-1.2f * age) * std::min(high, 1.0f);
+            const float hard = glm::smoothstep(0.05f, 0.6f, burst), thrown = params.splash * high * hard, tumbling = 2.0f * high + 0.5f;
+            const float jet = std::sqrt(hard) * glm::smoothstep(1.2f, 0.5f, over / std::max(thrown, 0.1f)) * std::exp(-0.35f * age);
+            const float foam = breaks * glm::smoothstep(1.3f, 0.5f, over / tumbling) * std::exp(-0.6f * age) * std::min(high, 1.0f);
             most = std::max(most, std::max(jet, 0.8f * foam) * glm::smoothstep(REACH, 4.0f, away));
         }
     return most;
