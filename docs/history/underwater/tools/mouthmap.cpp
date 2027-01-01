@@ -1,4 +1,5 @@
-// mouthmap x z sizeM cellM: the current channels in front of a river mouth (D-U36), text maps with and without `channels.mouths`.
+// mouthmap x z sizeM cellM [key]: the current channels in front of a river mouth (D-U36), text maps with and without `channels.mouths`
+// (or `channels.<key>`, e.g. `straits` for narrow waters, D-U38).
 // Per cell: ' ' land, 'b' brackish plume, 'o' channel field, 's' sand, 'm' mixed ground,
 // 'g' seagrass, 'r' maerl, '?' other. Then the share of the channel field.
 // Build: TOOLS=/tmp/tools docs/history/worldgen/tools/build.sh $PWD/docs/history/underwater/tools/mouthmap.cpp /tmp/tools/mouthmap
@@ -20,12 +21,13 @@ int main(int argc, char** argv) {
     StructureLibrary st; st.load(L("structures.json"), mats, 6, vs);
     auto uw = L("underwater.json");
     auto uwOff = uw;
-    for (auto& c : uwOff["sea"]["characters"]) if (c.contains("channels")) c["channels"].erase("mouths");
+    const std::string key = argc > 5 ? argv[5] : "mouths";
+    for (auto& c : uwOff["sea"]["characters"]) if (c.contains("channels")) c["channels"].erase(key);
     const double x0 = atof(argv[1]), z0 = atof(argv[2]), size = atof(argv[3]), cell = atof(argv[4]);
     const int n = static_cast<int>(size / cell);
     for (int pass = 0; pass < 2; ++pass) {
         WorldGenerator gen(L("worldgen.json"), L("biomes.json"), L("caves.json"), pass ? uw : uwOff, mats, st, vs, 6);
-        printf("== %s\n", pass ? "mit Mündungsstrom (D-U36)" : "ohne");
+        printf("== %s\n", pass ? ("mit " + key).c_str() : "ohne");
         int field = 0, sea = 0;
         std::vector<std::string> rows;
         for (int j = 0; j < n; ++j) {
