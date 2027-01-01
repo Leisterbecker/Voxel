@@ -72,4 +72,16 @@ struct Brook {
 };
 Brook genesisBrook(const CaveForm& c, float at, float l, float r);
 
+// Current of the water in a passage or canyon (D-H40, CaveBrooks.cpp) at a place in plan. Distances in voxels.
+struct CaveFlow {
+    vec2 v{0.0f};        // m/s towards x/z, along the bed
+    float off = 1e6f;    // distance to the edge of the water in plan, < 0 on it
+    double level = 0.0;  // surface of the water
+    float half = 0.0f, deep = 0.0f, rapid = 0.0f; // half width and depth of the bed; 0..1 how broken the water is
+};
+struct CaveFlowParams { // caves.json "flow"
+    float brook = 0.9f, river = 0.7f; // m/s in a bed of usual width
+    float rapids = 0.8f;              // so much faster (share) where it runs over stones
+};
+
 } // namespace vox

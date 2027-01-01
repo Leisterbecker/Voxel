@@ -479,6 +479,11 @@ void main() {
         if (clearIce || (fromBelow ? thin : U.water.z < 0.5)) {
             // Second round, for water in a cave: what its surface mirrors (D-H14). A loop, each inlined traceRay costs compile time.
             for (int i = 0; i < (clearIce ? 3 : 2); ++i) {
+                if (i == 1 && !fromBelow && !clearIce && h.normal.y > 0) { // its brooks run (D-H40)
+                    face.n = n;
+                    riverFace(face, surf.xz * U.camPos.w, waterPlane(surf.xz), h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y) / sqrt(max(-rd.y, 0.03)));
+                    n = face.n;
+                }
                 vec3 o = surf.xyz + vec3(0.0, fromBelow ? -0.01 : 0.01, 0.0);
                 vec3 d = i == 0 ? normalize(vec3(0.05, fromBelow ? -1.0 : 1.0, 0.03)) : reflect(rd, n);
                 float reach = fromBelow ? 2.0 / U.camPos.w : 3000.0;
@@ -508,6 +513,7 @@ void main() {
         }
         if (!fromBelow && !clearIce) {
             face.n = n;
+            if (gWaterDay == 0.0) dir = normalize(rd - 0.25 * vec3(n.x, 0.0, n.z));
             // Wind on open water (D-W40): not in caves, on the steps of a cascade or where ice begins to form.
             if (h.normal.y > 0 && gWaterDay != 0.0 && !withinChasm() && (sea || waterIce(waterM.y, opticalFlags(h.mat)) <= 0.0)) {
                 face = waterFace(surf.xyz, rd, n, h.t * U.camPos.w * 2.0 * U.camForward.w / float(size.y));
@@ -605,7 +611,10 @@ void main() {
                     float far = smoothstep(20.0, 60.0, h.t * U.camPos.w); // the shadow map is coarse: a point well above the water, and only close by
                     if (far < 1.0 && A.volume.x > 0.5 && (features & FEATURE_SHADOWS) != 0u) sunHere *= mix(sunShadowMapVisibility(waterM + vec3(0.0, 0.8, 0.0)), 1.0, far);
                     if (far > 0.0) sunHere *= mix(1.0, landShadow(surf.xyz, U.sunDir.xyz), far);
-                    over = mix(over, surfFoamLight(sunHere, face), face.foam);
+                    if (gWaterDay == 0.0) { // no sky down there: the lantern, and what the water gives back (D-H40)
+                        float d = h.t * U.camPos.w, r2 = U.lantern.w * U.lantern.w, lamp = (U.flags.x & FEATURE_LANTERN) != 0u ? r2 / (r2 + d * d) : 0.0;
+                        over = mix(over, vec3(0.8, 0.84, 0.86) * (U.lantern.rgb * lamp * lamp * 0.5 + 0.35 * mirrored) + 0.4 * over, face.foam);
+                    } else over = mix(over, surfFoamLight(sunHere, face), face.foam);
                     through *= 1.0 - face.foam;
                 }
                 if (sea && ice > 0.0) { // D-W45: the foot of the floes shines through the water beside them, slush between young ice is dull

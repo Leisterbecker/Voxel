@@ -68,15 +68,15 @@ void RiverFlow::Params::load(const nlohmann::json& j) {
     if (j.contains("stand")) stand = {j.at("stand")[0].get<float>(), j.at("stand")[1].get<float>()};
 }
 
-void RiverFlow::update(dvec2 observer, float stage, const CurrentFn& current, const SubmitFn& submit) {
+void RiverFlow::update(dvec2 observer, float stage, const CurrentFn& current, const SubmitFn& submit, double depth) {
     if (pending_.valid() && pending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) map_ = pending_.get();
     if (pending_.valid()) return;
     const dvec2 off = map_ ? glm::abs(observer - map_->corner - dvec2(0.5 * SIZE * CELL)) : dvec2(1e9);
-    if (std::max(off.x, off.y) < 0.12 * SIZE * CELL && std::abs(map_->stage - stage) < 0.15f) return;
+    if (std::max(off.x, off.y) < 0.12 * SIZE * CELL && std::abs(map_->stage - stage) < 0.15f && std::abs(map_->depth - depth) < 4.0) return;
     auto task = std::make_shared<std::packaged_task<std::shared_ptr<const Map>()>>([=] {
         auto m = std::make_shared<Map>();
         m->corner = (glm::floor(observer / static_cast<double>(CELL)) - dvec2(SIZE / 2)) * static_cast<double>(CELL);
-        m->stage = stage;
+        m->stage = stage, m->depth = depth;
         m->cells.resize(static_cast<size_t>(SIZE) * SIZE);
         for (int j = 0; j < SIZE; ++j)
             for (int i = 0; i < SIZE; ++i) {
