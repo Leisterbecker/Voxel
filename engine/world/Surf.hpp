@@ -60,6 +60,10 @@ public:
     void refresh() { again_ = true; } // the water stands at another height: read the depth again, meanwhile the old waves stay
     void reset(); // new terrain; waits for a running job
     bool settled() const { return settled_ && !pending_.valid(); }
+    // Water in the air from breakers and from crests that hit walls and cliffs, at a place (world m) `over` m above the sea
+    // (D-R39): 0..1. time: the clock of the crests. Near enough to shaders/surfspray.glsl; where a crest comes early or late
+    // along the reef it ignores.
+    float sprayAt(dvec2 at, float over, double time) const;
     const std::shared_ptr<const Map>& map() const { return map_; } // null without surf around
 
 private:

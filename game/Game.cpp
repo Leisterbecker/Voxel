@@ -620,7 +620,7 @@ void Game::updateWetLens(const dvec3& eye, bool under, bool out, float dt) {
     if (l.age >= 0.0f && !l.hold && (l.age += dt) > LENS_DRY) l.age = -1.0f;
 }
 
-// Rain hits the lens when the camera looks up, into the wind or runs into it; waterfalls throw spray at whoever stands close
+// Rain hits the lens when the camera looks up, into the wind or runs into it; waterfalls and the surf throw spray at whoever stands close
 // (D-R39). `wet` follows slowly: under a roof the drops dry one by one.
 void Game::updateRainLens(const dvec3& eye, vec3 forward, float dt) {
     LensWater& l = lens_;
@@ -648,7 +648,9 @@ void Game::updateRainLens(const dvec3& eye, vec3 forward, float dt) {
         const float facing = 0.55f + 0.45f * glm::dot(vec3(glm::normalize(d + dvec3(0.0, 1e-3, 0.0))), forward);
         l.spray = std::max(l.spray, glm::smoothstep(reach, 0.35f * reach, away) * facing * glm::smoothstep(1.0f, 4.0f, drop));
     }
-    const float target = l.forced >= 0.0f ? l.forced : std::min(l.rain + l.spray, 1.0f);
+    l.surf = surf_.sprayAt(dvec2(eye.x, eye.z) * static_cast<double>(voxelSize_), static_cast<float>(eye.y - generator_->seaNow()) * voxelSize_,
+                           renderer_.swayClock(static_cast<float>(ImGui::GetTime())));
+    const float target = l.forced >= 0.0f ? l.forced : std::min(l.rain + l.spray + l.surf, 1.0f);
     l.wet = l.forced >= 0.0f ? target : glm::mix(l.wet, target, 1.0f - std::exp(-dt / (target > l.wet ? 1.2f : 2.5f)));
     if (l.wet < 0.005f) l.wet = target < 0.005f ? 0.0f : l.wet;
 }

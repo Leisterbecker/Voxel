@@ -1,0 +1,12 @@
+{
+  "//": "Regen und Gischt auf der Linse (D-R39): mit Wind im Ruecken, gegen den Wind, hochschauen, nachts mit Laterne, nah am Wasserfall, an der Klippe in der Brandung. Der Befehl wetlens nennt die Anteile im Log.",
+  "size": [960, 540],
+  "shots": [
+    {"name": "rueckenwind", "pos": [1998, 307, -2536], "look": [40, 4], "hour": 12, "commands": ["weather rain", "waitload", "set renderer.windSway.time 20", "waitframes 20", "wetlens"]},
+    {"name": "gegenwind", "pos": [1998, 307, -2536], "look": [220, 6], "hour": 12, "commands": ["waitframes 20", "wetlens"]},
+    {"name": "hochschauen", "pos": [1998, 307, -2536], "look": [40, 60], "hour": 12, "commands": ["waitframes 20", "wetlens"]},
+    {"name": "nacht", "pos": [-628, 350.9, -1368], "look": [170, 14], "hour": 22, "commands": ["waitframes 20", "wetlens"]},
+    {"name": "wasserfall", "pos": [2073.2, 402, 600], "look": [139, 16], "hour": 11, "commands": ["weather clear", "waitload", "waitframes 20", "wetlens"]},
+    {"name": "klippe", "pos": [25995, 6, -10036], "look": [240, 0], "hour": 11, "commands": ["set weather.windSpeed 14", "set weather.windDir 60", "waitload", "set renderer.windSway.time 2", "waitframes 20", "wetlens"]}
+  ]
+}

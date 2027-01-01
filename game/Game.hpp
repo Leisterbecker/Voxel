@@ -408,7 +408,7 @@ private:
         int seed = 0, times = 0;
         bool hold = false;
         // Rain and spray (D-R39)
-        float wet = 0.0f, rainStrength = 1.0f, open = 0.0f, rain = 0.0f, spray = 0.0f, fall = 1e9f, forced = -1.0f;
+        float wet = 0.0f, rainStrength = 1.0f, open = 0.0f, rain = 0.0f, spray = 0.0f, surf = 0.0f, fall = 1e9f, forced = -1.0f;
         int probe = 1000; // frames since the last look for a roof
     } lens_;
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less

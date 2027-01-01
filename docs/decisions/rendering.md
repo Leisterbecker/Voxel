@@ -788,6 +788,6 @@ Nach dem Auftauchen war das Bild sofort trocken.
 * **Wann** (`Game::updateWetLens`): sobald die Kamera mindestens 0,15 s mehr als 5 cm unter Wasser war und wieder heraus ist. Ab 0,7 s Tauchzeit volle Menge; wer nur kurz wieder eintaucht, frischt die
   vorhandenen Tropfen auf. Ortssprünge (Portal, Teleport) trocknen ab.
 * `renderer.waterFx.lens` (Menge, 0 = aus), Befehl `wetlens [<s> [hold] | off]`. Szene `scenes/wetlens.json`.
-* Grenzen: kein Regen und keine Gischt auf der Linse; in der Dunkelheit kaum zu sehen.
+* Grenzen: in der Dunkelheit kaum zu sehen.
 * Geprüft: See, Dorf bei Nacht, Höhlensee, Meer am Abend; Bildserie über 7 s; echtes Auftauchen; Schwimmen an der Oberfläche bleibt trocken; Vulkan-Validierung ohne Meldung.
 * Gemessen (lavapipe, 960 × 540, abwechselnd aus/an, je 4 Einzelwerte): TAA-Pass 8,5–19,2 gegen 18,8–22,2 ms von rund 1100 ms. Echte GPU noch nicht gemessen.
