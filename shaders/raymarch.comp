@@ -222,9 +222,16 @@ Shade shadeHit(Hit h, vec3 ro, vec3 rd, bool deferIndirect) {
 vec3 shadeInstance(InstanceHit ih, vec3 ro, vec3 rd, out vec3 albedo) {
     vec3 p = ro + rd * ih.t;
     vec3 n = ih.normal;
-    uint id = uint(voxelInstances[ih.index].boxMax.w + 0.5);
+    uint id = instanceId(ih.index);
     ivec3 colorKey = ih.voxel + ivec3(int(id * 7919u % 100003u), int(id * 104729u % 100019u), 0);
-    albedo = materialAlbedo(ih.mat, colorKey, ih.modelPos * U.camPos.w);
+    bool weathered = voxelInstances[ih.index].boxMax.w < 0.0;
+    vec3 colorPos = ih.modelPos * U.camPos.w;
+    if (weathered) colorPos.y += 50.0 * floor((U.camPos.y + float(U.origin.y)) * U.camPos.w / 50.0); // season of the altitude, no crawling
+    albedo = materialAlbedo(ih.mat, colorKey, colorPos);
+    if (weathered) { // a falling tree is as wet as the ones that stand (D-W61); its snow has slid off
+        SurfaceWeather sw = surfaceWeather((p + vec3(U.origin.xyz)) * U.camPos.w, n, uint(materials[ih.mat].params.y), U.camPos.w);
+        albedo = weatherAlbedo(albedo, SurfaceWeather(sw.wet, 0.0, 0.0, 0.0, sw.frost), uint(materials[ih.mat].params.y));
+    }
     if (U.portalPos.w > 0.0 && materials[ih.mat].params.x <= 0.0) { // rime on what stands in the draught of a portal (D-R25)
         float rime = portalFrostAt((p + vec3(U.origin.xyz)) * U.camPos.w);
         albedo = mix(albedo, vec3(0.78, 0.84, 0.9), clamp(rime * (n.y > 0.5 ? 1.2 : 0.35 + 0.75 * hashF(colorKey)), 0.0, 0.92));

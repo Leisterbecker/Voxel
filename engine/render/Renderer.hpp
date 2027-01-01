@@ -50,7 +50,7 @@ struct FrameUniforms {
     vec4 camUp;      // w: time (s)
     vec4 sunDir;     // xyz: direction towards the main light (sun, or the moon at night), w: its intensity
     vec4 sunColor;   // rgb: its color after the atmosphere, w: ambient strength
-    vec4 skyZenith;  // unused (sky and fog come from AtmosphereUniforms)
+    vec4 lensWater;  // water on the lens after surfacing (D-R38)
     vec4 skyHorizon; // rgb: unused, w: exposure
     ivec4 grid;      // xyz: chunks per level, w: level count
     ivec4 origin;    // xyz: render origin (low 32 bits, level-0 voxels), w: frame index
@@ -141,6 +141,11 @@ struct FrameUniforms {
     vec4 snowDrifts{0.0f}; // snowdrifts (D-W48, snowdrifts.glsl): xy: wind that carried the snow (x, z), length 0..1, z: 1 = the map is in use
     vec4 shaft{0.0f};          // blue hole near the camera (water.glsl, D-R34): xz: its middle, y: its rim (relative level-0 units), w: radius (m, 0 = none)
     vec4 shaftLook{0.0f};      // x: how much its walls take of the daylight 0..1, yzw: glow around bright spots (bloom.comp, D-R37): strength, threshold, share handed on to the next wider level
+    ivec4 glowMin{0};       // light in the air of caves (D-H39, caveair.glsl): xyz: lowest cell of its window (absolute)
+    ivec4 glowPrev{0};      // the same in the last frame, w: 1 = there was one
+    vec4 glowInfo{0.0f};     // x: edge of a cell (voxels, 0 = off), y: share walls throw back, z: loss per cell, w: strength
+    vec4 caveAir{0.0f};      // rgb: tint of the haze in the cave, w: its density (1/m)
+    vec4 caveAirLook{0.0f};  // x: share in banks, y: their drift (m), z: their size (m), w: limit of the light
 };
 
 // One emissive box for direct light sampling (binding 22). Must match `EmissiveLight` in shaders/trace.glsl.
@@ -198,10 +203,10 @@ public:
     static constexpr int MAX_MODEL_SIZE = 64; // voxels per axis
     u32 registerVoxelModel(const VoxelModel& model);
     // Room for models that change during the game (D-W59), without waiting for the GPU: `slots` ids from the returned one on.
-    // setReservedModels fills them from the first; false: no room, or the last ones are still on their way (try again).
+    // setReservedModels fills them from the first; false: no room, or the last ones are still on their way (try again). Several
+    // such banks change independently; `bank` is the id reserveVoxelModels returned.
     u32 reserveVoxelModels(u32 slots, size_t words);
-    bool setReservedModels(std::span<const PackedModel> models);
-    u32 reservedModels() const { return reservedFirst_; }
+    bool setReservedModels(u32 bank, std::span<const PackedModel> models);
     // Instances drawn from the next frame on (kept until replaced). At most MAX_INSTANCES, nearest first.
     void setInstances(std::span<const VoxelInstance> instances) { instances_.assign(instances.begin(), instances.end()); }
     // Optional: called at the start of every frame with the frame time (s) to fill the instance list (demo/tests).
@@ -301,6 +306,10 @@ public:
     u32 surfWater = 0;                      // material of the sea
     const SandPlumes* sandPlumes = nullptr; // sand on the crests of dunes (D-G52), owned by the game
     const RiverFlow* riverFlow = nullptr;   // current of the rivers (D-W52), owned by the game
+    vec4 caveAir{0.0f}, caveAirLook{0.0f}; // haze in caves (D-H39, see FrameUniforms), w of the first 0 = none
+    float caveGlow = 24.0f;                 // strength of the light in it
+    float caveGlowLimit = 0.3f;             // where it levels off
+    int caveGlowSteps = 4;                  // rounds per frame
     bool sandPlumesHidden = false;          // the camera is under ground
     float windSpeed = 0.0f;       // mean wind (m/s), for the flutter of the foliage
     float litShare() const; // share of the view lit by more than the lantern (D-R16), smoothed
@@ -336,6 +345,9 @@ private:
         Buffer surf; // Surf map (D-R33, binding 38)
         std::shared_ptr<const Surf::Map> surfShown;
         Buffer rivers; // RiverFlow map (D-W52, binding 39)
+        Buffer glow;   // light sources of the cave air (D-H39, binding 42)
+        u64 glowVersion = 0;
+        i64vec3 glowMin{0};
         std::shared_ptr<const RiverFlow::Map> riversShown;
         Buffer farStaging; // one ring on its way to farBuffer_ (D-R27)
         Buffer lights; // MAX_LIGHTS GpuLight
@@ -392,6 +404,8 @@ private:
     u32 portalVersion_ = 0;
     std::array<std::shared_ptr<const FarRing>, FarField::RINGS> farWanted_, farShown_; // farShown_: in farBuffer_
     Buffer farBuffer_; // binding 35
+    Buffer glowBuffer_; // CaveGlow cells (D-H39, binding 41)
+    VkPipeline glowPipeline_ = VK_NULL_HANDLE;
     VkPipeline farPipeline_ = VK_NULL_HANDLE;
     vec3 prevSunDir_{0.0f};
     Buffer screenshotBuffer_;
@@ -443,11 +457,15 @@ private:
     std::vector<VoxelModelInfoGpu> modelInfos_;
     std::vector<ivec3> modelAnchors_;
     std::vector<u32> modelWords_;
-    Buffer modelBuffer_, modelStaging_;
-    u32 reservedFirst_ = 0, reservedSlots_ = 0, reservedOffset_ = 0;
-    size_t reservedWords_ = 0, reservedUsed_ = 0;
-    bool reservedDirty_ = false;
-    u64 reservedFree_ = 0; // frame from which on the staging buffer may be written again
+    Buffer modelBuffer_;
+    struct ModelBank {
+        u32 first = 0, slots = 0, offset = 0;
+        size_t words = 0, used = 0;
+        Buffer staging;
+        bool dirty = false;
+        u64 free = 0; // frame from which on the staging buffer may be written again
+    };
+    std::vector<ModelBank> modelBanks_;
     bool modelsDirty_ = true;
     struct PrevInstance {
         dvec3 pos;

@@ -120,6 +120,7 @@ public:
     void waterMoved();
     // A storm has thrown trees (D-W58, WorldGenerator::setStorm): these chunks of a level show it again.
     void remake(int level, const std::vector<i64vec3>& keys, u32 storm);
+    bool stormSettled(const i64vec3& lo, const i64vec3& hi) const; // every loaded chunk of this box (voxels) shows them (D-W61)
     // Sphere edit in level-0 voxels. `material == AIR` digs, anything else builds.
     void editSphere(dvec3 center, float radius, MaterialId material);
 

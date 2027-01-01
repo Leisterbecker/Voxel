@@ -305,7 +305,11 @@ private:
     void updateTreeFall(float dt);
     void appendTreeFall(std::vector<VoxelInstance>& out) const;
     void treeNoise(const char* event, const dvec3& at, float gain, float pitch);
-    void scatterChips(const dvec3& at, vec3 spread, int leaves, int splinters, float force);
+    void updateTreeAct(size_t index, float dt);
+    void stepTreeFall(size_t act, TreeFalls::Item& item, float dt);
+    WorldGenerator::TreeFallAsk treeFallAsk(const TreeFalls::Act& act, float far);
+    bool seekLaneFalls(const std::shared_ptr<const StormDamage>& have, const std::shared_ptr<const StormDamage>& want);
+    void scatterChips(size_t act, const dvec3& at, vec3 spread, int leaves, int splinters, float force);
     bool inFallenWood(const TreeFall& tree, float t, const CharacterBody& body) const;
     void updateHurricane();
     void updateStormPush();
@@ -370,6 +374,7 @@ private:
     std::unique_ptr<WorldGenerator> generator_;
     // Water around the camera as a medium (D-R19): the nearest water, looked up when the camera has moved.
     void updateWaterView(const dvec3& eye, float dt);
+    void updateWetLens(const dvec3& eye, bool under, bool out, float dt); // D-R38
     struct WaterView {
         WorldGenerator::WaterMedium medium, target;
         dvec3 at{1e18};
@@ -391,7 +396,17 @@ private:
     Bubbles bubbles_; // air bubbles under water (D-R23)
     Bubbles::Frame bubbleFrame(const dvec3& eye, float time) const;
     float waterShafts_ = 1.0f; // shafts of light under water (D-R21), 0 = off
+    void updateCaveAir(const dvec3& eye, float time);
+    struct { dvec3 at{1e18}; int biome = -1; bool jump = true; vec4 air{1.0f, 1.0f, 1.0f, 0.0f}; vec3 look{0.0f}; float drift = 0.0f, time = 0.0f; } caveAir_; // D-H39
+    float caveHaze_ = 1.0f;    // strength of the haze in caves (D-H39), 0 = off
     float caveGlimmer_ = 1.0f; // faint light of the water in caves (D-H14), 0 = off
+    static constexpr float LENS_DRY = 9.0f; // s after surfacing until the last drop is gone
+    struct LensWater { // drops on the lens after surfacing (D-R38)
+        float age = -1.0f, much = 1.0f, dived = 0.0f, strength = 1.0f, last = 0.0f; // last: how long the last dive was (s)
+        dvec3 eye{1e18};
+        int seed = 0, times = 0;
+        bool hold = false;
+    } lens_;
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
     std::unique_ptr<JobSystem> jobs_;

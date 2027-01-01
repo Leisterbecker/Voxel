@@ -93,6 +93,7 @@ public:
     // Lights the GPU sees once this frame's staged copies ran: those of level 0 and, per coarser level, those lying
     // completely outside the next finer level's box (inside it the finer level shows them, D-R8).
     std::vector<LightBox> lights() const;
+    u64 lightsVersion() const { return lightsVersion_; } // changes with the lights
 
     struct Stats {
         u32 bricksUsed, bricksCapacity, recordsUsed, recordsCapacity;
@@ -149,6 +150,7 @@ private:
     std::vector<GpuMaterial> materialTable_;
     std::vector<u32> glowChanged_; // materials whose emission recordUploads() writes to the GPU
     std::array<std::shared_ptr<const std::vector<LightBox>>, MAX_LEVELS> levelLights_{}; // per level, as on the GPU
+    u64 lightsVersion_ = 1;
     bool outOfMemory_ = false;
     size_t uploadedLastFrame_ = 0;
 };

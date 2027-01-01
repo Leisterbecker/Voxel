@@ -776,3 +776,18 @@ Lava, Laternen, Kristalle und die Sonne endeten hart an der Pixelkante.
 * Gemessen (lavapipe, am Lavafall): 11 von 814 ms bei 960 × 540, 34 von 2441 ms bei 1920 × 1080, also rund 1,4 % des Bildes. Echte GPU noch nicht gemessen.
 * Geprüft: Bildserien am Meer im Gegenlicht und beim Gehen im Wald – das Hin und Her der Helligkeit (16-Pixel-Blöcke) ist mit und ohne Schein gleich; der Schein ist dafür aus der Serie ohne Schein
   nachgerechnet, die Rechnung stimmt mit dem Shader überein. Lava, Laterne, Kristalle, Pilze, Laternengarten, Leuchtgarten unter Wasser, Abend am Meer, Schnee; Vulkan-Validierung ohne Meldung.
+
+## D-R38 Wasser auf der Linse nach dem Auftauchen
+
+Nach dem Auftauchen war das Bild sofort trocken.
+
+* **Ablauf** (`wetlens.glsl`, am Ende von `taa.comp`, außerhalb der History): Ein Film läuft in einer knappen Sekunde nach unten ab, darunter bleiben kleine und große Tropfen stehen. Einige laufen ruckweise
+  herunter, ziehen eine nasse Spur mit Perlen und nehmen Tropfen auf ihrem Weg mit. Nach 9 s ist alles trocken. Alles folgt aus den Sekunden seit dem Auftauchen und einem Startwert (`U.lensWater`),
+  nichts wird gespeichert.
+* **Was ein Tropfen zeigt**: das Bild von eben (`colorHistory`) auf dem Kopf, vier Abtastungen je Pixel, am Rand gespiegelt. Ein Bild Verzug fällt in so kleinen Flächen nicht auf.
+* **Wann** (`Game::updateWetLens`): sobald die Kamera mindestens 0,15 s mehr als 5 cm unter Wasser war und wieder heraus ist. Ab 0,7 s Tauchzeit volle Menge; wer nur kurz wieder eintaucht, frischt die
+  vorhandenen Tropfen auf. Ortssprünge (Portal, Teleport) trocknen ab.
+* `renderer.waterFx.lens` (Menge, 0 = aus), Befehl `wetlens [<s> [hold] | off]`. Szene `scenes/wetlens.json`.
+* Grenzen: kein Regen und keine Gischt auf der Linse; in der Dunkelheit kaum zu sehen.
+* Geprüft: See, Dorf bei Nacht, Höhlensee, Meer am Abend; Bildserie über 7 s; echtes Auftauchen; Schwimmen an der Oberfläche bleibt trocken; Vulkan-Validierung ohne Meldung.
+* Gemessen (lavapipe, 960 × 540, abwechselnd aus/an, je 4 Einzelwerte): TAA-Pass 8,5–19,2 gegen 18,8–22,2 ms von rund 1100 ms. Echte GPU noch nicht gemessen.

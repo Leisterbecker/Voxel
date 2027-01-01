@@ -201,6 +201,12 @@ Game::Game(const LaunchOptions& options) : options_(options) {
     sunSoftnessDeg_ = rs.value("sunSoftnessDeg", sunSoftnessDeg_);
     indirectStrength_ = rs.value("indirectStrength", indirectStrength_);
     historyFrames_ = rs.value("historyFrames", historyFrames_);
+    if (const auto air = rs.find("caveAir"); air != rs.end()) { // D-H39
+        caveHaze_ = air->value("haze", caveHaze_);
+        renderer_.caveGlow = air->value("glow", renderer_.caveGlow);
+        renderer_.caveGlowLimit = air->value("limit", renderer_.caveGlowLimit);
+        renderer_.caveGlowSteps = air->value("steps", renderer_.caveGlowSteps);
+    }
     accumulateFrames_ = rs.value("screenshotAccumulateFrames", accumulateFrames_);
     lodRegions_ = rs.value("lodRegions", lodRegions_);
     renderer_.lightSampling = rs.value("lightSampling", renderer_.lightSampling);
@@ -241,6 +247,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.caustics = wf->value("caustics", renderer_.caustics);
         renderer_.waterMirror = wf->value("mirror", renderer_.waterMirror);
         waterSpecks_ = wf->value("specks", waterSpecks_);
+        lens_.strength = std::clamp(wf->value("lens", lens_.strength), 0.0f, 1.0f);
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
         caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
@@ -569,6 +576,7 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
     const double above = (eye.y - w.top) * voxelSize_;
     if (w.mode > 0.0f && std::abs(above) < WATERLINE_REACH) w.mode = 0.5f;
     else if (above > 0.0) w.mode = 0.0f;
+    updateWetLens(eye, w.mode > 0.0f && above < -0.05, w.mode == 0.0f || above > 0.03, dt);
     // Ice and snow on the water over the camera let less light in (D-R23).
     float through = 1.0f;
     if (w.mode > 0.0f) {
@@ -580,6 +588,35 @@ void Game::updateWaterView(const dvec3& eye, float dt) {
         through *= std::exp(-1.2f * ice - 7.0f * std::min(snow, 0.4f));
     }
     w.iceLight = moved > 100.0 || dt <= 0.0f ? through : glm::mix(w.iceLight, through, 1.0f - std::exp(-dt / 0.5f));
+}
+
+// Coming out of the water leaves some of it on the lens (D-R38). A short dip only refills the drops that are still there,
+// a touch of the surface leaves none.
+void Game::updateWetLens(const dvec3& eye, bool under, bool out, float dt) {
+    LensWater& l = lens_;
+    const bool jump = glm::length(eye - l.eye) * voxelSize_ > 3.0 + 40.0 * dt; // teleported
+    l.eye = eye;
+    if (jump) {
+        l.dived = 0.0f;
+        if (!l.hold) l.age = -1.0f;
+        return;
+    }
+    if (under) l.dived += dt;
+    else if (out && l.dived > 0.0f) {
+        if (l.dived > 0.15f) {
+            const bool again = l.age >= 0.0f && l.dived < 0.7f;
+            const float much = glm::clamp(l.dived / 0.7f, 0.3f, 1.0f);
+            l.much = again ? std::max(l.much, much) : much;
+            if (!again) l.seed = (l.seed + 1) % 64;
+            l.age = 0.0f;
+            l.hold = false;
+            ++l.times;
+            l.last = l.dived;
+        }
+        l.dived = 0.0f;
+        return;
+    }
+    if (l.age >= 0.0f && !l.hold && (l.age += dt) > LENS_DRY) l.age = -1.0f;
 }
 
 // The nearest blue hole (D-R34): the water in its shaft gets less light the deeper it lies below the rim. Fades in with the
@@ -624,6 +661,34 @@ Bubbles::Frame Game::bubbleFrame(const dvec3& eye, float time) const {
     f.generator = generator_.get();
     f.falls = renderer_.waterfalls();
     return f;
+}
+
+// Air of the cave around the camera (D-H39): that of the biome there, blended over a few seconds.
+void Game::updateCaveAir(const dvec3& eye, float time) {
+    vec4 want(1.0f, 1.0f, 1.0f, 0.0f);
+    if (glm::length(eye - caveAir_.at) * voxelSize_ > 2.0) {
+        caveAir_.jump = glm::length(eye - caveAir_.at) * voxelSize_ > 40.0;
+        caveAir_.at = eye;
+        caveAir_.biome = generator_ ? generator_->undergroundBiomeAt(eye) : -1;
+    }
+    const float dt = caveAir_.jump ? 1e3f : ImGui::GetIO().DeltaTime, k = 1.0f - std::exp(-dt / 2.5f);
+    caveAir_.jump = false;
+    vec3 look = caveAir_.look;
+    float drift = 0.0f;
+    if (caveAir_.biome >= 0) {
+        const UndergroundBiome::Air& a = generator_->undergroundBiomeDef(caveAir_.biome).air;
+        want = vec4(a.tint * a.glow, a.density * caveHaze_);
+        look = vec3(a.banks, a.size, 0.0f);
+        drift = a.drift;
+    }
+    caveAir_.air = glm::mix(caveAir_.air, want, k);
+    if (caveAir_.air.w < 1e-5f) caveAir_.air.w = 0.0f;
+    if (caveAir_.look.y <= 0.0f || k > 0.99f) caveAir_.look = look; // banks of another size would slide: only with new air
+    else caveAir_.look.x = glm::mix(caveAir_.look.x, look.x, k);
+    caveAir_.drift = std::fmod(caveAir_.drift + drift * std::clamp(time - caveAir_.time, 0.0f, 0.1f), 4096.0f);
+    caveAir_.time = time;
+    renderer_.caveAir = waterView_.mode > 0.9f ? vec4(0.0f) : caveAir_.air;
+    renderer_.caveAirLook = vec4(caveAir_.look.x, caveAir_.drift, std::max(caveAir_.look.y, 1.0f), 0.0f);
 }
 
 FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time, float skyTime) {
@@ -684,7 +749,6 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     const float intensity = std::max({light.lightColor.r, light.lightColor.g, light.lightColor.b, 1e-4f});
     u.sunDir = vec4(light.lightDir, intensity);
     u.sunColor = vec4(light.lightColor / intensity, 0.55f + 0.25f * (1.0f - day));
-    u.skyZenith = vec4(0.0f);
     u.skyHorizon = vec4(0.0f, 0.0f, 0.0f, 1.0f); // w: exposure
     // Fireflies around the eye (D-W32).
     const dvec3 eyeM = eye * static_cast<double>(voxelSize_);
@@ -736,6 +800,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
                    (features & FEATURE_WATER) ? waterView_.mode : 0.0f, waterView_.light, waterShafts_);
+    u.lensWater = vec4((features & FEATURE_WATER) ? lens_.age : -1.0f, lens_.much * lens_.strength, static_cast<float>(lens_.seed), 0.0f);
     u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);
     u.waterScatter = vec4(waterView_.medium.scatter, waterSpecks_ * std::clamp(waterView_.medium.scatter.g / 0.18f, 0.5f, 1.6f));
     if (generator_) {
@@ -743,6 +808,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
         bubbles_.write(u, origin);
     }
     writeShaft(u, origin, eye); // D-R34
+    updateCaveAir(eye, time);
     writePortal(u, origin); // D-R24
     u.bubbleInfo.y = static_cast<float>(waterView_.flags);
     u.bubbleInfo.w = caveGlimmer_;

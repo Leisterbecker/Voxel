@@ -34,8 +34,10 @@ void StormWatch::room() {
 }
 
 void StormWatch::beginLane(const Now& now, float turns, float vs, const Guards& guards) {
+    endLane();
     room();
     StormBlow b;
+    b.growing = true;
     b.storm = lane_ = LANES + ++lanes_, b.turns = turns < 0.0f ? -1.0f : 1.0f, b.spare = params.laneSpare / vs;
     b.guards = guards ? guards() : nullptr;
     b.track = std::make_shared<std::vector<StormBlow::Knot>>();
@@ -50,22 +52,26 @@ void StormWatch::enclose(StormBlow& b) {
     b.center = 0.5 * (lo + hi), b.reach = static_cast<float>(0.5 * glm::length(hi - lo));
 }
 
+void StormWatch::endLane() {
+    for (StormBlow& b : blows_) if (b.storm == lane_) b.growing = false;
+}
+
 bool StormWatch::whirl(float dt, const Funnel& f, const Now& now, float vs, const Guards& guards) {
     shown_ += dt;
     const float force = std::clamp(params.lane * (std::abs(f.speed) - params.laneWind.x) / std::max(params.laneWind.y - params.laneWind.x, 0.1f), 0.0f, 1.0f);
     if (force > 0.02f) {
         const dvec2 at = f.at / static_cast<double>(vs);
         // Another one, or this one was moved by hand.
-        if (lane_ && !knots_.empty() && glm::length(at - knots_.back().at) * vs > 60.0 + 4.0 * f.radius) lane_ = 0;
+        if (lane_ && !knots_.empty() && glm::length(at - knots_.back().at) * vs > 60.0 + 4.0 * f.radius) endLane(), lane_ = 0;
         if (!lane_) beginLane(now, f.speed, vs, guards);
         if (knots_.empty() || glm::length(at - knots_.back().at) * vs > 0.4 * f.radius)
             knots_.push_back({at, f.radius / vs, force, now.at / static_cast<double>(vs)}), grown_ = true;
     }
     const bool over = force <= 0.02f;
     bool changed = false;
-    if (grown_ && lane_ && (shown_ >= params.laneSeconds || over)) {
+    if (lane_ && ((grown_ && shown_ >= params.laneSeconds) || over)) {
         for (StormBlow& b : blows_)
-            if (b.storm == lane_) b.track = std::make_shared<std::vector<StormBlow::Knot>>(knots_), enclose(b), changed = true;
+            if (b.storm == lane_) b.track = std::make_shared<std::vector<StormBlow::Knot>>(knots_), b.growing = !over, enclose(b), changed = true;
         shown_ = 0.0f, grown_ = false, ++laneSteps_;
         if (changed) publish();
     }
@@ -83,7 +89,7 @@ void StormWatch::drawLane(dvec2 through, float dir, float length, float radius, 
         const dvec2 at = through + on * s + side * (1.6 * radius * std::sin(s / (6.0 * radius)));
         knots_.push_back({at / static_cast<double>(vs), radius * (0.9f + 0.1f * std::sin(static_cast<float>(s) / 70.0f)) / vs, ends, now.at / static_cast<double>(vs)});
     }
-    blows_.back().track = std::make_shared<std::vector<StormBlow::Knot>>(knots_), enclose(blows_.back());
+    blows_.back().track = std::make_shared<std::vector<StormBlow::Knot>>(knots_), blows_.back().growing = false, enclose(blows_.back());
     lane_ = 0, grown_ = false;
     publish();
 }
@@ -151,16 +157,19 @@ void StormWatch::strike(float force, const Now& now, int age, float vs, const Gu
     publish();
 }
 
-bool StormWatch::loosen(u32 storm, const i64vec3& tree, StormBlow::Phase phase) {
-    StormBlow* b = nullptr;
-    for (StormBlow& k : blows_)
-        if (k.storm == storm && (!b || b->looseAt(tree) == StormBlow::Spared)) b = &k; // where it is noted already, else the newest
-    if (!b) return false;
-    auto loose = b->loose ? std::make_shared<std::unordered_map<u64, StormBlow::Phase>>(*b->loose) : std::make_shared<std::unordered_map<u64, StormBlow::Phase>>();
-    (*loose)[StormBlow::looseKey(tree)] = phase;
-    b->loose = std::move(loose);
-    publish();
-    return true;
+bool StormWatch::loosen(u32 storm, const std::vector<i64vec3>& trees, StormBlow::Phase phase) {
+    bool any = false;
+    for (const i64vec3& tree : trees) {
+        StormBlow* b = nullptr;
+        for (StormBlow& k : blows_)
+            if (k.storm == storm && (!b || b->looseAt(tree) == StormBlow::Spared)) b = &k; // where it is noted already, else the newest
+        if (!b) continue;
+        auto loose = b->loose ? std::make_shared<std::unordered_map<u64, StormBlow::Phase>>(*b->loose) : std::make_shared<std::unordered_map<u64, StormBlow::Phase>>();
+        (*loose)[StormBlow::looseKey(tree)] = phase;
+        b->loose = std::move(loose), any = true;
+    }
+    if (any) publish();
+    return any;
 }
 
 void StormWatch::clear() {

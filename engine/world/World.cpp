@@ -317,6 +317,16 @@ void World::remake(int l, const std::vector<i64vec3>& keys, u32 storm) {
     queueStale(l, camera_);
 }
 
+bool World::stormSettled(const i64vec3& lo, const i64vec3& hi) const {
+    for (int l = 0; l < std::min(settings_.levels, WorldGenerator::STORM_LEVELS); ++l) {
+        const i64 size = static_cast<i64>(CHUNK_SIZE) << l;
+        const i64vec3 a = floorDiv(lo, size), b = floorDiv(hi, size);
+        for (i64 z = a.z; z <= b.z; ++z) for (i64 y = a.y; y <= b.y; ++y) for (i64 x = a.x; x <= b.x; ++x)
+            if (const auto it = levels_[l].chunks.find({x, y, z}); it != levels_[l].chunks.end() && it->second.ready && it->second.storm < it->second.stormNeeded) return false;
+    }
+    return true;
+}
+
 void World::sandMoved() {
     sandMoves_ = true;
     for (int l = 0; l < settings_.levels; ++l) queueStale(l, camera_);

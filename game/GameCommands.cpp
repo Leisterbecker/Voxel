@@ -188,6 +188,15 @@ void Game::registerCommands() {
                      const float age = a.size() > 2 ? std::stof(a[2]) : 1.0f;
                      bubbles_.test(bubbleFrame(view_.eye, static_cast<float>(ImGui::GetTime())), age, a.size() > 1 && a[1] == "plunge");
                  });
+    c.addCommand("wetlens", "wetlens [<alter_s> [hold] | off]", "Wasser auf der Linse wie nach dem Auftauchen (D-R38); hold: Zeit anhalten; ohne Angabe: Zustand",
+                 [this](const Args& a) {
+                     if (a.size() < 2)
+                         return log::info("Linse: {}, Menge {:.2f}, {}-mal aufgetaucht, zuletzt nach {:.2f} s unter Wasser",
+                                          lens_.age < 0.0f ? std::string("trocken") : std::format("seit {:.2f} s nass", lens_.age), lens_.much, lens_.times, lens_.last);
+                     lens_.hold = a.size() > 2 && a[2] == "hold";
+                     lens_.much = 1.0f;
+                     lens_.age = a[1] == "off" ? -1.0f : std::stof(a[1]);
+                 });
     c.addCommand("lift", "lift [x z]", "Auftrieb der Luft ueber dem Gelaende (D-W23): > 0 Stau, < 0 Foehn, und seine Wirkung am Ort",
                  [this](const Args& a) {
                      dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
@@ -749,10 +758,14 @@ void Game::registerCommands() {
     c.bindFloat("renderer.portalCold", "Reif und Schneetreiben an Portalen in die Kaelte (0 = aus)", portalView_.cold, 0.0f, 1.0f);
     c.bindFloat("renderer.portalWarp", "Verzerrung der Portalreise festhalten (Tests; -1 = nach der Reise)", portalView_.warpTest, -1.0f, 1.0f);
     c.bindFloat("renderer.waterFx.bubbles", "Luftblasen unter Wasser: Haeufigkeit der Ketten vom Grund (0 = keine Blasen)", bubbles_.density, 0.0f, 3.0f);
+    c.bindFloat("renderer.caveAir.haze", "Dunst in Hoehlen (0 = aus)", caveHaze_, 0.0f, 10.0f);
+    c.bindFloat("renderer.caveAir.glow", "Licht im Dunst der Hoehlen (0 = aus)", renderer_.caveGlow, 0.0f, 200.0f);
+    c.bindFloat("renderer.caveAir.limit", "Hoechste Helligkeit des Lichts im Dunst der Hoehlen", renderer_.caveGlowLimit, 0.01f, 5.0f);
     c.bindFloat("renderer.waterFx.glimmer", "Schimmer des Wassers in Hoehlen (0 = aus)", caveGlimmer_, 0.0f, 5.0f);
     c.bindBool("renderer.waterFx.trueDepth", "Tiefsee (ab 150 m allmaehlich): Tageslicht nach der wahren Tiefe, Laterne im Dunkeln", trueDepth_);
     c.bindFloat("renderer.waterFx.shaftShade", "Blaue Loecher: Verdunkelung des Wassers im Schacht (0 = aus)", shaftShade_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.specks", "Schwebeteilchen unter Wasser: Anteil der 0,5-m-Zellen (0 = aus)", waterSpecks_, 0.0f, 1.0f);
+    c.bindFloat("renderer.waterFx.lens", "Wassertropfen auf der Linse nach dem Auftauchen (0 = aus, D-R38)", lens_.strength, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,
                 0.0f, 5.0f);
     c.bindFloat("renderer.snowRelief.shadowRange", "Schnee-Hoehenfeld: Reichweite seiner Schatten in m (0 = aus)",

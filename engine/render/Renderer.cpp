@@ -1,3 +1,4 @@
+#include "render/CaveGlow.hpp"
 #include "render/Renderer.hpp"
 
 #include "core/Log.hpp"
@@ -55,7 +56,7 @@ void computeBarrier(VkCommandBuffer cmd, VkPipelineStageFlags2 srcStage = VK_PIP
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-constexpr uint32_t BINDING_COUNT = 41;
+constexpr uint32_t BINDING_COUNT = 43;
 constexpr VkExtent2D TRANSMITTANCE_LUT_SIZE{256, 64}; // must match atmosphere.glsl
 constexpr VkExtent2D SKY_VIEW_LUT_SIZE{192, 108};
 constexpr VkExtent2D SUN_SHADOW_SIZE{512, 512};
@@ -113,6 +114,8 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
         std::memset(f.plumes.mapped, 0, sizeof(vec4) * 3);
         f.rivers = vk.createBuffer(sizeof(vec4) + sizeof(u32) * RiverFlow::SIZE * RiverFlow::SIZE, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.rivers");
         std::memset(f.rivers.mapped, 0, sizeof(vec4));
+        f.glow = vk.createBuffer(sizeof(u32) * CaveGlow::CELLS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.glow");
+        std::memset(f.glow.mapped, 0, sizeof(u32) * CaveGlow::CELLS);
         f.surf = vk.createBuffer(sizeof(vec4) * 3 + sizeof(u32) * Surf::WORDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.surf");
         std::memset(f.surf.mapped, 0, sizeof(vec4) * 2);
         f.trees = vk.createBuffer(sizeof(vec4) * TreeWind::MAP_VALUES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "frame.trees");
@@ -143,6 +146,7 @@ void Renderer::init(VulkanContext& vk, SDL_Window* window, GpuWorld& world, cons
 
     farBuffer_ = vk.createBuffer(sizeof(u32) * FarRing::WORDS * FarField::RINGS,
                                  VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false, "farfield");
+    glowBuffer_ = vk.createBuffer(sizeof(u32) * 2 * CaveGlow::CELLS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, false, "cave.glow");
     exposureBuffer_ = vk.createBuffer(16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true, "exposure");
     // Season keys per material (D-R11), host visible; filled by setMaterialSeasons.
     seasonBuffer_ = vk.createBuffer(MAX_SEASON_MATERIALS * sizeof(GpuSeason), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true,
@@ -173,6 +177,7 @@ void Renderer::shutdown() {
         vk_->destroyBuffer(f.trees);
         vk_->destroyBuffer(f.plumes);
         vk_->destroyBuffer(f.rivers);
+        vk_->destroyBuffer(f.glow);
         vk_->destroyBuffer(f.surf);
         vk_->destroyBuffer(f.portal);
         vk_->destroyBuffer(f.farStaging);
@@ -185,13 +190,14 @@ void Renderer::shutdown() {
     for (VkPipeline p :
          {raymarchPipeline_, indirectPipeline_, temporalPipeline_, exposurePipeline_, compositePipeline_, taaPipeline_, bloomPipeline_,
           skyTransmittancePipeline_, skyViewPipeline_, volumetricPipeline_, sunShadowPipeline_, precipMapPipeline_,
-          interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowDriftPipeline_, snowSurfacePipeline_, snowMaxPipeline_, canopyMapPipeline_, farPipeline_})
+          interactionPipeline_, cloudsPipeline_, cloudsAdvectPipeline_, snowDriftPipeline_, snowSurfacePipeline_, snowMaxPipeline_, canopyMapPipeline_, farPipeline_, glowPipeline_})
         vkDestroyPipeline(vk_->device, p, nullptr);
     vk_->destroyBuffer(exposureBuffer_);
     vk_->destroyBuffer(farBuffer_);
+    vk_->destroyBuffer(glowBuffer_);
     vk_->destroyBuffer(seasonBuffer_);
     vk_->destroyBuffer(modelBuffer_);
-    if (modelStaging_.buffer) vk_->destroyBuffer(modelStaging_);
+    for (ModelBank& b : modelBanks_) vk_->destroyBuffer(b.staging);
     vkDestroyPipelineLayout(vk_->device, pipelineLayout_, nullptr);
     vkDestroyDescriptorPool(vk_->device, descriptorPool_, nullptr);
     vkDestroyDescriptorSetLayout(vk_->device, setLayout_, nullptr);
@@ -423,6 +429,7 @@ void Renderer::createPipelines() {
     bindings[38] = {38, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // surf (D-R33)
     bindings[39] = {39, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // current of the rivers (D-W52)
     bindings[40] = {40, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // glow around bright spots (D-R37)
+    for (uint32_t i : {41u, 42u}) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}; // light in the air of caves (D-H39)
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = BINDING_COUNT;
     lci.pBindings = bindings;
@@ -430,7 +437,7 @@ void Renderer::createPipelines() {
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 28 * FRAMES},
                                     {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2 * FRAMES},
-                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (17 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
+                                    {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (19 + GpuWorld::MAX_BRICK_POOLS) * FRAMES}};
     VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpci.maxSets = FRAMES;
     dpci.poolSizeCount = 3;
@@ -481,6 +488,7 @@ void Renderer::createPipelines() {
     skyTransmittancePipeline_ = create("sky_transmittance.comp.spv");
     skyViewPipeline_ = create("sky_view.comp.spv");
     volumetricPipeline_ = create("volumetric.comp.spv");
+    glowPipeline_ = create("glow.comp.spv");
     sunShadowPipeline_ = create("sun_shadow.comp.spv");
     precipMapPipeline_ = create("precip_map.comp.spv");
     interactionPipeline_ = create("interaction.comp.spv");
@@ -561,39 +569,43 @@ u32 Renderer::registerVoxelModel(const VoxelModel& model) {
 }
 
 u32 Renderer::reserveVoxelModels(u32 slots, size_t words) {
-    if (reservedSlots_) throw std::runtime_error("reserveVoxelModels: only once");
     if (modelInfos_.size() + slots > MAX_INSTANCE_MODELS) throw std::runtime_error("reserveVoxelModels: too many models");
-    reservedFirst_ = static_cast<u32>(modelInfos_.size()), reservedSlots_ = slots, reservedWords_ = words;
-    reservedOffset_ = static_cast<u32>(modelWords_.size());
+    ModelBank b;
+    b.first = static_cast<u32>(modelInfos_.size()), b.slots = slots, b.words = words;
+    b.offset = static_cast<u32>(modelWords_.size());
     modelWords_.resize(modelWords_.size() + words, 0u);
-    modelInfos_.resize(modelInfos_.size() + slots, {uvec4(1, 1, 1, reservedOffset_)});
+    modelInfos_.resize(modelInfos_.size() + slots, {uvec4(1, 1, 1, b.offset)});
     modelAnchors_.resize(modelInfos_.size(), ivec3(0));
-    modelStaging_ = vk_->createBuffer(sizeof(VoxelModelInfoGpu) * slots + words * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "instances.staging");
+    b.staging = vk_->createBuffer(sizeof(VoxelModelInfoGpu) * slots + words * 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, "instances.staging");
+    modelBanks_.push_back(b);
     modelsDirty_ = true;
-    return reservedFirst_;
+    return b.first;
 }
 
-bool Renderer::setReservedModels(std::span<const PackedModel> models) {
+bool Renderer::setReservedModels(u32 bank, std::span<const PackedModel> models) {
+    const auto it = std::find_if(modelBanks_.begin(), modelBanks_.end(), [&](const ModelBank& b) { return b.first == bank; });
+    if (it == modelBanks_.end()) return false;
+    ModelBank& b = *it;
     size_t words = 0;
     for (const PackedModel& m : models) words += m.words.size();
-    if (models.size() > reservedSlots_ || words > reservedWords_ || reservedDirty_ || frameCounter_ < reservedFree_) return false;
-    u32 offset = reservedOffset_;
+    if (models.size() > b.slots || words > b.words || b.dirty || frameCounter_ < b.free) return false;
+    u32 offset = b.offset;
     for (size_t i = 0; i < models.size(); ++i) {
         std::copy(models[i].words.begin(), models[i].words.end(), modelWords_.begin() + offset);
-        modelInfos_[reservedFirst_ + i] = {uvec4(uvec3(models[i].size), offset)};
-        modelAnchors_[reservedFirst_ + i] = models[i].anchor;
+        modelInfos_[b.first + i] = {uvec4(uvec3(models[i].size), offset)};
+        modelAnchors_[b.first + i] = models[i].anchor;
         offset += static_cast<u32>(models[i].words.size());
     }
-    const size_t header = sizeof(VoxelModelInfoGpu) * reservedSlots_;
-    std::memcpy(modelStaging_.mapped, &modelInfos_[reservedFirst_], header);
-    std::memcpy(static_cast<u8*>(modelStaging_.mapped) + header, &modelWords_[reservedOffset_], words * 4);
-    reservedUsed_ = words, reservedDirty_ = true;
+    const size_t header = sizeof(VoxelModelInfoGpu) * b.slots;
+    std::memcpy(b.staging.mapped, &modelInfos_[b.first], header);
+    std::memcpy(static_cast<u8*>(b.staging.mapped) + header, &modelWords_[b.offset], words * 4);
+    b.used = words, b.dirty = true;
     return true;
 }
 
 // Copies the reserved models at the start of a frame; nothing draws the old ones any more, but a barrier orders the frames.
 void Renderer::recordReservedModels(VkCommandBuffer cmd) {
-    if (!reservedDirty_) return;
+    if (std::none_of(modelBanks_.begin(), modelBanks_.end(), [](const ModelBank& b) { return b.dirty; })) return;
     const auto barrier = [&](VkPipelineStageFlags2 from, VkAccessFlags2 wrote, VkPipelineStageFlags2 to, VkAccessFlags2 reads) {
         VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
         b.srcStageMask = from, b.srcAccessMask = wrote, b.dstStageMask = to, b.dstAccessMask = reads;
@@ -602,13 +614,15 @@ void Renderer::recordReservedModels(VkCommandBuffer cmd) {
         vkCmdPipelineBarrier2(cmd, &d);
     };
     barrier(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    const size_t header = sizeof(VoxelModelInfoGpu) * reservedSlots_;
-    const VkBufferCopy c[2] = {{0, sizeof(VoxelModelInfoGpu) * reservedFirst_, header},
-                               {header, sizeof(VoxelModelInfoGpu) * MAX_INSTANCE_MODELS + size_t(reservedOffset_) * 4, std::max<size_t>(reservedUsed_, 1) * 4}};
-    vkCmdCopyBuffer(cmd, modelStaging_.buffer, modelBuffer_.buffer, 2, c);
+    for (ModelBank& b : modelBanks_) {
+        if (!b.dirty) continue;
+        const size_t header = sizeof(VoxelModelInfoGpu) * b.slots;
+        const VkBufferCopy c[2] = {{0, sizeof(VoxelModelInfoGpu) * b.first, header},
+                                   {header, sizeof(VoxelModelInfoGpu) * MAX_INSTANCE_MODELS + size_t(b.offset) * 4, std::max<size_t>(b.used, 1) * 4}};
+        vkCmdCopyBuffer(cmd, b.staging.buffer, modelBuffer_.buffer, 2, c);
+        b.dirty = false, b.free = frameCounter_ + 4;
+    }
     barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
-    reservedDirty_ = false;
-    reservedFree_ = frameCounter_ + 4;
 }
 
 // Model buffer: MAX_INSTANCE_MODELS headers, then the voxel words of all models.
@@ -707,7 +721,8 @@ void Renderer::prepareInstances(FrameUniforms& u, Frame& f) {
             hi = glm::max(hi, w);
         }
         g.boxMin = vec4(lo, static_cast<float>(in.model));
-        g.boxMax = vec4(hi, static_cast<float>(in.id & 0xFFFFFFu));
+        const float id = static_cast<float>(in.id & 0xFFFFFFu); // exact in a float, also as -1 - id
+        g.boxMax = vec4(hi, in.weathered ? -1.0f - id : id);
         out[instanceCount_++] = g;
         const size_t gi = i / INSTANCE_GROUP;
         if (i % INSTANCE_GROUP == 0) groups[2 * gi] = vec4(lo, 0.0f), groups[2 * gi + 1] = vec4(hi, 0.0f);
@@ -841,6 +856,11 @@ void Renderer::writeDescriptors() {
         writes[39].pBufferInfo = &riverBuf;
         const VkDescriptorImageInfo bloomInfo = info(bloomLevels_);
         writes[40].pImageInfo = &bloomInfo;
+        const VkDescriptorBufferInfo glowBufs[2] = {{glowBuffer_.buffer, 0, VK_WHOLE_SIZE}, {f.glow.buffer, 0, VK_WHOLE_SIZE}};
+        for (uint32_t i = 0; i < 2; ++i) {
+            writes[41 + i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            writes[41 + i].pBufferInfo = &glowBufs[i];
+        }
         vkUpdateDescriptorSets(vk_->device, BINDING_COUNT, writes, 0, nullptr);
     }
 }
@@ -1082,6 +1102,20 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
         }
         std::memcpy(f.rivers.mapped, &head, sizeof(head));
     }
+    // Light in the air of caves (D-H39): what glows around the camera, poured into cells when it or the window changed.
+    if (caveAir.w > 0.0f && caveGlow > 0.0f) {
+        const i64vec3 lo = CaveGlow::window(dvec3(ivec3(u.origin)) + dvec3(u.camPos));
+        if (f.glowVersion != world_->lightsVersion() || f.glowMin != lo) {
+            CaveGlow::pour(world_->lights(), world_->materialTable(), lo, static_cast<u32*>(f.glow.mapped));
+            f.glowVersion = world_->lightsVersion();
+            f.glowMin = lo;
+        }
+        u.glowMin = ivec4(ivec3(lo), 0);
+        u.glowPrev = historyValid_ && prev_.glowInfo.x > 0.0f ? ivec4(ivec3(prev_.glowMin), 1) : ivec4(0);
+        u.glowInfo = vec4(CaveGlow::CELL, 0.45f, 0.015f, caveGlow);
+        u.caveAir = caveAir;
+        u.caveAirLook = vec4(vec3(caveAirLook), std::max(caveGlowLimit, 1e-3f));
+    }
     // Surf (D-R33): likewise.
     {
         vec4 head[3] = {};
@@ -1203,6 +1237,13 @@ void Renderer::render(const std::function<FrameUniforms()>& makeUniforms) {
             // Refresh a quarter of the sun shadow map (read by the volumetric samples); same timing slot.
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, sunShadowPipeline_);
             vkCmdDispatch(cmd, (SUN_SHADOW_SIZE.width + 7) / 8, (SUN_SHADOW_SIZE.height / 4 + 7) / 8, 1);
+            if (u.glowInfo.x > 0.0f) { // light in the air of caves (D-H39)
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, glowPipeline_);
+                for (int k = 0; k < std::max(caveGlowSteps, 1); ++k) {
+                    if (k > 0) computeBarrier(cmd);
+                    vkCmdDispatch(cmd, (CaveGlow::X + 7) / 8, (CaveGlow::Y + 7) / 8, (CaveGlow::Z + 7) / 8);
+                }
+            }
             computeBarrier(cmd);
         }
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, passes[i]);

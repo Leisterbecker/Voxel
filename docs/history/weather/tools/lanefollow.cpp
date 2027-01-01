@@ -6,6 +6,7 @@
 #include "world/Materials.hpp"
 #include "world/StormWatch.hpp"
 #include "world/Structures.hpp"
+#include "world/TreeFall.hpp"
 #include "world/WorldGenerator.hpp"
 #include <nlohmann/json.hpp>
 #include <atomic>
@@ -44,10 +45,25 @@ int main(int argc, char** argv) {
     std::shared_ptr<const StormDamage> have = std::make_shared<StormDamage>();
     std::array<double, WorldGenerator::STORM_LEVELS> reach; reach.fill(4500.0);
     const dvec2 on(std::sin(dir), -std::cos(dir));
-    int steps = 0; double worst = 0.0;
+    int rough = 0, steps = 0; double worst = 0.0, seekWorst = 0.0;
+    // Trees that fall before the eyes (D-W61): loosened when the lane reaches them, lying two steps later.
+    std::vector<std::shared_ptr<TreeFall>> shown; std::vector<std::pair<int, std::vector<i64vec3>>> onTheWay;
     for (double t = -25.0; t < 26.0; t += 0.1) { // 9 m/s
         StormWatch::Funnel f{dvec2(x, z) + on * (9.0 * t), radius, t > 25.0 ? 0.0f : 45.0f};
         if (!watch.whirl(0.1f, f, now, 0.1f, nullptr)) continue;
+        {
+            WorldGenerator::TreeFallAsk ask; ask.player = dvec3((x + 70) * 10, y0, (z + 10) * 10), ask.view = vec2(-1, 0), ask.near = 60, ask.far = 1600, ask.mostWords = (2u << 20) - 256, ask.mostParts = 96;
+            const auto s0 = std::chrono::steady_clock::now();
+            const auto falls = gen.laneTreeFalls(*have, *watch.state(), ask, 8);
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s0).count(); seekWorst = std::max(seekWorst, ms);
+            size_t words = 0, parts = 0; std::vector<i64vec3> keys;
+            for (const auto& q : falls) { for (const auto& p : q->parts) words += p.words.size(); parts += q->parts.size(); keys.push_back(q->tree); shown.push_back(q); q->prepare(0.1f, vec2(0), 0.75f); }
+            std::map<int, int> coarse; for (const auto& q : falls) { ++coarse[q->step]; if (glm::length(q->from - ask.player) < 450.0 && q->step > 2) ++rough; }
+            for (const auto& [step, n] : coarse) printf("  %d with step %d;", n, step);
+            if (!falls.empty()) printf("  %zu trees to see: %zu parts, %.1f MB, found in %.0f ms, the first lands after %.1f s\n", falls.size(), parts, words * 4e-6, ms, falls[0]->landing());
+            if (!keys.empty()) watch.loosen(falls[0]->storm, keys, StormBlow::Falling), onTheWay.emplace_back(steps, keys);
+            while (!onTheWay.empty() && (onTheWay[0].first + 2 <= steps || t > 25.0)) watch.loosen(watch.state()->blows.back().storm, onTheWay[0].second, StormBlow::Fallen), onTheWay.erase(onTheWay.begin());
+        }
         const auto want = watch.state();
         const auto t0 = std::chrono::steady_clock::now();
         const auto lists = gen.stormChanges(*have, *want, dvec2(x, z) * 10.0, reach);
@@ -66,6 +82,18 @@ int main(int argc, char** argv) {
     size_t wrong = 0;
     const auto get = [](const WorldGenerator::Result& c, int i) { return c.chunk ? c.chunk->get(i & 31, i >> 5 & 31, i >> 10) : c.uniform; };
     for (const auto& [k, r] : world) for (int i = 0; i < 32768; ++i) if (get(r, i) != get(check[k], i)) { ++wrong; break; }
+    // Each must lie where its fall ended.
+    int astray = 0;
+    const auto wrecks = gen.stormWrecksNear(dvec3(x * 10, y0, z * 10), 4000.0);
+    for (const auto& q : shown) {
+        double best = 1e9;
+        dvec3 foot; vec3 along; q->axis(1e3f, foot, along);
+        const dvec3 top = foot + dvec3(along * q->height);
+        for (const auto& w : wrecks) best = std::min(best, glm::length(w.top - top));
+        if (best > 5.0) ++astray, printf("  astray by %.1f m: tree at %.0f %.0f\n", best * 0.1, q->tree.x * 0.1, q->tree.z * 0.1);
+    }
+    printf("%d near ones too coarse\n", rough);
+    printf("%zu trees fell before the eyes, %d of them lie elsewhere; search at most %.0f ms\n", shown.size(), astray, seekWorst);
     // Which way they lie, right and left of the path.
     std::array<std::array<int, 8>, 2> rose{}; int fell = 0, limbs = 0;
     for (const auto& w : gen.stormWrecksNear(dvec3(x * 10, y0, z * 10), 2500.0)) {
@@ -81,5 +109,5 @@ int main(int argc, char** argv) {
     const bool heals = early == 1 && near == 1 && gone == 0; wrong += !heals;
     printf("lanes left: %zu after 30 days, %zu after 41 days nearby, %zu once the player is away: %s\n", early, near, gone, heals ? "ok" : "WRONG");
     printf("%d steps, list at most %.0f ms, %zu chunks WRONG\n", steps, worst, wrong);
-    return wrong != 0;
+    return wrong != 0 || astray != 0 || rough != 0;
 }

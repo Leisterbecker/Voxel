@@ -43,6 +43,7 @@ struct StormBlow {
     };
     static constexpr float LANE = 2.2f;
     std::shared_ptr<const std::vector<Knot>> track;
+    bool growing = false;      // the funnel is under way at its end: what lies ahead of it still stands (D-W61)
     float turns = 1.0f;        // > 0: counterclockwise seen from above
     struct Pull {
         float force = 0.0f, angle = 0.0f;

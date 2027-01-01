@@ -386,7 +386,7 @@ void GpuWorld::stageUploads(int frame) {
         groups.back().regions[op.target].push_back({used, op.dstOffset, op.size});
         used += op.size;
         if (op.target == GRID && op.level >= 0) gridBoxes_[op.level] = {op.boxMin, true, op.topChunkY};
-        if (op.lights) levelLights_[op.level] = op.lights;
+        if (op.lights) levelLights_[op.level] = op.lights, ++lightsVersion_;
     }
 
     uploadedLastFrame_ = used;

@@ -10,7 +10,7 @@ struct VoxelInstanceGpu {
     vec4 modelToWorld[3];
     vec4 prevModelToWorld[3];
     vec4 boxMin; // w: model id
-    vec4 boxMax; // w: instance id
+    vec4 boxMax; // w: instance id, -1 - id = weathered
 };
 const int MAX_INSTANCE_MODELS = 1024;
 layout(std430, set = 0, binding = 23) readonly buffer InstanceModels {
@@ -25,6 +25,8 @@ layout(std430, set = 0, binding = 24) readonly buffer InstanceBuffer {
     vec4 instanceGroups[]; // 2 per group: bounds min, max of its instances; from 2 * MAX_INSTANCE_GROUPS on the same
                            // for super groups of INSTANCE_GROUP consecutive groups
 };
+
+uint instanceId(int i) { float w = voxelInstances[i].boxMax.w; return uint((w < 0.0 ? -1.0 - w : w) + 0.5); }
 
 struct InstanceHit {
     bool hit;
