@@ -81,7 +81,7 @@ struct CaveFlow {
 };
 struct CaveFlowParams { // caves.json "flow"
     float brook = 0.9f, river = 0.7f; // m/s in a bed of usual width
-    float rapids = 0.8f;              // so much faster (share) where it runs over stones
+    float rapids = 0.6f;              // so much faster (share) where it runs over stones
 };
 
 } // namespace vox

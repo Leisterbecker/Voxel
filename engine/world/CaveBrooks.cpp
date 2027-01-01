@@ -46,7 +46,7 @@ CaveFlow WorldGenerator::caveFlow(const CaveForm& c, double x, double z) const {
     // The same water has to pass everywhere: fast where the bed is narrow, slow in the middle of pools. Here and there it runs over stones.
     const float usual = gallery ? 5.5f : 0.33f * c.w;
     f.rapid = glm::smoothstep(0.05f, 0.4f, valueNoise3(vec3(at * 0.021f, 0.5f, 0.5f), c.seed + 31));
-    const float swift = (gallery ? caveFlow_.brook : caveFlow_.river) * std::clamp(usual / std::max(b.half, 1.0f), 0.5f, 1.7f) * (1.0f + caveFlow_.rapids * f.rapid);
+    const float swift = (gallery ? caveFlow_.brook : caveFlow_.river) * std::clamp(usual / std::max(b.half, 1.0f), 0.5f, 1.4f) * (1.0f + caveFlow_.rapids * f.rapid);
     const float across = std::clamp(q0 / std::max(b.half, 1.0f), -1.0f, 1.0f);
     const float end = gallery ? 1.0f : 1.0f - glm::smoothstep(0.8f, 0.92f, std::abs(at) / c.a); // rivers come and go through the gravel at both ends
     f.v = along * (swift * end * (1.0f - 0.45f * across * across) * (glm::dot(u, drainage(c.origin, seed_)) < 0.0f ? -1.0f : 1.0f));
