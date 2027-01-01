@@ -305,7 +305,11 @@ private:
     void updateTreeFall(float dt);
     void appendTreeFall(std::vector<VoxelInstance>& out) const;
     void treeNoise(const char* event, const dvec3& at, float gain, float pitch);
-    void scatterChips(const dvec3& at, vec3 spread, int leaves, int splinters, float force);
+    void updateTreeAct(size_t index, float dt);
+    void stepTreeFall(size_t act, TreeFalls::Item& item, float dt);
+    WorldGenerator::TreeFallAsk treeFallAsk(const TreeFalls::Act& act, float far);
+    bool seekLaneFalls(const std::shared_ptr<const StormDamage>& have, const std::shared_ptr<const StormDamage>& want);
+    void scatterChips(size_t act, const dvec3& at, vec3 spread, int leaves, int splinters, float force);
     bool inFallenWood(const TreeFall& tree, float t, const CharacterBody& body) const;
     void updateHurricane();
     void updateStormPush();

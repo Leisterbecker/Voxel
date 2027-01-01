@@ -542,6 +542,9 @@ public:
         std::shared_ptr<const std::unordered_set<u64>> guards; // as StormBlow::guards
     };
     std::shared_ptr<TreeFall> nextTreeFall(const StormDamage& s, const TreeFallAsk& ask) const;
+    // The trees a growing lane takes from one state to the next that are best to see fall (D-W61), at most `most`. The room of
+    // `ask` is for all of them together; far ones are cut coarser from the start. Slow: for jobs.
+    std::vector<std::shared_ptr<TreeFall>> laneTreeFalls(const StormDamage& from, const StormDamage& to, TreeFallAsk ask, int most) const;
     float seaNow() const { return seaLevel_ + seaRise_ / voxelSize_; } // voxels
     WaterStage waterStageAt(double x, double z) const;
     // Current of rivers and brooks (D-W52): m/s towards x/z at a place (voxels) with the water as high as it stands now. Says
@@ -1988,7 +1991,9 @@ private:
     std::shared_ptr<const StormColumn> stormColumn(const Column& col, int level, i64 x0, i64 z0) const;
     void stampWindfall(MaterialId* ws, int level, i64vec3 originL, const Windfall& f) const;
     MaterialId windfallVoxel(const Windfall& f, const VoxelModel& m, vec3 q, float step, bool whole) const;
-    std::shared_ptr<TreeFall> cutTreeFall(const Windfall& f, const TreeFallAsk& ask) const;
+    static double passes(const Windfall& f, dvec2 foot, dvec2 me);
+    static bool guarded(const TreeFallAsk& ask, const Windfall& f);
+    std::shared_ptr<TreeFall> cutTreeFall(const Windfall& f, const TreeFallAsk& ask, int coarse = 0, int coarsest = 99) const; // levels tried
     void digRootPit(MaterialId* ws, int level, i64vec3 origin, const Column& col, const Windfall& f) const;
     mutable std::mutex stormMutex_, stormTileMutex_;
     std::shared_ptr<const StormDamage> storm_;

@@ -48,6 +48,8 @@ bool pieceTouches(const std::vector<StormBlow::Knot>& t, size_t i, dvec2 mid, do
 StormBlow::Pull StormBlow::pullAt(dvec2 p) const {
     if (!track) return {forceAt(p), angle, spares(p)};
     Pull out;
+    if (growing && track->size() < 2) return out;
+    bool ahead = false; // of the funnel: its turn comes with the next piece
     for (size_t i = 0; i < pieces(*track); ++i) {
         const Knot &a = (*track)[i], &b = (*track)[std::min(i + 1, track->size() - 1)];
         const double k = alongPiece(*track, i, p);
@@ -57,13 +59,14 @@ StormBlow::Pull StormBlow::pullAt(dvec2 p) const {
         if (x >= LANE) continue;
         const float f = glm::mix(a.force, b.force, static_cast<float>(k)) * (1.0f - glm::smoothstep(0.9f, LANE, x));
         if (f <= out.force) continue;
+        ahead = growing && i + 1 == pieces(*track) && k >= 1.0;
         // The tree gives way shortly before the funnel is closest: the wind turns around it, flows in and moves on with it.
         const vec2 way(b.at - a.at), on = glm::length(way) > 1e-3f ? glm::normalize(way) : vec2(0.0f);
         const vec2 e = d + on * (0.5f * radius), n = e / std::max(glm::length(e), 1.0f);
         const vec2 wind = vec2(n.y, -n.x) * turns - n * 0.6f + on * 0.45f;
         out = {f, std::atan2(wind.y, wind.x), glm::length(p - (k < 0.5 ? a : b).eye) < static_cast<double>(spare)};
     }
-    return out;
+    return ahead ? Pull{} : out;
 }
 
 bool StormBlow::touches(dvec2 mid, double r) const {
@@ -74,8 +77,25 @@ bool StormBlow::touches(dvec2 mid, double r) const {
 }
 
 bool StormBlow::sameNear(const StormBlow& o, dvec2 mid, double r) const {
-    if (storm != o.storm || age != o.age || spare != o.spare || guards != o.guards || loose != o.loose || !track != !o.track) return false;
+    if (storm != o.storm || age != o.age || spare != o.spare || guards != o.guards || !track != !o.track) return false;
+    if (loose != o.loose) { // the same trees on their way?
+        static const std::unordered_map<u64, Phase> NONE;
+        const auto &a = loose ? *loose : NONE, &b = o.loose ? *o.loose : NONE;
+        const auto differs = [&](const auto& mine, const auto& other) {
+            for (const auto& [key, phase] : mine) {
+                const auto it = other.find(key);
+                if (it != other.end() && it->second == phase) continue;
+                if (glm::length(dvec2(static_cast<i32>(key >> 32), static_cast<i32>(key & 0xFFFFFFFFu)) - mid) < r + 2.0) return true;
+            }
+            return false;
+        };
+        if (differs(a, b) || differs(b, a)) return false;
+    }
     if (!track) return center == o.center && reach == o.reach && force == o.force && angle == o.angle && eye == o.eye && viewReach == o.viewReach && view == o.view && viewCos == o.viewCos && wrack == o.wrack;
+    if (growing != o.growing && !track->empty()) { // it has come to its end: what stood ahead of it falls now
+        const Knot& end = track->back();
+        if (glm::length(mid - end.at) < r + static_cast<double>(LANE * end.radius)) return false;
+    }
     if (track == o.track) return true;
     const size_t both = std::min(track->size(), o.track->size());
     for (size_t i = 0; i < both; ++i) if (!((*track)[i] == (*o.track)[i])) return false;
@@ -528,6 +548,23 @@ void WorldGenerator::stampWindfall(MaterialId* ws, int level, i64vec3 originL, c
 }
 
 // The next tree to fall before the eyes of the player (D-W59).
+// How near to a place (voxels) it comes on its way down.
+double WorldGenerator::passes(const Windfall& f, dvec2 foot, dvec2 me) {
+    const dvec2 lies = dvec2(f.at.x, f.at.z) + dvec2(f.along.x, f.along.z) * static_cast<double>(f.kind == Windfall::Torn ? 0.0f : f.length), line = lies - foot;
+    const double k = std::clamp(glm::dot(me - foot, line) / std::max(glm::dot(line, line), 1.0), 0.0, 1.0);
+    return glm::length(foot + line * k - me);
+}
+
+// Would it strike what the player has built since the blow?
+bool WorldGenerator::guarded(const TreeFallAsk& ask, const Windfall& f) {
+    if (!ask.guards || ask.guards->empty()) return false;
+    const auto cell = [](i64 v) { return floorDiv(v, StormBlow::GUARD_CELL); };
+    for (i64 z = cell(f.lie0.z) - 1; z <= cell(f.lie1.z) + 1; ++z)
+        for (i64 x = cell(f.lie0.x) - 1; x <= cell(f.lie1.x) + 1; ++x)
+            if (ask.guards->contains(StormBlow::guardKey(x, z))) return true;
+    return false;
+}
+
 std::shared_ptr<TreeFall> WorldGenerator::nextTreeFall(const StormDamage& s, const TreeFallAsk& ask) const {
     const int gale = s.gale();
     if (!windthrow_.on || gale < 0) return nullptr;
@@ -537,14 +574,6 @@ std::shared_ptr<TreeFall> WorldGenerator::nextTreeFall(const StormDamage& s, con
     StormBlow& last = open.blows[static_cast<size_t>(gale)];
     last.spare = last.viewReach = 0.0f, last.loose = nullptr;
     const dvec2 me(ask.player.x, ask.player.z);
-    const auto guarded = [&](const Windfall& f) { // what the player has built since the blow
-        if (!ask.guards || ask.guards->empty()) return false;
-        const auto cell = [](i64 v) { return floorDiv(v, StormBlow::GUARD_CELL); };
-        for (i64 z = cell(f.lie0.z) - 1; z <= cell(f.lie1.z) + 1; ++z)
-            for (i64 x = cell(f.lie0.x) - 1; x <= cell(f.lie1.x) + 1; ++x)
-                if (ask.guards->contains(StormBlow::guardKey(x, z))) return true;
-        return false;
-    };
     Windfall best, f;
     float bestScore = -1.0f;
     const auto tileOf = [](double v) { return static_cast<i64>(std::floor(v / STORM_TILE)); };
@@ -557,9 +586,7 @@ std::shared_ptr<TreeFall> WorldGenerator::nextTreeFall(const StormDamage& s, con
                 if (!blow.spares(foot) || blow.looseAt(t.at.anchor) != StormBlow::Spared) continue;
                 if (fell(s, t, f) || !fell(open, t, f) || f.storm != last.storm) continue;
                 // It must not strike the player: the whole line it falls along keeps away.
-                const dvec2 lies = dvec2(f.at.x, f.at.z) + dvec2(f.along.x, f.along.z) * static_cast<double>(f.kind == Windfall::Torn ? 0.0f : f.length), line = lies - foot;
-                const double k = std::clamp(glm::dot(me - foot, line) / std::max(glm::dot(line, line), 1.0), 0.0, 1.0);
-                if (glm::length(foot + line * k - me) < ask.near || guarded(f)) continue;
+                if (passes(f, foot, me) < ask.near || guarded(ask, f)) continue;
                 const u64 h = hash3(t.at.anchor.x, t.at.anchor.z, static_cast<i64>(ask.seed), 0x57D6);
                 const bool seen = glm::dot(vec2(way), ask.view) > 0.6f * static_cast<float>(r);
                 const float weight = (f.kind == Windfall::Torn ? 0.3f : 1.0f) * (seen ? 5.0f : 1.0f) / (1.0f + static_cast<float>(r) * voxelSize_ / 35.0f);
@@ -570,7 +597,56 @@ std::shared_ptr<TreeFall> WorldGenerator::nextTreeFall(const StormDamage& s, con
     return cutTreeFall(best, ask);
 }
 
-std::shared_ptr<TreeFall> WorldGenerator::cutTreeFall(const Windfall& f, const TreeFallAsk& ask) const {
+std::vector<std::shared_ptr<TreeFall>> WorldGenerator::laneTreeFalls(const StormDamage& from, const StormDamage& to, TreeFallAsk ask, int most) const {
+    std::vector<std::shared_ptr<TreeFall>> out;
+    if (!windthrow_.on || to.blows.empty() || !to.blows.back().track) return out;
+    const SandScope still(0.0f);
+    StormDamage open = to; // as if it had spared nobody
+    StormBlow& lane = open.blows.back();
+    lane.spare = 0.0f;
+    const dvec2 me(ask.player.x, ask.player.z);
+    struct Found {
+        Windfall f;
+        float score = 0.0f;
+        double away = 0.0;
+    };
+    std::vector<Found> found;
+    Windfall f;
+    const auto tileOf = [](double v) { return static_cast<i64>(std::floor(v / STORM_TILE)); };
+    for (i64 tz = tileOf(me.y - ask.far); tz <= tileOf(me.y + ask.far); ++tz)
+        for (i64 tx = tileOf(me.x - ask.far); tx <= tileOf(me.x + ask.far); ++tx) {
+            if (from.sameNear(to, (dvec2(static_cast<double>(tx), static_cast<double>(tz)) + 0.5) * static_cast<double>(STORM_TILE), STORM_TILE)) continue;
+            for (const StormPlant& t : *stormTrees(tx, tz)) {
+                const dvec2 foot(static_cast<double>(t.at.anchor.x) + 0.5, static_cast<double>(t.at.anchor.z) + 0.5), way = foot - me;
+                const double r = glm::length(way);
+                if (r > ask.far || std::abs(static_cast<double>(t.at.anchor.y) - ask.player.y) > ask.far || lane.looseAt(t.at.anchor) != StormBlow::Spared) continue;
+                if (!fell(open, t, f) || f.storm != lane.storm || f.kind == Windfall::Torn) continue;
+                Windfall before;
+                if (fell(from, t, before) && before.kind != Windfall::Torn) continue;
+                if (passes(f, foot, me) < ask.near || guarded(ask, f)) continue;
+                const bool seen = glm::dot(vec2(way), ask.view) > 0.5f * static_cast<float>(r);
+                found.push_back({f, (seen ? 4.0f : 1.0f) * std::min(f.length * voxelSize_, 25.0f) / (25.0f + static_cast<float>(r) * voxelSize_), r});
+            }
+        }
+    std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) { return a.score > b.score; });
+    if (static_cast<int>(found.size()) > most) found.resize(static_cast<size_t>(std::max(most, 0)));
+    const size_t words = ask.mostWords / 3, parts = ask.mostParts / 3; // no tree takes the room of all others
+    for (const Found& k : found) {
+        // As fine as the world is drawn there or one step coarser; without room for that it falls without a show.
+        const double m = k.away * voxelSize_;
+        const int level = m < 45.0 ? 0 : m < 110.0 ? 1 : 2;
+        TreeFallAsk one = ask;
+        one.mostWords = std::min(ask.mostWords, words), one.mostParts = std::min(ask.mostParts, parts);
+        auto tree = cutTreeFall(k.f, one, level, level + 1);
+        if (!tree) continue;
+        for (const PackedModel& p : tree->parts) ask.mostWords -= p.words.size();
+        ask.mostParts -= tree->parts.size();
+        out.push_back(std::move(tree));
+    }
+    return out;
+}
+
+std::shared_ptr<TreeFall> WorldGenerator::cutTreeFall(const Windfall& f, const TreeFallAsk& ask, int coarse, int coarsest) const {
     const Placement& p = f.tree;
     const Timber& timber = windthrow_.timber[p.structure][p.variant];
     const auto& mips = structures_.get(p.structure).variants[p.variant].mips;
@@ -586,6 +662,7 @@ std::shared_ptr<TreeFall> WorldGenerator::cutTreeFall(const Windfall& f, const T
     out->height = f.length, out->trunk = timber.trunk, out->crown = timber.crown;
     if (f.kind == Windfall::Torn) out->crown = f.limb.w;
     out->wood = timber.bark;
+    out->stand0 = f.stand0, out->stand1 = f.stand1, out->lie0 = f.lie0, out->lie1 = f.lie1;
 
     // Box of the piece in the model.
     const VoxelModel& m0 = mips[0];
@@ -595,7 +672,7 @@ std::shared_ptr<TreeFall> WorldGenerator::cutTreeFall(const Windfall& f, const T
     else b0 = glm::min(b0, vec3(-1.3f * f.plate, f.base - 0.6f / voxelSize_, -1.3f * f.plate)), b1 = glm::max(b1, vec3(1.3f * f.plate));
     constexpr int BLOCK = 64; // Renderer::MAX_MODEL_SIZE
     const vec3 near = f.kind == Windfall::Torn ? vec3(f.limb) : vec3(0.5f, f.pivot.y + 14.0f, 0.5f);
-    for (int level = 0; level < static_cast<int>(mips.size()); ++level) {
+    for (int level = std::min(coarse, static_cast<int>(mips.size()) - 1); level < static_cast<int>(mips.size()) && level <= coarsest; ++level) {
         const int step = 1 << level;
         const float s = static_cast<float>(step);
         const VoxelModel& m = mips[level];

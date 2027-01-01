@@ -546,6 +546,8 @@ assets/          JSON-Daten (siehe README)
   `StormBlow::loose` merkt „im Fallen“ und „gefallen“. Wechselnde Modelle: `Renderer::setReservedModels`. `stormdamage topple [hold <s>]`, `stormdamage fall`, `stormdamage.topple` (0 = nie). Prüfung `docs/history/weather/tools/treefall.cpp`, Szene `scenes/tree_fall.json`.
 * Schneisen der Wirbelstürme (D-W60, `StormBlow::track`, `StormWatch::whirl`, `weather.json` → `stormDamage.lane*`): Die Bahn wächst mit dem Tornado, `pullAt` gibt Kraft und Windrichtung je Baum; `StormDamage::sameNear` lässt unveränderte Kacheln in Ruhe. Der neueste Schlag
   eines gewöhnlichen Sturms ist `StormDamage::gale()`, nicht `blows.back()`. `stormdamage lane [entfernung_m [richtung_grad]]`, `tornado.lane 0` = aus. Prüfung `docs/history/weather/tools/lanefollow.cpp`, Szene `scenes/tornado_lane.json`.
+* Bäume kippen am Wirbelsturm sichtbar um (D-W61, `WorldGenerator::laneTreeFalls`, `Game::seekLaneFalls`, `weather.json` → `stormDamage.topple.lane`, 0 = aus): bis zu 10 je Schritt der Schneise, der Rest liegt sofort. `StormBlow::growing` = vor dem Trichter steht noch alles; wechselnde Modelle je
+  Bereich: `Renderer::reserveVoxelModels` gibt ihn zurück, `setReservedModels(bereich, …)` füllt ihn; `World::stormSettled(kasten)` = Welt zeigt dort den neuen Stand.
 
 ### ECS
 
