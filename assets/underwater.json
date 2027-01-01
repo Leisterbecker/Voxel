@@ -3096,7 +3096,9 @@
      "floor": { "top": "shell_gravel", "alt": "gravel", "mix": 0.35 },
      "bank": { "top": "shell_gravel", "alt": "shell_white", "mix": 0.3 },
      "//mouths": "Vor Mündungen größerer Flüsse (D-U36, ab minRiver m breit, voll ab fullRiver m): Gezeitenstrom reicht reach × die Brackwasserfahne (höchstens maxReach m, nie weiter als die Fahnen suchen); dort bis share mehr Rinnenfeld, ab minDepth m, Rinnen depth bzw. width mal tiefer/breiter, zur Fließrichtung des Flusses gedreht (turn).",
-     "mouths": { "minRiver": 10, "fullRiver": 14, "reach": 2.5, "maxReach": 2200, "share": 0.55, "minDepth": 5, "depth": 0.8, "width": 0.5, "turn": 0.7 }
+     "mouths": { "minRiver": 10, "fullRiver": 14, "reach": 2.5, "maxReach": 2200, "share": 0.55, "minDepth": 5, "depth": 0.8, "width": 0.5, "turn": 0.7 },
+     "//straits": "In Meerengen (D-U38): Wo zwei Küsten (Planetenkarte mit Küstenverschiebung) höchstens maxWidthKm auseinanderliegen (voll ab fullWidthKm und schmaler) und das Wasser an beiden Enden open × die Breite weiterläuft (sonst Bucht oder Fjordende), wird der Gezeitenstrom zusammengedrängt: bis share mehr Rinnenfeld, von minDepth bis maxDepth m, Rinnen depth bzw. width mal tiefer/breiter, auf die Achse der Enge gedreht (turn).",
+     "straits": { "maxWidthKm": 16, "fullWidthKm": 5, "open": 2.0, "share": 0.5, "minDepth": 6, "maxDepth": 120, "depth": 0.6, "width": 0.4, "turn": 0.85 }
     },
     "steep": 1.2,
     "steepMaterial": "sea_rock",

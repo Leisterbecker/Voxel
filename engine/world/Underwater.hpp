@@ -75,6 +75,12 @@ struct UnderwaterDef {
         float mouthReach = 0.0f, mouthMax = 60000.0f, mouthShare = 0.0f, mouthMinDepth = 0.0f;
         float mouthDepth = 0.0f, mouthWidth = 0.0f, mouthTurn = 0.0f;
         float mouthRiverMin = 0.0f, mouthRiverFull = 1.0f; // river half widths (voxels): no current below, full strength above
+        // Squeezed in narrow waters (D-U38): where two coasts (planet map with the shore warp) are at most `straitMax` apart across
+        // and the water runs on at both ends for `straitOpen` times that width, the channel field takes up to `straitShare` more of
+        // the bed, reaches from `straitMinDepth` down to `straitMaxDepth` (voxels), its channels are deeper and wider by the factors
+        // and turn onto the strait's axis (`straitTurn`). Full strength at `straitFull` width and narrower (voxels).
+        float straitMax = 0.0f, straitFull = 0.0f, straitOpen = 2.0f, straitShare = 0.0f, straitMinDepth = 0.0f, straitMaxDepth = 0.0f;
+        float straitDepth = 0.0f, straitWidth = 0.0f, straitTurn = 0.0f;
         // Fringing reef (Saumriff): the bed shallower than `fringeEdge` is built up to a reef flat at `fringeCrest`
         // (a shallow moat behind the crest), dropping at `fringeWall` times the slope back to the old bed; grooves
         // (ridged noise) cut sand channels into the edge. Voxels.

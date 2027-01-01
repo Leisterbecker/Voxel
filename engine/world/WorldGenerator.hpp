@@ -1474,6 +1474,9 @@ private:
     // Tidal current in front of river mouths for the channels of `c` (D-U36): 0..1, `dir` (optional) = the rivers' flow out to
     // sea there, weighted by strength (length < 1 where it fades).
     float mouthCurrent(const UnderwaterDef::Character& c, double x, double z, vec2* dir = nullptr) const;
+    // Tidal current squeezed through narrow waters for the channels of `c` (D-U38): 0..1, `axis` (optional) = unit direction along
+    // the strait, its sign chosen towards +x (a line has no direction of its own).
+    float straitCurrent(const UnderwaterDef::Character& c, double x, double z, vec2* axis = nullptr) const;
     // Wave ripples of a sea character (D-U5): crests across a slowly turning direction, quantized so it never turns per column.
     float seaRipple(const UnderwaterDef::Character& c, double x, double z, float depth) const;
 public:

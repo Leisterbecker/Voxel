@@ -1,5 +1,5 @@
 {
-  "//": "Strömungsrinnen (D-U34): Rinne mit Schillbank am Rand und Sandwellen daneben, ≈ 22 km O des Starts (Grund 15–21 m, 10,3 °C). Rippeln quer zur Strömung. rinne_muendung_*: vor einem 12 m breiten Fluss ≈ 12,5 km O (D-U36), Grund 11–14 m.",
+  "//": "Strömungsrinnen (D-U34): Rinne mit Schillbank am Rand und Sandwellen daneben, ≈ 22 km O des Starts (Grund 15–21 m, 10,3 °C). Rippeln quer zur Strömung. rinne_muendung_*: vor einem 12 m breiten Fluss ≈ 12,5 km O (D-U36), Grund 11–14 m. rinne_meerenge: Meerenge ≈ 130 km O, 22 km N (D-U38), Grund 10–11 m, trübes warmes Wasser.",
   "size": [960, 540],
   "defaults": { "hour": 12, "debugView": 0 },
   "shots": [
@@ -7,6 +7,7 @@
     { "name": "rinne_schill", "pos": [22126.0, -14.0, 62.0], "look": [100, -55] },
     { "name": "rinne_sandwellen", "pos": [22098.0, -13.0, 60.0], "look": [270, -35] },
     { "name": "rinne_muendung_oben", "pos": [12600.0, 6.0, 4000.0], "look": [30, -50] },
-    { "name": "rinne_muendung_unter", "pos": [12640.0, -7.0, 3940.0], "look": [90, -25] }
+    { "name": "rinne_muendung_unter", "pos": [12640.0, -7.0, 3940.0], "look": [90, -25] },
+    { "name": "rinne_meerenge", "pos": [130150.0, -3.0, -22000.0], "look": [90, -40] }
   ]
 }
