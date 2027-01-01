@@ -151,7 +151,7 @@ WaterFace windFace(vec3 p, vec3 rd, vec3 n, float footprint) {
 
 WaterFace waterFace(vec3 p, vec3 rd, vec3 n, float footprint) {
     WaterFace w = windFace(p, rd, n, footprint);
-    riverFace(w, p.xz * U.camPos.w, waterPlane(p.xz), footprint / sqrt(max(-rd.y, 0.03))); // D-W52
+    riverFace(w, p.xz * U.camPos.w, waterPlane(p.xz), footprint / sqrt(max(-rd.y, 0.03)), 0.0); // D-W52
     // Facets turned away from the eye hide behind the others.
     float away = dot(-rd, w.n);
     if (away < 0.03 && any(notEqual(w.n, n))) w.n = normalize(w.n - rd * (0.03 - away));

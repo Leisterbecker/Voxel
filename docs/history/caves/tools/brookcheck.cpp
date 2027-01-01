@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
     for (const Shot& s : shots) {
         if (out.size() >= want) break;
         auto r = [](double v) { return std::round(v * 10.0) / 100.0; };
-        out.push_back({{"name", (s.river ? "fluss_" : "bach_") + std::to_string(out.size() + 1)}, {"fly", true}, {"hour", 12}, {"pos", {r(s.eye.x), r(s.eye.y), r(s.eye.z)}}, {"look", {std::round(s.yaw * 10.0f) / 10.0f, s.pitch}}});
+        out.push_back({{"name", (s.river ? "fluss_" : "bach_") + std::to_string(out.size() + 1)}, {"fly", true}, {"hour", 12}, {"pos", {r(s.eye.x), r(s.eye.y - 16.2), r(s.eye.z)}}, {"look", {std::round(s.yaw * 10.0f) / 10.0f, s.pitch}}});
         printf("%s %.2f m/s at %.1f %.1f %.1f\n", s.river ? "river" : "brook", s.speed, s.eye.x / 10, s.eye.y / 10, s.eye.z / 10);
     }
     std::ofstream(argv[1]) << nlohmann::json{{"shots", out}}.dump(1);
