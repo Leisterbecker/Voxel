@@ -51,7 +51,7 @@ void Game::updateRiver(const dvec3& eye, float dt) {
     if (cave) { // its brooks and rivers (D-H40), gathered by the job
         auto brooks = std::make_shared<std::optional<std::vector<CaveForm>>>();
         riverFlow_.update(dvec2(eye.x, eye.z) * vs, 0.0f, [gen, vs, eye, brooks](double x, double z) {
-            if (!*brooks) *brooks = gen->caveBrooksNear(eye, 0.75 * RiverFlow::SIZE * RiverFlow::CELL / vs, 30.0 / vs);
+            if (!*brooks) *brooks = gen->caveBrooksNear(eye, 0.55 * RiverFlow::SIZE * RiverFlow::CELL / vs, 30.0 / vs);
             return gen->caveCurrentAt(**brooks, dvec3(x / vs, eye.y, z / vs));
         }, submit, eye.y * vs);
     } else riverFlow_.update(dvec2(eye.x, eye.z) * vs, gen->waterStage(), [gen, vs](double x, double z) { return gen->currentAt(x / vs, z / vs); }, submit);

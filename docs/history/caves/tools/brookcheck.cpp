@@ -70,6 +70,7 @@ int main(int argc, char** argv) {
                 for (double up = 12; up <= 16; up += 4) {
                     const dvec3 e(p.x + back.x, p.y + up, p.z + back.y);
                     bool clear = true;
+                    for (int k = 0; k < 27 && clear; ++k) clear = voxel(e + dvec3(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1) * 5.0) == AIR; // room around the eye
                     for (int s = 0; s <= 10 && clear; ++s) clear = voxel(glm::mix(e, p + dvec3(0, 2, 0), s / 10.0)) == AIR;
                     if (clear) best = {v, e, static_cast<float>(glm::degrees(std::atan2(f.v.x, -f.v.y))), -22.0f, kind != 0};
                 }
