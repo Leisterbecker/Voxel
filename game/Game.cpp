@@ -670,6 +670,7 @@ void Game::updateCaveAir(const dvec3& eye, float time) {
         caveAir_.jump = glm::length(eye - caveAir_.at) * voxelSize_ > 40.0;
         caveAir_.at = eye;
         caveAir_.biome = generator_ ? generator_->undergroundBiomeAt(eye) : -1;
+        caveAir_.below = generator_ && generator_->climateAt(eye.x, eye.z).height - static_cast<float>(eye.y) > 2.0f / voxelSize_; // plain caves have no biome
     }
     const float dt = caveAir_.jump ? 1e3f : ImGui::GetIO().DeltaTime, k = 1.0f - std::exp(-dt / 2.5f);
     caveAir_.jump = false;

@@ -371,6 +371,9 @@ assets/          JSON-Daten (siehe README)
   dem Auftauchen (`U.lensWater`), gezeigt wird das vorige Bild. `wetlens [<s> [hold] | off]`, `renderer.waterFx.lens 0` = aus, Szene `scenes/wetlens.json`.
 * Luft der Höhlen (D-H39, `engine/render/CaveGlow.*`, `glow.comp`, `caveair.glsl`, Bindungen 41/42): Lichtgitter 80 × 40 × 80 Zellen zu 1,6 m, darin breitet sich das Licht aller leuchtenden Kästen durch
   offene Luft aus; `volumetric.comp` zeigt es im Dunst. Dichte und Farbe je Untergrundbiom in `caves.json` → `air`. `renderer.caveAir.haze` (0 = aus), `glow`, `limit`; Szene `scenes/cave_air.json` mit `scenes/headless_mines.json`.
+* Höhlenbäche (D-H40, `engine/world/CaveBrooks.cpp`, `caves.json` → `genesis.flow`): `caveCurrentAt(p)` in m/s für Bäche der Gänge und Flüsse der Schluchten (`caveBrooksNear`, `caveFlow`). Unter Tage
+  füllt sie die Karte der Strömung (D-W52, `RiverFlow`, `riverFace`), zieht den Spieler und plätschert (`WaterFlowSounds`, `sounds.json` → `water.caveReach|caveGain`). `current.look|pull` (0 = aus),
+  Werkzeug `docs/history/caves/tools/brookcheck.cpp`, Szene `scenes/cave_brooks.json` mit `scenes/headless_mines.json`.
 * Höhlenlicht (D-R16): Unter Tage steigt die Grenze der Augenanpassung mit dem Bildanteil, den mehr als die Laterne
   beleuchtet (`E.litShare` aus `exposure.comp`, `renderer.autoExposure.litShare`/`darkMax`); leuchtende Flüssigkeiten (Lava) sind
   optisch fest (`opticalFlags`). `stats` zeigt die Werte, `fill x y z r material` setzt Testlicht.

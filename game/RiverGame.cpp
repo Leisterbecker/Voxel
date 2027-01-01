@@ -47,7 +47,7 @@ void Game::updateRiver(const dvec3& eye, float dt) {
     const WorldGenerator* gen = generator_.get();
     const double vs = voxelSize_;
     const auto submit = [this](std::function<void()> job) { jobs_->submit(850.0f, std::move(job), "Stroemung"); };
-    const bool cave = caveAir_.biome >= 0;
+    const bool cave = caveAir_.below;
     if (cave) { // its brooks and rivers (D-H40), gathered by the job
         auto brooks = std::make_shared<std::optional<std::vector<CaveForm>>>();
         riverFlow_.update(dvec2(eye.x, eye.z) * vs, 0.0f, [gen, vs, eye, brooks](double x, double z) {
@@ -80,7 +80,7 @@ void Game::registerRiverCommands() {
     c.addCommand("current", "current [x z]", "Stroemung (D-W52) hier oder an einem Ort: Tempo, Richtung, wie viel davon den Spieler mitnimmt", [this](const Console::Args& a) {
         const dvec3 p = registry_.get<Transform>(player_).position * static_cast<double>(voxelSize_);
         const dvec2 at = a.size() > 2 ? dvec2(std::stod(a[1]), std::stod(a[2])) : dvec2(p.x, p.z);
-        const bool cave = a.size() <= 2 && caveAir_.biome >= 0; // the nearest water beside the player counts there (D-H40)
+        const bool cave = a.size() <= 2 && caveAir_.below; // the nearest water beside the player counts there (D-H40)
         const vec2 v = cave ? generator_->caveCurrentAt(generator_->caveBrooksNear(p / static_cast<double>(voxelSize_), 40.0, 120.0), p / static_cast<double>(voxelSize_)) : generator_->currentAt(at.x / voxelSize_, at.y / voxelSize_);
         log::info("Stroemung bei {:.0f} {:.0f}: {:.2f} m/s nach {:.0f} Grad, Pegel {:+.1f} m | Spieler: {:.1f} m Wasser, Anteil {:.2f} | Treibgut {} Stueck", at.x, at.y, glm::length(v),
                   std::fmod(glm::degrees(std::atan2(v.x, -v.y)) + 360.0f, 360.0f), generator_->waterStage(), riverHere_.depth, riverHere_.grip, riverDrift_.count());
