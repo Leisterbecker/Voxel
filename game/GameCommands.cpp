@@ -195,7 +195,7 @@ void Game::registerCommands() {
                          return;
                      }
                      if (a.size() < 2)
-                         log::info("Linse: Regen {:.2f} (freier Himmel {:.2f}), Gischt {:.2f}, nass {:.2f}", lens_.rain, lens_.open, lens_.spray, lens_.wet);
+                         log::info("Linse: Regen {:.2f} (freier Himmel {:.2f}), Gischt {:.2f} (Wasserfall {:.1f} m), nass {:.2f}", lens_.rain, lens_.open, lens_.spray, std::min(lens_.fall, 999.0f), lens_.wet);
                      if (a.size() < 2)
                          return log::info("Linse: {}, Menge {:.2f}, {}-mal aufgetaucht, zuletzt nach {:.2f} s unter Wasser",
                                           lens_.age < 0.0f ? std::string("trocken") : std::format("seit {:.2f} s nass", lens_.age), lens_.much, lens_.times, lens_.last);

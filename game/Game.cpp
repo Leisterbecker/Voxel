@@ -636,13 +636,15 @@ void Game::updateRainLens(const dvec3& eye, vec3 forward, float dt) {
             l.open = !hit ? 1.0f : materials_->get(hit->material).acoustic == "foliage" ? 0.25f : 0.0f;
         }
         const float into = std::max(-glm::dot(fall, forward), 0.0f) / 8.0f;
-        l.rain = std::sqrt(rain) * l.open * std::min(0.06f + 0.9f * into, 1.0f);
+        l.rain = std::sqrt(rain) * l.open * std::min(0.12f + 1.5f * into, 1.0f);
     }
     l.spray = 0.0f;
+    l.fall = 1e9f;
     for (const auto& f : renderer_.waterfalls()) {
         const dvec3 d = (f.lip - dvec3(0.0, f.drop, 0.0) - eye) * static_cast<double>(voxelSize_);
-        const float drop = f.drop * voxelSize_, reach = std::min(2.5f + 0.5f * f.width * voxelSize_ + 0.45f * drop, 16.0f);
+        const float drop = f.drop * voxelSize_, reach = std::min(4.0f + 0.5f * f.width * voxelSize_ + 0.9f * drop, 22.0f);
         const float away = static_cast<float>(glm::length(dvec3(d.x, std::max(std::abs(d.y) - 0.3 * drop, 0.0), d.z)));
+        l.fall = std::min(l.fall, away);
         const float facing = 0.55f + 0.45f * glm::dot(vec3(glm::normalize(d + dvec3(0.0, 1e-3, 0.0))), forward);
         l.spray = std::max(l.spray, glm::smoothstep(reach, 0.35f * reach, away) * facing * glm::smoothstep(1.0f, 4.0f, drop));
     }

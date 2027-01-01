@@ -122,10 +122,10 @@ vec3 rainLens(vec3 color, ivec2 px, ivec2 size) {
         gLensSeed = 101 + layer;
         float period = 3.5 + 5.0 * lensHash(c, 1), at = time / period + lensHash(c, 2), turn = floor(at), age = (at - turn) * period;
         gLensSeed = 200 + layer + 3 * (int(turn) & 1023);
-        float share = (layer == 0 ? 0.42 : layer == 1 ? 0.34 : 0.22) * wet, pick = lensHash(c, 3);
+        float share = (layer == 0 ? 0.55 : layer == 1 ? 0.50 : 0.36) * sqrt(wet), pick = lensHash(c, 3);
         if (pick > share) continue;
         float h = lensHash(c, 4);
-        float r = cell * (0.09 + 0.17 * h * h) * smoothstep(0.0, 0.05, share - pick + 0.02);
+        float r = cell * (0.10 + 0.19 * h * h) * smoothstep(0.0, 0.05, share - pick + 0.02);
         r *= smoothstep(0.0, 0.05, age) * (1.0 + 0.35 * exp(-14.0 * age)) * sqrt(clamp((0.92 * period - age) / (0.4 * period), 0.0, 1.0)); // spreads as it hits, then dries
         vec2 center = (vec2(c) + 0.30 + 0.40 * vec2(lensHash(c, 5), lensHash(c, 6)) - shift) * cell;
         vec4 d = lensDrop(q, center, r * vec2(1.0, 1.0 + 0.25 * lensHash(c, 7)), size);
@@ -137,6 +137,6 @@ vec3 rainLens(vec3 color, ivec2 px, ivec2 size) {
     gLensSeed = 90;
     float at = time / ROUND + lensHash(ivec2(col, 1), 1);
     gLensSeed = 300 + (int(floor(at)) & 1023);
-    gLensRun = 0.45 * wet * wet;
+    gLensRun = 0.6 * wet;
     return lensRunner(color, q, size, fract(at) * ROUND, 0.8 * smoothstep(0.0, 0.08, gLensRun - lensHash(ivec2(col, 0), 5)) * smoothstep(1.0, 0.9, fract(at)));
 }
