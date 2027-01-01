@@ -375,6 +375,7 @@ private:
     // Water around the camera as a medium (D-R19): the nearest water, looked up when the camera has moved.
     void updateWaterView(const dvec3& eye, float dt);
     void updateWetLens(const dvec3& eye, bool under, bool out, float dt); // D-R38
+    void updateRainLens(const dvec3& eye, vec3 forward, float dt); // D-R39
     struct WaterView {
         WorldGenerator::WaterMedium medium, target;
         dvec3 at{1e18};
@@ -406,6 +407,9 @@ private:
         dvec3 eye{1e18};
         int seed = 0, times = 0;
         bool hold = false;
+        // Rain and spray (D-R39)
+        float wet = 0.0f, rainStrength = 1.0f, open = 0.0f, rain = 0.0f, spray = 0.0f, forced = -1.0f;
+        int probe = 1000; // frames since the last look for a roof
     } lens_;
     float waterSpecks_ = 0.35f; // drifting specks under water (D-R20): share of 0.5 m cells, in clear lakes less
     TreeWind treeWind_; // after generator_: its job reads it (D-R18)
