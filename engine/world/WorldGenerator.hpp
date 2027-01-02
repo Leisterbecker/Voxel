@@ -550,6 +550,12 @@ public:
     // Current of rivers and brooks (D-W52): m/s towards x/z at a place (voxels) with the water as high as it stands now. Says
     // nothing about whether water is there. Pure otherwise, thread-safe, a few microseconds.
     vec2 currentAt(double x, double z) const;
+    // Water running through caves (D-H40): the passages and canyons that carry it around `p`, copies, safe to keep for a job.
+    std::vector<CaveForm> caveBrooksNear(dvec3 p, double reach, double height) const;
+    CaveFlow caveFlow(const CaveForm& c, double x, double z) const;      // off = 1e6: not beside this one
+    vec2 caveCurrentAt(const std::vector<CaveForm>& brooks, dvec3 p) const; // of the nearest storey, fades out beside the bed (for a map)
+    bool brookSpot(const CaveForm& c, float at, dvec3& p, CaveFlow& f) const; // middle of the water `at` voxels along it (canyon: from its middle)
+    vec2 caveCurrentAt(dvec3 p) const;                                    // m/s in the water at p
     // 0..1: share of dunes that move at a position (0 outside sand seas and around places), a hint for the game.
     float movingSand(double x, double z) const;
     bool movesDunes() const { return dunes_.enabled; }
@@ -1869,6 +1875,11 @@ private:
     RegionColumn regionColumn(i64 cx, i64 cz) const;
     // Lava as a liquid (D-H10): banks where lakes of different level or dry regions meet, streams in lava tubes, falls.
     bool lavaBank(const CaveRegion* cand, int n, const CaveRegion& own, dvec3 q, dvec3 p) const;
+    struct BrookLine {
+        float mid = 0.0f, half = 0.0f, level = 0.0f, deep = 0.0f;
+    };
+    static bool brookLine(const CaveForm& c, float at, BrookLine& b); // D-H40
+    CaveFlowParams caveFlow_;
     static float lavaStream(const CaveForm& c, dvec3 p); // > 0: distance into the stream (voxels), <= 0 outside
     bool inBrook(const std::vector<const CaveForm*>& forms, dvec3 p) const; // of a passage (D-H37)
     bool inLavaStream(const std::vector<const CaveForm*>& forms, dvec3 p) const;

@@ -694,3 +694,21 @@ Leuchtgrotte bleibt schwarz (mittlere Helligkeit 0,42 mit, 0,43 ohne von 255), d
 75,7–77,2, kein Flackern. Kosten auf lavapipe (640 × 360): `volumetric` 53 statt 8 ms von rund 500 ms je Bild; auf echter GPU noch zu messen.
 Magma, Insektenbau und Leuchtgrotte bekamen nach den ersten Bildern halb so dichte Luft, weil der Schleier den Kontrast nahm.
 **Offen:** Dünne Wände unter etwa einer Zelle (1,6 m) können Licht durchlassen. Der Dunst ist über das ganze Bild der des Bioms am Auge.
+
+## D-H40: Höhlenbäche und -flüsse fließen und plätschern
+
+**Ziel:** Die Bäche der Gänge (D-H37) und die Flüsse der Schluchten (D-H14) standen still und waren stumm.
+
+**Lösung:**
+* **Strömung** (`engine/world/CaveBrooks.cpp`): Die Mittellinie des Betts gibt die Richtung, die Breite das Tempo (eng = schnell), dazu Stellen, an denen das Wasser über Steine läuft.
+  Alles Wasser einer Gegend entwässert in dieselbe Richtung. Der Spiegel bleibt eben auf seiner Etage. Werte: `caves.json` → `genesis.flow`.
+* **Bild:** Unter Tage füllt ein Job die Karte der Strömung (D-W52, `RiverFlow`) mit den Gewässern der nächsten Etage statt mit den Flüssen darüber. Der Shader bewegt Spiegelung und Grund, zeigt
+  Schaum und lässt Wellen im Licht der Laterne glitzern (kein Himmelslicht). „Unter Tage“ heißt mehr als 2 m unter dem Gelände am Ort.
+* **Sog:** `Game::updateCurrent` nimmt den Spieler im Höhlenwasser mit, mit denselben Schwellen wie an Land (`current.pull`). Treibgut gibt es unter Tage nicht.
+* **Klang:** `WaterFlowSounds` bekommt Quellen entlang der Betten, lauter über Steinen; Fels dämpft sie. `sounds.json` → `water.caveReach|caveGain`.
+* Bilder und Szenen warten jetzt auf die Karte der Strömung, auch an Land.
+
+**Prüfung** (`docs/history/caves/tools/brookcheck.cpp`, Start und Tropen): 157 Bäche, 2 Flüsse; an 1223 von 1228 Bachproben und 130 von 140 Flussproben liegt Wasser, 5 von 4577 Proben strömen quer zum
+Bett. Bäche 0,45–2,0 m/s, im Mittel 1,1. Im echten Renderer sieben Plätze mit und ohne (`scenes/cave_brooks.json`), Wechsel zu einem Bach im Freien in Ordnung. Schwimmprobe im Fluss: 1,6 m in Fließrichtung bis ans
+Ufer, ohne Sog 0 m. Tontest: am Bach Spitze −17 dB, Quellen hinter Fels 30 dB und mehr leiser. Kosten auf lavapipe nicht messbar (Raymarching 98 ms mit, 102 ms ohne), die Karte rund 55 ms in einem Job.
+**Offen:** Das Wasser fällt zwischen Etagen nicht herab; an den Gangenden versickert es im Kies.

@@ -34,6 +34,7 @@ public:
         float depth;     // meters of water above the bed
         float level;     // water surface, level-0 voxels
         float slope;     // drop of the water surface per distance (m/m)
+        u32 cave = 0;    // brook of a cave it belongs to (D-H40), 0 = under the sky
     };
 
 private:
@@ -73,7 +74,8 @@ private:
     dvec3 lastScanPos_{1e30};
     double lastScanTime_ = -1e9;
     std::unordered_map<u64, Emitter> emitters_;
-    int lastCells_ = 0;
+    int lastCells_ = 0, lastCave_ = 0;
+    float caveReach_ = 25.0f, caveGain_ = 1.0f; // D-H40: m above and below the listener
     // Waves
     EventId lap_ = NO_EVENT, surf_ = NO_EVENT;
     float waveMinWind_ = 1.5f, surfFetch_ = 300.0f, surfWind_ = 6.0f;
