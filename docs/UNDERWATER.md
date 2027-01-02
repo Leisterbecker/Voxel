@@ -102,6 +102,7 @@ in Riff oder Klippe; und ob die Höhlenschicht unter dem Meer bis an den Grund r
 - D-U32: Vulkangrund als fünfte Auflage nur über Basalt (Overlay-Feld `rocks`): schwarzer Sand, Kissenlava `uw_pillow_lava`, Lavabrocken,
   Säulenstümpfe; Korallen im warmen, Tang im kühlen Wasser. Testszene `scenes/volcanic_sea.json`.
 - D-U33: Lavafinger im Vulkangrund (Charakter-Feld `fingers`): Rücken hangabwärts, Richtung je 400-m-Zelle fest.
+- D-U39: Schillstreu auch auf den Muschelbänken des Mischgrunds (Flora-Feld `clusterWith`), am Spülsaum und im Watt (kühles Wasser).
 - D-U38: Strömungsrinnen in Meerengen (bis 16 km breit, Wasser läuft an beiden Enden weiter): mehr Rinnenfeld, 6–120 m tief, tiefer, breiter, auf die Achse
   der Enge gedreht (`channels.straits`, `straitCurrent`). Werkzeuge `straitfind.cpp`, `mouthmap.cpp … straits`.
 - D-U37: Schillstreu (`uw_shell_drift`): Herzmuscheln, Wellhorn mit Laich, Schwertmuscheln auf Schillbänken und im Rinnenboden; Flora-Feld `zones`.

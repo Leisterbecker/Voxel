@@ -485,7 +485,10 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             if (r != "on" && r != "off") throw std::runtime_error("underwater.json: flora " + id + ": reef must be on or off");
             fl.reef = r == "on" ? 1 : -1;
         }
-        fl.seed = std::hash<std::string>{}(id) ^ 0xF10A;
+        // Groups where another structure groups (D-U39): the same cluster noise as its entries (give them the same `cluster`).
+        fl.seed = std::hash<std::string>{}(f.value("clusterWith", id)) ^ 0xF10A;
+        if (f.contains("clusterWith") && structures_.index(f["clusterWith"].get<std::string>()) < 0)
+            throw std::runtime_error("underwater.json: flora " + id + ": unknown clusterWith " + f["clusterWith"].get<std::string>());
         if (!structures_.get(fl.structure).onWater && !f.value("emerge", false)) {
             if (d.submerged.size() <= static_cast<size_t>(fl.structure)) d.submerged.resize(fl.structure + 1, 0);
             d.submerged[fl.structure] = 1;
