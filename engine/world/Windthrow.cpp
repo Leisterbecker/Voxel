@@ -619,11 +619,13 @@ MaterialId WorldGenerator::windfallVoxel(const Windfall& f, const VoxelModel& m,
             }
             if (wood > 3) return mat;
         } else if (mat != AIR) return mat;
-        // A thin trunk would be lost: where the model itself has wood in its middle, it stays.
+        // A thin trunk or tip would be lost: what the model itself has in its middle stays.
         if (std::abs(q.x - 0.5f) > 0.5f * s || std::abs(q.z - 0.5f) > 0.5f * s) return AIR;
-        const VoxelModel& whole0 = structures_.get(f.tree.structure).variants[f.tree.variant].mips[0];
-        const MaterialId c = whole0.get(whole0.anchor().x, static_cast<int>(std::floor(q.y)) + whole0.anchor().y, whole0.anchor().z);
-        return c != AIR && !(mats_.flags(c) & MAT_FOLIAGE) ? c : AIR;
+        const VoxelModel& own = structures_.get(f.tree.structure).variants[f.tree.variant].mips[0];
+        const int half = static_cast<int>(0.5f * s);
+        for (int k = -half; k < std::max(half, 1); ++k)
+            if (const MaterialId c = own.get(own.anchor().x, static_cast<int>(std::floor(q.y)) + k + own.anchor().y, own.anchor().z); c != AIR) return c;
+        return AIR;
     }
     const float old = static_cast<float>(f.age - 3); // rotting wood (D-W62)
     if (f.age > 6 && f.kind != Windfall::Wrack) return AIR;
