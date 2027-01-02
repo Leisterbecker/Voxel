@@ -195,6 +195,10 @@ void WorldGenerator::loadCaveGenesis(const nlohmann::json& j) {
     auto range = [&](const char* key, vec2 d) { return j.contains(key) ? vec2(j[key][0].get<float>(), j[key][1].get<float>()) * v : d; };
     g.spacing = range("storeys", g.spacing), g.table = range("waterTable", g.table);
     g.brook = j.value("brook", g.brook);
+    if (j.contains("flow")) {
+        const auto& f = j.at("flow");
+        caveFlow_ = {f.value("brook", caveFlow_.brook), f.value("river", caveFlow_.river), f.value("rapids", caveFlow_.rapids)};
+    }
     g.weights.assign(underground_.size(), readWeights(nlohmann::json::object(), 0.0f, ""));
     for (const auto& [name, w] : j.at("biomes").items()) {
         const auto it = std::find_if(underground_.begin(), underground_.end(), [&](const UndergroundBiome& u) { return u.name == name; });

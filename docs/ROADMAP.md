@@ -456,6 +456,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Entstehung der Höhlen: Wasser, Riss, Einsturz oder Lava formen die Gänge, gemeinsame Etagen, Bach auf der untersten (D-H37)
 - [x] Rhythmus der Höhlen: Engstellen vor Hallen, Räume auf dem Weg, Ausblicke in Hallen, überall ein freier Durchgang (D-H38)
 - [x] Licht und Dunst in den Höhlen: Schein von Pilzen, Kristallen und Lava in der Luft, eigene Luft je Untergrundbiom (D-H39)
+- [x] Höhlenbäche und -flüsse fließen: Richtung und Tempo, Schaum und Glitzern, Sog beim Schwimmen, Plätschern (D-H40)
 - [ ] Portalschreine: Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
 - [ ] Leitern bauen, Kletteranimation
@@ -537,6 +538,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Strömungsrinnen vor Flussmündungen verstärkt (D-U36)
 - [x] Farbiger Schill: Schillstreu mit Herzmuscheln, Wellhorn, Schwertmuscheln (D-U37)
 - [x] Strömungsrinnen in Meerengen: stärkerer Strom im schmalen Wasser (D-U38)
+- [x] Schillstreu auf Muschelbänken, am Spülsaum und im Watt (D-U39)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

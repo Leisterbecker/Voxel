@@ -21,15 +21,16 @@ vec2 riverFlowAt(vec2 relM) {
     return v * 8.0 * smoothstep(0.0, 6.0, min(edge.x, edge.y));
 }
 
-// Adds the current to a surface. `q`: place on the 64-m tile of the waves, `seen`: size of a pixel on the surface (m).
-void riverFace(inout WaterFace w, vec2 relM, vec2 q, float seen) {
+// Adds the current to a surface. `q`: place on the 64-m tile of the waves, `seen`: size of a pixel on the surface (m),
+// `cave`: 1 for the narrow, stony beds under ground (D-H40), which break up more.
+void riverFace(inout WaterFace w, vec2 relM, vec2 q, float seen, float cave) {
     vec2 v = riverFlowAt(relM);
     float speed = length(v);
     if (speed < 0.06) return;
     vec2 dir = v / speed, across = vec2(-dir.y, dir.x);
     float swift = smoothstep(0.1, 2.2, speed) * riverInfo.w, wild = smoothstep(1.0, 2.8, speed) * riverInfo.w;
     float drawn = 1.0 - smoothstep(0.08, 0.4, seen);
-    float amp = 0.065 * swift + 0.06 * wild;
+    float amp = (0.065 + 0.03 * cave) * swift + 0.06 * wild;
     w.rough += amp * amp * (1.0 - drawn * drawn) * 0.6;
     float fine = 1.0 - smoothstep(0.25, 0.9, seen);
     if (fine <= 0.0) return;
@@ -55,7 +56,7 @@ void riverFace(inout WaterFace w, vec2 relM, vec2 q, float seen) {
         float lane = 0.0;
         for (int s = 0; s < 4; ++s) lane += 0.25 * waveNoise(g + dir * (0.32 * float(s)), 256, 34);
         float froth = 0.65 * hashF(ivec3(floor(g / 0.1), 35 + k)) + 0.35 * waveNoise(g, 151, 37);
-        float level = mix(0.70, 0.56, wild) + 0.12 * (waveNoise(g, 23, 38) - 0.5); // in patches
+        float level = mix(0.70, 0.56, wild) - 0.09 * cave + 0.12 * (waveNoise(g, 23, 38) - 0.5); // in patches
         foam += share * smoothstep(level, level + 0.08, lane) * smoothstep(0.3, 0.65, froth + 0.2 * wild);
     }
     slope *= amp * 14.0 * drawn;

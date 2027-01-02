@@ -564,6 +564,22 @@ int WorldGenerator::lakePassage(const CaveForm* const* forms, size_t n, const Ca
     return found;
 }
 
+// Middle line of the water (D-H40) at `at` along a passage or canyon, in its own frame: x along, y across.
+bool WorldGenerator::brookLine(const CaveForm& c, float at, BrookLine& b) {
+    if (c.type == T::Gallery) {
+        const float l = len2(static_cast<float>(c.to.x - c.origin.x), static_cast<float>(c.to.z - c.origin.z));
+        if (at <= 0.0f || at >= l) return false;
+        const GalleryLine g = galleryLine(c, at / l, l);
+        const Brook k = genesisBrook(c, at, l, g.r);
+        b = {g.side + k.mid, k.half, g.level + k.level, k.deep};
+        return k.half > 0.0f;
+    }
+    if (c.type != T::Canyon || std::abs(at) > 0.93f * c.a) return false;
+    const Stream s = riverAt(c, at);
+    b = {s.mid, s.half, s.floor, s.deep};
+    return true;
+}
+
 bool WorldGenerator::inLavaStream(const std::vector<const CaveForm*>& forms, dvec3 p) const {
     for (const CaveForm* f : forms)
         if (f->stream && lavaStream(*f, p) > 0.0f) return true;

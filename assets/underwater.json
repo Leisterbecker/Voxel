@@ -1039,7 +1039,13 @@
   },
   { "structure": "uw_shell_drift", "in": ["stroemungsrinne"], "zones": ["floor"], "depth": [3, 50], "density": 0.12, "layer": "small", "cluster": 10 },
   { "structure": "uw_shell_drift", "in": ["stroemungsrinne"], "zones": ["sand"], "depth": [3, 50], "density": 0.015, "layer": "small" },
-  { "structure": "uw_shell_drift", "in": ["misch"], "depth": [3, 40], "density": 0.02, "layer": "small", "cluster": 14 },
+  {
+   "//": "Schillstreu außerhalb der Rinnen (D-U39): auf den Muschelbänken des Mischgrunds (clusterWith: dieselben Gruppen wie uw_mussel_bed, gleiche cluster), am Spülsaum knapp unter der Wasserlinie (bei Ebbe frei) und im Watt (knietiefer Sand- und Schlickgrund, nur kühles Wasser).",
+   "structure": "uw_shell_drift", "in": ["misch"], "depth": [1, 15], "density": 0.12, "layer": "small", "cluster": 10, "clump": 0.9, "clusterWith": "uw_mussel_bed"
+  },
+  { "structure": "uw_shell_drift", "in": ["misch"], "depth": [15, 40], "density": 0.02, "layer": "small", "cluster": 14 },
+  { "structure": "uw_shell_drift", "in": ["sand", "misch"], "depth": [0.05, 0.9], "fade": 0.15, "density": 0.09, "layer": "small", "cluster": 5, "clump": 0.6, "temperatureMax": 22 },
+  { "structure": "uw_shell_drift", "in": ["sand", "muendung"], "depth": [0.3, 2.5], "density": 0.05, "layer": "small", "cluster": 12, "temperatureMax": 20 },
   {
    "//": "Schwammgarten (D-U29): Kugelschwämme dicht in Feldern, große einzeln dazwischen, Glasschwämme, Seefedern, Asselspinnen, Dreifußfische.",
    "structure": "uw_ball_sponge", "in": ["schwammgarten"], "depth": [150, 1500], "density": 0.55, "cluster": 10, "clump": 0.55

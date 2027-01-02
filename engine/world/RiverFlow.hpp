@@ -30,9 +30,12 @@ public:
     struct Map {
         dvec2 corner{0.0};      // world m of the middle of cell (0, 0)
         float stage = 0.0f, strongest = 0.0f; // m/s
+        double depth = OPEN; // height it was made for, in a cave (D-H40)
         std::vector<u32> cells; // x and z as signed 16 bits of MOST
     };
-    void update(dvec2 observer, float stage, const CurrentFn& current, const SubmitFn& submit);
+    static constexpr double OPEN = 1e30;
+    // `depth`: height (m) of an observer in a cave, whose water `current` then describes; OPEN under the sky.
+    void update(dvec2 observer, float stage, const CurrentFn& current, const SubmitFn& submit, double depth = OPEN);
     void reset(); // new terrain; waits for a running job
     bool settled() const { return map_ && !pending_.valid(); }
     const std::shared_ptr<const Map>& map() const { return map_; }

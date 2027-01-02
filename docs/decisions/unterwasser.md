@@ -618,3 +618,15 @@ sollen die Strömungsrinnen (D-U34) häufiger, tiefer und längs der Enge liegen
   (mit/ohne). In 240 km um den Start 2,1 % der Meereszellen in Engen; im Sund bei (146 km, −50 km) wächst das Rinnenfeld von 2 auf 13 %. Rechenzeit je
   Chunkspalte (`quickbench`) an drei Engen unverändert (Unterschiede im Rauschen).
 - Gemeinsame Datei: eine Deklaration in `WorldGenerator.hpp`. Aufnahme `rinne_meerenge` in `scenes/channels.json` (das Wasser dort ist trüb).
+
+## D-U39 – Schillstreu auf Muschelbänken, am Spülsaum und im Watt
+Offener Punkt aus der Übergabe vom 31.12., vom Nutzer gewählt. Die Schillstreu (D-U37) lag fast nur in den Strömungsrinnen.
+- **Muschelbänke des Mischgrunds** (1–15 m): Schillstreu gruppiert sich dort, wo die Muschelbänke liegen. Neues Flora-Feld `clusterWith`: nimmt das
+  Gruppenrauschen einer anderen Struktur (hier `uw_mussel_bed`, gleiche `cluster`). Unter 15 m bleibt die alte, lockere Streu.
+- **Spülsaum** (Sand- und Mischgrund 0,05–0,9 m, bei Ebbe frei) und **Watt** (Sand- und Schlickgrund 0,3–2,5 m): nur in kühlem Wasser (`temperatureMax`
+  22 bzw. 20 °C), warme Strände haben Korallensand und eigene Flora. Das Watt ist fast ganz knietief, es bekommt beide Einträge.
+- Zählung (`docs/history/underwater/tools/shellcount.cpp`): Mischgrund bei (13,35 km, 4 km) 365 Flecken auf 60 m Radius; Watt bei (107,3 km, −36,8 km)
+  rund 920 auf 150 m Radius (vorher keine), Schlickgrund vor einer Mündung bei (5,46 km, 22,66 km) 104 auf 100 m.
+- Bilder: Watt bei Ebbe (`tide -1.2`) zeigt einzelne Flecken auf dem trockenen Sand, auf dem Mischgrund liegen sie zwischen den Muschelbänken.
+- **Nebenbefund Ringe** (Übergabe 31.12., Bild `rinne_muendung_oben`): Die konzentrischen Ringe mit Schaum verschwinden nur mit `waves.surf 0`, nicht mit
+  `current.look 0` oder `waves.strength 0`: Sie gehören zur Brandung (D-R33, rendering), nicht zur Flussströmung. An rendering gemeldet.
