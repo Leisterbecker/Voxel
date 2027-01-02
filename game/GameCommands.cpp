@@ -188,8 +188,14 @@ void Game::registerCommands() {
                      const float age = a.size() > 2 ? std::stof(a[2]) : 1.0f;
                      bubbles_.test(bubbleFrame(view_.eye, static_cast<float>(ImGui::GetTime())), age, a.size() > 1 && a[1] == "plunge");
                  });
-    c.addCommand("wetlens", "wetlens [<alter_s> [hold] | off]", "Wasser auf der Linse wie nach dem Auftauchen (D-R38); hold: Zeit anhalten; ohne Angabe: Zustand",
+    c.addCommand("wetlens", "wetlens [<alter_s> [hold] | off | rain <0..1>|auto]", "Wasser auf der Linse wie nach dem Auftauchen (D-R38); hold: Zeit anhalten; rain: Regen und Gischt auf der Linse (D-R39); ohne Angabe: Zustand",
                  [this](const Args& a) {
+                     if (a.size() > 2 && a[1] == "rain") {
+                         lens_.forced = a[2] == "auto" ? -1.0f : std::clamp(std::stof(a[2]), 0.0f, 1.0f);
+                         return;
+                     }
+                     if (a.size() < 2)
+                         log::info("Linse: Regen {:.2f} (freier Himmel {:.2f}), Gischt {:.2f} (Wasserfall {:.1f} m), Brandung {:.2f}, nass {:.2f}", lens_.rain, lens_.open, lens_.spray, std::min(lens_.fall, 999.0f), lens_.surf, lens_.wet);
                      if (a.size() < 2)
                          return log::info("Linse: {}, Menge {:.2f}, {}-mal aufgetaucht, zuletzt nach {:.2f} s unter Wasser",
                                           lens_.age < 0.0f ? std::string("trocken") : std::format("seit {:.2f} s nass", lens_.age), lens_.much, lens_.times, lens_.last);
@@ -766,6 +772,7 @@ void Game::registerCommands() {
     c.bindFloat("renderer.waterFx.shaftShade", "Blaue Loecher: Verdunkelung des Wassers im Schacht (0 = aus)", shaftShade_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.specks", "Schwebeteilchen unter Wasser: Anteil der 0,5-m-Zellen (0 = aus)", waterSpecks_, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.lens", "Wassertropfen auf der Linse nach dem Auftauchen (0 = aus, D-R38)", lens_.strength, 0.0f, 1.0f);
+    c.bindFloat("renderer.waterFx.rainLens", "Regen und Gischt auf der Linse (0 = aus, D-R39)", lens_.rainStrength, 0.0f, 1.0f);
     c.bindFloat("renderer.waterFx.mist", "Wasserfall: Dichte des Gischtnebels am Fuss je m (0 = aus)", renderer_.mistDensity,
                 0.0f, 5.0f);
     c.bindFloat("renderer.snowRelief.shadowRange", "Schnee-Hoehenfeld: Reichweite seiner Schatten in m (0 = aus)",

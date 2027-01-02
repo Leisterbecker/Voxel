@@ -305,6 +305,32 @@ void Surf::update(dvec2 observer, float windSpeed, const DepthFn& depth, const W
     submit([task] { (*task)(); });
 }
 
+float Surf::sprayAt(dvec2 at, float over, double time) const {
+    if (!map_ || map_->highest <= 0.0f || params.strength <= 0.0f || over < -1.0f) return 0.0f;
+    if (over > std::max(1.2f * params.splash * map_->burst, 2.6f * map_->highest + 1.0f) * params.strength) return 0.0f;
+    constexpr float REACH = 14.0f; // m
+    const dvec2 in = (at - map_->corner) / static_cast<double>(CELL);
+    const ivec2 mid(glm::floor(in));
+    float most = 0.0f;
+    for (int z = std::max(mid.y - 1, 0); z <= std::min(mid.y + 2, SIZE - 1); ++z)
+        for (int x = std::max(mid.x - 1, 0); x <= std::min(mid.x + 2, SIZE - 1); ++x) {
+            const float away = static_cast<float>(glm::length(in - dvec2(x, z))) * CELL;
+            if (away > REACH) continue;
+            const u32 first = map_->words[2 * static_cast<size_t>(x + z * SIZE)], second = map_->words[2 * static_cast<size_t>(x + z * SIZE) + 1];
+            const float high = static_cast<float>(second & 255u) / 255.0f * 5.0f * params.strength, breaks = static_cast<float>(second >> 8 & 255u) / 255.0f;
+            const float burst = static_cast<float>(first & 15u) / 15.0f;
+            if (high < 0.2f) continue;
+            const double phase = (time - map_->start - std::bit_cast<float>(first & ~15u)) / params.period;
+            const float age = static_cast<float>((phase - std::floor(phase + 0.1)) * params.period);
+            if (age < 0.0f) continue;
+            const float hard = glm::smoothstep(0.05f, 0.6f, burst), thrown = params.splash * high * hard, tumbling = 2.0f * high + 0.5f;
+            const float jet = std::sqrt(hard) * glm::smoothstep(1.2f, 0.5f, over / std::max(thrown, 0.1f)) * std::exp(-0.35f * age);
+            const float foam = breaks * glm::smoothstep(1.3f, 0.5f, over / tumbling) * std::exp(-0.6f * age) * std::min(high, 1.0f);
+            most = std::max(most, std::max(jet, 0.8f * foam) * glm::smoothstep(REACH, 4.0f, away));
+        }
+    return most;
+}
+
 void Surf::reset() {
     if (pending_.valid()) pending_.wait(), pending_ = {};
     floor_ = nullptr, map_ = nullptr, settled_ = false;

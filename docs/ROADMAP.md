@@ -74,6 +74,7 @@
 - [x] Portalschreine: Live-Ansicht des Ziels als Voxel, auch in Höhlen (D-R26)
 - [ ] Portalschreine: Ziele unter Wasser, Umbauten des Spielers und Tiere in der Live-Ansicht
 - [x] Wasser auf der Linse nach dem Auftauchen: ablaufender Film, stehende und laufende Tropfen (D-R38)
+- [x] Regen und Gischt (Wasserfall, Brandung) auf der Linse (D-R39)
 - [ ] Unterwassersicht weiter: Tiefe und Biolumineszenz (`docs/UNDERWATER.md`)
 - [x] Licht im Schacht blauer Löcher nach dem Öffnungswinkel der Mündung (D-R34)
 - [x] Gasblasen über Methanquellen, dunkle Tiefsee mit Laterne (D-R35)

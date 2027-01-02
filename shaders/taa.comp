@@ -101,6 +101,7 @@ void main() {
     if (!divingAt(px, size)) result = applyPrecipitation(applyHail(applySpringAir(applyLeaves(applyFireflies(applyFallMist(result, px, size), px, size), px, size), px, size), px, size), px, size); // fireflies D-W32, leaves D-W36, spring D-W37, hail and sparks D-W35
     else result = waterBubbles(waterSpecks(result, px, size), px, size); // under water (D-R20, D-R23)
     if (U.lensWater.x >= 0.0 && U.flags.y == 0u && !divingAt(px, size)) result = wetLens(result, px, size); // D-R38
+    if (U.lensWater.w > 0.0 && U.flags.y == 0u && !divingAt(px, size)) result = rainLens(result, px, size); // D-R39
     if (U.water.y > 0.25 && U.water.y < 0.75 && U.flags.y == 0u) { // the rim of water on the lens (D-R21)
         float d = waterLine(px, size);
         result = mix(result, result * vec3(0.30, 0.40, 0.45), 1.0 - smoothstep(0.0015, 0.0045, abs(d)));

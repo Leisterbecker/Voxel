@@ -369,6 +369,8 @@ assets/          JSON-Daten (siehe README)
   brauchen nichts weiter. Kein eigenes HDR-Bild, `unAces` kehrt die Tonkurve um – wer `aces()` ändert, ändert sie mit. `renderer.bloom.strength 0` = aus, Szene `scenes/bloom.json`.
 * Wasser auf der Linse (D-R38, `shaders/wetlens.glsl` in `taa.comp`, `Game::updateWetLens`): nach dem Auftauchen läuft ein Film ab, Tropfen bleiben stehen oder laufen herunter; alles folgt aus den Sekunden seit
   dem Auftauchen (`U.lensWater`), gezeigt wird das vorige Bild. `wetlens [<s> [hold] | off]`, `renderer.waterFx.lens 0` = aus, Szene `scenes/wetlens.json`.
+  Regen und Gischt (D-R39, `rainLens`, `Game::updateRainLens`, `U.lensWater.w`): Menge aus Regenrichtung gegen Blick, Wind und Tempo, nahen Wasserfällen und Brandung (`Surf::sprayAt`); Zeit aus `U.swayTime`.
+  `wetlens rain <0..1>|auto`, `wetlens` nennt die Anteile, `renderer.waterFx.rainLens 0` = aus, Szene `scenes/rainlens.json`.
 * Luft der Höhlen (D-H39, `engine/render/CaveGlow.*`, `glow.comp`, `caveair.glsl`, Bindungen 41/42): Lichtgitter 80 × 40 × 80 Zellen zu 1,6 m, darin breitet sich das Licht aller leuchtenden Kästen durch
   offene Luft aus; `volumetric.comp` zeigt es im Dunst. Dichte und Farbe je Untergrundbiom in `caves.json` → `air`. `renderer.caveAir.haze` (0 = aus), `glow`, `limit`; Szene `scenes/cave_air.json` mit `scenes/headless_mines.json`.
 * Höhlenbäche (D-H40, `engine/world/CaveBrooks.cpp`, `caves.json` → `genesis.flow`): `caveCurrentAt(p)` in m/s für Bäche der Gänge und Flüsse der Schluchten (`caveBrooksNear`, `caveFlow`). Unter Tage

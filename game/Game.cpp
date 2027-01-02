@@ -248,6 +248,7 @@ Game::Game(const LaunchOptions& options) : options_(options) {
         renderer_.waterMirror = wf->value("mirror", renderer_.waterMirror);
         waterSpecks_ = wf->value("specks", waterSpecks_);
         lens_.strength = std::clamp(wf->value("lens", lens_.strength), 0.0f, 1.0f);
+        lens_.rainStrength = std::clamp(wf->value("rainLens", lens_.rainStrength), 0.0f, 1.0f);
         waterShafts_ = wf->value("shafts", waterShafts_);
         bubbles_.density = wf->value("bubbles", bubbles_.density);
         caveGlimmer_ = wf->value("glimmer", caveGlimmer_);
@@ -619,6 +620,41 @@ void Game::updateWetLens(const dvec3& eye, bool under, bool out, float dt) {
     if (l.age >= 0.0f && !l.hold && (l.age += dt) > LENS_DRY) l.age = -1.0f;
 }
 
+// Rain hits the lens when the camera looks up, into the wind or runs into it; waterfalls and the surf throw spray at whoever stands close
+// (D-R39). `wet` follows slowly: under a roof the drops dry one by one.
+void Game::updateRainLens(const dvec3& eye, vec3 forward, float dt) {
+    LensWater& l = lens_;
+    const vec3 wind = sky_.wind().at(eye * static_cast<double>(voxelSize_));
+    const vec3 moving = vec3(registry_.get<CharacterBody>(player_).velocity) * voxelSize_;
+    const float rain = weather_.state().rain;
+    l.rain = 0.0f;
+    if (rain > 0.01f) {
+        const vec3 fall = vec3(wind.x, -8.0f, wind.z) - moving;
+        if (++l.probe >= 6) {
+            l.probe = 0;
+            const auto hit = world_->raycast(eye, glm::normalize(dvec3(-wind.x, 8.0, -wind.z)), 35.0 / voxelSize_);
+            l.open = !hit ? 1.0f : materials_->get(hit->material).acoustic == "foliage" ? 0.25f : 0.0f;
+        }
+        const float into = std::max(-glm::dot(fall, forward), 0.0f) / 8.0f;
+        l.rain = std::sqrt(rain) * l.open * std::min(0.12f + 1.5f * into, 1.0f);
+    }
+    l.spray = 0.0f;
+    l.fall = 1e9f;
+    for (const auto& f : renderer_.waterfalls()) {
+        const dvec3 d = (f.lip - dvec3(0.0, f.drop, 0.0) - eye) * static_cast<double>(voxelSize_);
+        const float drop = f.drop * voxelSize_, reach = std::min(4.0f + 0.5f * f.width * voxelSize_ + 0.9f * drop, 22.0f);
+        const float away = static_cast<float>(glm::length(dvec3(d.x, std::max(std::abs(d.y) - 0.3 * drop, 0.0), d.z)));
+        l.fall = std::min(l.fall, away);
+        const float facing = 0.55f + 0.45f * glm::dot(vec3(glm::normalize(d + dvec3(0.0, 1e-3, 0.0))), forward);
+        l.spray = std::max(l.spray, glm::smoothstep(reach, 0.35f * reach, away) * facing * glm::smoothstep(1.0f, 4.0f, drop));
+    }
+    l.surf = surf_.sprayAt(dvec2(eye.x, eye.z) * static_cast<double>(voxelSize_), static_cast<float>(eye.y - generator_->seaNow()) * voxelSize_,
+                           renderer_.swayClock(static_cast<float>(ImGui::GetTime())));
+    const float target = l.forced >= 0.0f ? l.forced : std::min(l.rain + l.spray + l.surf, 1.0f);
+    l.wet = l.forced >= 0.0f ? target : glm::mix(l.wet, target, 1.0f - std::exp(-dt / (target > l.wet ? 1.2f : 2.5f)));
+    if (l.wet < 0.005f) l.wet = target < 0.005f ? 0.0f : l.wet;
+}
+
 // The nearest blue hole (D-R34): the water in its shaft gets less light the deeper it lies below the rim. Fades in with the
 // distance, for whoever comes along above the sea.
 void Game::writeShaft(FrameUniforms& u, i64vec3 origin, const dvec3& eye) {
@@ -769,6 +805,7 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     // cave mouths with little ground above them, D-H16).
     // In the deep sea, where next to nothing of the day arrives.
     updateWaterView(eye, ImGui::GetIO().DeltaTime);
+    updateRainLens(eye, fwd, ImGui::GetIO().DeltaTime);
     const vec3 fade = 1.15f * (waterView_.medium.absorb + 0.25f * waterView_.medium.scatter); // waterDownK in water.glsl
     const float deep = static_cast<float>(waterView_.top - eye.y) * voxelSize_;
     const bool blackWater = trueDepth_ && waterView_.mode > 0.0f && deep > 100.0f && std::exp(-std::min({fade.r, fade.g, fade.b}) * deep) < 0.02f;
@@ -801,7 +838,8 @@ FrameUniforms Game::buildUniforms(const dvec3& eye, const vec3& fwd, float time,
     }
     u.water = vec4(static_cast<float>(waterView_.top - static_cast<double>(origin.y)),
                    (features & FEATURE_WATER) ? waterView_.mode : 0.0f, waterView_.light, waterShafts_);
-    u.lensWater = vec4((features & FEATURE_WATER) ? lens_.age : -1.0f, lens_.much * lens_.strength, static_cast<float>(lens_.seed), 0.0f);
+    u.lensWater = vec4((features & FEATURE_WATER) ? lens_.age : -1.0f, lens_.much * lens_.strength, static_cast<float>(lens_.seed),
+                       (features & FEATURE_WATER) ? lens_.wet * lens_.rainStrength : 0.0f);
     u.waterAbsorb = vec4(waterView_.medium.absorb, renderer_.caustics);
     u.waterScatter = vec4(waterView_.medium.scatter, waterSpecks_ * std::clamp(waterView_.medium.scatter.g / 0.18f, 0.5f, 1.6f));
     if (generator_) {

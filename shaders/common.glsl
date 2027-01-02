@@ -15,7 +15,7 @@ layout(std140, set = 0, binding = 1) uniform Frame {
     vec4 camUp;      // w: time
     vec4 sunDir;     // xyz: main light (sun, or the moon at night), w: intensity
     vec4 sunColor;   // rgb: main light color (after the atmosphere), w: ambient strength
-    vec4 lensWater;  // water on the lens after surfacing (wetlens.glsl, D-R38): x: s since the eye came out (< 0: dry), y: how much 0..1, z: seed
+    vec4 lensWater;  // water on the lens after surfacing (wetlens.glsl, D-R38): x: s since the eye came out (< 0: dry), y: how much 0..1, z: seed, w: wet from rain and spray 0..1 (D-R39)
     vec4 skyHorizon; // rgb: unused, w: exposure
     ivec4 grid;      // xyz: chunks per level, w: levels
     ivec4 origin;    // xyz: render origin (level-0 voxels, low 32 bits), w: frame
