@@ -1095,7 +1095,7 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Wer fällt?** (`windthrow` in `worldgen.json`) Anfällig sind Fichten, alte Bestände, Kuppen, nasser und torfiger Boden, flacher Boden über Fels und die erste Reihe hinter freiem Land auf der Windseite. Auf weichem Boden kippt der Baum mit
   Wurzelteller und hinterlässt eine Grube, sonst bricht der Stamm (Stumpf, manchmal hängt der Stamm noch daran). Rund ebenso viele Bäume verlieren nur einen Ast; das Loch in der Krone und der Ast daneben sind dasselbe Stück, mit Holz und Zweigen dazu.
 - **Kein eigenes Modell**: Der liegende Baum ist derselbe Baum, beliebig gedreht aus seinem Modell abgetastet und an den Boden gelegt. Er liegt nie auf Häusern, Ruinen, Mauern oder Bauten des Spielers und nicht über Steilkanten.
-- **Danach**: Nach 3 Tagen ist das Laub braun, nach 12 Tagen kahl (wechselt nachts), nach 40 Tagen ist der Wald erholt; das passiert nur nach einem Zeitsprung oder wenn der Spieler weit weg ist.
+- **Danach**: Nach 3 Tagen ist das Laub braun, nach 12 Tagen kahl (wechselt nachts), nach 40 Tagen ist der Wald erholt (seit D-W62 wächst er sichtbar nach); das passiert nur nach einem Zeitsprung oder wenn der Spieler weit weg ist.
 - **Treibholz** liegt nach dem Sturm am Strand auf der Höhe, bis zu der die Wellen liefen, nach einer Sturmflut (D-W55) entsprechend höher.
 - **Wann?** `StormWatch` hört auf die Böen am Ort: ab 26 m/s fallen die ersten Bäume, bei 56 m/s (Hurrikan) wirkt die volle Kraft. In der Startregion ein bis zwei schwere Stürme je Spieljahr. Im Umkreis von 45 m und im Blick bis 170 m fällt
   nichts plötzlich um; wer weitergeht, findet es hinter sich. Wer den Sturm verschläft, findet am Morgen alles.
@@ -1128,7 +1128,7 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Fallrichtung** aus dem Wind kurz bevor der Trichter am nächsten ist: Drehung, Einströmen, Zug. Auf der einen Seite liegen die Bäume in Zugrichtung, auf der anderen dagegen, beide schräg nach innen; daran erkennt man einen Wirbelsturm.
 - **Sie wächst mit** (`StormWatch::whirl`): Alle 2,5 s erfährt die Welt vom neuen Stück, die Staubwolke am Fuß verdeckt den Wechsel. 22 m um den Spieler bleiben die Bäume stehen, Bauten und Orte ebenso wie bei D-W58. Wasserhosen richten nichts an.
 - **Nur das Neue wird gerechnet** (`StormDamage::sameNear`): Kacheln, an denen sich nichts geändert hat, behalten ihre Antwort. Das macht auch D-W58 und D-W59 billiger.
-- **Danach** welkt sie. Nach 40 Spieltagen (ein Spieljahr) steht der Wald wieder, sobald der Spieler 1,5 km weg ist oder Zeit übersprungen wurde; so leeren Wirbelstürme die Wälder nicht auf Dauer. Ein sichtbares Nachwachsen gibt es nicht. Es kracht im Wald, solange der Trichter darin steht (Klänge aus D-W59).
+- **Danach** welkt sie. Nach 40 Spieltagen (ein Spieljahr; seit D-W62 90 Tage mit sichtbarem Nachwachsen) steht der Wald wieder, sobald der Spieler 1,5 km weg ist oder Zeit übersprungen wurde; so leeren Wirbelstürme die Wälder nicht auf Dauer. Ein sichtbares Nachwachsen gibt es nicht. Es kracht im Wald, solange der Trichter darin steht (Klänge aus D-W59).
 - **Dabei gefunden** (Fehler aus D-W58): Stangenholz, Bäume der Waldbestände und hohe Bäume der Unterschicht (ab 7 m) blieben in jedem Sturm stehen, weil `loadWindthrow` vor den Beständen lief. Jetzt fallen auch sie.
 - **Bedienung**: `tornado.lane 0` = aus, `weather.json` → `stormDamage.lane*`; Befehl `stormdamage lane [entfernung_m [richtung_grad]]` zieht eine fertige Schneise (auch in Skripten). Szene `scenes/tornado_lane.json`, Prüfung `docs/history/weather/tools/lanefollow.cpp`.
 - **Offen**: aufgerissener Boden und Trümmer in der Luft, Schäden an Hütten.
@@ -1146,3 +1146,15 @@ Auftrag des Nutzers („Ja, Hurrikane bauen“).
 - **Dabei gefunden** (Fehler aus D-W59): Bei fest eingestelltem Wetter fielen kahle Laubbäume mit vollem Laub. Jetzt gilt für sie derselbe Kalender wie für die Bäume der Welt.
 - **Nässe**: Stehende Bäume sind im Regen dunkel, die kippenden Voxel-Instanzen sprangen auf ihre trockene Farbe. `VoxelInstance::weathered` kennzeichnet bewegte Stücke der Welt: Sie werden nass und bereift wie sie und folgen der Jahreszeit ihrer Höhe. Tiere und Figuren bleiben, wie sie waren.
 - **Offen**: Bäume und Äste, die der Wirbel mitreißt.
+
+## D-W62 – Der Wald wächst nach Stürmen sichtbar nach
+- **Anlass**: Nach 40 Tagen stand der alte Wald auf einen Schlag wieder da (D-W58, D-W60). Dazwischen war er nur kahl. Gewünscht war, dass Bäume nachwachsen und Stürme die Wälder nicht auf Dauer leeren.
+- **Stufen**: `StormBlow::age` geht jetzt bis 8. 0 bis 2 wie bisher (frisch, welk, kahl), ab Tag 14, 22, 32, 44, 58 und 74 (`weather.json` → `stormDamage.grow`) je eine Stufe weiter; nach 90 Tagen (gut zwei Spieljahre) steht der alte Wald wieder.
+  Die Stufen wechseln nachts, der alte Wald kehrt wie bisher nur ungesehen zurück. Dann fehlt den Nachfolgern nur noch eine Verdopplung ihrer Höhe.
+- **Was vergeht**: Erst brechen die Zweige ab, dann bekommen Stämme Moos (an feuchten Orten, auf der Oberseite) und Löcher, ab Stufe 7 sind sie weg. Stümpfe werden kürzer, Wurzelgruben füllen sich. Abgerissene Äste und Treibholz verschwinden zuerst.
+- **Was kommt** (`WorldGenerator::regrow`): je gefallenem Baum einige Kräuter, ein Nachfolger derselben Art neben dem alten Stamm und weitere Sämlinge, von denen die meisten später weichen. Kräuter und schnelle Pioniere (Birke) nach Jahresmittel und Feuchte stehen in
+  `worldgen.json` → `windthrow.regrowth`. Alles folgt allein aus dem gefallenen Baum und dem Alter: nichts wird gespeichert, jeder Ort wächst auf jedem Rechner gleich.
+- **Kleine Bäume ohne neue Modelle**: Ein junger Baum ist das gröbere Modell des großen (1/8, 1/4, 1/2), in echten Voxeln gezeichnet. Das kostet keinen Speicher und gilt für jede Baumart. Zu dick geratene Äste der groben Modelle fallen weg, ein zu dünner Stamm wird ergänzt.
+- **Nichts wächst** in Gebäuden, auf Plätzen von Orten, im Wasser oder wo der Spieler etwas verändert hat (`StormBlow::built`, Stand beim letzten Wechsel der Stufe).
+- **Bedienung**: `stormdamage <staerke> <richtung> <alter 0..8>`, `stormdamage lane <entfernung> <richtung> <alter>`. Szene `scenes/regrowth.json`. Prüfung `stormview` (`check`) und `stormfollow` mit den neuen Stufen.
+- **Offen**: Junge Bäume wiegen sich noch nicht im Wind. Vom Spieler gefällte Bäume wachsen nicht nach.

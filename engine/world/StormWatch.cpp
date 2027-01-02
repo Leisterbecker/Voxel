@@ -16,6 +16,16 @@ void StormWatchParams::load(const nlohmann::json& j) {
     reach = j.value("reach", reach), clearDays = j.value("clearDays", clearDays), most = std::max(j.value("most", most), 1);
     lane = j.value("lane", lane), laneSeconds = j.value("laneSeconds", laneSeconds), laneSpare = j.value("laneSpare", laneSpare);
     pair("laneWind", laneWind);
+    if (j.contains("grow")) grow = j["grow"].get<std::vector<float>>();
+    grow.resize(std::min<size_t>(grow.size(), StormBlow::OLDEST - 2));
+}
+
+int StormWatchParams::ageAfter(double days) const {
+    if (days < wither.x) return 0;
+    if (days < wither.y) return 1;
+    int age = 2;
+    for (const float g : grow) if (days >= g) ++age;
+    return age;
 }
 
 float StormWatchParams::force(float g) const {
@@ -135,8 +145,10 @@ bool StormWatch::update(float dt, const Now& now, float vs, const Guards& guards
     if (!fixed_ && (jump || clock < 4.5 || clock > 22.5))
         for (size_t i = 0; i < blows_.size(); ++i) {
             const double days = (now.hours - struck_[i]) / 24.0;
-            const int age = days >= params.wither.y ? 2 : days >= params.wither.x ? 1 : 0;
-            if (age != blows_[i].age) blows_[i].age = age, changed = true;
+            const int age = params.ageAfter(days);
+            if (age == blows_[i].age) continue;
+            blows_[i].age = age, changed = true;
+            if (age > 2) blows_[i].built = guards ? guards() : nullptr; // nothing comes up in a hut
         }
     // The forest recovers where nobody sees it: after a jump in time, or while the player is far away.
     for (size_t i = 0; i < blows_.size();) {
@@ -153,8 +165,12 @@ bool StormWatch::update(float dt, const Now& now, float vs, const Guards& guards
 void StormWatch::strike(float force, const Now& now, int age, float vs, const Guards& guards, bool sparing) {
     ++storm_, peak_ = 0.0f;
     blow(std::clamp(force, 0.0f, 1.0f), now, vs, guards, sparing);
-    blows_.back().age = std::clamp(age, 0, 2), gale_ = now.hours, fixed_ = age > 0;
+    blows_.back().age = std::clamp(age, 0, StormBlow::OLDEST), gale_ = now.hours, fixed_ = age > 0;
     publish();
+}
+
+void StormWatch::grown(int age) {
+    if (!blows_.empty()) blows_.back().age = std::clamp(age, 0, StormBlow::OLDEST), fixed_ = true, publish();
 }
 
 bool StormWatch::loosen(u32 storm, const std::vector<i64vec3>& trees, StormBlow::Phase phase) {
