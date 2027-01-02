@@ -129,7 +129,7 @@ Rendering-Teile aus `jahreszeiten-flora.md` und `planet-klima.md` (B), Reihenfol
       Meereis: Zufrieren, Pfannkucheneis, Schollen im Frühjahr, begehbar (D-W45), in natürlichen Formen und Größen (D-W46), Eisbrocken statt fester Schollen (D-W47).
       Schneeverwehungen hinter Hindernissen, Windrippeln, blanke Kuppen (D-W48).
       Schnee auf Ästen, herabrutschende Schneewolken (D-W49).
-      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54). Sturmflut an den Küsten (D-W55). Ebbe und Flut mit dem Mond (D-W56). Sonnen- und Mondfinsternisse (D-W57). Sturmschäden: gestürzte Bäume, Äste, Treibholz (D-W58). Bäume stürzen im Sturm sichtbar um (D-W59). Wirbelstürme reißen Schneisen in den Wald (D-W60), an ihrem Rand kippen Bäume sichtbar um (D-W61).
+      Lawinen an steilen Hängen nach viel Neuschnee, im Überleben gefährlich (D-W50). Hochwasser nach Regen und Schneeschmelze, Niedrigwasser in Dürren (D-W51). Strömung in Bächen und Flüssen mit Treibgut (D-W52). Wetter vorhersehen: Luftdruck, Vorzeichen, Wetterleuchten, Wetterglas zum Bauen (D-W53). Hurrikane mit Zugbahn und Auge (D-W54). Sturmflut an den Küsten (D-W55). Ebbe und Flut mit dem Mond (D-W56). Sonnen- und Mondfinsternisse (D-W57). Sturmschäden: gestürzte Bäume, Äste, Treibholz (D-W58). Bäume stürzen im Sturm sichtbar um (D-W59). Wirbelstürme reißen Schneisen in den Wald (D-W60), an ihrem Rand kippen Bäume sichtbar um (D-W61). Der Wald wächst danach sichtbar nach (D-W62).
 - [ ] **Echtes Überleben** (Plan `docs/ideas/ueberleben.md`): Wetter am Körper wird gemessen (D-W44); Lebenspunkte, Feuer, Kleidung, Hunger und Durst fehlen.
 - [x] Laub und Laubfarben nach der Phänologie je Höhe statt einer Jahresphase (D-R13, nach D-W17).
 - [x] Gras nach der Phänologie: Frühjahrsgrün mit dem Austrieb, braun in Winterruhe und Trockenheit (D-R14).
@@ -455,6 +455,7 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Entstehung der Höhlen: Wasser, Riss, Einsturz oder Lava formen die Gänge, gemeinsame Etagen, Bach auf der untersten (D-H37)
 - [x] Rhythmus der Höhlen: Engstellen vor Hallen, Räume auf dem Weg, Ausblicke in Hallen, überall ein freier Durchgang (D-H38)
 - [x] Licht und Dunst in den Höhlen: Schein von Pilzen, Kristallen und Lava in der Luft, eigene Luft je Untergrundbiom (D-H39)
+- [x] Höhlenbäche und -flüsse fließen: Richtung und Tempo, Schaum und Glitzern, Sog beim Schwimmen, Plätschern (D-H40)
 - [ ] Portalschreine: Klang (sound), Mitreisende (creatures), Karte (tools); Speichern
 - [x] Klettern an Wänden (Ausdauer) und Leitern (Material `ladder`), Fähigkeit Klettern (D-P9)
 - [ ] Leitern bauen, Kletteranimation
@@ -535,6 +536,8 @@ Ziel: Jeder Ort soll besonders wirken, nicht wie ein Generat. Grundlage: D-G4 (G
 - [x] Lavafinger nur vor junger Lava (D-U35)
 - [x] Strömungsrinnen vor Flussmündungen verstärkt (D-U36)
 - [x] Farbiger Schill: Schillstreu mit Herzmuscheln, Wellhorn, Schwertmuscheln (D-U37)
+- [x] Strömungsrinnen in Meerengen: stärkerer Strom im schmalen Wasser (D-U38)
+- [x] Schillstreu auf Muschelbänken, am Spülsaum und im Watt (D-U39)
 - [ ] Ideen: Fische und Jungtiere zwischen den Mangrovenwurzeln (Mangroven: D-G47)
 - [ ] Andere Bereiche: Sandinseln
       auf Atollen (worldgen), Tiefseetiere und Rifffische (creatures), Packeis (weather, D-W45)

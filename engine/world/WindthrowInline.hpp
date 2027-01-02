@@ -9,7 +9,7 @@ namespace vox {
 // One tree a storm took (or a piece of driftwood): what still stands, and one piece that lies somewhere. Lengths in voxels, model
 // coordinates relative to the anchor.
 struct WorldGenerator::Windfall {
-    enum Kind : u8 { Uprooted, Snapped, Torn, Wrack };
+    enum Kind : u8 { Uprooted, Snapped, Torn, Wrack, Grown }; // Grown: a young plant in the gap (D-W62)
     Kind kind = Uprooted;
     Placement tree;
     int age = 0;
@@ -19,6 +19,8 @@ struct WorldGenerator::Windfall {
     vec4 limb{0.0f};               // Torn: middle of the limb that came down and half its length
     vec3 out{1.0f, 0.0f, 0.0f};    // Torn: from the trunk to its tip
     MaterialId bark = AIR;
+    MaterialId moss = AIR;         // on old wood, AIR = too dry for it
+    int small = 0;                 // Grown: drawn at 1 / 2^small of its model
     glm::mat3 toModel{1.0f};            // world offset from `at` -> model offset from `pivot`
     vec3 pivot{0.0f}, along{1.0f, 0.0f, 0.0f};
     dvec3 at{0.0};
@@ -59,9 +61,12 @@ struct WorldGenerator::Windfall {
     bool stands(ivec3 m, int step, const MaterialRegistry& mats, MaterialId& mat, MaterialId wood) const {
         const vec3 p = (vec3(m) + 0.5f) * static_cast<float>(step);
         if (kind == Torn) return !ofLimb(p);
-        const float top = tear + splinter(p.x, p.z);
+        const float low = age < 5 ? 1.0f : age < 7 ? 0.6f : age < StormBlow::OLDEST ? 0.3f : 0.0f; // the stump rots away
+        if (low == 0.0f) return false;
+        const float top = base + (tear - base) * low + splinter(p.x, p.z);
         if (p.y > top) return false;
         if (p.y > top - 2.5f && age < 2 && !(mats.flags(mat) & MAT_FOLIAGE)) mat = wood;
+        if (moss != AIR && age > 3 && !(mats.flags(mat) & MAT_FOLIAGE) && valueNoise3(p * 0.22f, 0x5B13) < -0.7f + 0.12f * static_cast<float>(age - 2)) mat = moss;
         return true;
     }
 };
@@ -76,7 +81,7 @@ struct WorldGenerator::StormColumn {
     std::vector<const Windfall*> near;
     const Windfall* of(const Placement& p) const {
         for (const Windfall* f : near)
-            if (f->tree.anchor == p.anchor && f->tree.structure == p.structure && f->kind != Windfall::Wrack) return f;
+            if (f->tree.anchor == p.anchor && f->tree.structure == p.structure && f->kind < Windfall::Wrack) return f;
         return nullptr;
     }
 };

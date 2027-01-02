@@ -1,0 +1,12 @@
+{
+  "//": "Stroemung der Hoehlenbaeche (D-H40), Plaetze aus docs/history/caves/tools/brookcheck.cpp; mit scenes/headless_mines.json. Vergleich: set current.look 0; Bewegung: set render.animTime 0.4.",
+  "shots": [
+    {"fly": true, "hour": 12, "look": [133.8, -22.0], "name": "fluss_rot", "pos": [-34.14, 272.53, 205.53]},
+    {"fly": true, "hour": 12, "look": [99.9, -22.0], "name": "fluss_schlucht", "pos": [-178.82, 91.13, 16.61]},
+    {"fly": true, "hour": 12, "look": [28.3, -22.0], "name": "bach_kristall", "pos": [93.68, 187.93, -165.8]},
+    {"fly": true, "hour": 12, "look": [-26.5, -22.0], "name": "bach_tropfstein", "pos": [-28.5, 183.63, 307.29]},
+    {"fly": true, "hour": 12, "look": [-77.6, -22.0], "name": "bach_steingang", "pos": [29.49, 42.23, 0.89]},
+    {"fly": true, "hour": 12, "look": [73.4, -22.0], "name": "bach_leuchtgrotte", "pos": [56.46, 203.43, 150.06]},
+    {"fly": true, "hour": 12, "look": [-85.3, -22.0], "name": "bach_tropen", "pos": [316153.58, -180.27, 587835.58]}
+  ]
+}

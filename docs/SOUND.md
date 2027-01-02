@@ -102,7 +102,8 @@ dichten Wald). Mix im Audio-Thread: ~0,3 ms je 1/60 s bei 8–10 Stimmen plus Ha
   Zellen werden in 9-m-Feldern gebündelt, die stärksten 6 werden Loop-Quellen auf der Wasseroberfläche: tief und
   ruhig als Fluss (rauschen), flach oder steil als Bach (plätschern). Der Bach-Platzhalter ist bewusst rauschbasiert
   (Gluckern über wandernde, breite Bandpässe); lange, aufwärts gleitende Blasentöne klangen wie Vogelzwitschern. Fehlt das Wasser-Voxel (abgegraben),
-  verstummt die Quelle.
+  verstummt die Quelle. In Höhlen (D-H40) liefert `WorldGenerator::caveBrooksNear` die Bäche und Flüsse bis `water.caveReach` m über und unter dem
+  Hörer; laut sind sie nach Tempo und Steinen im Bett, `water.caveGain` stellt sie lauter oder leiser. Fels dämpft sie wie alles andere.
 * **Höhlentropfen** (`CaveDripSounds`): nur unter Tage (≥ 4 m unter der Oberfläche, kaum Himmel). Die Nässe kommt
   aus `seepage` des Untergrundbioms (`biomes.json`) × Feuchte der Oberfläche und sinkt bei Frost. Strahlen suchen
   Deckenvoxel über Luft; ob eine Stelle tropft, hängt von ihrem Hash ab, also tropfen bei jedem Besuch dieselben

@@ -601,3 +601,32 @@ Idee aus der Übergabe vom 28.12. („Schill farbiger, Herzmuscheln, Wellhorn al
   Relief und Material (`seaChannels`). Schillstreu dicht auf den Schillbänken (0,35), locker im Rinnenboden (0,12), selten auf dem Sand dazwischen und im Mischgrund.
 - Gemeinsame Dateien: `structures.json` (neue Struktur am Ende), `materials.json` (Materialien am Ende).
 Testszene `scenes/channels.json` (`rinne_schill` schaut auf eine Schillbank).
+
+## D-U38 – Strömungsrinnen in Meerengen
+Offener Punkt aus der Übergabe vom 31.12., vom Nutzer gewählt. In schmalem Wasser zwischen zwei Küsten wird der Gezeitenstrom zusammengedrängt; dort
+sollen die Strömungsrinnen (D-U34) häufiger, tiefer und längs der Enge liegen.
+- **Erkennung** `WorldGenerator::straitCurrent(c, x, z, &achse)`: 0–1 aus Knoten je km (pro Thread zwischengespeichert, bilinear). Je Knoten die Breite in
+  12 Richtungen (Strahlen über den Küstenabstand der Planetenkarte mit Küstenverschiebung `shoreWarp`, also die Küste, wie die Welt sie zeigt); die schmalste
+  ist die Breite der Enge. Enge nur, wenn das Wasser längs der Achse an beiden Enden mindestens `open` × die Breite weiterläuft – sonst Bucht oder Fjordende.
+  Stärke fällt von `fullWidthKm` (5) bis `maxWidthKm` (16).
+- **Richtung ohne Sprung:** Auf der Mittellinie einer Enge ist das Gefälle des Küstenabstands null, die Richtung der Rinnen (D-U34) sprang dort um 180°. Die
+  Achse wird als verdoppelter Winkel gemittelt und zur Seite +x gewählt; nahe Nord–Süd, wo diese Wahl kippt, wird sie nach Norden gewählt und die beiden
+  Muster blenden über ein Band ineinander (kein harter Saum).
+- Wirkung (`channels.straits` in `underwater.json`): bis `share` (0,5) mehr Rinnenfeld auf Sand- und Mischgrund, von `minDepth` (6 m) bis `maxDepth` (120 m:
+  die Sunde zwischen Fjordinseln sind 100–140 m tief), Rinnen `depth` (+60 %) tiefer, `width` (+40 %) breiter, zu `turn` (85 %) auf die Achse gedreht.
+- Prüfung: `docs/history/underwater/tools/straitfind.cpp` (Karte der Stärke, stärkste Orte mit Tiefe und Charakter), `mouthmap.cpp x z size cell straits`
+  (mit/ohne). In 240 km um den Start 2,1 % der Meereszellen in Engen; im Sund bei (146 km, −50 km) wächst das Rinnenfeld von 2 auf 13 %. Rechenzeit je
+  Chunkspalte (`quickbench`) an drei Engen unverändert (Unterschiede im Rauschen).
+- Gemeinsame Datei: eine Deklaration in `WorldGenerator.hpp`. Aufnahme `rinne_meerenge` in `scenes/channels.json` (das Wasser dort ist trüb).
+
+## D-U39 – Schillstreu auf Muschelbänken, am Spülsaum und im Watt
+Offener Punkt aus der Übergabe vom 31.12., vom Nutzer gewählt. Die Schillstreu (D-U37) lag fast nur in den Strömungsrinnen.
+- **Muschelbänke des Mischgrunds** (1–15 m): Schillstreu gruppiert sich dort, wo die Muschelbänke liegen. Neues Flora-Feld `clusterWith`: nimmt das
+  Gruppenrauschen einer anderen Struktur (hier `uw_mussel_bed`, gleiche `cluster`). Unter 15 m bleibt die alte, lockere Streu.
+- **Spülsaum** (Sand- und Mischgrund 0,05–0,9 m, bei Ebbe frei) und **Watt** (Sand- und Schlickgrund 0,3–2,5 m): nur in kühlem Wasser (`temperatureMax`
+  22 bzw. 20 °C), warme Strände haben Korallensand und eigene Flora. Das Watt ist fast ganz knietief, es bekommt beide Einträge.
+- Zählung (`docs/history/underwater/tools/shellcount.cpp`): Mischgrund bei (13,35 km, 4 km) 365 Flecken auf 60 m Radius; Watt bei (107,3 km, −36,8 km)
+  rund 920 auf 150 m Radius (vorher keine), Schlickgrund vor einer Mündung bei (5,46 km, 22,66 km) 104 auf 100 m.
+- Bilder: Watt bei Ebbe (`tide -1.2`) zeigt einzelne Flecken auf dem trockenen Sand, auf dem Mischgrund liegen sie zwischen den Muschelbänken.
+- **Nebenbefund Ringe** (Übergabe 31.12., Bild `rinne_muendung_oben`): Die konzentrischen Ringe mit Schaum verschwinden nur mit `waves.surf 0`, nicht mit
+  `current.look 0` oder `waves.strength 0`: Sie gehören zur Brandung (D-R33, rendering), nicht zur Flussströmung. An rendering gemeldet.

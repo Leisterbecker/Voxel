@@ -90,8 +90,8 @@ void Game::updateStormDamage(float dt) {
 
 void Game::registerStormCommands() {
     Console& c = *console_;
-    c.addCommand("stormdamage", "stormdamage [<staerke 0..1> [windrichtung] [alter 0..2] | clear | topple [hold <s>] | fall | lane [entfernung_m [richtung_grad]]]",
-                 "Sturmschaeden (D-W58): was hier liegt; mit Staerke sofort einen Sturm hinterlassen (0.1 = Gewittersturm, 1 = Hurrikan; Richtung in Grad, in die der Wind weht; Alter 1 = welk, 2 = kahl); topple wirft jetzt einen Baum in der Naehe um (D-W59), hold haelt ihn nach s Sekunden an, fall laesst ihn weiterfallen; lane zieht die Schneise eines Wirbelsturms quer vor dem Spieler (D-W60)",
+    c.addCommand("stormdamage", "stormdamage [<staerke 0..1> [windrichtung] [alter 0..8] | clear | topple [hold <s>] | fall | lane [entfernung_m [richtung_grad [alter]]]]",
+                 "Sturmschaeden (D-W58): was hier liegt; mit Staerke sofort einen Sturm hinterlassen (0.1 = Gewittersturm, 1 = Hurrikan; Richtung in Grad, in die der Wind weht; Alter 1 = welk, 2 = kahl, 3 bis 8 = der Wald waechst nach, D-W62); topple wirft jetzt einen Baum in der Naehe um (D-W59), hold haelt ihn nach s Sekunden an, fall laesst ihn weiterfallen; lane zieht die Schneise eines Wirbelsturms quer vor dem Spieler (D-W60)",
                  [this](const Console::Args& a) {
                      const auto guards = [this] { return stormGuards(); };
                      if (a.size() > 1 && a[1] == "clear") return stormWatch_.clear(), log::info("Sturmschaeden: weggeraeumt");
@@ -101,6 +101,7 @@ void Game::registerStormCommands() {
                          const double away = a.size() > 2 ? std::stod(a[2]) : 60.0;
                          const float dir = a.size() > 3 ? glm::radians(std::stof(a[3])) : std::atan2(now.view.x, -now.view.y) + 1.5708f;
                          stormWatch_.drawLane(now.at + dvec2(now.view) * away, std::atan2(-std::cos(dir), std::sin(dir)), 2400.0f, 1.3f * 0.5f * (tornado_.params.radius.x + tornado_.params.radius.y), now, voxelSize_, guards);
+                         if (a.size() > 4) stormWatch_.grown(std::stoi(a[4]));
                          return log::info("Sturmschaeden: Schneise {:.0f} m voraus gezogen, die Welt folgt", away);
                      }
                      if (a.size() > 1 && a[1] == "topple") {

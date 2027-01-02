@@ -550,6 +550,12 @@ public:
     // Current of rivers and brooks (D-W52): m/s towards x/z at a place (voxels) with the water as high as it stands now. Says
     // nothing about whether water is there. Pure otherwise, thread-safe, a few microseconds.
     vec2 currentAt(double x, double z) const;
+    // Water running through caves (D-H40): the passages and canyons that carry it around `p`, copies, safe to keep for a job.
+    std::vector<CaveForm> caveBrooksNear(dvec3 p, double reach, double height) const;
+    CaveFlow caveFlow(const CaveForm& c, double x, double z) const;      // off = 1e6: not beside this one
+    vec2 caveCurrentAt(const std::vector<CaveForm>& brooks, dvec3 p) const; // of the nearest storey, fades out beside the bed (for a map)
+    bool brookSpot(const CaveForm& c, float at, dvec3& p, CaveFlow& f) const; // middle of the water `at` voxels along it (canyon: from its middle)
+    vec2 caveCurrentAt(dvec3 p) const;                                    // m/s in the water at p
     // 0..1: share of dunes that move at a position (0 outside sand seas and around places), a hint for the game.
     float movingSand(double x, double z) const;
     bool movesDunes() const { return dunes_.enabled; }
@@ -1474,6 +1480,9 @@ private:
     // Tidal current in front of river mouths for the channels of `c` (D-U36): 0..1, `dir` (optional) = the rivers' flow out to
     // sea there, weighted by strength (length < 1 where it fades).
     float mouthCurrent(const UnderwaterDef::Character& c, double x, double z, vec2* dir = nullptr) const;
+    // Tidal current squeezed through narrow waters for the channels of `c` (D-U38): 0..1, `axis` (optional) = unit direction along
+    // the strait, its sign chosen towards +x (a line has no direction of its own).
+    float straitCurrent(const UnderwaterDef::Character& c, double x, double z, vec2* axis = nullptr) const;
     // Wave ripples of a sea character (D-U5): crests across a slowly turning direction, quantized so it never turns per column.
     float seaRipple(const UnderwaterDef::Character& c, double x, double z, float depth) const;
 public:
@@ -1866,6 +1875,11 @@ private:
     RegionColumn regionColumn(i64 cx, i64 cz) const;
     // Lava as a liquid (D-H10): banks where lakes of different level or dry regions meet, streams in lava tubes, falls.
     bool lavaBank(const CaveRegion* cand, int n, const CaveRegion& own, dvec3 q, dvec3 p) const;
+    struct BrookLine {
+        float mid = 0.0f, half = 0.0f, level = 0.0f, deep = 0.0f;
+    };
+    static bool brookLine(const CaveForm& c, float at, BrookLine& b); // D-H40
+    CaveFlowParams caveFlow_;
     static float lavaStream(const CaveForm& c, dvec3 p); // > 0: distance into the stream (voxels), <= 0 outside
     bool inBrook(const std::vector<const CaveForm*>& forms, dvec3 p) const; // of a passage (D-H37)
     bool inLavaStream(const std::vector<const CaveForm*>& forms, dvec3 p) const;
@@ -1973,6 +1987,14 @@ private:
         MaterialId withered = AIR, soil = AIR, root = AIR, wood = AIR;
         std::vector<std::pair<float, int>> wrack; // weight, structure
         std::vector<std::vector<Timber>> timber;  // per structure and variant
+        // What comes up in the gaps (D-W62), by the yearly mean (deg C) and the moisture of the place.
+        struct Pioneers {
+            vec2 mean{-50.0f, 50.0f}, moisture{0.0f, 1.0f};
+            std::vector<int> herbs, trees; // structures
+        };
+        std::vector<Pioneers> pioneers;
+        int herbs = 4, saplings = 2; // per fallen tree
+        MaterialId moss = AIR;
         double reach = 0.0;      // voxels: the farthest a fallen tree lies from where it stood
     } windthrow_;
     struct StormTile;
@@ -1987,6 +2009,7 @@ private:
     std::shared_ptr<const StormTile> buildStormTile(const StormDamage& s, i64 tx, i64 tz) const;
     bool fell(const StormDamage& s, const StormPlant& t, Windfall& out) const;
     void layDown(Windfall& f) const;
+    void regrow(const StormBlow& b, Windfall& f, std::vector<Windfall>& out) const;
     void stormWrack(const StormDamage& s, i64 tx, i64 tz, std::vector<Windfall>& out) const;
     std::shared_ptr<const StormColumn> stormColumn(const Column& col, int level, i64 x0, i64 z0) const;
     void stampWindfall(MaterialId* ws, int level, i64vec3 originL, const Windfall& f) const;

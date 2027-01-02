@@ -18,6 +18,7 @@
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 
 namespace vox {
 
@@ -181,6 +182,18 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
                 c.mouthTurn = std::clamp(mj.value("turn", 0.8f), 0.0f, 1.0f);
                 c.mouthRiverMin = 0.5f * mj.value("minRiver", 10.0f) * toVox; // river widths in m
                 c.mouthRiverFull = std::max(0.5f * mj.value("fullRiver", 14.0f) * toVox, c.mouthRiverMin + 1.0f);
+            }
+            if (ch.contains("straits")) { // D-U38
+                const auto& sj = ch["straits"];
+                c.straitMax = sj.value("maxWidthKm", 16.0f) * 1000.0f * toVox;
+                c.straitFull = std::min(sj.value("fullWidthKm", 5.0f) * 1000.0f * toVox, 0.9f * c.straitMax);
+                c.straitOpen = std::max(sj.value("open", 2.0f), 0.5f);
+                c.straitShare = sj.value("share", 0.5f);
+                c.straitMinDepth = sj.value("minDepth", 6.0f) * toVox;
+                c.straitMaxDepth = sj.value("maxDepth", 60.0f) * toVox;
+                c.straitDepth = sj.value("depth", 0.6f);
+                c.straitWidth = sj.value("width", 0.4f);
+                c.straitTurn = std::clamp(sj.value("turn", 0.85f), 0.0f, 1.0f);
             }
             mat("floor", c.chanTop, c.chanAlt, c.chanMix);
             mat("bank", c.bankTop, c.bankAlt, c.bankMix);
@@ -472,7 +485,10 @@ void WorldGenerator::loadUnderwater(const nlohmann::json& uw) {
             if (r != "on" && r != "off") throw std::runtime_error("underwater.json: flora " + id + ": reef must be on or off");
             fl.reef = r == "on" ? 1 : -1;
         }
-        fl.seed = std::hash<std::string>{}(id) ^ 0xF10A;
+        // Groups where another structure groups (D-U39): the same cluster noise as its entries (give them the same `cluster`).
+        fl.seed = std::hash<std::string>{}(f.value("clusterWith", id)) ^ 0xF10A;
+        if (f.contains("clusterWith") && structures_.index(f["clusterWith"].get<std::string>()) < 0)
+            throw std::runtime_error("underwater.json: flora " + id + ": unknown clusterWith " + f["clusterWith"].get<std::string>());
         if (!structures_.get(fl.structure).onWater && !f.value("emerge", false)) {
             if (d.submerged.size() <= static_cast<size_t>(fl.structure)) d.submerged.resize(fl.structure + 1, 0);
             d.submerged[fl.structure] = 1;
@@ -651,14 +667,24 @@ int WorldGenerator::seaCharacter(double x, double z, float slope, float depth, f
             // How far inside its share of the noise range: 0 at a border to another character, 1 well inside.
             if (inside) *inside = smooth01(0.0f, 0.08f * total, std::min(i != first ? u - lo : 1e9f, i != last ? acc - u : 1e9f));
             for (const auto& m : d.overlays) { // seagrass meadows, maerl ... (D-U27, D-U28)
-                if (!(m.replace >> i & 1ull) || depth > m.maxDepth + m.depthFade) continue;
+                if (!(m.replace >> i & 1ull)) continue;
                 const auto& mc = d.sea[m.character];
-                // In front of river mouths the current channels reach into shallower water and take more of the bed (D-U36).
+                const bool narrows = mc.straitMax > 0.0f && mc.straitMaxDepth > m.maxDepth;
+                if (depth > (narrows ? mc.straitMaxDepth : m.maxDepth) + m.depthFade) continue;
+                // In front of river mouths the current channels reach into shallower water and take more of the bed (D-U36),
+                // in narrow waters also deeper (D-U38).
                 const float ms = mc.mouthReach > 0.0f ? mouthCurrent(mc, x, z) : 0.0f;
-                const float minDepth = m.minDepth > -1e29f ? m.minDepth + ms * (mc.mouthMinDepth - m.minDepth) : m.minDepth;
+                const float ss = mc.straitMax > 0.0f ? straitCurrent(mc, x, z) : 0.0f;
+                const float maxDepth = narrows ? m.maxDepth + ss * (mc.straitMaxDepth - m.maxDepth) : m.maxDepth;
+                if (depth > maxDepth + m.depthFade) continue;
+                float minDepth = m.minDepth;
+                if (minDepth > -1e29f) {
+                    if (ms > 0.0f) minDepth += ms * (mc.mouthMinDepth - m.minDepth);
+                    if (ss > 0.0f) minDepth = std::min(minDepth, m.minDepth + ss * (mc.straitMinDepth - m.minDepth));
+                }
                 if (depth < minDepth - m.depthFade) continue;
-                float k = std::min(1.0f, m.share + ms * mc.mouthShare) *
-                          (1.0f - smooth01(m.maxDepth - m.depthFade, m.maxDepth + m.depthFade, depth)) *
+                float k = std::min(1.0f, m.share + ms * mc.mouthShare + ss * mc.straitShare) *
+                          (1.0f - smooth01(maxDepth - m.depthFade, maxDepth + m.depthFade, depth)) *
                           smooth01(mc.tempMin - mc.tempFade, mc.tempMin + mc.tempFade, t) *
                           (1.0f - smooth01(mc.tempMax - mc.tempFade, mc.tempMax + mc.tempFade, t));
                 if (minDepth > -1e29f) k *= smooth01(minDepth - m.depthFade, minDepth + m.depthFade, depth);
@@ -774,6 +800,85 @@ float WorldGenerator::mouthCurrent(const UnderwaterDef::Character& c, double x, 
     return s;
 }
 
+float WorldGenerator::straitCurrent(const UnderwaterDef::Character& c, double x, double z, vec2* axis) const {
+    if (axis) *axis = vec2(1.0f, 0.0f);
+    if (c.straitMax <= 0.0f || !planet_) return 0.0f;
+    // The coast as the world sees it: the planet map looked up with the shore warp (bays and points, D-G38).
+    auto coastKm = [&](double ax, double az) {
+        const dvec2 p = planetPosition(ax, az) + shoreWarp(ax, az);
+        return planet_->coastDistanceKm(p.x, p.y);
+    };
+    const float maxKm = c.straitMax * voxelSize_ * 0.001f, fullKm = c.straitFull * voxelSize_ * 0.001f;
+    {
+        const float d = coastKm(x, z); // within a node of a strait: never farther from both coasts than half its width
+        if (d < -1.5f || d > 0.5f * maxKm + 1.5f) return 0.0f;
+    }
+    // Nodes every km, kept per thread: the width across in 12 directions (rays marched over the coast distance), the
+    // narrowest one; the water must run on along the strait's axis at both ends, else it is a bay or the head of a fjord.
+    // The axis is kept as a doubled angle so nodes average without regard to its sign.
+    struct Node {
+        float s = 0.0f;
+        vec2 dbl{0.0f};
+    };
+    const double kmV = 1000.0 / voxelSize_;
+    auto compute = [&](i64 i, i64 j) {
+        Node nd;
+        const double wx = static_cast<double>(i) * kmV, wz = static_cast<double>(j) * kmV;
+        const float d0 = coastKm(wx, wz);
+        if (d0 <= 0.0f || d0 > 0.5f * maxKm + 1.0f) return nd;
+        auto ray = [&](float ux, float uz, float limit) {
+            float t = 0.0f;
+            for (int n = 0; n < 48 && t < limit; ++n) {
+                const float d = coastKm(wx + ux * t * kmV, wz + uz * t * kmV);
+                if (d <= 0.02f) return t;
+                t += std::max(0.7f * d, 0.15f); // the warped field is no true distance: step short
+            }
+            return limit;
+        };
+        constexpr int K = 12;
+        std::array<float, K> w{};
+        int kb = 0;
+        for (int k = 0; k < K; ++k) {
+            const float th = k * kPi / K, ux = std::cos(th), uz = std::sin(th);
+            w[k] = ray(ux, uz, maxKm) + ray(-ux, -uz, maxKm);
+            if (w[k] < w[kb]) kb = k;
+        }
+        const float best = std::max(w[kb], 0.2f); // a node right on the shore: no width of its own
+        if (best >= maxKm) return nd;
+        const float wm = w[(kb + K - 1) % K], wp = w[(kb + 1) % K], den = wm - 2.0f * best + wp;
+        const float off = den > 1e-4f ? std::clamp(0.5f * (wm - wp) / den, -0.5f, 0.5f) : 0.0f;
+        const float th = (kb + off) * kPi / K + 0.5f * kPi; // along the strait
+        const float ux = std::cos(th), uz = std::sin(th), need = c.straitOpen * best;
+        const float run = std::min(ray(ux, uz, need), ray(-ux, -uz, need));
+        nd.s = (1.0f - smooth01(fullKm, maxKm, best)) * smooth01(0.5f * need, need, run);
+        nd.dbl = nd.s * vec2(std::cos(2.0f * th), std::sin(2.0f * th));
+        return nd;
+    };
+    // One cache per thread for every generator and character (tools compare two generators in one process); a reload
+    // gets a new epoch and so new keys.
+    thread_local std::unordered_map<u64, Node> cache;
+    if (cache.size() > 40000) cache.clear();
+    const u64 salt = hashCombine(static_cast<u64>(reinterpret_cast<uintptr_t>(&c)), uw_.estuary.epoch);
+    auto node = [&](i64 i, i64 j) -> const Node& {
+        const u64 key = hashCombine(hashCombine(static_cast<u64>(i), static_cast<u64>(j)), salt);
+        auto it = cache.find(key);
+        if (it == cache.end()) it = cache.emplace(key, compute(i, j)).first;
+        return it->second;
+    };
+    const double gx = x / kmV, gz = z / kmV;
+    const i64 i = static_cast<i64>(std::floor(gx)), j = static_cast<i64>(std::floor(gz));
+    const float tx = static_cast<float>(gx - i), tz = static_cast<float>(gz - j);
+    const Node &a = node(i, j), &b = node(i + 1, j), &e = node(i, j + 1), &f = node(i + 1, j + 1);
+    const float s = glm::mix(glm::mix(a.s, b.s, tx), glm::mix(e.s, f.s, tx), tz);
+    if (s <= 1e-4f) return 0.0f;
+    if (axis) {
+        const vec2 dbl = glm::mix(glm::mix(a.dbl, b.dbl, tx), glm::mix(e.dbl, f.dbl, tx), tz);
+        const float phi = 0.5f * std::atan2(dbl.y, dbl.x); // -pi/2 .. pi/2: towards +x
+        *axis = vec2(std::cos(phi), std::sin(phi));
+    }
+    return s;
+}
+
 float WorldGenerator::seaChannels(const UnderwaterDef::Character& c, double x, double z, int* zone) const {
     if (zone) *zone = 0;
     if (c.chanDepth <= 0.0f) return 0.0f;
@@ -789,17 +894,29 @@ float WorldGenerator::seaChannels(const UnderwaterDef::Character& c, double x, d
     // In front of river mouths (D-U36) the channels turn towards the river's flow and grow deeper and wider.
     vec2 mdir(0.0f);
     const float ms = c.mouthReach > 0.0f ? mouthCurrent(c, x, z, &mdir) : 0.0f;
-    if (ms > 0.0f && glm::dot(mdir, mdir) > 1e-6f) {
-        const float to = std::atan2(mdir.y, mdir.x);
-        float diff = to - ang;
+    auto turnTo = [](float from, float to, float k) {
+        float diff = to - from;
         diff -= 2.0f * kPi * std::floor((diff + kPi) / (2.0f * kPi));
-        ang += diff * c.mouthTurn * std::min(1.0f, glm::length(mdir));
+        return from + diff * k;
+    };
+    if (ms > 0.0f && glm::dot(mdir, mdir) > 1e-6f) ang = turnTo(ang, std::atan2(mdir.y, mdir.x), c.mouthTurn * std::min(1.0f, glm::length(mdir)));
+    // In narrow waters (D-U38) onto the strait's axis. An axis has no sign: it is taken towards +x, except near north-south,
+    // where that choice flips; there it is taken towards -z (north) and the two patterns cross-fade between the choices.
+    vec2 sax(1.0f, 0.0f);
+    const float ss = c.straitMax > 0.0f ? straitCurrent(c, x, z, &sax) : 0.0f;
+    float angB = ang, fade = 0.0f;
+    if (ss > 0.0f) {
+        const float k = c.straitTurn * ss, phi = std::atan2(sax.y, sax.x);
+        const float north = sax.y <= 0.0f ? phi : phi + kPi; // the same axis towards -z
+        fade = 1.0f - smooth01(0.15f, 0.4f, sax.x);
+        if (sax.y <= 0.0f) fade = 0.0f; // both choices agree
+        angB = turnTo(ang, north, k);
+        ang = turnTo(ang, phi, k);
     }
-    ang += 0.35f * vnoise(x, z, c.chanSpacing * 25.0f, c.seed ^ 0xC4A0);
-    ang -= 2.0f * kPi * std::floor((ang + kPi) / (2.0f * kPi));
-    const float chanDepth = c.chanDepth * (1.0f + ms * c.mouthDepth), chanWidth = c.chanWidth * (1.0f + ms * c.mouthWidth);
+    const float noiseTurn = 0.35f * vnoise(x, z, c.chanSpacing * 25.0f, c.seed ^ 0xC4A0);
+    const float chanDepth = c.chanDepth * (1.0f + ms * c.mouthDepth + ss * c.straitDepth);
+    const float chanWidth = c.chanWidth * (1.0f + ms * c.mouthWidth + ss * c.straitWidth);
     constexpr int K = 16;
-    const Snap sn = snapAngle(ang, K);
     struct Out {
         float relief = 0.0f, chan = 0.0f, bank = 0.0f;
     };
@@ -837,12 +954,19 @@ float WorldGenerator::seaChannels(const UnderwaterDef::Character& c, double x, d
         }
         return o;
     };
-    const Out o0 = one(sn.k0);
-    Out o{o0.relief, o0.chan, o0.bank};
-    if (sn.t > 0.0f) {
-        const Out o1 = one(sn.k0 + 1);
-        o.relief += sn.t * (o1.relief - o0.relief), o.chan += sn.t * (o1.chan - o0.chan), o.bank += sn.t * (o1.bank - o0.bank);
-    }
+    auto lerp = [](Out a, const Out& b, float t) {
+        a.relief += t * (b.relief - a.relief), a.chan += t * (b.chan - a.chan), a.bank += t * (b.bank - a.bank);
+        return a;
+    };
+    auto field = [&](float a) {
+        a += noiseTurn;
+        a -= 2.0f * kPi * std::floor((a + kPi) / (2.0f * kPi));
+        const Snap sn = snapAngle(a, K);
+        const Out o0 = one(sn.k0);
+        return sn.t > 0.0f ? lerp(o0, one(sn.k0 + 1), sn.t) : o0;
+    };
+    Out o = fade < 1.0f ? field(ang) : Out{};
+    if (fade > 0.0f) o = fade < 1.0f ? lerp(o, field(angB), fade) : field(angB);
     if (zone) *zone = o.chan > 0.5f ? 1 : (o.bank > 0.4f ? 2 : 0);
     return o.relief;
 }

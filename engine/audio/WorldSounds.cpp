@@ -36,6 +36,8 @@ WaterFlowSounds::WaterFlowSounds(const SoundBank& bank, const nlohmann::json& cf
     surfWind_ = cfg.value("surfWind", surfWind_);
     maxShore_ = cfg.value("maxShoreSources", maxShore_);
     underIce_ = cfg.value("underIce", underIce_);
+    caveReach_ = cfg.value("caveReach", caveReach_);
+    caveGain_ = cfg.value("caveGain", caveGain_);
     boom_ = bank.find(cfg.value("boom", "ice.boom"));
     boomTemperature_ = cfg.value("boomTemperature", boomTemperature_);
     boomIce_ = cfg.value("boomIce", boomIce_);
@@ -98,8 +100,8 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
     scan->center = ctx.listener;
     pending_ = scan;
     const WorldGenerator* gen = ctx.generator;
-    const float vs = ctx.voxelSize, radius = radius_ / vs, cell = cellSize_ / vs, minFlow = minFlow_;
-    auto job = [scan, gen, vs, radius, cell, minFlow] {
+    const float vs = ctx.voxelSize, radius = radius_ / vs, cell = cellSize_ / vs, minFlow = minFlow_, caveReach = caveReach_ / vs, caveGain = caveGain_;
+    auto job = [scan, gen, vs, radius, cell, minFlow, caveReach, caveGain] {
         const int n = static_cast<int>(std::ceil(radius / cell));
         const int side = 2 * n + 1;
         const double cx = std::floor(scan->center.x / cell) * cell, cz = std::floor(scan->center.z / cell) * cell;
@@ -159,6 +161,19 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
                     scan->shore.push_back({static_cast<float>(cx + i * cell), static_cast<float>(cz + j * cell), stillLevel[k], i, j,
                                            sea[k] != 0});
             }
+        // Brooks and rivers of the caves around (D-H40): spots along their bed, always the same ones.
+        for (const CaveForm& c : gen->caveBrooksNear(scan->center, radius, caveReach)) {
+            const bool gallery = c.type == CaveForm::Type::Gallery;
+            const vec2 to(static_cast<float>(c.to.x - c.origin.x), static_cast<float>(c.to.z - c.origin.z));
+            const float from = gallery ? 0.0f : -c.a, till = gallery ? glm::length(to) : c.a;
+            for (float at = from + 0.5f * cell; at < till; at += cell) {
+                dvec3 p;
+                CaveFlow f;
+                if (!gen->brookSpot(c, at, p, f) || std::abs(p.y - scan->center.y) > caveReach || glm::length(dvec2(p.x - scan->center.x, p.z - scan->center.z)) > radius) continue;
+                const float flow = caveGain * glm::length(f.v) * (0.6f + 0.9f * f.rapid);
+                scan->cells.push_back({static_cast<float>(p.x), static_cast<float>(p.z), flow, f.deep * vs, static_cast<float>(f.level), 0.06f * f.rapid, static_cast<u32>(c.seed) | 1u});
+            }
+        }
         scan->level = std::move(stillLevel);
         scan->done.store(true, std::memory_order_release);
     };
@@ -168,6 +183,7 @@ void WaterFlowSounds::update(const CauseContext& ctx, AudioSystem& audio) {
 
 void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const Scan& scan) {
     lastCells_ = static_cast<int>(scan.cells.size());
+    lastCave_ = static_cast<int>(std::count_if(scan.cells.begin(), scan.cells.end(), [](const Cell& c) { return c.cave != 0; }));
     maxSlope_ = 0.0f;
     for (const Cell& c : scan.cells) maxSlope_ = std::max(maxSlope_, c.slope);
     const float vs = ctx.voxelSize, bin = binSize_ / vs;
@@ -175,11 +191,13 @@ void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const S
         double x = 0, z = 0, w = 0;
         float flow = 0, depth = 0, level = -1e30f, slope = 0;
         int n = 0;
+        const Cell* loudest = nullptr; // in caves: the middle of a winding brook lies in the rock
     };
     std::unordered_map<u64, Bin> bins;
     for (const Cell& c : scan.cells) {
         const i64 bx = static_cast<i64>(std::floor(c.x / bin)), bz = static_cast<i64>(std::floor(c.z / bin));
-        Bin& b = bins[hash2(bx, bz, 0x3A7E2)];
+        Bin& b = bins[hash2(bx, bz, 0x3A7E2 + static_cast<u64>(c.cave))];
+        if (c.cave && (!b.loudest || c.flow > b.loudest->flow)) b.loudest = &c;
         b.level = std::max(b.level, c.level);
         b.slope = std::max(b.slope, c.slope);
         b.x += c.x * c.flow;
@@ -200,6 +218,7 @@ void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const S
     for (auto& [key, b] : bins) {
         if (b.w <= 0.0) continue;
         dvec3 p(b.x / b.w, std::floor(b.level) - 0.5, b.z / b.w);
+        if (b.loudest) p.x = b.loudest->x, p.z = b.loudest->z;
         // Only where the water really is there (edits can drain it); unloaded chunks trust the generator.
         bool loaded = false;
         const MaterialId m = ctx.world->voxel(floorToVoxel(p), &loaded);
@@ -207,7 +226,7 @@ void WaterFlowSounds::apply(const CauseContext& ctx, AudioSystem& audio, const S
         p.y += 0.6; // sound sits on the surface
         // Under a closed sheet only a muffled gurgle is left (D-W29).
         const float open = openWater(ctx, loaded ? m : ctx.materials->find("water_flow"), b.level);
-        const float gain = std::clamp(b.flow / (cellsPerBin * 0.6f), 0.15f, 1.0f) * (underIce_ + (1.0f - underIce_) * open);
+        const float gain = std::clamp(b.flow / (b.loudest ? 0.5f * cellsPerBin : 0.6f * cellsPerBin), 0.15f, 1.0f) * (underIce_ + (1.0f - underIce_) * open);
         const double dist = glm::length(p - ctx.listener) * vs;
         // Deep, calm water rushes; shallow or steep water (rapids, cascades) babbles and splashes.
         const bool deep = b.depth / b.n > deepWater_ && b.slope < 0.05f;
@@ -318,8 +337,8 @@ void WaterFlowSounds::updateShore(const CauseContext& ctx, AudioSystem& audio) {
 std::string WaterFlowSounds::status() const {
     int waves = 0;
     for (const auto& [k, e] : shoreEmitters_) waves += e.loop.handle ? 1 : 0;
-    return std::format("{} Quellen, {} fliessende Zellen (max. Gefaelle {:.3f}), Wellen {} Quellen an {} Uferzellen, Eisrufe {}",
-                       emitters_.size(), lastCells_, maxSlope_, waves, shoreScan_ ? shoreScan_->shore.size() : 0, booms_);
+    return std::format("{} Quellen, {} fliessende Zellen, {} in Hoehlen (max. Gefaelle {:.3f}), Wellen {} Quellen an {} Uferzellen, Eisrufe {}",
+                       emitters_.size(), lastCells_, lastCave_, maxSlope_, waves, shoreScan_ ? shoreScan_->shore.size() : 0, booms_);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

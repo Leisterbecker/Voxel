@@ -645,6 +645,14 @@
     "withered": "leaves_withered", "soil": "dirt", "root": "root", "wood": "wood_cut",
     "species": { "spruce": 1.6, "spruce_small": 1.3, "fir_snowy": 1.2, "spruce_pole": 1.3, "spruce_veteran": 1.3, "larch": 0.7, "oak": 0.7, "oak_old": 0.7, "oak_ancient": 0.5, "beech": 1.1, "poplar_black": 1.4,
                  "willow": 1.2, "palm_coconut": 0.45, "redwood": 0.35, "mangrove": 0.6 },
+    "//regrowth": "Der Wald waechst nach (D-W62): je gefallenem Baum herbs Kraeuter und saplings Saemlinge, dazu ein Nachfolger derselben Art. pioneers: was nach Jahresmittel mean (Grad C) und Feuchte moisture (0..1) in die Luecke kommt, der erste passende Eintrag gilt. Wann: weather.json -> stormDamage.grow",
+    "regrowth": { "herbs": 5, "saplings": 2, "moss": "moss", "pioneers": [
+      { "mean": [-50, 3], "herbs": ["willowherb", "blueberry", "lingonberry"], "trees": ["birch"] },
+      { "mean": [3, 14], "moisture": [0.3, 1], "herbs": ["willowherb", "foxgloves", "bramble", "raspberry", "fern"], "trees": ["birch"] },
+      { "mean": [3, 14], "herbs": ["willowherb", "bramble"], "trees": ["birch"] },
+      { "mean": [14, 19], "moisture": [0.4, 1], "herbs": ["bramble", "fern_large", "fern"] },
+      { "mean": [19, 50], "moisture": [0.4, 1], "herbs": ["fern_large", "jungle_shrub", "paddle_small"] },
+      { "mean": [14, 50], "herbs": ["macchia", "thornbush"] } ] },
     "driftwood": { "share": 0.4, "cell": 1.8, "kinds": { "driftwood": 0.72, "log_bleached": 0.18, "driftwood_giant": 0.1 } } },
   "villages": {
     "//": "single: nur das Dorf, das diesem Punkt (m) am naechsten liegt; singleName = sein fester Name (sonst nach Seed)",
