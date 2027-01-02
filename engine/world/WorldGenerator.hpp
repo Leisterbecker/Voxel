@@ -1987,6 +1987,14 @@ private:
         MaterialId withered = AIR, soil = AIR, root = AIR, wood = AIR;
         std::vector<std::pair<float, int>> wrack; // weight, structure
         std::vector<std::vector<Timber>> timber;  // per structure and variant
+        // What comes up in the gaps (D-W62), by the yearly mean (deg C) and the moisture of the place.
+        struct Pioneers {
+            vec2 mean{-50.0f, 50.0f}, moisture{0.0f, 1.0f};
+            std::vector<int> herbs, trees; // structures
+        };
+        std::vector<Pioneers> pioneers;
+        int herbs = 4, saplings = 2; // per fallen tree
+        MaterialId moss = AIR;
         double reach = 0.0;      // voxels: the farthest a fallen tree lies from where it stood
     } windthrow_;
     struct StormTile;
@@ -2001,6 +2009,7 @@ private:
     std::shared_ptr<const StormTile> buildStormTile(const StormDamage& s, i64 tx, i64 tz) const;
     bool fell(const StormDamage& s, const StormPlant& t, Windfall& out) const;
     void layDown(Windfall& f) const;
+    void regrow(const StormBlow& b, Windfall& f, std::vector<Windfall>& out) const;
     void stormWrack(const StormDamage& s, i64 tx, i64 tz, std::vector<Windfall>& out) const;
     std::shared_ptr<const StormColumn> stormColumn(const Column& col, int level, i64 x0, i64 z0) const;
     void stampWindfall(MaterialId* ws, int level, i64vec3 originL, const Windfall& f) const;

@@ -1,4 +1,4 @@
-// A loaded world follows the storms (D-W58): none, a storm, two weeks later, a second one, cleared away. Its chunks against freshly made
+// A loaded world follows the storms (D-W58): none, a storm, its stages of regrowth, a second one, cleared away. Its chunks against freshly made
 // ones, and what the player built or cut (before the storm and after it, on a fallen tree) must outlast it all. Exit code 1 if not.
 // Build with docs/history/worldgen/tools/build.sh.   stormfollow <x> <z> [force] [windDir]
 #include "core/JobSystem.hpp"
@@ -136,6 +136,16 @@ int main(int argc, char** argv) {
     StormBlow a1 = a, a2 = a;
     a1.age = 1, a2.age = 2;
     step("withered", {a1});
+    const auto grownUp = [&](int age) { // the forest grows back around what was built (D-W62)
+        StormBlow g = a;
+        auto built = std::make_shared<std::unordered_set<u64>>();
+        for (const auto& [key, m] : world.modifiedChunks()) built->insert(StormBlow::guardKey(key.x, key.z));
+        g.age = age, g.built = built;
+        return g;
+    };
+    step("seedlings", {grownUp(4)});
+    step("young trees", {grownUp(7)});
+    step("last stage", {grownUp(StormBlow::OLDEST)});
     const StormBlow b = blow(2, 0.9f, 0, true);
     step("second storm", {a2, b});
     step("cleared", {});

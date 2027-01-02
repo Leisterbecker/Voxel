@@ -24,11 +24,13 @@ struct StormBlow {
     float spare = 0.0f, viewReach = 0.0f; // voxels
     vec2 view{0.0f};
     float viewCos = 2.0f;
-    int age = 0;               // 0 fresh, 1 withered leaves, 2 bare
+    int age = 0;               // 0 fresh, 1 withered leaves, 2 bare, 3 .. OLDEST the wood rots and the forest grows back (D-W62)
+    static constexpr int OLDEST = 8;
     float wrack = 0.0f;        // m above the sea: so high the waves carried driftwood; 0 = none
     // Where the player built or dug (cells of GUARD_CELL voxels): no tree falls on it.
     static constexpr i64 GUARD_CELL = 32;
     std::shared_ptr<const std::unordered_set<u64>> guards;
+    std::shared_ptr<const std::unordered_set<u64>> built; // the same when it last grew: nothing comes up there (D-W62)
     // Trees spared by `eye` that fell all the same, before the eyes of the player (D-W59): on their way down, or lying.
     enum Phase : u8 { Spared, Falling, Fallen };
     std::shared_ptr<const std::unordered_map<u64, Phase>> loose;

@@ -1,5 +1,5 @@
 // stormview outdir : storm damage (D-W58) without a GPU: pictures from the CPU, lists and a check. Reads commands from stdin:
-//   storm x z force direction age wrack   a storm over x/z (m; force 0..1, direction = degrees the wind blows to, as windDir, age 0..2, wrack m above the sea); force 0 = none
+//   storm x z force direction age wrack   a storm over x/z (m; force 0..1, direction = degrees the wind blows to, as windDir, age 0..8, wrack m above the sea); force 0 = none
 //   lane x z direction radius age         the lane of a tornado through x/z (m), direction as windDir (D-W60)
 //   near x z radius                       what it left there: number per kind, the nearest ones with a place to look at them from
 //   check x z radius                      are all chunks that change on World::remake's list? time it takes, share that changes

@@ -17,7 +17,8 @@ struct StormWatchParams {
     float spare = 45.0f, viewReach = 170.0f, viewAngle = 65.0f; // m, m, degrees: nothing changes before the eyes
     float reach = 90000.0f;         // m: a storm is this wide
     vec2 wither{3.0f, 12.0f};       // days until the leaves are brown, until they are gone
-    float clearDays = 40.0f;        // then the forest has recovered
+    std::vector<float> grow{14.0f, 22.0f, 32.0f, 44.0f, 58.0f, 74.0f}; // days until each stage of the new forest (D-W62)
+    float clearDays = 90.0f;        // then the old trees stand again
     vec2 wrack{0.5f, 1.3f};         // m above the sea: so high the waves of a storm carry wood (weakest, strongest)
     int most = 20;                  // blows remembered
 
@@ -28,6 +29,7 @@ struct StormWatchParams {
     float laneSpare = 22.0f;        // m around the player
 
     void load(const nlohmann::json& j);
+    int ageAfter(double days) const;
     float force(float gust) const; // 0..1
 };
 
@@ -48,6 +50,7 @@ public:
     using Guards = std::function<std::shared_ptr<const std::unordered_set<u64>>()>;
     bool update(float dt, const Now& now, float voxelSize, const Guards& guards);
     // One blow by hand: `force` 0..1; age 0..2 as in StormBlow; spares nobody.
+    void grown(int age); // the newest blow, by hand
     void strike(float force, const Now& now, int age, float voxelSize, const Guards& guards, bool sparing = false);
     // A tornado draws its lane through the forest (D-W60). Every frame while there is one, `speed` = 0 once it is gone.
     struct Funnel {
