@@ -577,3 +577,17 @@ Rufen im Wasser zeigt jetzt die Ruf-Pose statt der Schwimm-Pose (Gähnen des Flu
 Flusspferd: tags im Wasser (`rest` mit `water`), nachts weit an Land weiden, gähnen (`call` mit `water`). Krokodil: sonnt sich tags an Land mit offenem Maul (`rest`),
 lauert im Wasser, jagt als Schwimmer (`diet`: Wasserschwein, Schmuckschildkröte, Buntbarsch, Piranha; `stealth` 0,3). Klima über `habitat.tempMean` (D-C57):
 Flusspferd 20–30 °C, Krokodil 21–32 °C. Offen: Angriffe des Flusspferds auf den Spieler und andere Tiere, Krokodile an Kadavern, Klänge.
+
+## D-C61 – Warmes Meer: Riffhai, Muräne, Rotfeuerfisch, Igelfisch
+Vom Nutzer gewählt (erster Teil von „Warmes Meer“; Anemone mit Clownfisch, Seepferdchen, Würfelqualle und Galeere folgen). Keine neuen Körper:
+- **Schwarzspitzen-Riffhai**: Haiform `kind: "blacktip"` im Baukasten D-C31 (grau, heller Flankenkeil, schwarze Spitzen an Rücken-, Brust- und Schwanzflosse),
+  Schwarm von 1–3 über Riff, Lagune und Seegras, jagt mit der Meeresjagd (D-C47) Doktor- und Papageifisch, Meeräschen, selten den Igelfisch.
+- **Grüne Muräne**: Form `moray` des Fischkörpers, aber mit eigenem Aufbau (`buildMoray`): drei Teile `body`, `mid`, `tail`, über die in `poseFish` eine Welle
+  läuft. Bodenfisch; `rest` macht Bodenschwärme unsichtbar (in der Spalte, wie beim Kraken), tags liegt sie so. Sie jagt in der Dämmerung, weil die Rifffische
+  nachts ebenfalls unsichtbar schlafen und nicht zu fangen sind. Offen: Kopf aus der Spalte schauen lassen, Beute aus dem Schlaf holen.
+- **Rotfeuerfisch**: Form `lion`; Brustflossen als gespreizte, gebänderte Strahlenfächer, 13 freie Rückenstacheln. Sein Schweben ist `wander` mit 1,5 m Radius,
+  nicht `rest`, damit er tags sichtbar bleibt.
+- **Igelfisch**: Form `puffer` mit einem Teil `spines` (90 Stacheln). Schwärme zeigen auf der Flucht jetzt die Pose `Alert` auch für Fische (bisher nur Ameisen);
+  `poseFish` bläst dann den Körper auf das 1,5-Fache auf und richtet die Stacheln auf (Teilskalierung, gleichmäßig). Das Aufblasen geschieht sofort, ohne Übergang.
+Klänge fehlen (für Fische ohnehin kaum nötig).
+

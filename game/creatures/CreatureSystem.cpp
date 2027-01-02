@@ -1571,7 +1571,7 @@ void CreatureSystem::renderInstances(entt::registry& reg, dvec3 camera, double m
                 const SchoolFish& f = school->fish[k];
                 if (f.task == SchoolFish::Task::InNest) continue; // inside the nest (D-C27)
                 AnimState an;
-                an.pose = alarm && ssp.body == "ant" ? PoseKind::Alert : PoseKind::Swim;
+                an.pose = alarm && (ssp.body == "ant" || ssp.body == "fish") ? PoseKind::Alert : PoseKind::Swim;
                 an.gaitAmount = f.load ? 1.0f : 0.0f; // ants carrying (D-C38)
                 an.phase = f.phase;
                 an.speed = glm::length(f.vel);
