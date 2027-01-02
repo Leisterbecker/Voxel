@@ -631,7 +631,7 @@ MaterialId WorldGenerator::windfallVoxel(const Windfall& f, const VoxelModel& m,
         const float r = glm::length(vec2(q.x - 0.5f, q.z - 0.5f)), trunk = std::max(windthrow_.timber[f.tree.structure][f.tree.variant].trunk, 0.6f * s);
         const bool plate = f.kind == Windfall::Uprooted && q.y < f.base + 2.0f;
         const float n = valueNoise3(q * 0.16f, static_cast<u64>(f.tree.anchor.x) * 31 + static_cast<u64>(f.tree.anchor.z) + 7);
-        if (r > (plate ? f.plate * (1.3f - 0.25f * old) : trunk * (3.0f - 0.7f * old)) || n < 0.13f * old) return AIR; // first the twigs, then holes
+        if (r > (plate ? f.plate * (1.3f - 0.25f * old) : trunk * (3.0f - 0.7f * old)) || n < -0.8f + 0.2f * old) return AIR; // first the twigs, then holes
     }
     if (f.kind == Windfall::Uprooted && q.y < f.base + 0.5f && q.y > f.base - 0.55f / vs) {
         // Root plate: earth held by the roots, ragged at the rim, with roots sticking out.
@@ -662,7 +662,7 @@ MaterialId WorldGenerator::windfallVoxel(const Windfall& f, const VoxelModel& m,
     }
     return f.kind == Windfall::Snapped && f.age < 2 && q.y < f.tear + Windfall::splinter(q.x, q.z) + 2.5f ? windthrow_.wood
            : f.moss != AIR && f.age > 3 && f.kind < Windfall::Torn && glm::dot(vec2(f.toModel[1].x, f.toModel[1].z), vec2(q.x - 0.5f, q.z - 0.5f)) > 0.0f // the upper side
-                     && valueNoise3(q * 0.22f, 0x57D9) < 0.3f + 0.2f * old ? f.moss : mat;
+                     && valueNoise3(q * 0.22f, 0x57D9) < -0.35f + 0.25f * old ? f.moss : mat;
 }
 
 void WorldGenerator::stampWindfall(MaterialId* ws, int level, i64vec3 originL, const Windfall& f) const {

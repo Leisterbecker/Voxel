@@ -1,0 +1,13 @@
+{
+  "//": "Der Wald waechst nach (D-W62): dieselbe Schneise kahl, mit Kraeutern, mit Jungwuchs, als junger Wald; je von oben und mittendrin.",
+  "shots": [
+    {"name": "wald_1_kahl_oben", "pos": [-290, 358, -275], "look": [90, -30], "hour": 11.0, "commands": ["weather clear", "set player.mode creative", "stormdamage lane 100 90 2", "waitframes 10"]},
+    {"name": "wald_1_kahl", "pos": [-222, 323, -262], "look": [95, -8], "hour": 11.1, "commands": ["waitframes 10"]},
+    {"name": "wald_2_kraeuter_oben", "pos": [-290, 358, -275], "look": [90, -30], "hour": 11.2, "commands": ["stormdamage clear", "stormdamage lane 100 90 4", "waitframes 10"]},
+    {"name": "wald_2_kraeuter", "pos": [-222, 323, -262], "look": [95, -8], "hour": 11.3, "commands": ["waitframes 10"]},
+    {"name": "wald_3_jungwuchs_oben", "pos": [-290, 358, -275], "look": [90, -30], "hour": 11.4, "commands": ["stormdamage clear", "stormdamage lane 100 90 6", "waitframes 10"]},
+    {"name": "wald_3_jungwuchs", "pos": [-222, 323, -262], "look": [95, -8], "hour": 11.5, "commands": ["waitframes 10"]},
+    {"name": "wald_4_junger_wald_oben", "pos": [-290, 358, -275], "look": [90, -30], "hour": 11.6, "commands": ["stormdamage clear", "stormdamage lane 100 90 8", "waitframes 10"]},
+    {"name": "wald_4_junger_wald", "pos": [-222, 323, -262], "look": [95, -8], "hour": 11.7, "commands": ["waitframes 10"]}
+  ]
+}

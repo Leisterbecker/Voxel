@@ -49,11 +49,14 @@ int main(int argc, char** argv) {
         } while (world.stats().pendingJobs || world.stats().chunkJobs || world.stats().staleChunks);
     };
     settle();
-    struct Work { const char* name; dvec3 at; MaterialId is; };
+    struct Work { const char* name; dvec3 at; MaterialId is; std::vector<char> own{}; }; // own: voxels that took its material when it was made
+    const auto ball = [](int k) { return ivec3(k % 7 - 3, k / 7 % 7 - 3, k / 49 - 3); };
     std::vector<Work> works;
     const auto put = [&](const char* name, dvec3 at, MaterialId m) {
         world.editSphere(at, 5.0f, m); // stone fills only what is free
-        if (world.voxel(i64vec3(glm::floor(at))) == m) works.push_back({name, at, m});
+        if (world.voxel(i64vec3(glm::floor(at))) != m) return;
+        works.push_back({name, at, m});
+        for (int k = 0; k < 343; ++k) works.back().own.push_back(world.voxel(i64vec3(glm::floor(at)) + i64vec3(ball(k))) == m);
     };
     const auto step = [&](const char* name, std::vector<StormBlow> blows) {
         auto to = std::make_shared<StormDamage>();
@@ -102,8 +105,8 @@ int main(int argc, char** argv) {
         for (const Work& w : works) {
             size_t gone = 0;
             for (int k = 0; k < 343; ++k) {
-                const ivec3 d(k % 7 - 3, k / 7 % 7 - 3, k / 49 - 3);
-                if (glm::dot(vec3(d), vec3(d)) < 12.0f) gone += world.voxel(i64vec3(glm::floor(w.at)) + i64vec3(d)) != w.is;
+                const ivec3 d = ball(k);
+                if (w.own[static_cast<size_t>(k)] && glm::dot(vec3(d), vec3(d)) < 12.0f) gone += world.voxel(i64vec3(glm::floor(w.at)) + i64vec3(d)) != w.is;
             }
             // Air that was no work, only empty, may fill again when a tree is put back.
             if (gone) std::printf("FOLLOW   %s at %.1f %.1f %.1f: %zu voxels changed, now %s\n", w.name, w.at.x * 0.1, w.at.y * 0.1, w.at.z * 0.1, gone, mats.get(world.voxel(i64vec3(glm::floor(w.at)))).name.c_str());
@@ -130,7 +133,7 @@ int main(int argc, char** argv) {
     const auto lying = gen->stormWrecksNear(cam, 260.0);
     std::printf("FOLLOW   %zu wrecks near\n", lying.size());
     for (const auto& w : lying)
-        for (const auto& [name, at, m] : {Work{"cut", glm::mix(w.at, w.top, 0.4) + dvec3(0, 3, 0), AIR}, Work{"wall", w.top + dvec3(0, 4, 0), stone}})
+        for (const auto& [name, at, m, own] : {Work{"cut", glm::mix(w.at, w.top, 0.4) + dvec3(0, 3, 0), AIR}, Work{"wall", w.top + dvec3(0, 4, 0), stone}})
             if (std::none_of(works.begin(), works.end(), [&, at = at](const Work& o) { return glm::length(o.at - at) < 14.0; }) && glm::length(at - cam) < 230.0) put(name, at, m);
     std::printf("FOLLOW   %zu works of the player\n", works.size());
     StormBlow a1 = a, a2 = a;

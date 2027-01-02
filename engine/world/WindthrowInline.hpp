@@ -66,7 +66,7 @@ struct WorldGenerator::Windfall {
         const float top = base + (tear - base) * low + splinter(p.x, p.z);
         if (p.y > top) return false;
         if (p.y > top - 2.5f && age < 2 && !(mats.flags(mat) & MAT_FOLIAGE)) mat = wood;
-        if (moss != AIR && age > 3 && !(mats.flags(mat) & MAT_FOLIAGE) && valueNoise3(p * 0.22f, 0x5B13) < 0.3f + 0.05f * static_cast<float>(age - 2)) mat = moss;
+        if (moss != AIR && age > 3 && !(mats.flags(mat) & MAT_FOLIAGE) && valueNoise3(p * 0.22f, 0x5B13) < -0.7f + 0.12f * static_cast<float>(age - 2)) mat = moss;
         return true;
     }
 };

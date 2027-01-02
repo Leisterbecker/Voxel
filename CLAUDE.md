@@ -553,6 +553,8 @@ assets/          JSON-Daten (siehe README)
   eines gewöhnlichen Sturms ist `StormDamage::gale()`, nicht `blows.back()`. `stormdamage lane [entfernung_m [richtung_grad]]`, `tornado.lane 0` = aus. Prüfung `docs/history/weather/tools/lanefollow.cpp`, Szene `scenes/tornado_lane.json`.
 * Bäume kippen am Wirbelsturm sichtbar um (D-W61, `WorldGenerator::laneTreeFalls`, `Game::seekLaneFalls`, `weather.json` → `stormDamage.topple.lane`, 0 = aus): bis zu 10 je Schritt der Schneise, der Rest liegt sofort. `StormBlow::growing` = vor dem Trichter steht noch alles; wechselnde Modelle je
   Bereich: `Renderer::reserveVoxelModels` gibt ihn zurück, `setReservedModels(bereich, …)` füllt ihn; `World::stormSettled(kasten)` = Welt zeigt dort den neuen Stand.
+* Der Wald wächst nach (D-W62, `WorldGenerator::regrow`, `worldgen.json` → `windthrow.regrowth`, `weather.json` → `stormDamage.grow`): `StormBlow::age` 3–8 = Holz vermodert, Kräuter, Sämlinge, junge Bäume (gröbere Modellstufen der alten, `Windfall::Grown`). Neue Baumarten brauchen nichts weiter.
+  `stormdamage <staerke> <richtung> <alter>`, `stormdamage lane 100 90 <alter>`. Szene `scenes/regrowth.json`.
 
 ### ECS
 
